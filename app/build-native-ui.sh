@@ -10,6 +10,8 @@
 # window ran its --smoke-test (start, the model, a translation, AWT's fonts for the tray menu), on a KDE Plasma
 # desktop (OpenGL) and on a virtual display (Xvfb, software rendering); a newer Compose or Skia may need it
 # recorded again: TRACE_MODEL names a model file for those runs (Hy-MT3-1.8B is enough).
+# native-ui/by-hand/ adds what a recording would only catch for the options of that run: picocli reads every
+# field of UiOptions, so all of them are registered, the options a new version adds included.
 #
 # The result is target/native-ui: the executable, the JDK libraries native-image puts beside it (libawt*.so,
 # libfontmanager.so, ...), and lib/libjawt.so from the GraalVM, which Skia loads from java.home/lib and
@@ -73,7 +75,7 @@ fi
 [ -f "$CONFIG/reachability-metadata.json" ] || die "no $CONFIG/reachability-metadata.json: record it with TRACE_MODEL=FILE.gguf"
 
 ARGS=(--no-fallback --enable-native-access=ALL-UNNAMED -march=compatibility
-      -H:+UnlockExperimentalVMOptions "-H:ConfigurationFileDirectories=$CONFIG"
+      -H:+UnlockExperimentalVMOptions "-H:ConfigurationFileDirectories=$CONFIG,$CONFIG/by-hand"
       -jar "$JAR" -o "$OUT/lingosmash-ui")
 rm -rf "$OUT"
 mkdir -p "$OUT/lib"

@@ -385,7 +385,9 @@ pause): 0.6 s and 240 MB at the peak, against 0.9-1.2 s and 410 MB for jpackage'
 What the window reaches through reflection and JNI (Skia's library, AWT, fontconfig) is in
 `native-ui/reachability-metadata.json`, recorded by GraalVM's tracing agent during `--smoke-test` on this
 KDE Plasma desktop (OpenGL) and on a virtual display in a container (software rendering);
-`TRACE_MODEL=FILE.gguf ./build-native-ui.sh` records it again. The test also measures a text with AWT's fonts,
+`TRACE_MODEL=FILE.gguf ./build-native-ui.sh` records it again. `native-ui/by-hand/` adds what a recording
+catches only for the options of its run: picocli reads every field of the window's options, so all of them
+are registered by hand (an option added without a new recording once failed the build on GitHub this way). The test also measures a text with AWT's fonts,
 which the tray menu is drawn with. Getting it to run took three things in the code: the program sets
 `java.home` to its own folder when there is none (AWT's fonts look there, Skia loads `lib/libjawt.so` from
 there, which the script copies from the GraalVM), takes `$HOME` when `user.home` is "?" (a user without a
