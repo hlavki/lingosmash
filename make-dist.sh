@@ -3,7 +3,10 @@
 #
 #   lingosmash-linux-x86_64/
 #     lingosmash                   the native executable            (./build-native.sh)
-#     native/lib/                  llama.cpp's libraries            (./get-llama.sh)
+#     lingosmash-ui                the window: a link to ui/bin/lingosmash-ui
+#     ui/                          the window, packaged by jpackage with a Java runtime of only the modules it
+#                                  needs (the ...-ui.jar of ./mvnw package)
+#     native/lib/                  llama.cpp's libraries, for both  (./get-llama.sh)
 #                                  and libgomp.so.1 of Ubuntu 22.04 (fetched here, with Docker)
 #     README.txt
 #
@@ -17,17 +20,22 @@ set -euo pipefail
 HERE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 DIST="${1:-$HERE/dist/lingosmash-linux-x86_64}"
 ARCHIVE="$DIST.tar.gz"
+UI_JAR="$HERE/target/lingosmash-0.1.0-SNAPSHOT-ui.jar"
+BIN="${JAVA_HOME:+$JAVA_HOME/bin/}"
 
 die() { echo "make-dist: $*" >&2; exit 1; }
 
 [ -x "$HERE/target/lingosmash" ] || die "target/lingosmash is missing; build it with ./mvnw package && ./build-native.sh"
 [ -e "$HERE/native/lib/libllama.so.1" ] || die "native/lib is missing; fetch it with ./get-llama.sh"
+[ -f "$UI_JAR" ] || die "$UI_JAR is missing; build it with ./mvnw package"
+for tool in java jlink jpackage jdeps; do command -v "$BIN$tool" >/dev/null || die "no $tool; set JAVA_HOME to a JDK 25 or newer"; done
 command -v docker >/dev/null || die "docker is needed to fetch libgomp.so.1 from Ubuntu 22.04"
 [ ! -e "$DIST" ] || die "$DIST exists already; remove it first"
 
 # a run that fails leaves nothing behind
 complete=
-trap '[ -n "$complete" ] || rm -rf -- "$DIST" "$ARCHIVE"' EXIT
+WORK="$(mktemp -d)"
+trap 'rm -rf -- "$WORK"; [ -n "$complete" ] || rm -rf -- "$DIST" "$ARCHIVE"' EXIT
 
 mkdir -p "$DIST/native"
 cp "$HERE/target/lingosmash" "$DIST/lingosmash"
@@ -43,8 +51,26 @@ docker run --rm --network host ubuntu:22.04 sh -c '
         --transform 's|.*/libgomp\.so\.1\.0\.0|libgomp.so.1|' --transform 's|.*/copyright|LICENSE.libgomp|'
 [ -s "$DIST/native/lib/libgomp.so.1" ] || die "could not fetch libgomp.so.1"
 
+# The window: jpackage puts the jar, a launcher and a Java runtime into ui/. The runtime holds the modules
+# jdeps finds and is linked from Eclipse Temurin's jmods (scripts/jmods.sh): an OpenJDK runtime whatever JDK
+# builds it, and some JDKs (openSUSE's, for one) have no jmods of their own. The launcher points
+# lingosmash.home at the distribution ($APPDIR is ui/lib/app), so that the window uses native/lib above it.
+"${BIN}jlink" --module-path "$("$HERE/scripts/jmods.sh" linux)" \
+    --add-modules "$("${BIN}jdeps" --multi-release 25 --ignore-missing-deps --print-module-deps "$UI_JAR")" \
+    --strip-native-commands --strip-java-debug-attributes --no-man-pages --no-header-files --compress zip-6 \
+    --output "$WORK/runtime"
+mkdir -p "$WORK/input"
+cp "$UI_JAR" "$WORK/input/lingosmash-ui.jar"
+"${BIN}jpackage" --type app-image --dest "$WORK/app" --name lingosmash-ui --app-version 0.1.0 \
+    --description "lingosmash: an offline translator" --vendor lingosmash --runtime-image "$WORK/runtime" \
+    --input "$WORK/input" --main-jar lingosmash-ui.jar --main-class eu.hlavki.lingosmash.ui.UiMainKt \
+    --java-options "--enable-native-access=ALL-UNNAMED" \
+    --java-options '-Dlingosmash.home=$APPDIR/../../..'
+mv "$WORK/app/lingosmash-ui" "$DIST/ui"
+ln -s ui/bin/lingosmash-ui "$DIST/lingosmash-ui"
+
 cat > "$DIST/README.txt" <<'EOF'
-lingosmash: an offline translator for the command line (Linux x86_64)
+lingosmash: an offline translator (Linux x86_64): lingosmash on the command line, lingosmash-ui as a window
 
     ./lingosmash --to sk "Good morning, how are you?"
     echo "Dobrý deň, ako sa máte?" | ./lingosmash        # target: the language of the locale, else English
@@ -57,7 +83,12 @@ run uses it from there. An interrupted download continues on the next run. --mod
 faster, weaker) and --model translategemma-4b (2.5 GB, needs --from LANG) are the other models it knows;
 --model also takes the path of a GGUF file.
 
-It runs from any directory and through a symlink: it looks for native/lib next to the executable.
+The window: ./lingosmash-ui. The text on the left, its translation on the right, translated while you type.
+Closing it leaves an icon in the system tray, and the model stays loaded; copying the same text twice
+(Ctrl+C+C, on Wayland with wl-clipboard installed) brings it up with the translation. ./lingosmash-ui --help
+lists its options.
+
+Both run from any directory and through a symlink: they look for native/lib next to themselves.
 Apart from the model download, nothing is sent anywhere: the model runs on this computer. A GPU from Intel,
 AMD or NVIDIA is used through Vulkan when the system has one with a driver, otherwise the CPU; --cpu uses
 the CPU in any case. Translations by the GPU and by the CPU can differ in single words.
@@ -68,7 +99,10 @@ Needs
     5 GB of free memory and 4 GB of disk for the model; no Java; for a GPU, libvulkan.so.1 and a driver
 
 Contents
-    lingosmash                   the program: Kotlin, compiled to a native executable with GraalVM native-image
+    lingosmash                   the command line: Kotlin, compiled to a native executable with GraalVM native-image
+    lingosmash-ui, ui/           the window: Kotlin and Compose Multiplatform, packaged with jpackage together
+                                 with a Java 25 runtime (Eclipse Temurin) of only the modules it needs; GPLv2 with
+                                 the Classpath Exception: ui/lib/runtime/legal
     native/lib/                  llama.cpp v1.1.1 (build b12977) with its CPU and Vulkan backends,
                                  MIT licence: native/lib/LICENSE
                                  https://github.com/ggml-org/llama.cpp

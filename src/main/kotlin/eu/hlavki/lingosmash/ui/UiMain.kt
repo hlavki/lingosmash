@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -152,9 +153,15 @@ fun main(args: Array<String>) {
             raised++
         }
 
+        // The requests below are handled from the start, also during the first download: they read the model
+        // of the latest composition, and a text that comes before the model waits for it.
+        val currentModel by rememberUpdatedState(model)
+        var pending by remember { mutableStateOf<String?>(null) }
+
         fun translate(text: String) {
             show()
-            model?.replace(text)
+            val ready = currentModel
+            if (ready != null) ready.replace(text) else pending = text
         }
 
         fun translateClipboard() {
@@ -164,7 +171,7 @@ fun main(args: Array<String>) {
                 delay(200)
                 val text = clipboardText()
                 log("clipboard: ${text?.length ?: "no"} characters")
-                text?.let { model?.replace(it) }
+                text?.let(::translate)
             }
         }
 
@@ -173,19 +180,24 @@ fun main(args: Array<String>) {
             exitApplication()
         }
 
-        // what later starts of the program ask for; kept until the model is there
-        LaunchedEffect(model) {
-            if (model != null) {
-                for (request in requests) {
-                    when (request) {
-                        Request.Show -> show()
-                        Request.Clipboard -> translateClipboard()
-                        Request.Quit -> quit()
-                        is Request.Translate -> translate(request.text)
-                    }
-                    log("request: ${request::class.simpleName}")
+        // what later starts of the program and Ctrl+C+C ask for
+        LaunchedEffect(Unit) {
+            for (request in requests) {
+                when (request) {
+                    Request.Show -> show()
+                    Request.Clipboard -> translateClipboard()
+                    Request.Quit -> quit()
+                    is Request.Translate -> translate(request.text)
                 }
+                log("request: ${request::class.simpleName}")
             }
+        }
+
+        // a text that came before the model, translated once the model is there
+        LaunchedEffect(model) {
+            val ready = model ?: return@LaunchedEffect
+            pending?.let { ready.replace(it) }
+            pending = null
         }
 
         if (isTraySupported) {

@@ -49,20 +49,11 @@ fetch() { # file url sha256
     fi
 }
 
-# The Windows jmods of the Temurin release whose version is that of this JDK: "25.0.5.1+2" of a
-# java.runtime.version such as "25.0.5.1+2-LTS". Adoptium's API gives their address and SHA-256.
-RUNTIME="$("${BIN}java" -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java\.runtime\.version = \([0-9.]*+[0-9]*\).*/\1/p')"
-[ -n "$RUNTIME" ] || die "cannot tell the version of ${BIN}java"
-RELEASE="jdk-$RUNTIME"
-read -r JMODS_ZIP JMODS_URL JMODS_SHA256 < <(
-    curl -fsSL "https://api.adoptium.net/v3/assets/release_name/eclipse/${RELEASE//+/%2B}?architecture=x64&image_type=jmods&os=windows" |
-    python3 -I -c 'import json, sys
-p = json.load(sys.stdin)["binaries"][0]["package"]
-print(p["name"], p["link"], p["checksum"])'
-) || die "Eclipse Temurin has no Windows jmods for $RELEASE; use a Temurin JDK of a released version (JAVA_HOME)"
+# The Windows jmods of the Temurin release whose version is that of this JDK (scripts/jmods.sh).
+JMODS="$("$HERE/scripts/jmods.sh" windows)"
+RUNTIME="$(basename "$JMODS" | sed 's/^jdk-//; s/-windows$//')"
 
 fetch "$LLAMA_ZIP" "$LLAMA_URL" "$LLAMA_SHA256"
-fetch "$JMODS_ZIP" "$JMODS_URL" "$JMODS_SHA256"
 
 # a run that fails leaves nothing behind
 complete=
@@ -74,8 +65,7 @@ mkdir -p "$DIST/lib" "$DIST/native/lib"
 # The runtime: the modules the jar needs, as jdeps finds them (java.base, java.net.http for the download).
 # --strip-debug would also strip native debug symbols, with objcopy: there are none in the Windows DLLs.
 MODULES="$("${BIN}jdeps" --multi-release 25 --ignore-missing-deps --print-module-deps "$JAR")"
-unzip -q "$CACHE/$JMODS_ZIP" -d "$WORK/jmods"
-"${BIN}jlink" --module-path "$(dirname "$(find "$WORK/jmods" -name java.base.jmod)")" --add-modules "$MODULES" \
+"${BIN}jlink" --module-path "$JMODS" --add-modules "$MODULES" \
     --strip-java-debug-attributes --no-header-files --no-man-pages --compress zip-6 --output "$DIST/runtime"
 
 cp "$JAR" "$DIST/lib/lingosmash.jar"
