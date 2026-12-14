@@ -1,0 +1,92 @@
+---
+import Base from '../layouts/Base.astro';
+import symbol from '../../../branding/symbol.svg';
+
+const releases = 'https://github.com/hlavki/lingosmash/releases';
+const download = (file: string) => `${releases}/latest/download/${file}`;
+
+const features = [
+  {
+    title: 'A window and a command line',
+    text: 'The window translates while you type and stays in the tray. <code>lingosmash</code> translates arguments or standard input, for scripts and pipes.',
+  },
+  {
+    title: 'Copy twice to translate',
+    text: 'Copy a text twice, <kbd>Ctrl</kbd>+<kbd>C</kbd>+<kbd>C</kbd>, and the window comes up with its translation. On Linux with Wayland and wl-clipboard.',
+  },
+  {
+    title: 'The text stays here',
+    text: 'Translation models from Hugging Face run on your computer, on the GPU when there is one: Hy-MT3 (7B by default, 1.8B for smaller computers) or TranslateGemma.',
+  },
+  {
+    title: 'Know before you download',
+    text: '<code>lingosmash --check</code> looks at memory, disk and the memory’s speed, and says which model fits this computer. Too small? Run the model on another one with llama-server and point LingoSmash at it with <code>--server</code>.',
+  },
+];
+---
+<Base
+  title="LingoSmash: desktop translation, without the friction"
+  description="LingoSmash translates on your computer, with a translation model that runs locally through llama.cpp. A window and a command line, for Linux and Windows."
+>
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <h1>Smash language barriers.</h1>
+        <p class="lead">Desktop translation, without the friction. LingoSmash translates on your computer:
+          the model runs locally, through llama.cpp, after a one-time download.</p>
+        <p class="actions">
+          <a class="button primary" href="#download">Download</a>
+          <a class="button secondary" href="https://github.com/hlavki/lingosmash">Source on GitHub</a>
+        </p>
+      </div>
+      <img class="hero-symbol" src={symbol.src} alt="" width="320" height="320" />
+    </div>
+  </section>
+
+  <section id="features" class="wrap">
+    <h2>What it does</h2>
+    <div class="cards">
+      {features.map((feature) => (
+        <article class="card">
+          <h3>{feature.title}</h3>
+          <p set:html={feature.text} />
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section id="download" class="wrap">
+    <h2>Download</h2>
+    <div class="cards downloads">
+      <article class="card">
+        <h3>Linux</h3>
+        <p>x86-64, glibc 2.34 or newer (Ubuntu 22.04, Debian 12, Fedora, …). No Java needed.</p>
+        <p><a class="button primary" href={download('lingosmash-linux-x86_64.tar.gz')}>lingosmash-linux-x86_64.tar.gz</a></p>
+        <p class="note">Experimental, with the window as a native executable:{' '}
+          <a href={download('lingosmash-linux-x86_64-native.tar.gz')}>lingosmash-linux-x86_64-native.tar.gz</a></p>
+      </article>
+      <article class="card">
+        <h3>Windows</h3>
+        <p>Windows 10 and 11, x64. Unpack and run; nothing is installed.</p>
+        <p><a class="button primary" href={download('lingosmash-windows-x64.zip')}>lingosmash-windows-x64.zip</a></p>
+      </article>
+      <article class="card muted">
+        <h3>macOS</h3>
+        <p>Later.</p>
+      </article>
+    </div>
+    <p class="note">The model is not in the download: the first translation fetches it, 1.3 to 3.9 GB, and every
+      later one uses it. All releases: <a href={releases}>GitHub releases</a>.</p>
+  </section>
+
+  <section id="start" class="wrap">
+    <h2>Get started</h2>
+    <pre><code>{`tar -xzf lingosmash-linux-x86_64.tar.gz
+cd lingosmash-linux-x86_64
+./lingosmash --check
+./lingosmash --to de "Dobrý deň, ako sa máte?"
+./lingosmash-ui`}</code></pre>
+    <p>On Windows: <code>lingosmash --to de "…"</code> in the unpacked folder, and{' '}
+      <code>ui\lingosmash-ui.exe</code> for the window.</p>
+  </section>
+</Base>

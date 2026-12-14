@@ -1,0 +1,60 @@
+---
+// Every page: head, theme, header with the logo, footer. The brand assets are those of ../branding.
+import '../../../branding/colors.css';
+import '../styles/site.css';
+import Logo from '../../../branding/logo.svg';
+import symbol from '../../../branding/symbol.svg';
+
+interface Props {
+  title: string;
+  description: string;
+}
+const { title, description } = Astro.props;
+const home = import.meta.env.BASE_URL;
+const repo = 'https://github.com/hlavki/lingosmash';
+---
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href={symbol.src} type="image/svg+xml" />
+    <!-- the brand's dark tokens apply under [data-theme="dark"]: follow the system's choice -->
+    <script is:inline>
+      (function () {
+        var dark = window.matchMedia('(prefers-color-scheme: dark)');
+        function apply() { document.documentElement.dataset.theme = dark.matches ? 'dark' : 'light'; }
+        apply();
+        dark.addEventListener('change', apply);
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap top-row">
+        <a class="brand" href={home} aria-label="LingoSmash home">
+          <!-- inline, so that the wordmark takes the theme's colour (site.css) -->
+          <Logo class="logo" aria-hidden="true" />
+        </a>
+        <nav aria-label="Main">
+          <a href={`${home}#features`}>Features</a>
+          <a href={`${home}#download`}>Download</a>
+          <a href={`${home}#start`}>Get started</a>
+          <a href={repo}>GitHub</a>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <slot />
+    </main>
+    <footer class="bottom">
+      <div class="wrap">
+        <p>LingoSmash runs on <a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a> (MIT).
+          Models: Hy-MT3 (Apache-2.0), TranslateGemma (Gemma Terms of Use).</p>
+        <p><a href={repo}>github.com/hlavki/lingosmash</a></p>
+      </div>
+    </footer>
+  </body>
+</html>

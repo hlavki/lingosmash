@@ -463,6 +463,13 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   one and uses a text only when it was copied twice. Compose's renderer unpacks itself into `~/.skiko` (19 MB).
 - **Help and info go to standard output**: `--help`, `--version`, `--info` and `--list-languages`.
 
+## Branding and website
+
+`branding/` holds the brand kit (v1.0, concept 02: the folded L): logo, symbol, app icon, colour tokens and
+the guide; its README says where each is used and what is still missing. `site/` is the website, an Astro
+project that imports the brand assets from `branding/` and is published on GitHub Pages by
+`.github/workflows/pages.yml` once the repository is public; see `site/README.md`.
+
 ## Bumping llama.cpp
 
 1. In `get-llama.sh` set `BUILD`, `TAG`, the two `ASSET_SHA256` and the seven `HEADERS` checksums; run it.

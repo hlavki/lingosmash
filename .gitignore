@@ -5,3 +5,6 @@ models/
 dist/
 .idea/
 *.iml
+site/node_modules/
+site/dist/
+site/.astro/

@@ -1,0 +1,42 @@
+# The website: the Astro project in site/, with the brand assets of branding/, published on GitHub Pages.
+#
+# The site is built on every change; it is published only from a public repository (GitHub Pages of a
+# private one needs a paid plan) and once Settings > Pages > Source is "GitHub Actions".
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'branding/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      # npm ci and astro build in site/, then the Pages artifact of site/dist
+      - uses: withastro/action@v6
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
