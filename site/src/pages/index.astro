@@ -3,6 +3,7 @@ import Base from '../layouts/Base.astro';
 import symbol from '../../../branding/symbol.svg';
 
 const releases = 'https://github.com/hlavki/lingosmash/releases';
+const coffee = 'https://buymeacoffee.com/hlavki';
 const download = (file: string) => `${releases}/latest/download/${file}`;
 
 const features = [
@@ -88,5 +89,13 @@ cd lingosmash-linux-x86_64
 ./lingosmash-ui`}</code></pre>
     <p>On Windows: <code>lingosmash --to de "…"</code> in the unpacked folder, and{' '}
       <code>ui\lingosmash-ui.exe</code> for the window.</p>
+  </section>
+
+  <section id="support" class="wrap">
+    <h2>Support</h2>
+    <div class="card support">
+      <p>LingoSmash is free. If it saves you time, you can buy me a coffee.</p>
+      <p><a class="button accent" href={coffee}>Buy me a coffee</a></p>
+    </div>
   </section>
 </Base>

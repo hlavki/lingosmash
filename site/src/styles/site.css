@@ -60,6 +60,9 @@ nav a:hover { color: var(--ls-text); }
 .button.primary { background: var(--ls-primary); color: var(--ls-on-primary); }
 .button.primary:hover { background: var(--ls-primary-hover); color: var(--ls-on-primary); }
 .button.secondary { background: var(--ls-surface); color: var(--ls-text); border-color: var(--ls-border); }
+/* orange is the brand's focused accent: one button on the page, for support */
+.button.accent { background: var(--ls-accent); color: var(--ls-on-accent); }
+.button.accent:hover { filter: brightness(1.06); color: var(--ls-on-accent); }
 .button.secondary:hover { background: var(--ls-surface-muted); color: var(--ls-text); }
 
 /* cards */
@@ -68,6 +71,8 @@ nav a:hover { color: var(--ls-text); }
 .card p { margin: 0 0 12px; color: var(--ls-text-muted); }
 .card p:last-child { margin-bottom: 0; }
 .card.muted { background: var(--ls-surface-muted); }
+.card.support { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.card.support p { margin: 0; color: var(--ls-text); }
 .downloads .button { font-size: 0.95rem; overflow-wrap: anywhere; }
 .note { font-size: 0.95rem; color: var(--ls-text-muted); }
 
