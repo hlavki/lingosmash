@@ -121,6 +121,7 @@ else
         --add-launcher "lingosmash-ui=$WORK/lingosmash-ui.properties" --app-content "$WORK/native" \
         --java-options "--enable-native-access=ALL-UNNAMED" \
         --java-options '-Dlingosmash.home=$APPDIR/..'
+    mkdir -p "$(dirname "$DIST")"
     mv "$WORK/app/lingosmash" "$DIST"
     ln -s bin/lingosmash "$DIST/lingosmash"
     ln -s bin/lingosmash-ui "$DIST/lingosmash-ui"
