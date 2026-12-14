@@ -90,20 +90,21 @@ The details, the measurements and the traps met on the way are in [`app/README.m
 flowchart TB
     branding["branding/<br/>logo · colours · guide"] --> app["app/<br/>command line · window"]
     branding --> site["site/<br/>website"]
-    proto["proto/ · later<br/>shared contract"] -.-> app
-    proto -.-> server["server/ · later"]
+    proto["proto/<br/>gRPC contract"] --> server["server/<br/>Quarkus · gRPC"]
+    proto -.->|later| app
 
     classDef part fill:#0057D9,stroke:#0049BA,color:#FFFFFF
     classDef brand fill:#FF8200,stroke:#FF6500,color:#081128
     classDef later fill:#EEF2F7,stroke:#CDD6E2,color:#536174,stroke-dasharray:4 3
-    class app,site part
+    class app,site,server,proto part
     class branding brand
-    class proto,server later
 ```
 
 | Folder | What |
 |---|---|
 | [`app/`](app/README.md) | The app: command line and window, its build scripts and tests |
+| [`server/`](server/README.md) | The server, a skeleton: translations over gRPC with the model of a llama-server, for clients in one's own network |
+| [`proto/`](proto/lingosmash/v1/translator.proto) | The gRPC contract between clients and the server |
 | [`site/`](site/README.md) | The website, built with Astro and published on GitHub Pages |
 | [`branding/`](branding/README.md) | The brand kit: logo, symbol, app icon, colours and the guide; the app and the website take their artwork from here |
 | `.github/` | The workflows, one per part, each running only when its files change |

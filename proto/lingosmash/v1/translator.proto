@@ -1,0 +1,74 @@
+// The contract between LingoSmash's clients and a LingoSmash server: gRPC over HTTP/2.
+//
+// A change here is a change for both sides: fields are added with new numbers, never renumbered or reused;
+// what would break a client goes into lingosmash.v2.
+syntax = "proto3";
+
+package lingosmash.v1;
+
+option java_multiple_files = true;
+option java_package = "eu.hlavki.lingosmash.api.v1";
+option java_outer_classname = "TranslatorProto";
+
+// Translations with the model of the server.
+service TranslationService {
+  // Translates a text. The translation arrives in pieces as the model writes it, then one TranslationDone.
+  rpc Translate(TranslateRequest) returns (stream TranslateResponse);
+
+  // The languages the server's model translates into.
+  rpc ListLanguages(ListLanguagesRequest) returns (ListLanguagesResponse);
+
+  // What the server runs: its version and its model.
+  rpc GetServerInfo(GetServerInfoRequest) returns (GetServerInfoResponse);
+}
+
+message TranslateRequest {
+  // The text to translate.
+  string text = 1;
+  // The language to translate into: a code ("de", "pt-BR") or an English name ("German").
+  string target_language = 2;
+  // The language of the text, for a model that needs it (see GetServerInfoResponse); empty: the model tells.
+  string source_language = 3;
+}
+
+message TranslateResponse {
+  oneof event {
+    // The next piece of the translation, to append to the pieces before it.
+    string text = 1;
+    // The last message of a translation.
+    TranslationDone done = 2;
+  }
+}
+
+message TranslationDone {
+  // False when the model stopped at its token limit: the translation is cut short.
+  bool complete = 1;
+  int32 generated_tokens = 2;
+  double seconds = 3;
+}
+
+message ListLanguagesRequest {}
+
+message ListLanguagesResponse {
+  repeated Language languages = 1;
+}
+
+message Language {
+  // "de", "pt-BR"
+  string code = 1;
+  // "German", "Portuguese (Brazil)"
+  string name = 2;
+}
+
+message GetServerInfoRequest {}
+
+message GetServerInfoResponse {
+  // The server's version.
+  string version = 1;
+  // The model's file name, as llama-server reports it.
+  string model = 2;
+  // How the model is prompted: hymt3-7b, hymt3-1.8b or translategemma.
+  string profile = 3;
+  // Whether TranslateRequest.source_language is required.
+  bool needs_source_language = 4;
+}

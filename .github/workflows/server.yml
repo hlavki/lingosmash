@@ -1,0 +1,127 @@
+# The server: tests lingosmash-server (Quarkus 4, Kotlin, gRPC) against a fake llama-server, packages it, and
+# then translates through it for real: a llama-server of llama.cpp's release with the small model, the
+# packaged server in front of it, and a gRPC call as a client makes it.
+name: server
+
+# The server's part of the repository: server/, the contract in proto/, and what it shares with the app (the
+# language tables, and Profile.kt, which PromptsTest compares its prompts with).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - 'proto/**'
+      - 'app/src/main/resources/eu/hlavki/lingosmash/*-languages.tsv'
+      - 'app/src/main/kotlin/eu/hlavki/lingosmash/Profile.kt'
+      - '.github/workflows/server.yml'
+  pull_request:
+    paths:
+      - 'server/**'
+      - 'proto/**'
+      - 'app/src/main/resources/eu/hlavki/lingosmash/*-languages.tsv'
+      - 'app/src/main/kotlin/eu/hlavki/lingosmash/Profile.kt'
+      - '.github/workflows/server.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # the app's smoke-test model, from the same cache: small, and KnownModel's pinned file
+  SMOKE_MODEL_FILE: Hy-MT3-1.8B-Q4_K_M.gguf
+  SMOKE_MODEL_URL: https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/02969629feae5b30a9c084179517a5de188f8862/Hy-MT3-1.8B-Q4_K_M.gguf
+  SMOKE_MODEL_SHA256: bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: server/pom.xml
+      - name: Tests and package
+        run: ./mvnw -B -ntp verify
+      - name: Test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: server-test-reports
+          path: server/target/surefire-reports
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lingosmash-server
+          path: server/target/quarkus-app
+          if-no-files-found: error
+
+  end-to-end:
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/download-artifact@v8
+        with:
+          name: lingosmash-server
+          path: lingosmash-server
+      - uses: actions/cache@v6
+        with:
+          path: models
+          key: model-${{ env.SMOKE_MODEL_FILE }}
+      - name: Model
+        run: |
+          f="models/$SMOKE_MODEL_FILE"
+          if [ -f "$f" ]; then echo "$SMOKE_MODEL_SHA256  $f" | sha256sum -c - || rm -f "$f"; fi
+          if [ ! -f "$f" ]; then
+            mkdir -p models
+            curl -fsSL --retry 3 -o "$f.part" "$SMOKE_MODEL_URL"
+            echo "$SMOKE_MODEL_SHA256  $f.part" | sha256sum -c -
+            mv "$f.part" "$f"
+          fi
+      - name: llama-server
+        timeout-minutes: 10
+        run: |
+          LLAMA_BACKEND=cpu app/get-llama.sh "$PWD/llama/lib"
+          tar -xzf llama/.dl/llama-*-bin-ubuntu-x64.tar.gz -C llama
+          server="$(echo llama/llama-*/llama-server)"
+          LD_LIBRARY_PATH="$(dirname "$server")" "$server" -m "models/$SMOKE_MODEL_FILE" \
+              --host 127.0.0.1 --port 8080 -c 4096 -np 1 -t 4 > llama-server.log 2>&1 &
+          for i in $(seq 120); do curl -fs http://127.0.0.1:8080/health > /dev/null && break; sleep 1; done
+          curl -fs http://127.0.0.1:8080/health
+      - name: LingoSmash server
+        run: |
+          java -jar lingosmash-server/quarkus-run.jar > server.log 2>&1 &
+          for i in $(seq 60); do curl -fs http://127.0.0.1:8070/q/health/ready > /dev/null && break; sleep 1; done
+          curl -fs http://127.0.0.1:8070/q/health/ready
+      - name: Translate over gRPC
+        run: |
+          grpcurl() {
+            docker run --rm --network host -v "$PWD/proto:/proto:ro" fullstorydev/grpcurl:latest \
+                -plaintext -import-path /proto -proto lingosmash/v1/translator.proto "$@"
+          }
+          grpcurl 127.0.0.1:8070 lingosmash.v1.TranslationService/GetServerInfo
+          grpcurl -d '{"text":"Dobrý deň, ako sa máte?","target_language":"de"}' \
+              127.0.0.1:8070 lingosmash.v1.TranslationService/Translate > answer.json
+          translation="$(jq -rs 'map(.text // "") | join("")' answer.json)"
+          echo "translation: $translation"
+          jq -e -s 'last | .done.complete' answer.json > /dev/null
+          grep -q -i 'tag\|morgen' <<< "$translation"
+          curl -fs http://127.0.0.1:8070/q/metrics | grep '^lingosmash_translations_total'
+      - name: Logs
+        if: always()
+        run: |
+          tail -n 40 server.log || true
+          tail -n 20 llama-server.log || true

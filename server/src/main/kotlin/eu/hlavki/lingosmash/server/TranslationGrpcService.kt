@@ -1,0 +1,105 @@
+package eu.hlavki.lingosmash.server
+
+import eu.hlavki.lingosmash.api.v1.GetServerInfoRequest
+import eu.hlavki.lingosmash.api.v1.GetServerInfoResponse
+import eu.hlavki.lingosmash.api.v1.ListLanguagesRequest
+import eu.hlavki.lingosmash.api.v1.ListLanguagesResponse
+import eu.hlavki.lingosmash.api.v1.TranslateRequest
+import eu.hlavki.lingosmash.api.v1.TranslateResponse
+import eu.hlavki.lingosmash.api.v1.TranslationDone
+import eu.hlavki.lingosmash.api.v1.TranslationService
+import io.grpc.Status
+import io.micrometer.core.instrument.MeterRegistry
+import io.quarkus.grpc.GrpcService
+import io.smallrye.common.annotation.Blocking
+import io.smallrye.mutiny.Multi
+import io.smallrye.mutiny.Uni
+import org.eclipse.microprofile.config.inject.ConfigProperty
+import eu.hlavki.lingosmash.api.v1.Language as ApiLanguage
+
+/**
+ * `lingosmash.v1.TranslationService` of `proto/lingosmash/v1/translator.proto`. The methods run on worker
+ * threads (`@Blocking`): the first call asks the llama-server for its model.
+ */
+@GrpcService
+class TranslationGrpcService(
+    private val backend: LlamaServerBackend,
+    private val registry: MeterRegistry,
+    @param:ConfigProperty(name = "quarkus.application.version") private val version: String,
+) : TranslationService {
+
+    @Blocking
+    override fun translate(request: TranslateRequest): Multi<TranslateResponse> {
+        val prompts = try {
+            backend.model().prompts
+        } catch (e: BackendException) {
+            return Multi.createFrom().failure(unavailable(e))
+        }
+        val text = request.text.trim()
+        if (text.isEmpty()) return Multi.createFrom().failure(invalid("the text is empty"))
+        if (text.length > MAX_TEXT_LENGTH) return Multi.createFrom().failure(invalid("the text has ${text.length} characters, more than $MAX_TEXT_LENGTH"))
+        val target = prompts.languages.find(request.targetLanguage)
+            ?: return Multi.createFrom().failure(invalid("unknown target language \"${request.targetLanguage}\" (ListLanguages lists them)"))
+        val source = if (prompts.needsSource) {
+            if (request.sourceLanguage.isBlank()) return Multi.createFrom().failure(invalid("the server's model needs source_language"))
+            prompts.languages.find(request.sourceLanguage)
+                ?: return Multi.createFrom().failure(invalid("unknown source language \"${request.sourceLanguage}\""))
+        } else {
+            null
+        }
+        return backend.translate(text, source, target)
+            .map { piece ->
+                when (piece) {
+                    is Piece.Text -> TranslateResponse.newBuilder().setText(piece.text).build()
+                    is Piece.Done -> {
+                        registry.counter("lingosmash.generated.tokens").increment(piece.generatedTokens.toDouble())
+                        TranslateResponse.newBuilder().setDone(
+                            TranslationDone.newBuilder().setComplete(piece.complete).setGeneratedTokens(piece.generatedTokens).setSeconds(piece.seconds),
+                        ).build()
+                    }
+                }
+            }
+            .onCompletion().invoke { count("ok") }
+            .onCancellation().invoke { count("cancelled") }
+            .onFailure().invoke { _ -> count("failed") }
+            .onFailure(BackendException::class.java).transform { unavailable(it as BackendException) }
+    }
+
+    @Blocking
+    override fun listLanguages(request: ListLanguagesRequest): Uni<ListLanguagesResponse> = Uni.createFrom().item {
+        val languages = try {
+            backend.model().prompts.languages.all
+        } catch (e: BackendException) {
+            throw unavailable(e)
+        }
+        ListLanguagesResponse.newBuilder()
+            .addAllLanguages(languages.map { ApiLanguage.newBuilder().setCode(it.code).setName(it.name).build() })
+            .build()
+    }
+
+    @Blocking
+    override fun getServerInfo(request: GetServerInfoRequest): Uni<GetServerInfoResponse> = Uni.createFrom().item {
+        val model = try {
+            backend.model()
+        } catch (e: BackendException) {
+            throw unavailable(e)
+        }
+        GetServerInfoResponse.newBuilder()
+            .setVersion(version)
+            .setModel(model.name)
+            .setProfile(model.prompts.id)
+            .setNeedsSourceLanguage(model.prompts.needsSource)
+            .build()
+    }
+
+    private fun count(outcome: String) = registry.counter("lingosmash.translations", "outcome", outcome).increment()
+
+    private fun invalid(message: String) = Status.INVALID_ARGUMENT.withDescription(message).asRuntimeException()
+
+    private fun unavailable(e: BackendException) = Status.UNAVAILABLE.withDescription(e.message).asRuntimeException()
+
+    companion object {
+        /** About ten pages; the app translates paragraph by paragraph, this skeleton in one prompt. */
+        const val MAX_TEXT_LENGTH = 20_000
+    }
+}

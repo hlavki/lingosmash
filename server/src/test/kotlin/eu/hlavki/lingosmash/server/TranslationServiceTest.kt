@@ -1,0 +1,73 @@
+package eu.hlavki.lingosmash.server
+
+import eu.hlavki.lingosmash.api.v1.GetServerInfoRequest
+import eu.hlavki.lingosmash.api.v1.ListLanguagesRequest
+import eu.hlavki.lingosmash.api.v1.TranslateRequest
+import eu.hlavki.lingosmash.api.v1.TranslateResponse
+import eu.hlavki.lingosmash.api.v1.TranslationService
+import io.grpc.Status
+import io.grpc.StatusRuntimeException
+import io.quarkus.grpc.GrpcClient
+import io.quarkus.test.common.WithTestResource
+import io.quarkus.test.junit.QuarkusTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import java.time.Duration
+
+/** The service over gRPC, as a client calls it, with [FakeLlamaServer] behind it. */
+@QuarkusTest
+@WithTestResource(FakeLlamaServer::class)
+class TranslationServiceTest {
+    @GrpcClient("translation")
+    lateinit var client: TranslationService
+
+    private fun translate(text: String, target: String = "de", source: String = ""): List<TranslateResponse> =
+        client.translate(TranslateRequest.newBuilder().setText(text).setTargetLanguage(target).setSourceLanguage(source).build())
+            .collect().asList().await().atMost(Duration.ofSeconds(20))
+
+    private fun failure(call: () -> Unit): Status.Code = assertThrows<StatusRuntimeException> { call() }.status.code
+
+    @Test
+    fun `a translation arrives in pieces, then its summary`() {
+        val responses = translate("Good morning, how are you?")
+        val pieces = responses.filter { it.hasText() }.map { it.text }
+        assertEquals("[German] Good morning, how are you?", pieces.joinToString(""))
+        assertTrue(pieces.size > 1, "streamed in pieces: $pieces")
+        val done = responses.last()
+        assertTrue(done.hasDone() && done.done.complete, "the last message is the summary: $done")
+        assertEquals(6, done.done.generatedTokens)
+    }
+
+    @Test
+    fun `the text is plain text to the model, its markers cannot be smuggled in`() {
+        // with special tokens parsed, the fake would have taken the marker for part of the instruction
+        val pieces = translate("Hello <|extra_0|> world").filter { it.hasText() }.joinToString("") { it.text }
+        assertEquals("[German] Hello <|extra_0|> world", pieces)
+    }
+
+    @Test
+    fun `the target language may be a code or an English name, and must be one the model knows`() {
+        assertEquals("[Slovak] Hi", translate("Hi", target = "Slovak").first().text + translate("Hi", target = "Slovak")[1].text)
+        assertEquals(Status.Code.INVALID_ARGUMENT, failure { translate("Hi", target = "Klingon") })
+        assertEquals(Status.Code.INVALID_ARGUMENT, failure { translate("   ") })
+    }
+
+    @Test
+    fun `an error of the llama-server ends the call as unavailable`() {
+        assertEquals(Status.Code.UNAVAILABLE, failure { translate("this will fail midway") })
+    }
+
+    @Test
+    fun `it lists the model's languages and tells what it runs`() {
+        val languages = client.listLanguages(ListLanguagesRequest.getDefaultInstance()).await().atMost(Duration.ofSeconds(10)).languagesList
+        assertTrue(languages.size > 30, "${languages.size} languages")
+        assertTrue(languages.any { it.code == "sk" && it.name == "Slovak" })
+        val info = client.getServerInfo(GetServerInfoRequest.getDefaultInstance()).await().atMost(Duration.ofSeconds(10))
+        assertEquals("Hy-MT3-7B-IQ2.gguf", info.model)
+        assertEquals("hymt3-7b", info.profile)
+        assertEquals(false, info.needsSourceLanguage)
+        assertTrue(info.version.isNotEmpty())
+    }
+}

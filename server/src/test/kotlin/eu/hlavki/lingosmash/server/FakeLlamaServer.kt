@@ -1,0 +1,127 @@
+package eu.hlavki.lingosmash.server
+
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
+import io.quarkus.test.common.QuarkusTestResourceLifecycleManager
+import java.net.InetSocketAddress
+
+/**
+ * A llama-server for the tests, with a "model" of Hy-MT3 7B's chat template. Its tokens are code points:
+ * positive for text tokenized as plain text, negative for text tokenized with special tokens, so that its
+ * answer can tell the two apart. It "translates" by naming the target language of the instruction (from
+ * the special part) before the plain text: "[German] Good morning". A text with "fail" in it gets an error
+ * in the middle of the answer.
+ *
+ * Its JSON is its own few lines: it runs beside Quarkus, where Vert.x's JSON cannot load.
+ */
+class FakeLlamaServer : QuarkusTestResourceLifecycleManager {
+    private lateinit var server: HttpServer
+
+    override fun start(): Map<String, String> {
+        server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        context("/health") { it.reply("""{"status":"ok"}""") }
+        context("/props") {
+            it.reply(
+                """{"model_path":"/models/Hy-MT3-7B-IQ2.gguf",""" +
+                    """"chat_template":${quote("{{ bos_token }}{% for m in messages %}{{ m.content }}<|extra_0|>{% endfor %}")},""" +
+                    """"default_generation_settings":{"n_ctx":4096}}""",
+            )
+        }
+        context("/tokenize") { exchange ->
+            val request = exchange.requestBody.readAllBytes().toString(Charsets.UTF_8)
+            val sign = if (Regex("\"parse_special\"\\s*:\\s*true").containsMatchIn(request)) -1 else 1
+            val tokens = stringField(request, "content").codePoints().toArray().map { sign * it }
+            exchange.reply("""{"tokens":[${tokens.joinToString(",")}]}""")
+        }
+        context("/completion") { exchange ->
+            val request = exchange.requestBody.readAllBytes().toString(Charsets.UTF_8)
+            val prompt = Regex("\"prompt\"\\s*:\\s*\\[([^\\]]*)]").find(request)!!.groupValues[1]
+                .split(',').filter { it.isNotBlank() }.map { it.trim().toInt() }
+            val special = String(prompt.filter { it < 0 }.map { -it }.toIntArray(), 0, prompt.count { it < 0 })
+            val text = String(prompt.filter { it > 0 }.toIntArray(), 0, prompt.count { it > 0 })
+            val language = Regex("into (.+?)\\. ").find(special)?.groupValues?.get(1) ?: "?"
+            val words = "[$language] $text".split(" ")
+            exchange.responseHeaders.add("Content-Type", "text/event-stream")
+            exchange.sendResponseHeaders(200, 0)
+            exchange.responseBody.bufferedWriter().use { out ->
+                words.forEachIndexed { i, word ->
+                    if (i == 2 && "fail" in text) {
+                        out.write("error: {\"code\":500,\"message\":\"the model fell over\"}\n\n")
+                        return@use
+                    }
+                    out.write("data: {\"content\":${quote(if (i == 0) word else " $word")},\"stop\":false}\n\n")
+                    out.flush()
+                }
+                out.write("data: {\"content\":\"\",\"stop\":true,\"stop_type\":\"eos\",\"tokens_predicted\":${words.size}}\n\n")
+            }
+        }
+        server.start()
+        return mapOf("lingosmash.llama-server.url" to "http://127.0.0.1:${server.address.port}")
+    }
+
+    override fun stop() {
+        server.stop(0)
+    }
+
+    /** A handler whose failure is printed: HttpServer would only drop the connection. */
+    private fun context(path: String, handler: (HttpExchange) -> Unit) {
+        server.createContext(path) { exchange ->
+            try {
+                handler(exchange)
+            } catch (e: Throwable) {
+                System.err.println("fake llama-server: $path failed: $e")
+                e.printStackTrace()
+                throw e
+            }
+        }
+    }
+
+    private fun HttpExchange.reply(json: String) {
+        val bytes = json.toByteArray()
+        responseHeaders.add("Content-Type", "application/json")
+        sendResponseHeaders(200, bytes.size.toLong())
+        responseBody.use { it.write(bytes) }
+    }
+
+    private companion object {
+        fun quote(s: String): String = buildString {
+            append('"')
+            for (c in s) {
+                when {
+                    c == '"' -> append("\\\"")
+                    c == '\\' -> append("\\\\")
+                    c == '\n' -> append("\\n")
+                    c < ' ' -> append("\\u%04x".format(c.code))
+                    else -> append(c)
+                }
+            }
+            append('"')
+        }
+
+        /** The string value of [name] in a JSON object, with its escapes undone. */
+        fun stringField(json: String, name: String): String {
+            var i = Regex("\"$name\"\\s*:\\s*\"").find(json)!!.range.last + 1
+            val out = StringBuilder()
+            while (json[i] != '"') {
+                if (json[i] == '\\') {
+                    when (val e = json[i + 1]) {
+                        'n' -> out.append('\n')
+                        't' -> out.append('\t')
+                        'r' -> out.append('\r')
+                        'b' -> out.append('\b')
+                        'f' -> out.append('\u000c')
+                        'u' -> {
+                            out.append(json.substring(i + 2, i + 6).toInt(16).toChar())
+                            i += 4
+                        }
+                        else -> out.append(e)
+                    }
+                    i += 2
+                } else {
+                    out.append(json[i++])
+                }
+            }
+            return out.toString()
+        }
+    }
+}
