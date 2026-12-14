@@ -18,6 +18,12 @@ interface Generator {
      * whole characters. An exception from [onText] ends the generation.
      */
     fun generate(prompt: IntArray, maxNewTokens: Int, onText: (String) -> Unit): Generated
+
+    /**
+     * Called from another thread when nobody waits for the generation under way any more: it should end as soon
+     * as it can, with any exception. llama.cpp here stops at its next token anyway; a server's answer can stall.
+     */
+    fun abort() {}
 }
 
 /** llama.cpp in this process: [model] and [context], which the caller frees. */

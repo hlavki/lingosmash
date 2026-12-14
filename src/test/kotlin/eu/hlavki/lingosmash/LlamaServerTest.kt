@@ -9,6 +9,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -120,6 +121,55 @@ class LlamaServerTest {
             val inStream = assertFailsWith<Failure> { server.generate(intArrayOf(1), 10) {} }
             assertContains(inStream.message!!, "the slot was lost")
         }
+    }
+
+    @Test
+    fun `an answer that stops without its end is a failure, also for the command line`() {
+        fake.endWithoutStop = true
+        LlamaServer(fake.url).use { server ->
+            val failure = assertFailsWith<Failure> { server.generate(intArrayOf(1), 10) {} }
+            assertContains(failure.message!!, "ended its answer without finishing it")
+        }
+        val err = ByteArrayOutputStream()
+        val status = run(
+            arrayOf("--server", fake.url, "--to", "sk", "Good morning"),
+            "".byteInputStream(), ByteArrayOutputStream(), java.io.PrintStream(err, true, Charsets.UTF_8),
+        )
+        assertEquals(1, status)
+        assertContains(err.toString(Charsets.UTF_8), "lingosmash: the llama-server at ${fake.url}/ ended its answer")
+    }
+
+    @Test
+    fun `abort ends an answer under way at once`() {
+        fake.answer = List(100) { " slovo" }
+        fake.pieceDelay = 1_000 // a piece a second: a stalled answer, for the test
+        LlamaServer(fake.url).use { server ->
+            var failure: Throwable? = null
+            val reader = Thread { failure = runCatching { server.generate(intArrayOf(1), 1000) {} }.exceptionOrNull() }
+            reader.start()
+            Thread.sleep(1_500) // the answer has started
+            val aborted = System.nanoTime()
+            server.abort()
+            reader.join(5_000)
+            assertFalse(reader.isAlive, "generate() should have ended")
+            assertTrue(System.nanoTime() - aborted < 2_000_000_000, "at once, not at the next piece")
+            assertIs<Failure>(failure)
+        }
+    }
+
+    @Test
+    fun `messages from the server are cut short`() {
+        fake.overrides["/tokenize"] = 500 to """{"error":{"code":500,"message":"${"x".repeat(1000)}"}}"""
+        LlamaServer(fake.url).use { server ->
+            val failure = assertFailsWith<Failure> { server.tokenize("a", addSpecial = false, parseSpecial = false) }
+            assertTrue(failure.message!!.length < 400, "${failure.message!!.length} characters")
+        }
+    }
+
+    @Test
+    fun `no cached prompt is reused`() {
+        LlamaServer(fake.url).use { it.generate(intArrayOf(1, 2), 10) {} }
+        assertFalse(fake.calls.single { it.path == "/completion" }.body!!.getBoolean("cache_prompt"))
     }
 
     @Test

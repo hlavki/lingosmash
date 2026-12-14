@@ -36,10 +36,15 @@ class FakeLlamaServer(
     val brokenOff = CountDownLatch(1)
 
     /** Replaces an endpoint's answer: status and body. */
-    val overrides = mutableMapOf<String, Pair<Int, String>>()
+    val overrides = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, String>>()
 
     /** Whether /completion ends with an "error:" event in place of its end. */
+    @Volatile
     var failInStream = false
+
+    /** Whether /completion just stops after its pieces, without the event that ends an answer. */
+    @Volatile
+    var endWithoutStop = false
 
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         executor = Executors.newCachedThreadPool()
@@ -100,7 +105,9 @@ class FakeLlamaServer(
                 out.write("data: $event\n\n".toByteArray())
                 out.flush()
             }
-            if (failInStream) {
+            if (endWithoutStop) {
+                return
+            } else if (failInStream) {
                 out.write("error: {\"code\":500,\"message\":\"the slot was lost\",\"type\":\"server_error\"}\n\n".toByteArray())
             } else {
                 val end = JSONObject().put("index", 0).put("content", "").put("stop", true).put("stop_type", stopType)

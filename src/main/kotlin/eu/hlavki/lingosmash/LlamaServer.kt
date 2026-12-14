@@ -13,9 +13,13 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.net.http.HttpTimeoutException
 import java.time.Duration
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
- * A llama-server of llama.cpp (`llama-server -m MODEL --port 8080`) that holds the model in place of this
+ * A llama-server of llama.cpp (`llama-server -m MODEL --host 0.0.0.0 --port 8080`) that holds the model in place of this
  * process: on a bigger computer, for one too small for the model. lingosmash sends it the prompts it would
  * give llama.cpp here, as tokens (POST /tokenize, then POST /completion, streamed and greedy), so the
  * server's chat formatting plays no part and the translation is the one the model gives here.
@@ -55,12 +59,13 @@ class LlamaServer(url: String, private val apiKey: String? = null) : Generator, 
 
     override fun tokenize(text: String, addSpecial: Boolean, parseSpecial: Boolean): IntArray {
         val body = JSONObject().put("content", text).put("add_special", addSpecial).put("parse_special", parseSpecial)
-        val tokens = try {
-            json(send(post("tokenize", body).timeout(Duration.ofMinutes(2)).build())).getJSONArray("tokens")
+        val answer = json(send(post("tokenize", body).timeout(Duration.ofMinutes(2)).build()))
+        return try {
+            val tokens = answer.getJSONArray("tokens")
+            IntArray(tokens.length()) { tokens.getInt(it) }
         } catch (e: JSONException) {
-            throw Failure("the llama-server at $url answered /tokenize with something else than tokens: ${e.message}")
+            throw Failure("the llama-server at $url answered /tokenize with something else than tokens: ${e.message?.take(200)}")
         }
-        return IntArray(tokens.length()) { tokens.getInt(it) }
     }
 
     override fun generate(prompt: IntArray, maxNewTokens: Int, onText: (String) -> Unit): Generated {
@@ -72,28 +77,44 @@ class LlamaServer(url: String, private val apiKey: String? = null) : Generator, 
             .put("temperature", 0)
             .put("top_k", 1)
             .put("repeat_penalty", 1.0)
-            .put("cache_prompt", true)
+            // no reuse of an earlier prompt's evaluation: the rest would be evaluated in another batch than
+            // here, and that can change a word (Llama.kt)
+            .put("cache_prompt", false)
         // The time to the first piece: a long prompt on a slow server takes a while.
         val response = send(post("completion", body).timeout(Duration.ofMinutes(10)).build())
-        // Closing the stream early (onText throws: the window's text has changed) drops the connection,
-        // and the server stops this answer.
-        response.body().use { stream ->
+        // Closing the stream early (onText throws: the window's text has changed; abort(); the watchdog) drops
+        // the connection, and the server stops this answer.
+        val stream = response.body()
+        val lastLine = AtomicLong(System.nanoTime())
+        val stalled = AtomicBoolean(false)
+        val guard = watchdog.scheduleWithFixedDelay({
+            if (System.nanoTime() - lastLine.get() > TimeUnit.SECONDS.toNanos(IDLE_SECONDS)) {
+                stalled.set(true)
+                stream.close()
+            }
+        }, 5, 5, TimeUnit.SECONDS)
+        answer = stream
+        try {
             val lines = stream.bufferedReader(Charsets.UTF_8)
             while (true) {
                 val line = try {
                     lines.readLine()
                 } catch (e: IOException) {
-                    throw Failure("the connection to the llama-server at $url broke: ${e.message ?: e}")
+                    if (stalled.get()) throw Failure("the llama-server at $url sent nothing for $IDLE_SECONDS s; gave it up")
+                    throw Failure("the connection to the llama-server at $url broke: ${describe(e)}")
                 } ?: throw Failure("the llama-server at $url ended its answer without finishing it")
+                lastLine.set(System.nanoTime())
                 // Server-sent events: "data: {json}" lines; an error after the start comes as "error: {json}".
                 if (line.startsWith("error:")) throw Failure("the llama-server at $url: ${errorMessage(line.removePrefix("error:"))}")
                 if (!line.startsWith("data:")) continue
                 val event = try {
                     JSONObject(line.removePrefix("data:").trim())
-                } catch (e: JSONException) {
+                } catch (_: JSONException) {
                     throw Failure("the llama-server at $url sent something else than an answer: ${line.take(100)}")
                 }
-                event.optJSONObject("error")?.let { throw Failure("the llama-server at $url: ${it.optString("message", it.toString())}") }
+                event.optJSONObject("error")?.let {
+                    throw Failure("the llama-server at $url: ${it.optString("message", it.toString()).take(200)}")
+                }
                 val text = event.optString("content")
                 if (text.isNotEmpty()) onText(text)
                 if (event.optBoolean("stop")) {
@@ -101,7 +122,20 @@ class LlamaServer(url: String, private val apiKey: String? = null) : Generator, 
                     return Generated(event.optInt("tokens_predicted", 0), event.optString("stop_type") != "limit")
                 }
             }
+        } finally {
+            answer = null
+            guard.cancel(false)
+            stream.close()
         }
+    }
+
+    /** The answer being read, for [abort]. */
+    @Volatile
+    private var answer: InputStream? = null
+
+    /** Closes the answer being read: the reading thread gets an IOException at once, and the server stops it. */
+    override fun abort() {
+        answer?.close()
     }
 
     override fun close() = client.shutdownNow()
@@ -121,11 +155,15 @@ class LlamaServer(url: String, private val apiKey: String? = null) : Generator, 
         } catch (_: HttpTimeoutException) {
             throw Failure("the llama-server at $url did not answer in time")
         } catch (e: IOException) {
-            throw Failure("the llama-server at $url: ${e.message ?: e}")
+            throw Failure("the llama-server at $url: ${describe(e)}")
         }
         val status = response.statusCode()
         if (status == 200) return response
-        val body = response.body().use { it.readNBytes(4096).toString(Charsets.UTF_8) }
+        val body = try {
+            response.body().use { it.readNBytes(4096).toString(Charsets.UTF_8) }
+        } catch (_: IOException) {
+            ""
+        }
         throw Failure(
             when (status) {
                 401, 403 -> "the llama-server at $url refuses the request ($status): give its API key in \$LINGOSMASH_SERVER_KEY"
@@ -136,7 +174,11 @@ class LlamaServer(url: String, private val apiKey: String? = null) : Generator, 
     }
 
     private fun json(response: HttpResponse<InputStream>): JSONObject {
-        val text = response.body().use { it.readAllBytes().toString(Charsets.UTF_8) }
+        val text = try {
+            response.body().use { it.readAllBytes().toString(Charsets.UTF_8) }
+        } catch (e: IOException) {
+            throw Failure("the llama-server at $url broke off its answer to ${response.uri().path}: ${describe(e)}")
+        }
         return try {
             JSONObject(text)
         } catch (_: JSONException) {
@@ -145,6 +187,12 @@ class LlamaServer(url: String, private val apiKey: String? = null) : Generator, 
     }
 
     companion object {
+        /** An answer that sends nothing for this long is given up: a connection a suspend or a network change left half open. */
+        private const val IDLE_SECONDS = 120L
+
+        /** Closes answers that stalled; one daemon thread for every server. */
+        private val watchdog = Executors.newSingleThreadScheduledExecutor { Thread(it, "llama-server-watchdog").apply { isDaemon = true } }
+
         /** The URL of `--server`, else `$LINGOSMASH_SERVER` when no model is given; null: no server. */
         fun urlOf(server: String?, model: String?, env: Map<String, String> = System.getenv()): String? {
             if (server != null && model != null) throw usageError("--server and --model exclude each other: the server has its model")
@@ -168,8 +216,9 @@ class LlamaServer(url: String, private val apiKey: String? = null) : Generator, 
             return URI(uri.scheme, null, uri.host, uri.port, "$path/", null, null)
         }
 
+        /** The server's own message, at most 200 characters of it. */
         private fun errorMessage(body: String): String = try {
-            JSONObject(body.trim()).let { it.optJSONObject("error")?.optString("message") ?: it.toString() }
+            JSONObject(body.trim()).let { it.optJSONObject("error")?.optString("message") ?: it.toString() }.take(200)
         } catch (_: JSONException) {
             body.trim().take(200)
         }
