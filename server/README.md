@@ -6,18 +6,20 @@ computer in a network holds the model; the clients send it their text, and nothi
 
 ```mermaid
 flowchart TB
-    clients["🖥️ LingoSmash clients<br/><small>Linux · Windows · macOS</small>"]
-    server["<b>LingoSmash server</b><br/><small>gRPC · API keys · rate limit · metrics</small>"]
-    llama["<b>llama-server</b><br/><small>llama.cpp · the model loaded once</small>"]
-    gpu["⚙️ <b>GPU</b><br/><small>or CPU</small>"]
-    clients -->|"gRPC, lingosmash.v1"| server
-    server -->|"HTTP, /completion"| llama
-    llama --> gpu
+    linux("🖥️ <b>Linux client</b>")
+    windows("🖥️ <b>Windows client</b>")
+    macos("🖥️ <b>macOS client</b>")
+    server("<b>LingoSmash server</b><br/><small>Kotlin · gRPC · API keys · rate limit · metrics</small>")
+    llama("<b>llama-server</b><br/><small>llama.cpp · one model for everyone</small>")
+    gpu("⚙️ <b>GPU</b><br/><small>or CPU · the model, loaded once</small>")
+    linux & windows & macos -->|gRPC| server
+    server -->|"HTTP: /tokenize, /completion"| llama --> gpu
 
-    classDef box fill:#FFFFFF,stroke:#C9D2DE,stroke-width:1px,color:#081128
-    classDef hw fill:#EEF2F7,stroke:#C9D2DE,stroke-width:1px,color:#081128
-    class clients,server,llama box
+    classDef box fill:#FFFFFF,stroke:#D0D7DE,stroke-width:1px,color:#1F2328
+    classDef hw fill:#F3F4F6,stroke:#D0D7DE,stroke-width:1px,color:#1F2328
+    class linux,windows,macos,server,llama box
     class gpu hw
+    linkStyle default stroke:#8C959F,stroke-width:1.5px
 ```
 
 Kotlin on [Quarkus](https://quarkus.io) 4.0.2 (JDK 25), translating with the app's code in

@@ -57,27 +57,44 @@ translation downloads the model (1.3 to 3.9 GB) once.
 ## How it works
 
 LingoSmash is written in Kotlin and calls llama.cpp's C API directly through Java's Foreign Function & Memory
-API: no JNI, no bundled server, no native code of its own. The prompt is built here and handed to the model as
-tokens, whether the model runs in the same process or in a llama-server.
+API: no JNI, no bundled server, no native code of its own. It runs in one of two ways, and both stay offline
+once the model is downloaded:
 
 ```mermaid
 flowchart LR
-    you(["You"]) --> window["lingosmash-ui<br/>window · tray · Ctrl+C+C"]
-    you --> cli["lingosmash<br/>command line"]
-    window --> translator["Translator<br/>prompt as tokens"]
-    cli --> translator
-    translator -->|"Java FFM, in process"| llama["llama.cpp"]
-    llama --> gpu["GPU<br/>Vulkan"]
-    llama --> cpu["CPU"]
-    translator -.->|"--server URL"| server["llama-server<br/>on another computer"]
-    hf[("Hugging Face")] -.->|"first run: download,<br/>SHA-256 checked"| models[("models folder")]
-    models --> llama
+    subgraph local["On your computer"]
+        direction TB
+        app1("🖥️ <b>LingoSmash</b><br/><small>window · command line</small>")
+        llama1("<b>llama.cpp</b><br/><small>in the same process, through Java FFM</small>")
+        hw1("⚙️ <b>GPU or CPU</b><br/><small>Vulkan · Metal · the model, downloaded once</small>")
+        app1 --> llama1 --> hw1
+    end
+    subgraph network["On your own server"]
+        direction TB
+        linux("🖥️ <b>Linux</b><br/><small>LingoSmash</small>")
+        windows("🖥️ <b>Windows</b><br/><small>LingoSmash</small>")
+        macos("🖥️ <b>macOS</b><br/><small>LingoSmash</small>")
+        server("<b>LingoSmash server</b><br/><small>Kotlin · gRPC · API keys · rate limit · metrics</small>")
+        llama2("<b>llama-server</b><br/><small>llama.cpp · one model for everyone</small>")
+        hw2("⚙️ <b>GPU</b><br/><small>the model, loaded once</small>")
+        linux & windows & macos --> server --> llama2 --> hw2
+    end
 
-    classDef app fill:#0057D9,stroke:#0049BA,color:#FFFFFF
-    classDef accent fill:#FF8200,stroke:#FF6500,color:#081128
-    class window,cli app
-    class translator accent
+    classDef box fill:#FFFFFF,stroke:#D0D7DE,stroke-width:1px,color:#1F2328
+    classDef hw fill:#F3F4F6,stroke:#D0D7DE,stroke-width:1px,color:#1F2328
+    class app1,llama1,linux,windows,macos,server,llama2 box
+    class hw1,hw2 hw
+    style local fill:#FAFBFC,stroke:#D0D7DE,color:#57606A
+    style network fill:#FAFBFC,stroke:#D0D7DE,color:#57606A
+    linkStyle default stroke:#8C959F,stroke-width:1.5px
 ```
+
+On a computer of its own, everything is in one place: the window or the command line, llama.cpp and the
+model, on the GPU when there is one. On a network, one strong computer holds the model for all of them.
+Today the app reaches that computer's llama-server directly (`--server URL`); the LingoSmash server in
+[`server/`](server/README.md), a skeleton for now, is to stand between them with keys, limits and metrics.
+Either way the text is turned into the prompt here and handed to the model as tokens, by the code both
+sides share in [`core/`](core/README.md), so a sentence gets the same translation wherever the model runs.
 
 The window is Compose Multiplatform; it and the command line are packaged with jpackage as one application
 with a small Java runtime of its own, so nothing needs to be installed. GraalVM native executables of both
@@ -88,16 +105,23 @@ The details, the measurements and the traps met on the way are in [`app/README.m
 
 ```mermaid
 flowchart TB
-    branding["branding/<br/>logo · colours · guide"] --> app["app/<br/>command line · window"]
-    branding --> site["site/<br/>website"]
-    proto["proto/<br/>gRPC contract"] --> server["server/<br/>Quarkus · gRPC"]
-    proto -.->|later| app
+    branding("<b>branding/</b><br/><small>logo · colours · guide</small>")
+    core("<b>core/</b><br/><small>prompts · languages · translator</small>")
+    proto("<b>proto/</b><br/><small>the gRPC contract</small>")
+    app("🖥️ <b>app/</b><br/><small>window · command line</small>")
+    server("<b>server/</b><br/><small>Quarkus · gRPC</small>")
+    site("<b>site/</b><br/><small>the website</small>")
+    branding --> app
+    branding --> site
+    core --> app
+    core --> server
+    proto --> server
 
-    classDef part fill:#0057D9,stroke:#0049BA,color:#FFFFFF
-    classDef brand fill:#FF8200,stroke:#FF6500,color:#081128
-    classDef later fill:#EEF2F7,stroke:#CDD6E2,color:#536174,stroke-dasharray:4 3
-    class app,site,server,proto part
-    class branding brand
+    classDef box fill:#FFFFFF,stroke:#D0D7DE,stroke-width:1px,color:#1F2328
+    classDef shared fill:#F3F4F6,stroke:#D0D7DE,stroke-width:1px,color:#1F2328
+    class app,server,site box
+    class branding,core,proto shared
+    linkStyle default stroke:#8C959F,stroke-width:1.5px
 ```
 
 | Folder | What |
@@ -136,22 +160,20 @@ the same text through a llama-server, which must come out word for word the same
 
 ```mermaid
 flowchart LR
-    push(["push or<br/>pull request"]) --> test["tests"]
-    test --> linux["Linux build<br/>jpackage"]
-    test --> windows["Windows build<br/>jpackage"]
-    test --> macos["macOS build<br/>jpackage"]
-    linux --> lsmoke["tried on<br/>Ubuntu"]
-    windows --> wsmoke["tried on<br/>Windows"]
-    macos --> msmoke["tried on<br/>macOS"]
-    lsmoke -.-> release["app/vX.Y.Z"]
-    wsmoke -.-> release
-    msmoke -.-> release
-    release -.-> downloads[("GitHub release<br/>and website")]
+    push("<b>push or pull request</b>")
+    test("<b>tests</b><br/><small>core · app</small>")
+    linux("<b>Linux</b><br/><small>jpackage</small>")
+    windows("<b>Windows</b><br/><small>jpackage</small>")
+    macos("<b>macOS</b><br/><small>jpackage</small>")
+    tried("🖥️ <b>tried on each</b><br/><small>a real translation · the window</small>")
+    release("<b>app/vX.Y.Z</b><br/><small>GitHub release · website</small>")
+    push --> test --> linux & windows & macos --> tried -.-> release
 
-    classDef step fill:#0057D9,stroke:#0049BA,color:#FFFFFF
-    classDef rel fill:#FF8200,stroke:#FF6500,color:#081128
-    class test,linux,windows,macos,lsmoke,wsmoke,msmoke step
-    class release,downloads rel
+    classDef box fill:#FFFFFF,stroke:#D0D7DE,stroke-width:1px,color:#1F2328
+    classDef shared fill:#F3F4F6,stroke:#D0D7DE,stroke-width:1px,color:#1F2328
+    class push,test,linux,windows,macos,tried box
+    class release shared
+    linkStyle default stroke:#8C959F,stroke-width:1.5px
 ```
 
 Each part is released on its own, with tags of its own (`app/v1.2.0`, later `server/v1.0.0`). An app
