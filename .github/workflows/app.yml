@@ -60,6 +60,8 @@ env:
   # the model the smoke tests download and translate with: small, and cached between runs
   SMOKE_MODEL: hymt3-1.8b
   SMOKE_MODEL_FILE: Hy-MT3-1.8B-Q4_K_M.gguf
+  # KnownModel's SHA-256 of it: a cached file is checked, lingosmash trusts a model that is there
+  SMOKE_MODEL_SHA256: bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942
 
 jobs:
   test:
@@ -148,6 +150,10 @@ jobs:
         with:
           path: models
           key: model-${{ env.SMOKE_MODEL_FILE }}
+      - name: Cached model is the right one
+        run: |
+          f="models/$SMOKE_MODEL_FILE"
+          if [ -f "$f" ]; then echo "$SMOKE_MODEL_SHA256  $f" | sha256sum -c - || rm -f "$f"; fi
       - name: Version, info and check
         run: |
           lingosmash-linux-x86_64/lingosmash --version
@@ -255,6 +261,11 @@ jobs:
         with:
           path: models
           key: model-${{ env.SMOKE_MODEL_FILE }}
+      - name: Cached model is the right one
+        shell: pwsh
+        run: |
+          $f = "models\$env:SMOKE_MODEL_FILE"
+          if ((Test-Path $f) -and ((Get-FileHash $f -Algorithm SHA256).Hash -ne $env:SMOKE_MODEL_SHA256)) { Remove-Item $f }
       - name: Version, info and check
         shell: pwsh
         run: |
