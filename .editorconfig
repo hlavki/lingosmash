@@ -1,0 +1,15 @@
+# What editors write; .gitattributes makes git keep it.
+root = true
+
+[*]
+end_of_line = lf
+charset = utf-8
+insert_final_newline = true
+
+[*.{kt,kts,java}]
+indent_style = space
+indent_size = 4
+
+# cmd.exe misreads labels and goto in files with LF line ends
+[*.cmd]
+end_of_line = crlf

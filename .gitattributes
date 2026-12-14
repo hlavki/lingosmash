@@ -1,2 +1,6 @@
-# Windows batch files need CRLF on checkout, on every platform (cmd.exe misreads labels and goto with LF)
+# Every text file is stored and checked out with LF, on every platform, whatever core.autocrlf says; git
+# decides what is text.
+* text=auto eol=lf
+
+# Except Windows batch files: cmd.exe misreads labels and goto in files with LF line ends.
 *.cmd text eol=crlf
