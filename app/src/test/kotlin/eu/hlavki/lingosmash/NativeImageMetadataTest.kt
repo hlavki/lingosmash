@@ -31,7 +31,7 @@ class NativeImageMetadataTest {
         // The generated class of a callback also makes a downcall handle, for calling such a pointer from Java.
         val downcalls = llama_h::class.java.methods
             .filter { it.name.endsWith("\$descriptor") }
-            .map { it.invoke(null) as FunctionDescriptor } + NativeLibs.SETENV + upcalls
+            .map { it.invoke(null) as FunctionDescriptor } + HandWrittenCalls.ALL + upcalls
 
         val foreign = metadata.getJSONObject("foreign")
         for ((kind, descriptors) in listOf("downcalls" to downcalls, "upcalls" to upcalls)) {

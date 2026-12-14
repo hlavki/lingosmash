@@ -91,7 +91,7 @@ jobs:
           path: assets
       - uses: actions/download-artifact@v8
         with:
-          name: lingosmash-linux-x86_64-native
+          name: lingosmash-macos-arm64
           path: assets
       - uses: actions/download-artifact@v8
         with:
@@ -108,5 +108,5 @@ jobs:
           # --target: with Run workflow the tag does not exist yet and is made at the commit that was built
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
               --title "LingoSmash $VERSION" --generate-notes ${previous:+--notes-start-tag "$previous"} "${kind[@]}" \
-              assets/lingosmash-linux-x86_64.tar.gz assets/lingosmash-linux-x86_64-native.tar.gz \
-              assets/lingosmash-windows-x64.zip assets/SHA256SUMS
+              assets/lingosmash-linux-x86_64.tar.gz assets/lingosmash-windows-x64.zip \
+              assets/lingosmash-macos-arm64.tar.gz assets/SHA256SUMS

@@ -15,7 +15,8 @@ import kotlin.system.exitProcess
 private val started = System.nanoTime()
 
 fun main(args: Array<String>) {
-    exitProcess(run(WindowsCommandLine.arguments(args), System.`in`, FileOutputStream(FileDescriptor.out), System.err))
+    // on Windows in a console switched to UTF-8 for the run: what lingosmash.cmd did with chcp before
+    exitProcess(WindowsConsole.inUtf8 { run(WindowsCommandLine.arguments(args), System.`in`, FileOutputStream(FileDescriptor.out), System.err) })
 }
 
 /**

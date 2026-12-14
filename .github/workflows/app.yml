@@ -1,9 +1,13 @@
-# The app: tests lingosmash and builds its distributions, Linux x86_64 (command line as a GraalVM native
-# executable, window with jpackage, and the same with the window as a native executable) and Windows x64
-# (command line on a jlink'ed Java runtime, window with jpackage). Each distribution is then tried on its
-# platform: --info, --check, the first-run model download (the small model, 1.3 GB, cached between runs), a
-# translation, the same through a llama-server, and the window's --smoke-test. app-release.yml calls this
-# workflow with a version and publishes what it built. macOS comes later (see the end of this file).
+# The app: tests lingosmash and builds its distributions for Linux x86_64, Windows x64 and macOS arm64. Each is
+# one jpackage application with two launchers, lingosmash (the command line) and lingosmash-ui (the window), on
+# a Java runtime jlink'ed from Eclipse Temurin's jmods. Each distribution is then tried on its platform:
+# --info, --check, the first-run model download (the small model, 1.3 GB, cached between runs), a translation,
+# the same through a llama-server (Linux), and the window's --smoke-test. app-release.yml calls this workflow
+# with a version and publishes what it built.
+#
+# GraalVM native executables (the command line on Linux and Windows, the window on Linux) are built only when
+# asked: the input native of a manual run, or the repository variable NATIVE_BUILDS set to true. They are not
+# released.
 name: app
 
 # The app's part of the repository runs this workflow: app/, and branding/, whose icons the window takes;
@@ -21,6 +25,11 @@ on:
       - 'branding/**'
       - '.github/workflows/app.yml'
   workflow_dispatch:
+    inputs:
+      native:
+        description: build the GraalVM native executables as well
+        type: boolean
+        default: false
   # from app-release.yml: the same build with the release's version in its jars (./mvnw -Drevision=...)
   workflow_call:
     inputs:
@@ -28,6 +37,10 @@ on:
         description: the version to build, e.g. 1.2.0; empty for the pom's own
         type: string
         default: ''
+      native:
+        description: build the GraalVM native executables as well
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -74,20 +87,48 @@ jobs:
 
   linux:
     needs: test
-    # The oldest supported Ubuntu: the native executable then needs no newer glibc than this one.
+    # The oldest supported Ubuntu: jpackage's launchers then need no newer glibc than this one.
     runs-on: ubuntu-22.04
     defaults:
       run:
         working-directory: app
     steps:
       - uses: actions/checkout@v7
-      # GraalVM for the native executable (GRAALVM_HOME)
+      # Temurin for Maven, jlink and jpackage (its jmods come from Adoptium, scripts/jmods.sh)
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: llama.cpp libraries
+        run: ./get-llama.sh
+      - name: Jar
+        run: ./mvnw -B -ntp package -DskipTests $REVISION
+      - name: Distribution
+        run: ./make-dist.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lingosmash-linux-x86_64
+          path: app/dist/lingosmash-linux-x86_64.tar.gz
+          if-no-files-found: error
+
+  # GraalVM native executables of the command line and the window, on demand (see the top of this file)
+  linux-native:
+    needs: test
+    if: inputs.native || vars.NATIVE_BUILDS == 'true'
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      # GraalVM for native-image (GRAALVM_HOME)
       - uses: graalvm/setup-graalvm@v1
         with:
           distribution: graalvm
           java-version: '25'
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      # Temurin for Maven and the window's jpackage: JAVA_HOME (its jmods come from Adoptium, scripts/jmods.sh).
+      # Temurin for Maven (JAVA_HOME)
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -99,25 +140,52 @@ jobs:
         run: ./get-llama.sh
       - name: Jar
         run: ./mvnw -B -ntp package -DskipTests $REVISION
-      - name: Native executable
-        run: ./build-native.sh
+      - name: Native executables
+        run: |
+          ./build-native.sh
+          ./build-native-ui.sh
       - name: Distribution
-        run: ./make-dist.sh
-      - uses: actions/upload-artifact@v7
-        with:
-          name: lingosmash-linux-x86_64
-          path: app/dist/lingosmash-linux-x86_64.tar.gz
-          if-no-files-found: error
-      # experimental: the same with the window as a native executable as well
-      - name: Native window
-        run: ./build-native-ui.sh
-      - name: Distribution with the native window
-        run: NATIVE_UI=1 ./make-dist.sh
+        run: NATIVE=1 ./make-dist.sh
       - uses: actions/upload-artifact@v7
         with:
           name: lingosmash-linux-x86_64-native
           path: app/dist/lingosmash-linux-x86_64-native.tar.gz
           if-no-files-found: error
+
+  linux-native-smoke:
+    needs: linux-native
+    runs-on: ubuntu-24.04
+    env:
+      LINGOSMASH_MODELS: ${{ github.workspace }}/models
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: lingosmash-linux-x86_64-native
+      - name: Unpack
+        run: tar -xzf lingosmash-linux-x86_64-native.tar.gz
+      - uses: actions/cache@v6
+        with:
+          path: models
+          key: model-${{ env.SMOKE_MODEL_FILE }}
+      - name: Cached model is the right one
+        run: |
+          f="models/$SMOKE_MODEL_FILE"
+          if [ -f "$f" ]; then echo "$SMOKE_MODEL_SHA256  $f" | sha256sum -c - || rm -f "$f"; fi
+      - name: Version, info and translation
+        run: |
+          d=lingosmash-linux-x86_64-native
+          $d/lingosmash --version
+          $d/lingosmash -m "$SMOKE_MODEL" --info
+          out="$($d/lingosmash -m "$SMOKE_MODEL" --stats --to de "Dobrý deň, ako sa máte?")"
+          echo "translation: $out"
+          grep -q -i 'tag\|morgen' <<< "$out"
+      - name: Window
+        timeout-minutes: 10
+        run: |
+          sudo apt-get install -y --no-install-recommends xvfb
+          SKIKO_RENDER_API=SOFTWARE xvfb-run -a lingosmash-linux-x86_64-native/lingosmash-ui \
+              --smoke-test "$PWD/window.txt" -m "$SMOKE_MODEL" -v || { cat window.txt; exit 1; }
+          cat window.txt
 
   linux-smoke:
     needs: linux
@@ -128,13 +196,8 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: lingosmash-linux-x86_64
-      - uses: actions/download-artifact@v8
-        with:
-          name: lingosmash-linux-x86_64-native
       - name: Unpack
-        run: |
-          tar -xzf lingosmash-linux-x86_64.tar.gz
-          tar -xzf lingosmash-linux-x86_64-native.tar.gz
+        run: tar -xzf lingosmash-linux-x86_64.tar.gz
       - uses: actions/cache@v6
         with:
           path: models
@@ -161,9 +224,6 @@ jobs:
           SKIKO_RENDER_API=SOFTWARE xvfb-run -a lingosmash-linux-x86_64/lingosmash-ui \
               --smoke-test "$PWD/window.txt" -m "$SMOKE_MODEL" -v || { cat window.txt; exit 1; }
           cat window.txt
-          SKIKO_RENDER_API=SOFTWARE xvfb-run -a lingosmash-linux-x86_64-native/lingosmash-ui \
-              --smoke-test "$PWD/native-window.txt" -m "$SMOKE_MODEL" -v || { cat native-window.txt; exit 1; }
-          cat native-window.txt
       # --server: the same model in a llama-server of the same llama.cpp release must give the same text as
       # the model here (both on the CPU, with the same threads)
       - uses: actions/checkout@v7
@@ -206,7 +266,7 @@ jobs:
       # the window's jar with Compose's Windows renderer
       - name: Jar
         run: ./mvnw -B -ntp package -DskipTests -Dskiko.target=windows-x64 $REVISION
-      - name: Distribution (the window prepared in ui-build)
+      - name: Distribution (prepared for jpackage in app-build)
         run: ./make-dist-windows.sh
       - uses: actions/upload-artifact@v7
         with:
@@ -214,8 +274,8 @@ jobs:
           path: app/dist/lingosmash-windows-x64
           if-no-files-found: error
 
-  # jpackage runs only on Windows: it makes the window's ui\ of ui-build\, and the zip.
-  windows-ui:
+  # jpackage runs only on Windows: it makes the application of app-build\, and the zip.
+  windows-package:
     needs: windows
     runs-on: windows-2025
     steps:
@@ -228,9 +288,9 @@ jobs:
         with:
           name: lingosmash-windows-x64-build
           path: dist/lingosmash-windows-x64
-      - name: Window and zip
+      - name: Application and zip
         shell: pwsh
-        run: app/scripts/package-ui-windows.ps1 -Dist dist/lingosmash-windows-x64
+        run: app/scripts/package-windows.ps1 -Dist dist/lingosmash-windows-x64
       - uses: actions/upload-artifact@v7
         with:
           name: lingosmash-windows-x64
@@ -238,7 +298,7 @@ jobs:
           if-no-files-found: error
 
   windows-smoke:
-    needs: windows-ui
+    needs: windows-package
     runs-on: windows-2025
     env:
       LINGOSMASH_MODELS: ${{ github.workspace }}\models
@@ -261,21 +321,31 @@ jobs:
       - name: Version, info and check
         shell: pwsh
         run: |
-          & .\lingosmash-windows-x64\lingosmash.cmd --version
+          & .\lingosmash-windows-x64\lingosmash.exe --version
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          & .\lingosmash-windows-x64\lingosmash.cmd -m $env:SMOKE_MODEL --info
+          & .\lingosmash-windows-x64\lingosmash.exe -m $env:SMOKE_MODEL --info
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          & .\lingosmash-windows-x64\lingosmash.cmd --check
+          & .\lingosmash-windows-x64\lingosmash.exe --check
           if ($LASTEXITCODE -ne 0) { exit 1 }
       # Slovak letters in the argument: they reach the program through GetCommandLineW, whatever the code page.
       - name: Translate (downloads the model on a cache miss)
         shell: pwsh
         run: |
           [Console]::OutputEncoding = [Text.Encoding]::UTF8   # lingosmash writes UTF-8
-          $out = (& .\lingosmash-windows-x64\lingosmash.cmd -m $env:SMOKE_MODEL --stats --to de "Dobrý deň, ako sa máte?") -join "`n"
+          $out = (& .\lingosmash-windows-x64\lingosmash.exe -m $env:SMOKE_MODEL --stats --to de "Dobrý deň, ako sa máte?") -join "`n"
           if ($LASTEXITCODE -ne 0) { exit 1 }
           "translation: $out"
           if ($out -notmatch 'tag|morgen') { throw "unexpected translation: $out" }
+      # The console as people have it, with its own code page (437): lingosmash switches it to UTF-8 for its
+      # run and must set it back. (Without a console on the runner, chcp fails and only the run is checked.)
+      - name: Translate in a console with its own code page
+        shell: cmd
+        run: |
+          chcp 437 > nul && set CONSOLE=1
+          .\lingosmash-windows-x64\lingosmash.exe -m %SMOKE_MODEL% --to de "Good morning from Bratislava" > out.txt || exit /b 1
+          type out.txt
+          findstr /c:"Bratislava" out.txt > nul || exit /b 1
+          if defined CONSOLE (chcp | findstr /c:"437" > nul || (echo the console's code page was not set back & exit /b 1))
       # drawn by Skia in software: the runner has no graphics card
       - name: Window
         timeout-minutes: 10
@@ -283,10 +353,146 @@ jobs:
         run: |
           $env:SKIKO_RENDER_API = 'SOFTWARE'
           $result = Join-Path $PWD 'window.txt'
-          $p = Start-Process -FilePath .\lingosmash-windows-x64\ui\lingosmash-ui.exe -PassThru -Wait `
+          $p = Start-Process -FilePath .\lingosmash-windows-x64\lingosmash-ui.exe -PassThru -Wait `
               -ArgumentList '--smoke-test', "`"$result`"", '-m', $env:SMOKE_MODEL
           Get-Content $result
           if ($p.ExitCode -ne 0) { throw "the window's smoke test failed ($($p.ExitCode))" }
 
-# macOS, later: a job on macos-15 (Arm64) like `linux`, with llama.cpp's macos-arm64 release (Metal), the
-# .dylib names in NativeLibs.kt, and either a GraalVM native executable or a jlink'ed runtime.
+  # The command line as a GraalVM native executable for Windows, on demand (see the top of this file):
+  # lingosmash.exe beside the llama.cpp DLLs of the Linux-built distribution, tried, and zipped.
+  windows-native:
+    needs: windows
+    if: inputs.native || vars.NATIVE_BUILDS == 'true'
+    runs-on: windows-2025
+    env:
+      LINGOSMASH_MODELS: ${{ github.workspace }}\models
+    steps:
+      - uses: actions/checkout@v7
+      # GraalVM: JAVA_HOME for Maven, and native-image with the Visual Studio build tools set up for it
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          distribution: graalvm
+          java-version: '25'
+          cache: maven
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Jar
+        shell: pwsh
+        working-directory: app
+        run: |
+          $revision = @($env:REVISION | Where-Object { $_ })   # nothing at all when it is empty
+          .\mvnw.cmd -B -ntp package -DskipTests @revision
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Native executable
+        shell: pwsh
+        working-directory: app
+        run: |
+          native-image --no-fallback --enable-native-access=ALL-UNNAMED -march=compatibility `
+              -jar target\lingosmash.jar -o target\lingosmash
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/download-artifact@v8
+        with:
+          name: lingosmash-windows-x64-build
+          path: build
+      - name: Distribution
+        shell: pwsh
+        run: |
+          $dist = 'dist\lingosmash-windows-x64-native'
+          New-Item -ItemType Directory -Force "$dist\native" | Out-Null
+          Copy-Item app\target\lingosmash.exe $dist
+          Copy-Item -Recurse build\app-build\content\native\lib "$dist\native\lib"
+          Copy-Item LICENSE "$dist\LICENSE.txt"
+          Get-ChildItem -Recurse $dist | Select-Object -ExpandProperty FullName
+      - uses: actions/cache@v6
+        with:
+          path: models
+          key: model-${{ env.SMOKE_MODEL_FILE }}
+      - name: Cached model is the right one
+        shell: pwsh
+        run: |
+          $f = "models\$env:SMOKE_MODEL_FILE"
+          if ((Test-Path $f) -and ((Get-FileHash $f -Algorithm SHA256).Hash -ne $env:SMOKE_MODEL_SHA256)) { Remove-Item $f }
+      - name: Version, info and translation
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          $exe = '.\dist\lingosmash-windows-x64-native\lingosmash.exe'
+          & $exe --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & $exe -m $env:SMOKE_MODEL --info
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $out = (& $exe -m $env:SMOKE_MODEL --stats --to de "Dobrý deň, ako sa máte?") -join "`n"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          "translation: $out"
+          if ($out -notmatch 'tag|morgen') { throw "unexpected translation: $out" }
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive dist\lingosmash-windows-x64-native dist\lingosmash-windows-x64-native.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lingosmash-windows-x64-native
+          path: dist/lingosmash-windows-x64-native.zip
+          if-no-files-found: error
+
+  # jpackage makes app bundles only on macOS: built on an Apple silicon runner
+  macos:
+    needs: test
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: llama.cpp libraries
+        run: ./get-llama.sh
+      # the window's jar with Compose's macOS renderer
+      - name: Jar
+        run: ./mvnw -B -ntp package -DskipTests -Dskiko.target=macos-arm64 $REVISION
+      - name: Distribution
+        run: ./make-dist-macos.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lingosmash-macos-arm64
+          path: app/dist/lingosmash-macos-arm64.tar.gz
+          if-no-files-found: error
+
+  macos-smoke:
+    needs: macos
+    runs-on: macos-15
+    env:
+      LINGOSMASH_MODELS: ${{ github.workspace }}/models
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: lingosmash-macos-arm64
+      - name: Unpack
+        run: tar -xzf lingosmash-macos-arm64.tar.gz
+      - uses: actions/cache@v6
+        with:
+          path: models
+          key: model-${{ env.SMOKE_MODEL_FILE }}
+      - name: Cached model is the right one
+        run: |
+          f="models/$SMOKE_MODEL_FILE"
+          if [ -f "$f" ]; then [ "$(shasum -a 256 "$f" | cut -d' ' -f1)" = "$SMOKE_MODEL_SHA256" ] || rm -f "$f"; fi
+      - name: Version, info and check
+        run: |
+          lingosmash-macos-arm64/lingosmash --version
+          lingosmash-macos-arm64/lingosmash -m "$SMOKE_MODEL" --info
+          lingosmash-macos-arm64/lingosmash --check
+      - name: Translate (downloads the model on a cache miss)
+        run: |
+          out="$(lingosmash-macos-arm64/lingosmash -m "$SMOKE_MODEL" --stats --to de "Dobrý deň, ako sa máte?")"
+          echo "translation: $out"
+          grep -q -i 'tag\|morgen' <<< "$out"
+      # the bundle's window launcher, drawn by Skia in software
+      - name: Window
+        timeout-minutes: 10
+        run: |
+          SKIKO_RENDER_API=SOFTWARE lingosmash-macos-arm64/LingoSmash.app/Contents/MacOS/lingosmash-ui \
+              --smoke-test "$PWD/window.txt" -m "$SMOKE_MODEL" -v || { cat window.txt; exit 1; }
+          cat window.txt

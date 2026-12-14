@@ -18,8 +18,17 @@ object Locations {
      */
     val home: Path = absolute(System.getProperty("lingosmash.home") ?: codeLocation()?.let(::homeOf)?.toString() ?: "")
 
-    fun libDir(option: String?, env: Map<String, String> = System.getenv()): Path =
-        (option ?: env.nonEmpty("LLAMA_LIB_DIR"))?.let(::absolute) ?: home.resolve("native/lib")
+    /**
+     * The llama.cpp libraries: `--lib-dir`, else `$LLAMA_LIB_DIR`, else the launcher's system property
+     * `lingosmash.libdir` (the macOS app bundle keeps them in `Contents/Frameworks`, where code belongs in a
+     * bundle), else `<home>/native/lib`.
+     */
+    fun libDir(
+        option: String?,
+        env: Map<String, String> = System.getenv(),
+        launcher: String? = System.getProperty("lingosmash.libdir"),
+    ): Path = (option ?: env.nonEmpty("LLAMA_LIB_DIR") ?: launcher?.takeIf { it.isNotEmpty() })?.let(::absolute)
+        ?: home.resolve("native/lib")
 
     /**
      * The model of `--model` (else `$LINGOSMASH_MODEL`, else the default model): a known model's name or a
@@ -63,7 +72,7 @@ object Locations {
         val directory = code.parent ?: return null
         return when {
             directory.fileName?.toString() == "target" -> directory.parent
-            // the native window of a distribution (NATIVE_UI=1 ./make-dist.sh) in ui/, beside native/
+            // the native window of a distribution (NATIVE=1 ./make-dist.sh) in ui/, beside native/
             directory.fileName?.toString() == "ui" && Files.isDirectory(directory.resolveSibling("native")) -> directory.parent
             else -> directory
         }

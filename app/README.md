@@ -4,10 +4,11 @@ Smash language barriers. A translator that runs on your computer: `lingosmash` o
 `lingosmash-ui`, a window with two panes, a tray icon and Ctrl+C+C. The model translates here; the
 text goes elsewhere only to a llama-server you name (`--server`). Written in Kotlin (Maven), it calls the C API
 of [llama.cpp](https://github.com/ggml-org/llama.cpp) through the Java Foreign Function & Memory API
-(`java.lang.foreign`): no JNI, no HTTP server in between, no native code of its own. The command line is picocli's,
-and GraalVM native-image turns it into an executable that needs no JVM. Pinned to llama.cpp v1.1.1
-(prebuilt release b12977), JDK 25 (also built and tested on 27), Kotlin 2.5.0, picocli 4.7.7, Compose
-Multiplatform 1.13.0; Linux x86_64 and Windows x64, command line and window. Tested 2026-12-14 on an Intel
+(`java.lang.foreign`): no JNI, no HTTP server in between, no native code of its own. The command line is picocli's;
+both are packaged with jpackage and a small Java runtime, and GraalVM native-image can turn them into
+executables that need no JVM. Pinned to llama.cpp v1.1.1 (prebuilt release b12977), JDK 25 (also built and
+tested on 27), Kotlin 2.5.0, picocli 4.7.7, Compose Multiplatform 1.13.0; Linux x86_64, Windows x64 and macOS
+arm64, command line and window. Tested 2026-12-14 on an Intel
 Core Ultra X9 388H under openSUSE Tumbleweed.
 
 ## What it proves
@@ -33,9 +34,9 @@ Core Ultra X9 388H under openSUSE Tumbleweed.
 ./lingosmash --to sk "The meeting has been moved to next Tuesday because the conference room is being renovated."
                    # the first run downloads the model (3.9 GB) into ~/.local/share/lingosmash/models
 ./lingosmash-ui    # the window with the tray icon; see "Desktop window"
-./build-native.sh  # optional: target/lingosmash, the same program as a native executable (GraalVM), 40 s
 ./make-dist.sh     # optional: dist/lingosmash-linux-x86_64, everything needed to run it on another computer
-./make-dist-windows.sh  # optional: the same for Windows, with a jlink'ed Java runtime; see "Windows"
+./make-dist-windows.sh  # optional: the same for Windows, finished by jpackage on Windows; see "Windows"
+./build-native.sh  # optional: target/lingosmash, the same program as a native executable (GraalVM), 40 s
 ```
 
 Needs bash, curl, GNU tar, sha256sum, JDK 25 or newer (`JAVA_HOME`, else `java` on `PATH`), `libgomp.so.1` and
@@ -356,74 +357,69 @@ llama.cpp build or package brings (`llama-server` is in the same release archive
 
 ## Distribution
 
-`./make-dist.sh` puts the native executable, the window and `native/lib` into `dist/lingosmash-linux-x86_64`
-(202 MB, with a `README.txt`) and packs it as `lingosmash-linux-x86_64.tar.gz` (108 MB): a directory that runs
-on another computer without Java, Docker or this project, from wherever it is copied, because both programs
-look for `native/lib` in it. The model is not in it: the first translation downloads it.
+Every platform gets the same shape: one jpackage application (`--type app-image`) with two launchers on one
+Java runtime, `lingosmash` (the command line) and `lingosmash-ui` (the window), both starting from the
+window's jar, which holds the command line too. The runtime is linked by jlink from Eclipse Temurin's jmods
+of the building JDK's version, downloaded once by `scripts/jmods.sh` (openSUSE's JDK has no jmods and cannot
+link from its own runtime, and this way the runtime is the same OpenJDK whatever JDK builds it), with only
+the modules `jdeps` finds in the jar (`java.desktop` for AWT, `java.net.http` for the download, ...).
+llama.cpp goes in as jpackage's app content. No model: the first translation downloads it. No Java, Docker or
+this project is needed where it runs.
 
-The window is packaged with jpackage (`--type app-image`) into `ui/` (98 MB), with `lingosmash-ui` at the top
-linking to its launcher: the `...-ui.jar` (36 MB, mostly Compose and Skia) and a Java runtime of the 8 modules
-`jdeps` finds (`java.desktop` for AWT, `java.net.http` for the download, ...). The runtime is linked from
-Eclipse Temurin's jmods of the building JDK's version, downloaded once by `scripts/jmods.sh`: openSUSE's JDK
-has no jmods and cannot link from its own runtime, and this way the runtime is the same OpenJDK whatever JDK
-builds it. The launcher's configuration sets `lingosmash.home` to `$APPDIR/../../..`, the distribution, so the
-window uses the command line's `native/lib`. It needs Linux on x86-64 with glibc 2.34 or newer,
-`libstdc++.so.6` and `libz.so.1`, and uses a GPU where `libvulkan.so.1` and a driver are installed. The script adds `libgomp.so.1` from Ubuntu 22.04's package (a pinned file
-from Launchpad, its SHA-256 checked): a minimal Debian or Ubuntu has none, and this copy needs only glibc 2.34,
-where a newer distribution's needs more.
-In fresh containers it translated on Ubuntu 22.04 and 24.04, Debian 12, Fedora, AlmaLinux 9 (glibc 2.34) and
-Arch; Ubuntu 20.04 (glibc 2.31) and Alpine (musl) cannot start it.
+**Linux.** `./make-dist.sh` makes `dist/lingosmash-linux-x86_64` (167 MB) and `lingosmash-linux-x86_64.tar.gz`
+(94 MB): jpackage's `bin/` and `lib/` (the jar in `lib/app`, the runtime in `lib/runtime`, llama.cpp in
+`lib/native/lib`), links `lingosmash` and `lingosmash-ui` at the top, `README.txt` and `LICENSE`. The
+launchers set `lingosmash.home` to `$APPDIR/..`, the folder that holds `native/`. It needs Linux on x86-64 with
+glibc 2.34 or newer, `libstdc++.so.6` and `libz.so.1`, and uses a GPU where `libvulkan.so.1` and a driver are
+installed. The script adds `libgomp.so.1` from Ubuntu 22.04's package (a pinned file from Launchpad, its
+SHA-256 checked): a minimal Debian or Ubuntu has none, and this copy needs only glibc 2.34, where a newer
+distribution's needs more. In fresh containers it translated on Ubuntu 22.04 and 24.04, Debian 12, Fedora,
+AlmaLinux 9 (glibc 2.34) and Arch; Ubuntu 20.04 (glibc 2.31) and Alpine (musl) cannot start it. From a copy
+here: `lingosmash --version` in 0.19 s.
 
-### The window as a native executable (experimental)
+### Native executables (GraalVM, not released)
 
-`./build-native-ui.sh` compiles the window with GraalVM native-image as well, into `target/native-ui`, and
-`NATIVE_UI=1 ./make-dist.sh` makes `dist/lingosmash-linux-x86_64-native` with it in `ui/` in place of
-jpackage's (222 MB, 85 MB as tar.gz: the executable compresses better than a Java runtime and jar). Measured
-here with the window's `--smoke-test` (start, Hy-MT3-1.8B on the GPU, one translation, minus the test's 2 s
-pause): 0.6 s and 240 MB at the peak, against 0.9-1.2 s and 410 MB for jpackage's window.
+`./build-native.sh` compiles the command line with GraalVM native-image into `target/lingosmash` (21 MB,
+`--help` in 3 ms); `./build-native-ui.sh` the window into `target/native-ui`; `NATIVE=1 ./make-dist.sh` makes
+`dist/lingosmash-linux-x86_64-native` of both, beside `native/lib`. They were the Linux distribution until the
+switch to jpackage, and are kept working, but built on GitHub only when asked (see "Builds on GitHub"); the
+releases carry the jpackage distributions. Measured with the window's `--smoke-test` (start, Hy-MT3-1.8B on
+the GPU, one translation, minus the test's 2 s pause): 0.6 s and 240 MB at the peak, against 0.9-1.2 s and
+410 MB for jpackage's window.
 
 What the window reaches through reflection and JNI (Skia's library, AWT, fontconfig) is in
 `native-ui/reachability-metadata.json`, recorded by GraalVM's tracing agent during `--smoke-test` on this
 KDE Plasma desktop (OpenGL) and on a virtual display in a container (software rendering);
 `TRACE_MODEL=FILE.gguf ./build-native-ui.sh` records it again. `native-ui/by-hand/` adds what a recording
 catches only for the options of its run: picocli reads every field of the window's options, so all of them
-are registered by hand (an option added without a new recording once failed the build on GitHub this way). The test also measures a text with AWT's fonts,
-which the tray menu is drawn with. Getting it to run took three things in the code: the program sets
-`java.home` to its own folder when there is none (AWT's fonts look there, Skia loads `lib/libjawt.so` from
-there, which the script copies from the GraalVM), takes `$HOME` when `user.home` is "?" (a user without a
-passwd entry: a native image does not fall back to `$HOME` as the JVM does, and AWT's font cache and Skia's
-unpacked library live there), and draws its icon's "L" as two rectangles, not as text. `Locations.homeOf`
-finds `native/lib` one folder up from `ui/`.
+are registered by hand (an option added without a new recording once failed the build on GitHub this way).
+The test also measures a text with AWT's fonts, which the tray menu is drawn with. Getting it to run took
+three things in the code: the program sets `java.home` to its own folder when there is none (AWT's fonts
+look there, Skia loads `lib/libjawt.so` from there, which the script copies from the GraalVM), takes `$HOME`
+when `user.home` is "?" (a user without a passwd entry: a native image does not fall back to `$HOME` as the
+JVM does, and AWT's font cache and Skia's unpacked library live there), and draws its icon's "L" as two
+rectangles, not as text. `Locations.homeOf` finds `native/lib` one folder up from `ui/`.
 
-It ran on this desktop and in the container; the build on GitHub makes and tries it as well (Xvfb). Not
-tried: the tray menu clicked by hand, other desktops and GPUs, a computer without OpenGL; a window drawn in
-a way the recorded runs never drew may miss an entry, which then shows as an error in the window. Windows
-is not done: jpackage's window there.
+The command line also builds as a Windows executable, `lingosmash.exe`, on a Windows runner (see "Builds on
+GitHub"); the window as a native executable is Linux only.
 
 ## Windows
 
-`./make-dist-windows.sh` makes `dist/lingosmash-windows-x64` (103 MB) and `lingosmash-windows-x64.zip`
-(44 MB), for Windows on x64 (tried on Windows Server 2025 and under Wine); the command line is made here, on Linux. On Windows: unpack and run
-`lingosmash --to sk "Good morning"` in the directory; the first translation downloads the model into
-`%LOCALAPPDATA%\lingosmash\models`. No Java or anything else is installed there.
+`./make-dist-windows.sh`, on Linux, prepares `dist/lingosmash-windows-x64` for Windows on x64: in `app-build\`
+the window's jar (built with `./mvnw package -Dskiko.target=windows-x64`: the jar carries Skia for one
+platform), a Java runtime linked here from Temurin's Windows jmods, and llama.cpp. jpackage makes launchers only
+for the platform it runs on, so `scripts\package-windows.ps1` then runs it on Windows: it makes `lingosmash.exe`
+(a console program) and `lingosmash-ui.exe` (the window) at the top of the distribution, with `app\`,
+`runtime\` and `native\lib\` beside them, and zips it as `lingosmash-windows-x64.zip`. The build on GitHub does
+that step on a Windows runner. On Windows: unpack and run `lingosmash --to sk "Good morning"` in the folder;
+the first translation downloads the model into `%LOCALAPPDATA%\lingosmash\models`.
 
-The window, `ui\lingosmash-ui.exe`, needs one step on Windows, because jpackage makes launchers only for the
-platform it runs on. With the window's jar built for Windows (`./mvnw package -Dskiko.target=windows-x64`: the
-jar carries Skia for one platform), `make-dist-windows.sh` prepares `ui-build\` in the distribution: the jar
-and its Java runtime, linked here. `scripts\package-ui-windows.ps1` then runs jpackage on Windows, puts the
-result into `ui\` and writes the zip again. The build on GitHub does that step on a Windows
-runner, so its zip has the window.
-
-- **Java runtime.** `runtime\` (34 MB) is made by jlink from Eclipse Temurin's Windows modules and holds only
-  what the jar needs according to `jdeps --print-module-deps`: `java.base` and `java.net.http` (the model
-  download). jlink links for another platform from that platform's `jmods`, of exactly its own version: the
-  script asks Adoptium's API for the Windows `jmods` of the release the building JDK has (Temurin publishes
-  them as a download of their own since JDK 24). `--strip-debug` is not used: it calls `objcopy` on the native
-  files.
 - **llama.cpp.** The Windows release of the same build, b12977, with the Vulkan backend: `llama.dll`,
   `ggml*.dll`, and LLVM's `libomp.dll`, which `NativeLibs.kt` loads first because Windows would look for it
   only next to `java.exe`. The Visual C++ runtime the DLLs need comes with the Java runtime.
-- **`lingosmash.cmd`** switches the console to UTF-8 (`chcp 65001`) for the translation and back afterwards.
+- **The console.** The program switches the console to UTF-8 (`SetConsoleOutputCP`, `SetConsoleCP`) for its
+  run and back afterwards, and the launcher sets `stdout.encoding` to UTF-8; without a console (output into
+  a file or a pipe) it leaves the code pages alone. This replaced a `lingosmash.cmd` that ran `chcp`.
 - **Arguments.** Java's launcher decodes the command line in the ANSI code page (1252 on an English Windows,
   without "ň"), so `WindowsCommandLine.kt` reads the original UTF-16 command line with `GetCommandLineW` and
   `CommandLineToArgvW`, through FFM like llama.cpp.
@@ -431,23 +427,44 @@ runner, so its zip has the window.
   as the platform's, 32 bits on Windows. `scripts/gen-bindings.sh` therefore fixes `C_LONG` to 64 bits and
   fails if the headers ever use a plain `long`.
 
-It was run under Wine 12 (in a container): `--info`, translations, exit codes, standard input, a path with a
-space, the zip as unpacked, and arguments with Slovak letters under code pages 1252 and 1250. The two fixes
-above came from those runs. The build on GitHub runs it on Windows Server 2025 (see below). Not tried: the
-console's display of UTF-8, a GPU through a Vulkan driver, other Windows versions. The Windows build computes slightly differently from the Linux one: "Zajtra
-ráno mám stretnutie s lekárom." became "Morgen habe ich..." where Linux says "Morgen früh habe ich...".
+The earlier layout (a jlink'ed runtime with `lingosmash.cmd`) was run under Wine 12 (in a container):
+`--info`, translations, exit codes, standard input, a path with a space, the zip as unpacked, and arguments
+with Slovak letters under code pages 1252 and 1250. The build on GitHub runs the jpackage one on Windows
+Server 2025 (see below). Not tried: the console's display of UTF-8, a GPU through a Vulkan driver, other
+Windows versions. The Windows build computes slightly differently from the Linux one: "Zajtra ráno mám
+stretnutie s lekárom." became "Morgen habe ich..." where Linux says "Morgen früh habe ich...".
+
+## macOS
+
+`./make-dist-macos.sh` runs on macOS on Apple silicon (jpackage makes app bundles only there), after
+`./get-llama.sh` (llama.cpp's macos-arm64 release, with Metal) and `./mvnw package -Dskiko.target=macos-arm64`.
+It makes `dist/lingosmash-macos-arm64` with `LingoSmash.app` and `lingosmash-macos-arm64.tar.gz`. The bundle's
+main launcher is the window (`Contents/MacOS/lingosmash-ui`, what a double-click opens), the command line is
+the second one (`Contents/MacOS/lingosmash`, linked as `lingosmash` beside the bundle). llama.cpp's libraries
+are in `Contents/Frameworks`, where a bundle keeps its code: codesign, which jpackage runs (ad hoc), takes
+every file there for code, so llama.cpp's licence is beside the bundle as `LICENSE-llama.cpp.txt`, and the
+launchers name the folder with `-Dlingosmash.libdir`. The models go to
+`~/Library/Application Support/lingosmash/models`. The bundle is not signed by Apple: a downloaded copy is
+opened the first time with right-click > Open, or after `xattr -dr com.apple.quarantine LingoSmash.app`.
+
+It is built and tried only on GitHub's macOS runners so far (see below); not tried by hand on a Mac.
 
 ## Builds on GitHub
 
-`.github/workflows/app.yml` runs on every push and pull request that changes the app (`src/`, `pom.xml`, the
-scripts, `jextract/`, `native-ui/`; the website in `../site` has its own workflow): the tests on
-Ubuntu (tests that need a model are skipped there), then the distributions as build artifacts. The Linux ones
-are built on Ubuntu 22.04, so that the native executables need no newer glibc; the Windows one on Ubuntu as
-described above, its window packaged on a Windows runner. Each is then tried on its platform, on Ubuntu 24.04
-and Windows Server 2025: `--info`, `--check`, the first-run download of the small model (cached between runs)
-and a translation, on Windows with Slovak letters in the arguments; on Linux the same through a llama-server
-of the same llama.cpp release, which must give the same text; and the window's `--smoke-test`, both windows
-on Linux (on a virtual display, Xvfb; drawn by Skia in software). macOS is not built yet.
+`.github/workflows/app.yml` runs on every push and pull request that changes the app (`app/`, and `branding/`
+for the window's icons; the website in `../site` has its own workflow): the tests on Ubuntu (tests that need a
+model are skipped there), then the three distributions as build artifacts. The Linux one is built on Ubuntu
+22.04, so that jpackage's launchers need no newer glibc; the Windows one is prepared on Ubuntu as described
+above and packaged on a Windows runner; the macOS one is built on a macOS 15 runner (Apple silicon). Each is
+then tried on its platform, on Ubuntu 24.04, Windows Server 2025 and macOS 15: `--info`, `--check`, the
+first-run download of the small model (cached between runs) and a translation, on Windows with Slovak
+letters in the arguments and in a console with code page 437; on Linux the same through a llama-server of
+the same llama.cpp release, which must give the same text; and the window's `--smoke-test` (on Linux on a
+virtual display, Xvfb; drawn by Skia in software everywhere).
+
+The native executables (Linux: the command line and the window; Windows: the command line) are built and
+tried only when asked: **Actions > app > Run workflow** with "build the GraalVM native executables as well",
+or the repository variable `NATIVE_BUILDS` set to `true` for every run.
 
 ## Releases
 
@@ -461,8 +478,9 @@ the app is made by `.github/workflows/app-release.yml`, in one of two ways:
 - **`git tag app/v1.2.0 && git push origin app/v1.2.0`**: the same for the tagged commit.
 
 The version goes into the jars (`./mvnw package -Drevision=1.2.0`; the pom's own is `0.1.0-SNAPSHOT`) and so
-into `lingosmash --version`; jpackage takes its numbers (`1.3.0` of `1.3.0-rc.1`). The release carries the three
-archives and `SHA256SUMS`, and its notes start at the previous `app/v*` tag, whatever other parts tagged in
+into `lingosmash --version`; jpackage takes its numbers (`1.3.0` of `1.3.0-rc.1`; on macOS a 0.x version
+stays jpackage's default 1.0 in the bundle). The release carries the three archives (Linux, Windows, macOS)
+and `SHA256SUMS`, and its notes start at the previous `app/v*` tag, whatever other parts tagged in
 between. Only app releases are the repository's "latest" (pre-releases are not): the website links to
 `releases/latest/download/...`, and GitHub has one latest release per repository.
 

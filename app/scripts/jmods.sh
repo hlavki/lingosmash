@@ -1,14 +1,21 @@
 #!/usr/bin/env bash
-# Prints the directory with Eclipse Temurin's jmods for OS (linux or windows, x64) of exactly the release of
+# Prints the directory with Eclipse Temurin's jmods for OS (linux or windows, x64; mac, aarch64) of exactly the release of
 # the JDK in JAVA_HOME (else the java on the PATH): jlink, and jpackage through it, links a runtime for any
 # platform from those. Downloads them once into .tools/jmods/<release>-<os>, checked against the SHA-256
 # that Adoptium's API gives. Temurin publishes jmods as a download of their own since JDK 24.
 #
-#   scripts/jmods.sh linux|windows
+#   scripts/jmods.sh linux|windows|mac
+#
+# Runs on Linux and macOS (its bash 3.2 and BSD tools included).
 set -euo pipefail
 
-OS="${1:?usage: scripts/jmods.sh linux|windows}"
-HERE="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")"
+OS="${1:?usage: scripts/jmods.sh linux|windows|mac}"
+case "$OS" in
+    linux|windows) ARCH=x64 ;;
+    mac) ARCH=aarch64 ;;
+    *) echo "jmods: unknown OS $OS (linux, windows or mac)" >&2; exit 2 ;;
+esac
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BIN="${JAVA_HOME:+$JAVA_HOME/bin/}"
 
 die() { echo "jmods: $*" >&2; exit 1; }
@@ -21,7 +28,7 @@ DIR="$HERE/.tools/jmods/$RELEASE-$OS"
 
 if [ ! -f "$DIR/java.base.jmod" ]; then
     read -r NAME URL SHA256 < <(
-        curl -fsSL "https://api.adoptium.net/v3/assets/release_name/eclipse/${RELEASE//+/%2B}?architecture=x64&image_type=jmods&os=$OS" |
+        curl -fsSL "https://api.adoptium.net/v3/assets/release_name/eclipse/${RELEASE//+/%2B}?architecture=$ARCH&image_type=jmods&os=$OS" |
         python3 -I -c 'import json, sys
 p = json.load(sys.stdin)["binaries"][0]["package"]
 print(p["name"], p["link"], p["checksum"])'
@@ -31,7 +38,9 @@ print(p["name"], p["link"], p["checksum"])'
     trap 'rm -rf -- "$WORK"' EXIT
     echo "jmods: downloading $URL" >&2
     curl -fsSL --retry 3 -o "$WORK/$NAME" "$URL"
-    echo "$SHA256  $WORK/$NAME" | sha256sum -c --quiet - || die "$NAME: wrong sha256"
+    # GNU coreutils' sha256sum, or macOS's shasum
+    if command -v sha256sum >/dev/null; then GOT="$(sha256sum "$WORK/$NAME")"; else GOT="$(shasum -a 256 "$WORK/$NAME")"; fi
+    [ "${GOT%% *}" = "$SHA256" ] || die "$NAME: wrong sha256"
     mkdir "$WORK/x"
     case "$NAME" in
         *.zip) unzip -q "$WORK/$NAME" -d "$WORK/x" ;;

@@ -43,14 +43,14 @@ object WindowsCommandLine {
         val kernel32 = SymbolLookup.libraryLookup("kernel32", arena)
         val shell32 = SymbolLookup.libraryLookup("shell32", arena)
         // LPWSTR GetCommandLineW(void)
-        val getCommandLineW = linker.downcallHandle(kernel32.findOrThrow("GetCommandLineW"), FunctionDescriptor.of(ValueLayout.ADDRESS))
+        val getCommandLineW = linker.downcallHandle(kernel32.findOrThrow("GetCommandLineW"), HandWrittenCalls.GET_COMMAND_LINE_W)
         // LPWSTR *CommandLineToArgvW(LPCWSTR lpCmdLine, int *pNumArgs)
         val commandLineToArgvW = linker.downcallHandle(
             shell32.findOrThrow("CommandLineToArgvW"),
-            FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS),
+            HandWrittenCalls.COMMAND_LINE_TO_ARGV_W,
         )
         // HLOCAL LocalFree(HLOCAL hMem): CommandLineToArgvW's array is the caller's to free
-        val localFree = linker.downcallHandle(kernel32.findOrThrow("LocalFree"), FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS))
+        val localFree = linker.downcallHandle(kernel32.findOrThrow("LocalFree"), HandWrittenCalls.LOCAL_FREE)
 
         val count = arena.allocate(ValueLayout.JAVA_INT)
         val argv = commandLineToArgvW.invoke(getCommandLineW.invoke() as MemorySegment, count) as MemorySegment
@@ -64,6 +64,49 @@ object WindowsCommandLine {
             }
         } finally {
             localFree.invoke(argv)
+        }
+    }
+}
+
+/**
+ * The Windows console in UTF-8 while the program runs, as `chcp 65001` would set it: lingosmash writes its
+ * translation as UTF-8 bytes, and a console in the "OEM" code page (437, 852) would show them as other letters.
+ * Both code pages are set back when the program ends; the console belongs to whoever started it.
+ */
+object WindowsConsole {
+    private const val UTF_8 = 65001
+
+    fun <T> inUtf8(run: () -> T): T {
+        if (!System.getProperty("os.name").startsWith("Windows")) return run()
+        val restore = try {
+            switchToUtf8()
+        } catch (_: Throwable) {
+            null // no console (output redirected, a service): nothing to switch
+        }
+        try {
+            return run()
+        } finally {
+            restore?.invoke()
+        }
+    }
+
+    /** Sets both code pages to UTF-8; returns what sets the earlier ones back. */
+    private fun switchToUtf8(): () -> Unit {
+        val linker = Linker.nativeLinker()
+        val kernel32 = SymbolLookup.libraryLookup("kernel32", Arena.global())
+        fun call(name: String, descriptor: java.lang.foreign.FunctionDescriptor) = linker.downcallHandle(kernel32.findOrThrow(name), descriptor)
+        val getOutput = call("GetConsoleOutputCP", HandWrittenCalls.GET_CODE_PAGE)
+        val getInput = call("GetConsoleCP", HandWrittenCalls.GET_CODE_PAGE)
+        val setOutput = call("SetConsoleOutputCP", HandWrittenCalls.SET_CODE_PAGE)
+        val setInput = call("SetConsoleCP", HandWrittenCalls.SET_CODE_PAGE)
+        val output = getOutput.invoke() as Int
+        val input = getInput.invoke() as Int
+        if (output == 0 && input == 0) return {} // no console
+        setOutput.invoke(UTF_8)
+        setInput.invoke(UTF_8)
+        return {
+            if (output != 0) setOutput.invoke(output)
+            if (input != 0) setInput.invoke(input)
         }
     }
 }

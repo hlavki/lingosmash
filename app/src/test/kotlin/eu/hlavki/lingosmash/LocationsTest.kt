@@ -29,12 +29,14 @@ class LocationsTest {
     }
 
     @Test
-    fun `library directory - option, then environment, then home`() {
+    fun `library directory - option, then environment, then the launcher's, then home`() {
         val env = mapOf("LLAMA_LIB_DIR" to "/from/env")
-        assertEquals(cwd.resolve("from/option"), Locations.libDir("from/option", env))
-        assertEquals(Path.of("/from/env"), Locations.libDir(null, env))
-        assertEquals(Locations.home.resolve("native/lib"), Locations.libDir(null, emptyMap()))
-        assertEquals(Locations.home.resolve("native/lib"), Locations.libDir(null, mapOf("LLAMA_LIB_DIR" to "")))
+        val launcher = "/App.app/Contents/app/../Frameworks"
+        assertEquals(cwd.resolve("from/option"), Locations.libDir("from/option", env, launcher))
+        assertEquals(Path.of("/from/env"), Locations.libDir(null, env, launcher))
+        assertEquals(Path.of("/App.app/Contents/Frameworks"), Locations.libDir(null, emptyMap(), launcher))
+        assertEquals(Locations.home.resolve("native/lib"), Locations.libDir(null, emptyMap(), null))
+        assertEquals(Locations.home.resolve("native/lib"), Locations.libDir(null, mapOf("LLAMA_LIB_DIR" to ""), ""))
     }
 
     @Test

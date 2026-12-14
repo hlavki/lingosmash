@@ -15,7 +15,7 @@
 #
 # The result is target/native-ui: the executable, the JDK libraries native-image puts beside it (libawt*.so,
 # libfontmanager.so, ...), and lib/libjawt.so from the GraalVM, which Skia loads from java.home/lib and
-# native-image does not copy. NATIVE_UI=1 ./make-dist.sh puts it into the distribution in place of the
+# native-image does not copy. NATIVE=1 ./make-dist.sh puts it into the distribution in place of the
 # jpackage window. The window sets java.home to its own folder when it runs as a native image.
 #
 # GRAALVM_HOME: a GraalVM for JDK 25 (default ~/.jdks/graalvm-jdk-25). Without gcc and the zlib headers here,

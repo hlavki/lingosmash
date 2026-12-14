@@ -7,10 +7,12 @@
 #                                            when the computer has one with a driver; without, the CPU is used
 #   LLAMA_BACKEND=cpu ./get-llama.sh         the CPU backends only
 #
-# Pinned: llama.cpp release b12977 == tag v1.1.1, official "ubuntu-x64" assets, verified by sha256.
+# Pinned: llama.cpp release b12977 == tag v1.1.1, official "ubuntu-x64" assets (Linux x86_64) or the
+# "macos-arm64" one (macOS on Apple silicon: Metal, BLAS and the CPU built into libggml), verified by sha256.
 #
 # Result:
-#   LIB_DIR/                  only the runtime files an embedding application needs:
+#   LIB_DIR/                  only the runtime files an embedding application needs (on macOS the same
+#                             as .1.dylib files, the backends libggml-cpu, -metal, -blas and -rpc among them):
 #       libllama.so.1 -> libllama.so.1.1.1
 #       libggml.so.1 -> libggml.so.1.2.0
 #       libggml-base.so.1 -> libggml-base.so.1.2.0
@@ -24,7 +26,7 @@
 # Every run installs the libraries again from the verified tarball, so running the script repairs a
 # damaged or mixed-up LIB_DIR. Only the first run downloads.
 #
-# Needs only bash, curl, GNU tar, sha256sum, coreutils.
+# Needs only bash, curl, tar, sha256sum (or macOS's shasum), coreutils.
 
 set -euo pipefail
 
@@ -40,8 +42,19 @@ TAG=v1.1.1
 BASE_URL="https://github.com/ggml-org/llama.cpp/releases/download/${BUILD}"
 RAW_URL="https://raw.githubusercontent.com/ggml-org/llama.cpp/${TAG}"
 
+case "$(uname -s)-$(uname -m)" in
+    Linux-x86_64) PLATFORM=linux ;;
+    Darwin-arm64) PLATFORM=macos ;;
+    *) printf 'get-llama: ERROR: Linux x86_64 and macOS arm64 are supported (found %s)\n' "$(uname -s)-$(uname -m)" >&2; exit 1 ;;
+esac
+
 BACKEND="${LLAMA_BACKEND:-vulkan}"
+[ "$PLATFORM" = macos ] && BACKEND=metal # one asset, its backends built in
 case "$BACKEND" in
+    metal)
+        ASSET="llama-${BUILD}-bin-macos-arm64.tar.gz"
+        ASSET_SHA256="3eca6041c3a4e1a42c56136c34b88c55f5dc52028b8947f3e688548de1d7b1c9"
+        ;;
     cpu)
         ASSET="llama-${BUILD}-bin-ubuntu-x64.tar.gz"
         ASSET_SHA256="59087e9af2e630a53bc41949c297b69a34d8c2b5aa6b60e1aa1fe11804d0a76b"
@@ -71,14 +84,14 @@ d114067f9099c4a0e2bbc0625c676d4894d9cf0ea27168ee072c7de0e71bb51d  ggml/include/g
 log() { printf 'get-llama: %s\n' "$*" >&2; }
 die() { printf 'get-llama: ERROR: %s\n' "$*" >&2; exit 1; }
 
-for tool in curl tar sha256sum mktemp; do
+for tool in curl tar mktemp; do
     command -v "$tool" >/dev/null 2>&1 || die "required tool not found: $tool"
 done
 
-case "$(uname -s)-$(uname -m)" in
-    Linux-x86_64) ;;
-    *) die "only Linux x86_64 is supported (found $(uname -s)-$(uname -m))" ;;
-esac
+# the SHA-256 of a file: GNU coreutils' sha256sum, or macOS's shasum
+sha256() {
+    if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1
+}
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LIB_DIR="${1:-${SCRIPT_DIR}/native/lib}"
@@ -91,14 +104,14 @@ mkdir -p "$INC_DIR" "$CACHE_DIR"
 
 fetch() { # fetch <url> <dest> <sha256>: nothing to do when <dest> is there and has the checksum
     local url="$1" dest="$2" sha="$3" got
-    if [ -f "$dest" ] && printf '%s  %s\n' "$sha" "$dest" | sha256sum --check --status -; then
+    if [ -f "$dest" ] && [ "$(sha256 "$dest")" = "$sha" ]; then
         return 0
     fi
     log "downloading ${url}"
     curl --fail --location --silent --show-error --retry 3 --proto '=https' --tlsv1.2 -o "${dest}.part" "$url" \
         || die "download failed: ${url}"
-    if ! printf '%s  %s\n' "$sha" "${dest}.part" | sha256sum --check --status -; then
-        got="$(sha256sum "${dest}.part" | cut -d' ' -f1)"
+    got="$(sha256 "${dest}.part")"
+    if [ "$got" != "$sha" ]; then
         rm -f "${dest}.part"
         die "sha256 mismatch for ${url}: expected ${sha}, got ${got}"
     fi
@@ -118,25 +131,45 @@ trap 'rm -rf "$STAGE"' EXIT
 # Vulkan backend when asked for. NOT extracted: the tools, lib*-impl.so, libllama-common, libmtmd, the
 # unversioned lib*.so development symlinks, and libggml-rpc.so (it would register an "RPC" backend without
 # devices and make llama_supports_gpu_offload() report true on a CPU-only install).
-patterns=(
-    "llama-${BUILD}/libllama.so.*"
-    "llama-${BUILD}/libggml.so.*"
-    "llama-${BUILD}/libggml-base.so.*"
-    "llama-${BUILD}/libggml-cpu-*.so"
-    "llama-${BUILD}/LICENSE"
-)
-if [ "$BACKEND" = vulkan ]; then
-    patterns+=("llama-${BUILD}/libggml-vulkan.so")
+if [ "$PLATFORM" = macos ]; then
+    # libggml links its backends (libggml-cpu, -metal, -blas, -rpc), so all of them are needed; the rpc one
+    # registers a backend without devices, which on macOS cannot be avoided
+    patterns=(
+        "llama-${BUILD}/libllama.1*.dylib"
+        "llama-${BUILD}/libggml.1*.dylib"
+        "llama-${BUILD}/libggml-base.1*.dylib"
+        "llama-${BUILD}/libggml-cpu.1*.dylib"
+        "llama-${BUILD}/libggml-metal.1*.dylib"
+        "llama-${BUILD}/libggml-blas.1*.dylib"
+        "llama-${BUILD}/libggml-rpc.1*.dylib"
+        "llama-${BUILD}/LICENSE"
+    )
+    required="libllama.1.dylib libggml.1.dylib libggml-base.1.dylib libggml-metal.1.dylib LICENSE"
+    # BSD tar matches the patterns as globs by itself
+    tar -xzf "$TARBALL" -C "$STAGE" --strip-components=1 --no-same-owner "${patterns[@]}"
+else
+    patterns=(
+        "llama-${BUILD}/libllama.so.*"
+        "llama-${BUILD}/libggml.so.*"
+        "llama-${BUILD}/libggml-base.so.*"
+        "llama-${BUILD}/libggml-cpu-*.so"
+        "llama-${BUILD}/LICENSE"
+    )
+    if [ "$BACKEND" = vulkan ]; then
+        patterns+=("llama-${BUILD}/libggml-vulkan.so")
+    fi
+    required="libllama.so.1 libggml.so.1 libggml-base.so.1 libggml-cpu-x64.so LICENSE"
+    tar -xzf "$TARBALL" -C "$STAGE" --strip-components=1 --no-same-owner --wildcards "${patterns[@]}"
 fi
-tar -xzf "$TARBALL" -C "$STAGE" --strip-components=1 --no-same-owner --wildcards "${patterns[@]}"
 
-for f in libllama.so.1 libggml.so.1 libggml-base.so.1 libggml-cpu-x64.so LICENSE; do
+for f in $required; do
     [ -e "${STAGE}/${f}" ] || die "archive layout changed: ${f} missing after extraction"
 done
 
 # Remove what an earlier run left behind (possibly the other backend), then move the new files in. A move
 # puts each file in place whole: an interrupted run leaves libraries missing, never half-written ones.
-rm -f "$LIB_DIR"/libllama.so* "$LIB_DIR"/libggml.so* "$LIB_DIR"/libggml-base.so* "$LIB_DIR"/libggml-*.so "$LIB_DIR"/LICENSE
+rm -f "$LIB_DIR"/libllama.so* "$LIB_DIR"/libggml.so* "$LIB_DIR"/libggml-base.so* "$LIB_DIR"/libggml-*.so \
+    "$LIB_DIR"/libllama*.dylib "$LIB_DIR"/libggml*.dylib "$LIB_DIR"/LICENSE
 mv -f "$STAGE"/* "$LIB_DIR"/
 log "installed ${BUILD} (${BACKEND}) into ${LIB_DIR}"
 

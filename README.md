@@ -38,7 +38,7 @@ it leaves your computer only if you point LingoSmash at a server of your own.
 - **Your own server, when the computer is too small**: run llama.cpp's `llama-server` on a bigger one and
   start LingoSmash with `--server http://that-machine:8080`. The same model gives the same translations there.
 - **No account, no installer.** Unpack and run; the model is downloaded on first use and checked.
-- **Linux and Windows** today, x86-64. macOS is planned.
+- **Linux, Windows and macOS**: x86-64 for Linux and Windows, Apple silicon for macOS.
 
 ## Try it
 
@@ -79,8 +79,9 @@ flowchart LR
     class translator accent
 ```
 
-The command line is compiled by GraalVM into a native executable that starts in milliseconds; the window is
-Compose Multiplatform, shipped with a small Java runtime (or, experimentally, as a native executable too).
+The window is Compose Multiplatform; it and the command line are packaged with jpackage as one application
+with a small Java runtime of its own, so nothing needs to be installed. GraalVM native executables of both
+are built on demand, as an experiment.
 The details, the measurements and the traps met on the way are in [`app/README.md`](app/README.md).
 
 ## What is in this repository
@@ -120,29 +121,32 @@ $ ./lingosmash -m hymt3-1.8b --to sk "Good morning"
 $ ./lingosmash-ui
 ```
 
-The native executable (`./build-native.sh`), the distributions (`./make-dist.sh`, `./make-dist-windows.sh`)
-and the experimental native window (`./build-native-ui.sh`) are described in [`app/README.md`](app/README.md).
+The distributions (`./make-dist.sh`, `./make-dist-windows.sh`, `./make-dist-macos.sh`) and the native
+executables (`./build-native.sh`, `./build-native-ui.sh`) are described in [`app/README.md`](app/README.md).
 
 ## From a commit to a release
 
-Every push and pull request that touches the app is built and tried on real Linux and Windows machines:
+Every push and pull request that touches the app is built and tried on real Linux, Windows and macOS machines:
 the tests, then the distributions, then a translation with a real model, the window on a virtual display, and
 the same text through a llama-server, which must come out word for word the same.
 
 ```mermaid
 flowchart LR
     push(["push or<br/>pull request"]) --> test["tests"]
-    test --> linux["Linux build<br/>native · jpackage"]
-    test --> windows["Windows build<br/>jlink · jpackage"]
+    test --> linux["Linux build<br/>jpackage"]
+    test --> windows["Windows build<br/>jpackage"]
+    test --> macos["macOS build<br/>jpackage"]
     linux --> lsmoke["tried on<br/>Ubuntu"]
     windows --> wsmoke["tried on<br/>Windows"]
+    macos --> msmoke["tried on<br/>macOS"]
     lsmoke -.-> release["app/vX.Y.Z"]
     wsmoke -.-> release
+    msmoke -.-> release
     release -.-> downloads[("GitHub release<br/>and website")]
 
     classDef step fill:#0057D9,stroke:#0049BA,color:#FFFFFF
     classDef rel fill:#FF8200,stroke:#FF6500,color:#081128
-    class test,linux,windows,lsmoke,wsmoke step
+    class test,linux,windows,macos,lsmoke,wsmoke,msmoke step
     class release,downloads rel
 ```
 

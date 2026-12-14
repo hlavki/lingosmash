@@ -18,6 +18,7 @@ import java.nio.file.Path
  */
 object NativeLibs {
     private val windows = System.getProperty("os.name").startsWith("Windows")
+    private val macos = System.getProperty("os.name").startsWith("Mac")
 
     /**
      * The libraries in dependency order: llama needs ggml, both need ggml-base. Once a library is loaded the
@@ -26,12 +27,13 @@ object NativeLibs {
      *
      * On Linux the names are the SONAMEs. On Windows ggml-base.dll needs LLVM's OpenMP runtime, which the
      * llama.cpp release puts next to it; Windows would look for it only next to java.exe and on the PATH,
-     * so it is loaded first as well. The backends (ggml-cpu-*.dll) find all of them loaded.
+     * so it is loaded first as well. The backends (ggml-cpu-*.dll) find all of them loaded. On macOS libggml
+     * links its backends (CPU, Metal, BLAS, RPC), which the system finds next to it (@rpath = @loader_path).
      */
-    private val LIBRARIES = if (windows) {
-        listOf("libomp.dll", "ggml-base.dll", "ggml.dll", "llama.dll")
-    } else {
-        listOf("libggml-base.so.1", "libggml.so.1", "libllama.so.1")
+    private val LIBRARIES = when {
+        windows -> listOf("libomp.dll", "ggml-base.dll", "ggml.dll", "llama.dll")
+        macos -> listOf("libggml-base.1.dylib", "libggml.1.dylib", "libllama.1.dylib")
+        else -> listOf("libggml-base.so.1", "libggml.so.1", "libllama.so.1")
     }
 
     /** The file of llama itself, to tell whether a directory has the libraries. */
@@ -64,7 +66,11 @@ object NativeLibs {
             } catch (e: UnsatisfiedLinkError) {
                 // The JVM's message names the file and why; a native image only says that it failed.
                 val reason = e.message.orEmpty().removePrefix("$file: ")
-                val needs = if (windows) "the Visual C++ runtime, which comes with Java" else "glibc 2.34, libstdc++.so.6 and libgomp.so.1"
+                val needs = when {
+                    windows -> "the Visual C++ runtime, which comes with Java"
+                    macos -> "macOS on Apple silicon (arm64)"
+                    else -> "glibc 2.34, libstdc++.so.6 and libgomp.so.1"
+                }
                 throw Failure("cannot load $file: $reason (llama.cpp needs $needs)")
             }
         }
@@ -94,15 +100,12 @@ object NativeLibs {
         val linker = Linker.nativeLinker()
         val setDllDirectoryW = linker.downcallHandle(
             SymbolLookup.libraryLookup("kernel32", arena).findOrThrow("SetDllDirectoryW"),
-            FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS),
+            HandWrittenCalls.SET_DLL_DIRECTORY_W,
         )
         val ok = setDllDirectoryW.invoke(arena.allocateFrom("", Charsets.UTF_16LE)) as Int
         check(ok != 0) { "SetDllDirectoryW failed" }
     }
 
-    /** `int setenv(const char *name, const char *value, int overwrite)` */
-    internal val SETENV: FunctionDescriptor =
-        FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT)
 
     /**
      * setenv() from libc, called through a hand-written downcall handle: the same thing jextract generates
@@ -110,7 +113,7 @@ object NativeLibs {
      */
     private fun setenv(name: String, value: String) {
         val linker = Linker.nativeLinker()
-        val setenv = linker.downcallHandle(linker.defaultLookup().findOrThrow("setenv"), SETENV)
+        val setenv = linker.downcallHandle(linker.defaultLookup().findOrThrow("setenv"), HandWrittenCalls.SETENV)
         Arena.ofConfined().use { arena ->
             val result = setenv.invoke(arena.allocateFrom(name), arena.allocateFrom(value), 1) as Int
             check(result == 0) { "setenv($name) failed" }

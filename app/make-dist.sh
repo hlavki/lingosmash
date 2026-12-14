@@ -1,37 +1,42 @@
 #!/usr/bin/env bash
 # Puts together a directory that runs on another Linux x86_64 computer, without this project or Java:
 #
-#   lingosmash-linux-x86_64/
-#     lingosmash                   the native executable            (./build-native.sh)
-#     lingosmash-ui                the window: a link to ui/bin/lingosmash-ui
-#     ui/                          the window, packaged by jpackage with a Java runtime of only the modules it
-#                                  needs (the ...-ui.jar of ./mvnw package)
-#     native/lib/                  llama.cpp's libraries, for both  (./get-llama.sh)
-#                                  and libgomp.so.1 of Ubuntu 22.04 (a pinned package from Launchpad)
-#     README.txt
+#   lingosmash-linux-x86_64/       one jpackage application with two launchers, sharing a Java runtime
+#     lingosmash, lingosmash-ui    links to bin/lingosmash (the command line) and bin/lingosmash-ui (the window)
+#     bin/                         the launchers
+#     lib/app/                     target/lingosmash-ui.jar (it holds the command line too) and the launchers'
+#                                  configuration
+#     lib/runtime/                 a Java runtime of only the modules the jar needs, linked from Eclipse
+#                                  Temurin's jmods (scripts/jmods.sh)
+#     lib/native/lib/              llama.cpp's libraries (./get-llama.sh) and libgomp.so.1 of Ubuntu 22.04
+#                                  (a pinned package from Launchpad)
+#     README.txt, LICENSE
 #
 # and next to it the same as lingosmash-linux-x86_64.tar.gz. No model: lingosmash downloads it on first use.
 #
 #   ./make-dist.sh [DIR]           default DIR: dist/lingosmash-linux-x86_64
-#   NATIVE_UI=1 ./make-dist.sh     the window as a native executable (experimental, ./build-native-ui.sh) in
-#                                  place of jpackage's: ui/lingosmash-ui; default DIR then ...-x86_64-native
+#   NATIVE=1 ./make-dist.sh        both as GraalVM native executables (./build-native.sh, ./build-native-ui.sh;
+#                                  the window's is experimental): lingosmash, ui/lingosmash-ui, native/lib;
+#                                  default DIR then ...-x86_64-native
 #
-# The executable looks for native/lib next to itself, so the directory can be copied anywhere.
+# The launchers find the rest relative to themselves, so the directory can be copied anywhere.
 set -euo pipefail
 
 HERE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-NATIVE_UI="${NATIVE_UI:-}"
-DIST="${1:-$HERE/dist/lingosmash-linux-x86_64${NATIVE_UI:+-native}}"
+NATIVE="${NATIVE:-}"
+DIST="${1:-$HERE/dist/lingosmash-linux-x86_64${NATIVE:+-native}}"
 ARCHIVE="$DIST.tar.gz"
 UI_JAR="$HERE/target/lingosmash-ui.jar"
 BIN="${JAVA_HOME:+$JAVA_HOME/bin/}"
 
 die() { echo "make-dist: $*" >&2; exit 1; }
 
-[ -x "$HERE/target/lingosmash" ] || die "target/lingosmash is missing; build it with ./mvnw package && ./build-native.sh"
 [ -e "$HERE/native/lib/libllama.so.1" ] || die "native/lib is missing; fetch it with ./get-llama.sh"
 [ -f "$UI_JAR" ] || die "$UI_JAR is missing; build it with ./mvnw package"
-[ -z "$NATIVE_UI" ] || [ -x "$HERE/target/native-ui/lingosmash-ui" ] || die "target/native-ui is missing; build it with ./build-native-ui.sh"
+if [ -n "$NATIVE" ]; then
+    [ -x "$HERE/target/lingosmash" ] || die "target/lingosmash is missing; build it with ./build-native.sh"
+    [ -x "$HERE/target/native-ui/lingosmash-ui" ] || die "target/native-ui is missing; build it with ./build-native-ui.sh"
+fi
 
 # The version of this build (./mvnw package -Drevision=...), from the jar's manifest; jpackage takes only its
 # numbers: 1.2.0 of 1.2.0-rc.1, 0.1.0 of 0.1.0-SNAPSHOT.
@@ -47,9 +52,9 @@ complete=
 WORK="$(mktemp -d)"
 trap 'rm -rf -- "$WORK"; [ -n "$complete" ] || rm -rf -- "$DIST" "$ARCHIVE"' EXIT
 
-mkdir -p "$DIST/native"
-cp "$HERE/target/lingosmash" "$DIST/lingosmash"
-cp -a "$HERE/native/lib" "$DIST/native/lib"            # -a keeps the libfoo.so.1 symlinks
+# llama.cpp's libraries and libgomp, first in $WORK/native/lib: jpackage takes the folder as app content
+mkdir -p "$WORK/native"
+cp -a "$HERE/native/lib" "$WORK/native/lib"            # -a keeps the libfoo.so.1 symlinks
 
 # libgomp.so.1, GCC's OpenMP runtime, is the one library llama.cpp needs that a minimal Debian or Ubuntu does
 # not have. Ubuntu 22.04's copy needs glibc 2.34, as llama.cpp's libraries do; this host's own may need a
@@ -80,38 +85,49 @@ while pos < len(data):
 }
 deb libgomp1 8527ebbdda9ebc63102676f8de0c7de2ec02e9fec96f8f850919826718f412fa
 deb gcc-12-base 9635868a03bc5bf8bd575f0b4563ea2e1203a2e325c30cfe8abe6eef1c9dcd7a
-cp "$WORK/deb/usr/lib/x86_64-linux-gnu/libgomp.so.1.0.0" "$DIST/native/lib/libgomp.so.1"
-cp "$WORK/deb/usr/share/doc/gcc-12-base/copyright" "$DIST/native/lib/LICENSE.libgomp"
-[ -s "$DIST/native/lib/libgomp.so.1" ] || die "could not fetch libgomp.so.1"
+cp "$WORK/deb/usr/lib/x86_64-linux-gnu/libgomp.so.1.0.0" "$WORK/native/lib/libgomp.so.1"
+cp "$WORK/deb/usr/share/doc/gcc-12-base/copyright" "$WORK/native/lib/LICENSE.libgomp"
+[ -s "$WORK/native/lib/libgomp.so.1" ] || die "could not fetch libgomp.so.1"
 
-if [ -n "$NATIVE_UI" ]; then
-    # The native window: it finds native/lib one folder up (Locations.homeOf), its JDK libraries beside it.
+if [ -n "$NATIVE" ]; then
+    # The native executables: the command line looks for native/lib next to itself, the window one folder up
+    # (Locations.homeOf); the window's JDK libraries are beside it.
+    mkdir -p "$DIST"
+    cp "$HERE/target/lingosmash" "$DIST/lingosmash"
+    mv "$WORK/native" "$DIST/native"
     cp -a "$HERE/target/native-ui" "$DIST/ui"
     ln -s ui/lingosmash-ui "$DIST/lingosmash-ui"
-    UI_TEXT="the window: Kotlin and Compose Multiplatform, compiled to a native executable with GraalVM
-                                 native-image (experimental), with the JDK's AWT libraries; GPLv2 with the
-                                 Classpath Exception"
+    LIBS=native/lib
+    CONTENTS="    lingosmash                   the command line: Kotlin, compiled to a native executable with GraalVM native-image
+    lingosmash-ui, ui/           the window: Kotlin and Compose Multiplatform, compiled to a native executable
+                                 (experimental), with the JDK's AWT libraries; GPLv2 with the Classpath Exception"
 else
-    # The window: jpackage puts the jar, a launcher and a Java runtime into ui/. The runtime holds the modules
-    # jdeps finds and is linked from Eclipse Temurin's jmods (scripts/jmods.sh): an OpenJDK runtime whatever JDK
-    # builds it, and some JDKs (openSUSE's, for one) have no jmods of their own. The launcher points
-    # lingosmash.home at the distribution ($APPDIR is ui/lib/app), so that the window uses native/lib above it.
+    # One jpackage application, two launchers: lingosmash (the command line, the main one) and lingosmash-ui
+    # (the window), both from the window's jar, which holds the command line too, on one Java runtime of the
+    # modules jdeps finds. The runtime is linked from Eclipse Temurin's jmods: an OpenJDK runtime whatever JDK
+    # builds it, and some JDKs (openSUSE's, for one) have no jmods of their own. llama.cpp goes in as app content
+    # (lib/native); lingosmash.home is the folder that holds it, $APPDIR/.. ($APPDIR is lib/app), as on Windows
+    # (app) and macOS (Contents/app).
     "${BIN}jlink" --module-path "$("$HERE/scripts/jmods.sh" linux)" \
         --add-modules "$("${BIN}jdeps" --multi-release 25 --ignore-missing-deps --print-module-deps "$UI_JAR")" \
         --strip-native-commands --strip-java-debug-attributes --no-man-pages --no-header-files --compress zip-6 \
         --output "$WORK/runtime"
     mkdir -p "$WORK/input"
     cp "$UI_JAR" "$WORK/input/lingosmash-ui.jar"
-    "${BIN}jpackage" --type app-image --dest "$WORK/app" --name lingosmash-ui --app-version "$APP_VERSION" \
+    printf 'main-class=eu.hlavki.lingosmash.ui.UiMainKt\n' > "$WORK/lingosmash-ui.properties"
+    "${BIN}jpackage" --type app-image --dest "$WORK/app" --name lingosmash --app-version "$APP_VERSION" \
         --description "LingoSmash: desktop translation, without the friction" --vendor LingoSmash --runtime-image "$WORK/runtime" \
-        --input "$WORK/input" --main-jar lingosmash-ui.jar --main-class eu.hlavki.lingosmash.ui.UiMainKt \
+        --input "$WORK/input" --main-jar lingosmash-ui.jar --main-class eu.hlavki.lingosmash.MainKt \
+        --add-launcher "lingosmash-ui=$WORK/lingosmash-ui.properties" --app-content "$WORK/native" \
         --java-options "--enable-native-access=ALL-UNNAMED" \
-        --java-options '-Dlingosmash.home=$APPDIR/../../..'
-    mv "$WORK/app/lingosmash-ui" "$DIST/ui"
-    ln -s ui/bin/lingosmash-ui "$DIST/lingosmash-ui"
-    UI_TEXT="the window: Kotlin and Compose Multiplatform, packaged with jpackage together
-                                 with a Java runtime (Eclipse Temurin) of only the modules it needs; GPLv2 with
-                                 the Classpath Exception: ui/lib/runtime/legal"
+        --java-options '-Dlingosmash.home=$APPDIR/..'
+    mv "$WORK/app/lingosmash" "$DIST"
+    ln -s bin/lingosmash "$DIST/lingosmash"
+    ln -s bin/lingosmash-ui "$DIST/lingosmash-ui"
+    LIBS=lib/native/lib
+    CONTENTS="    lingosmash, lingosmash-ui    the command line and the window: Kotlin and Compose Multiplatform, packaged
+                                 with jpackage together with a Java runtime (Eclipse Temurin) of only the modules
+                                 they need; GPLv2 with the Classpath Exception: lib/runtime/legal"
 fi
 
 README="$(cat <<'EOF'
@@ -134,7 +150,7 @@ Closing it leaves an icon in the system tray, and the model stays loaded; copyin
 (Ctrl+C+C, on Wayland with wl-clipboard installed) brings it up with the translation. ./lingosmash-ui --help
 lists its options.
 
-Both run from any directory and through a symlink: they look for native/lib next to themselves.
+Both run from any directory and through a symlink: they find the rest of this directory by themselves.
 The model runs on this computer; the text goes elsewhere only when you name a llama-server with --server (or
 LINGOSMASH_SERVER), and over plain http unencrypted. A GPU is used through Vulkan when the system has one with
 a driver, otherwise the CPU; --cpu uses the CPU in any case. Translations by the GPU and by the CPU can differ
@@ -150,16 +166,16 @@ Its source code: https://github.com/hlavki/lingosmash
 
 Contents
     LICENSE                      LingoSmash's licence, the GNU AGPL v3
-    lingosmash                   the command line: Kotlin, compiled to a native executable with GraalVM native-image
-    lingosmash-ui, ui/           @UI@
-    native/lib/                  llama.cpp v1.1.1 (build b12977) with its CPU and Vulkan backends,
-                                 MIT licence: native/lib/LICENSE
+@CONTENTS@
+    @LIBS@/                  llama.cpp v1.1.1 (build b12977) with its CPU and Vulkan backends,
+                                 MIT licence: @LIBS@/LICENSE
                                  https://github.com/ggml-org/llama.cpp
-    native/lib/libgomp.so.1      GCC's OpenMP runtime from Ubuntu 22.04, GPL-3 with the GCC Runtime Library
-                                 Exception: native/lib/LICENSE.libgomp
+    @LIBS@/libgomp.so.1      GCC's OpenMP runtime from Ubuntu 22.04, GPL-3 with the GCC Runtime Library
+                                 Exception: @LIBS@/LICENSE.libgomp
 EOF
 )"
-printf '%s\n' "${README//@UI@/$UI_TEXT}" > "$DIST/README.txt"
+README="${README//@CONTENTS@/$CONTENTS}"
+printf '%s\n' "${README//@LIBS@/$LIBS}" > "$DIST/README.txt"
 cp "$HERE/../LICENSE" "$DIST/LICENSE"
 
 tar -C "$(dirname "$DIST")" -czf "$ARCHIVE" "$(basename "$DIST")"
