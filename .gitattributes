@@ -1,0 +1,2 @@
+# Windows batch files need CRLF on checkout, on every platform (cmd.exe misreads labels and goto with LF)
+*.cmd text eol=crlf
