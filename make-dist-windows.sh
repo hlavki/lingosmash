@@ -27,8 +27,8 @@ HERE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 DIST="${1:-$HERE/dist/lingosmash-windows-x64}"
 ARCHIVE="$DIST.zip"
 CACHE="$HERE/.tools/windows"
-JAR="$HERE/target/lingosmash-0.1.0-SNAPSHOT.jar"
-UI_JAR="$HERE/target/lingosmash-0.1.0-SNAPSHOT-ui.jar"
+JAR="$HERE/target/lingosmash.jar"
+UI_JAR="$HERE/target/lingosmash-ui.jar"
 
 # llama.cpp, the same release as get-llama.sh: b12977 == v1.1.1, Windows x64 with Vulkan (it has the CPU backends too)
 LLAMA_ZIP=llama-b12977-bin-win-vulkan-x64.zip
@@ -80,6 +80,10 @@ cp "$JAR" "$DIST/lib/lingosmash.jar"
 if [ -f "$UI_JAR" ] && unzip -l "$UI_JAR" skiko-windows-x64.dll >/dev/null 2>&1; then
     mkdir -p "$DIST/ui-build/input"
     cp "$UI_JAR" "$DIST/ui-build/input/lingosmash-ui.jar"
+    # for jpackage's --app-version: the numbers of the build's version (1.2.0 of 1.2.0-rc.1)
+    VERSION="$(unzip -p "$UI_JAR" META-INF/MANIFEST.MF | sed -n 's/^Implementation-Version: *//p' | tr -d '\r')"
+    [ -n "$VERSION" ] || die "$UI_JAR has no Implementation-Version"
+    printf '%s\n' "${VERSION%%-*}" > "$DIST/ui-build/app-version"
     "${BIN}jlink" --module-path "$JMODS" \
         --add-modules "$("${BIN}jdeps" --multi-release 25 --ignore-missing-deps --print-module-deps "$UI_JAR")" \
         --strip-native-commands --strip-java-debug-attributes --no-man-pages --no-header-files --compress zip-6 \

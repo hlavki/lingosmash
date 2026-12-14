@@ -7,7 +7,7 @@ description: Build, run and drive lingosmash locally to verify a change: the com
 
 ## Build
 
-- JDK 25 (also builds on 27). `./mvnw package` makes `target/lingosmash-0.1.0-SNAPSHOT.jar` (command line)
+- JDK 25 (also builds on 27). `./mvnw package` makes `target/lingosmash.jar` (command line)
   and `...-ui.jar` (window); `-DskipTests` for a quick build, `./mvnw verify` for the whole suite.
 - `./get-llama.sh` fetches llama.cpp b12977 into `native/lib` (Vulkan and CPU; `LLAMA_BACKEND=cpu` for CPU
   only). Models: `models/` in the checkout is preferred, else the user's models folder.

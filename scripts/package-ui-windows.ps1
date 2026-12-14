@@ -17,10 +17,11 @@ $ErrorActionPreference = 'Stop'
 $Dist = (Resolve-Path $Dist).Path
 $build = Join-Path $Dist 'ui-build'
 if (-not (Test-Path (Join-Path $build 'runtime'))) { throw "$build has no runtime: run make-dist-windows.sh with the window's Windows jar" }
+$appVersion = (Get-Content (Join-Path $build 'app-version') -TotalCount 1).Trim()
 $jpackage = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin\jpackage.exe' } else { 'jpackage' }
 
 # '$APPDIR' is for jpackage's launcher, which replaces it with ui\app: the distribution is two levels up.
-& $jpackage --type app-image --dest (Join-Path $build 'out') --name lingosmash-ui --app-version 0.1.0 `
+& $jpackage --type app-image --dest (Join-Path $build 'out') --name lingosmash-ui --app-version $appVersion `
     --description 'lingosmash: an offline translator' --vendor lingosmash `
     --runtime-image (Join-Path $build 'runtime') --input (Join-Path $build 'input') `
     --main-jar lingosmash-ui.jar --main-class eu.hlavki.lingosmash.ui.UiMainKt `

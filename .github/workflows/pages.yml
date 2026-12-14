@@ -1,5 +1,5 @@
 # The website: the Astro project in site/, with the brand assets of branding/, published on GitHub Pages.
-# Its part of the repository is site/ and branding/; build.yml has the app's.
+# Its part of the repository is site/ and branding/; app.yml has the app's.
 #
 # The site is built on every change; it is published only from a public repository (GitHub Pages of a
 # private one needs a paid plan) and once Settings > Pages > Source is "GitHub Actions".

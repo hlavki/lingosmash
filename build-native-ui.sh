@@ -2,7 +2,7 @@
 #
 # build-native-ui.sh - experimental: the window (Compose, AWT, Skia) as a GraalVM native executable.
 #
-#   ./build-native-ui.sh                       target/native-ui/lingosmash-ui, from target/lingosmash-0.1.0-SNAPSHOT-ui.jar
+#   ./build-native-ui.sh                       target/native-ui/lingosmash-ui, from target/lingosmash-ui.jar
 #   TRACE_MODEL=FILE.gguf ./build-native-ui.sh record native-ui/reachability-metadata.json again first
 #
 # What the window reaches by reflection and JNI (Skia's library, AWT, fontconfig) native-image cannot see in
@@ -22,7 +22,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GRAALVM_HOME="${GRAALVM_HOME:-$HOME/.jdks/graalvm-jdk-25}"
-JAR="$HERE/target/lingosmash-0.1.0-SNAPSHOT-ui.jar"
+JAR="$HERE/target/lingosmash-ui.jar"
 CONFIG="$HERE/native-ui"
 OUT="$HERE/target/native-ui"
 IMAGE=lingosmash-native-ui

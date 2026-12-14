@@ -1,17 +1,17 @@
-# Tests lingosmash and builds its distributions: Linux x86_64 (command line as a GraalVM native executable,
-# window with jpackage) and Windows x64 (command line on a jlink'ed Java runtime, window with jpackage). Each
-# distribution is then tried on its platform: --info, the first-run model download (the small model, 1.3 GB,
-# cached between runs), a translation, and the window's --smoke-test. A tag v* makes a release with both
-# archives. macOS comes later (see the end of this file).
-name: build
+# The app: tests lingosmash and builds its distributions, Linux x86_64 (command line as a GraalVM native
+# executable, window with jpackage, and the same with the window as a native executable) and Windows x64
+# (command line on a jlink'ed Java runtime, window with jpackage). Each distribution is then tried on its
+# platform: --info, --check, the first-run model download (the small model, 1.3 GB, cached between runs), a
+# translation, the same through a llama-server, and the window's --smoke-test. app-release.yml calls this
+# workflow with a version and publishes what it built. macOS comes later (see the end of this file).
+name: app
 
 # The app's part of the repository: these paths run this workflow; site/ and branding/ have pages.yml,
 # and a change to Markdown documents alone runs neither. (When the app takes its icon from branding/, add
-# branding/** here.) Tags always build: GitHub does not apply path filters to tag pushes.
+# branding/** here.)
 on:
   push:
     branches: [main]
-    tags: ['v*']
     paths:
       - 'src/**'
       - 'pom.xml'
@@ -23,7 +23,7 @@ on:
       - '*.sh'
       - 'lingosmash'
       - 'lingosmash-ui'
-      - '.github/workflows/build.yml'
+      - '.github/workflows/app.yml'
   pull_request:
     paths:
       - 'src/**'
@@ -36,17 +36,27 @@ on:
       - '*.sh'
       - 'lingosmash'
       - 'lingosmash-ui'
-      - '.github/workflows/build.yml'
+      - '.github/workflows/app.yml'
   workflow_dispatch:
+  # from app-release.yml: the same build with the release's version in its jars (./mvnw -Drevision=...)
+  workflow_call:
+    inputs:
+      version:
+        description: the version to build, e.g. 1.2.0; empty for the pom's own
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
+# github.workflow is the caller's name when app-release.yml runs this: a release never cancels a build of main
 concurrency:
-  group: build-${{ github.ref }}
+  group: app-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
+  # -Drevision=... for every Maven call when a release builds this
+  REVISION: ${{ inputs.version && format('-Drevision={0}', inputs.version) || '' }}
   # the model the smoke tests download and translate with: small, and cached between runs
   SMOKE_MODEL: hymt3-1.8b
   SMOKE_MODEL_FILE: Hy-MT3-1.8B-Q4_K_M.gguf
@@ -66,7 +76,7 @@ jobs:
       # Tests that need a model are skipped: CI does not download 7.7 GB for them (the smoke tests below
       # translate with one).
       - name: Tests
-        run: ./mvnw -B -ntp verify
+        run: ./mvnw -B -ntp verify $REVISION
       - name: Test reports
         if: failure()
         uses: actions/upload-artifact@v7
@@ -97,7 +107,7 @@ jobs:
       - name: llama.cpp libraries
         run: ./get-llama.sh
       - name: Jar
-        run: ./mvnw -B -ntp package -DskipTests
+        run: ./mvnw -B -ntp package -DskipTests $REVISION
       - name: Native executable
         run: ./build-native.sh
       - name: Distribution
@@ -197,7 +207,7 @@ jobs:
         run: ./get-llama.sh
       # the window's jar with Compose's Windows renderer
       - name: Jar
-        run: ./mvnw -B -ntp package -DskipTests -Dskiko.target=windows-x64
+        run: ./mvnw -B -ntp package -DskipTests -Dskiko.target=windows-x64 $REVISION
       - name: Distribution (the window prepared in ui-build)
         run: ./make-dist-windows.sh
       - uses: actions/upload-artifact@v7
@@ -274,29 +284,6 @@ jobs:
               -ArgumentList '--smoke-test', "`"$result`"", '-m', $env:SMOKE_MODEL
           Get-Content $result
           if ($p.ExitCode -ne 0) { throw "the window's smoke test failed ($($p.ExitCode))" }
-
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux-smoke, windows-smoke]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: lingosmash-linux-x86_64
-      - uses: actions/download-artifact@v8
-        with:
-          name: lingosmash-windows-x64
-      - uses: actions/download-artifact@v8
-        with:
-          name: lingosmash-linux-x86_64-native
-      - name: Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes
-          lingosmash-linux-x86_64.tar.gz lingosmash-linux-x86_64-native.tar.gz lingosmash-windows-x64.zip
 
 # macOS, later: a job on macos-15 (Arm64) like `linux`, with llama.cpp's macos-arm64 release (Metal), the
 # .dylib names in NativeLibs.kt, and either a GraalVM native executable or a jlink'ed runtime.

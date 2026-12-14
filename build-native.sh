@@ -9,7 +9,7 @@
 set -euo pipefail
 
 HERE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-JAR="$HERE/target/lingosmash-0.1.0-SNAPSHOT.jar"
+JAR="$HERE/target/lingosmash.jar"
 OUT="$HERE/target/lingosmash"
 GRAALVM_HOME="${GRAALVM_HOME:-$HOME/.jdks/graalvm-jdk-25}"
 IMAGE=lingosmash-native-image

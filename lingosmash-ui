@@ -6,7 +6,7 @@ set -euo pipefail
 
 # this script's own directory, also when it is started through a symlink
 HERE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-JAR="$HERE/target/lingosmash-0.1.0-SNAPSHOT-ui.jar"
+JAR="$HERE/target/lingosmash-ui.jar"
 if [ ! -f "$JAR" ]; then
     echo "lingosmash-ui: $JAR is missing; build it with: (cd \"$HERE\" && ./mvnw package)" >&2
     exit 1

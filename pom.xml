@@ -6,11 +6,13 @@
 
     <groupId>eu.hlavki.lingosmash</groupId>
     <artifactId>lingosmash</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <!-- the release sets it: ./mvnw package -Drevision=1.2.0 (.github/workflows/app-release.yml) -->
+    <version>${revision}</version>
     <packaging>jar</packaging>
     <name>lingosmash: an offline translator on llama.cpp through Java FFM</name>
 
     <properties>
+        <revision>0.1.0-SNAPSHOT</revision>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- javac compiles the jextract-generated bindings in src/main/java; Kotlin follows the same release -->
         <maven.compiler.release>25</maven.compiler.release>
@@ -120,6 +122,9 @@
     </dependencies>
 
     <build>
+        <!-- target/lingosmash.jar and target/lingosmash-ui.jar whatever the version: the scripts name them;
+             the version is in their manifests (Implementation-Version) -->
+        <finalName>lingosmash</finalName>
         <plugins>
             <!-- extensions=true replaces the jar lifecycle: kotlin:compile runs before compiler:compile
                  in the compile phase and reads src/main/kotlin and src/main/java, so Kotlin code can
@@ -196,7 +201,7 @@
                 <artifactId>maven-shade-plugin</artifactId>
                 <version>3.6.2</version>
                 <executions>
-                    <!-- ...-ui.jar: everything, started with eu.hlavki.lingosmash.ui.UiMainKt -->
+                    <!-- target/lingosmash-ui.jar: everything, started with eu.hlavki.lingosmash.ui.UiMainKt -->
                     <execution>
                         <id>ui</id>
                         <phase>package</phase>
@@ -204,8 +209,8 @@
                             <goal>shade</goal>
                         </goals>
                         <configuration>
-                            <shadedArtifactAttached>true</shadedArtifactAttached>
-                            <shadedClassifierName>ui</shadedClassifierName>
+                            <!-- a fixed name; the shade plugin would put the version into an attached jar's name -->
+                            <outputFile>${project.build.directory}/lingosmash-ui.jar</outputFile>
                             <createDependencyReducedPom>false</createDependencyReducedPom>
                             <transformers>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">

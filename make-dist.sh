@@ -23,7 +23,7 @@ HERE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 NATIVE_UI="${NATIVE_UI:-}"
 DIST="${1:-$HERE/dist/lingosmash-linux-x86_64${NATIVE_UI:+-native}}"
 ARCHIVE="$DIST.tar.gz"
-UI_JAR="$HERE/target/lingosmash-0.1.0-SNAPSHOT-ui.jar"
+UI_JAR="$HERE/target/lingosmash-ui.jar"
 BIN="${JAVA_HOME:+$JAVA_HOME/bin/}"
 
 die() { echo "make-dist: $*" >&2; exit 1; }
@@ -32,6 +32,12 @@ die() { echo "make-dist: $*" >&2; exit 1; }
 [ -e "$HERE/native/lib/libllama.so.1" ] || die "native/lib is missing; fetch it with ./get-llama.sh"
 [ -f "$UI_JAR" ] || die "$UI_JAR is missing; build it with ./mvnw package"
 [ -z "$NATIVE_UI" ] || [ -x "$HERE/target/native-ui/lingosmash-ui" ] || die "target/native-ui is missing; build it with ./build-native-ui.sh"
+
+# The version of this build (./mvnw package -Drevision=...), from the jar's manifest; jpackage takes only its
+# numbers: 1.2.0 of 1.2.0-rc.1, 0.1.0 of 0.1.0-SNAPSHOT.
+VERSION="$(unzip -p "$UI_JAR" META-INF/MANIFEST.MF | sed -n 's/^Implementation-Version: *//p' | tr -d '\r')"
+[ -n "$VERSION" ] || die "$UI_JAR has no Implementation-Version"
+APP_VERSION="${VERSION%%-*}"
 for tool in java jlink jpackage jdeps; do command -v "$BIN$tool" >/dev/null || die "no $tool; set JAVA_HOME to a JDK 25 or newer"; done
 command -v docker >/dev/null || die "docker is needed to fetch libgomp.so.1 from Ubuntu 22.04"
 [ ! -e "$DIST" ] || die "$DIST exists already; remove it first"
@@ -73,7 +79,7 @@ else
         --output "$WORK/runtime"
     mkdir -p "$WORK/input"
     cp "$UI_JAR" "$WORK/input/lingosmash-ui.jar"
-    "${BIN}jpackage" --type app-image --dest "$WORK/app" --name lingosmash-ui --app-version 0.1.0 \
+    "${BIN}jpackage" --type app-image --dest "$WORK/app" --name lingosmash-ui --app-version "$APP_VERSION" \
         --description "lingosmash: an offline translator" --vendor lingosmash --runtime-image "$WORK/runtime" \
         --input "$WORK/input" --main-jar lingosmash-ui.jar --main-class eu.hlavki.lingosmash.ui.UiMainKt \
         --java-options "--enable-native-access=ALL-UNNAMED" \

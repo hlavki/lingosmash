@@ -26,7 +26,7 @@ Core Ultra X9 388H under openSUSE Tumbleweed.
 
 ```bash
 ./get-llama.sh     # llama.cpp b12977, CPU and Vulkan backends: 37 MB download, 68 MB in native/lib
-./mvnw package     # target/lingosmash-0.1.0-SNAPSHOT.jar: 3 min with the tests, 6 s with -DskipTests
+./mvnw package     # target/lingosmash.jar: 3 min with the tests, 6 s with -DskipTests
 ./lingosmash --to sk "The meeting has been moved to next Tuesday because the conference room is being renovated."
                    # the first run downloads the model (3.9 GB) into ~/.local/share/lingosmash/models
 ./lingosmash-ui    # the window with the tray icon; see "Desktop window"
@@ -418,16 +418,32 @@ ráno mám stretnutie s lekárom." became "Morgen habe ich..." where Linux says 
 
 ## Builds on GitHub
 
-`.github/workflows/build.yml` runs on every push and pull request that changes the app (`src/`, `pom.xml`,
-the scripts, `jextract/`, `native-ui/`; the website has its own workflow, see "Branding and website"), and on
-every tag: the tests on Ubuntu (tests that need a model are skipped
-there), then both distributions as build artifacts. The Linux one is built on Ubuntu 22.04, so that the
-native executable needs no newer glibc; the Windows one on Ubuntu as described above. Each is then tried on
-its platform, on Ubuntu 24.04 and Windows Server 2025: `--info`, the first-run download of the small model
-(cached between runs) and a translation, on Windows with Slovak letters in the arguments, and the window's
-`--smoke-test` (on Linux on a virtual display, Xvfb; both drawn by Skia in software). The window of the
-Windows zip is packaged on a Windows runner in between. A tag `v*` makes a
-GitHub release with `lingosmash-linux-x86_64.tar.gz` and `lingosmash-windows-x64.zip`. macOS is not built yet.
+`.github/workflows/app.yml` runs on every push and pull request that changes the app (`src/`, `pom.xml`, the
+scripts, `jextract/`, `native-ui/`; the website has its own workflow, see "Branding and website"): the tests on
+Ubuntu (tests that need a model are skipped there), then the distributions as build artifacts. The Linux ones
+are built on Ubuntu 22.04, so that the native executables need no newer glibc; the Windows one on Ubuntu as
+described above, its window packaged on a Windows runner. Each is then tried on its platform, on Ubuntu 24.04
+and Windows Server 2025: `--info`, `--check`, the first-run download of the small model (cached between runs)
+and a translation, on Windows with Slovak letters in the arguments; on Linux the same through a llama-server
+of the same llama.cpp release, which must give the same text; and the window's `--smoke-test`, both windows
+on Linux (on a virtual display, Xvfb; drawn by Skia in software). macOS is not built yet.
+
+## Releases
+
+The repository holds parts that are released on their own (the app now, a server perhaps later), so every
+part has its own tags: `app/v1.2.0`, `server/v1.0.0`, the convention of Go modules in a subfolder. A release of
+the app is made by `.github/workflows/app-release.yml`, in one of two ways:
+
+- **Actions > release app > Run workflow** with the version, `1.2.0` (or `1.3.0-rc.1`, a pre-release): it
+  builds the chosen branch's head with all of `app.yml`, and only when everything passed creates the tag
+  `app/v1.2.0` at that commit and the release.
+- **`git tag app/v1.2.0 && git push origin app/v1.2.0`**: the same for the tagged commit.
+
+The version goes into the jars (`./mvnw package -Drevision=1.2.0`; the pom's own is `0.1.0-SNAPSHOT`) and so
+into `lingosmash --version`; jpackage takes its numbers (`1.3.0` of `1.3.0-rc.1`). The release carries the three
+archives and `SHA256SUMS`, and its notes start at the previous `app/v*` tag, whatever other parts tagged in
+between. Only app releases are the repository's "latest" (pre-releases are not): the website links to
+`releases/latest/download/...`, and GitHub has one latest release per repository.
 
 ## Tests
 

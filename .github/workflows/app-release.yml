@@ -1,0 +1,112 @@
+# A release of the app: tag app/vX.Y.Z, built, tried and published as a GitHub release.
+#
+# In a repository of several parts (the app now, a server later) each part has its own tags: app/v1.2.0,
+# server/v1.0.0. Its release notes start at its own previous tag, and only app releases are the repository's
+# "latest", because the website downloads from releases/latest/download/... .
+#
+# Two ways to start one:
+#   - Actions > release app > Run workflow, with the version (1.2.0, or 1.3.0-rc.1 for a pre-release): builds
+#     the chosen branch's head and creates the tag there once everything passed.
+#   - git tag app/v1.2.0 && git push origin app/v1.2.0: builds that commit.
+# The version goes into the jars (./mvnw -Drevision=...) and so into lingosmash --version; jpackage takes its
+# numbers (1.3.0 of 1.3.0-rc.1).
+name: release app
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version without the "v", e.g. 1.2.0 or 1.3.0-rc.1'
+        required: true
+        type: string
+  push:
+    tags: ['app/v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-app
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: version
+        env:
+          INPUT: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            version="${GITHUB_REF_NAME#app/v}"
+          else
+            version="${INPUT#v}"
+            if git rev-parse -q --verify "refs/tags/app/v$version" > /dev/null; then
+              echo "::error::app/v$version exists already"; exit 1
+            fi
+          fi
+          # semantic versioning: three numbers, an optional pre-release part
+          if ! [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::not a version: $version (wanted e.g. 1.2.0 or 1.3.0-rc.1)"; exit 1
+          fi
+          prerelease=false
+          [[ "$version" == *-* ]] && prerelease=true
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=app/v$version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          echo "release app/v$version (pre-release: $prerelease) of $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+  # the whole build of app.yml with the version: tests, distributions, smoke tests on Linux and Windows
+  build:
+    needs: version
+    uses: ./.github/workflows/app.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+    secrets: inherit
+
+  publish:
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.version }}
+      TAG: ${{ needs.version.outputs.tag }}
+      PRERELEASE: ${{ needs.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: lingosmash-linux-x86_64
+          path: assets
+      - uses: actions/download-artifact@v8
+        with:
+          name: lingosmash-linux-x86_64-native
+          path: assets
+      - uses: actions/download-artifact@v8
+        with:
+          name: lingosmash-windows-x64
+          path: assets
+      - name: Checksums
+        working-directory: assets
+        run: sha256sum lingosmash-* > SHA256SUMS && cat SHA256SUMS
+      - name: Release
+        run: |
+          # notes from the previous app release on, whatever the other parts tagged in between
+          previous="$(git tag --list 'app/v*' --sort=-v:refname | grep -vxF "$TAG" | head -1 || true)"
+          if [ "$PRERELEASE" = true ]; then kind=(--prerelease --latest=false); else kind=(--latest); fi
+          # --target: with Run workflow the tag does not exist yet and is made at the commit that was built
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "LingoSmash $VERSION" --generate-notes ${previous:+--notes-start-tag "$previous"} "${kind[@]}" \
+              assets/lingosmash-linux-x86_64.tar.gz assets/lingosmash-linux-x86_64-native.tar.gz \
+              assets/lingosmash-windows-x64.zip assets/SHA256SUMS
