@@ -19,6 +19,9 @@
         <!-- the desktop window (eu.hlavki.lingosmash.ui): Compose Multiplatform, its native renderer, coroutines -->
         <compose.version>1.13.0</compose.version>
         <skiko.version>0.156.1</skiko.version>
+        <!-- the platform whose renderer goes into the window's jar: linux-x64, or windows-x64 for
+             make-dist-windows.sh (./mvnw package -Dskiko.target=windows-x64) -->
+        <skiko.target>linux-x64</skiko.target>
         <coroutines.version>1.11.0</coroutines.version>
         <!-- Compile inside the Maven JVM. The default starts a Kotlin daemon that stays alive for
              two hours and keeps run files in ~/.local/share/kotlin and logs in /tmp. -->
@@ -78,7 +81,7 @@
         </dependency>
         <dependency>
             <groupId>org.jetbrains.skiko</groupId>
-            <artifactId>skiko-awt-runtime-linux-x64</artifactId>
+            <artifactId>skiko-awt-runtime-${skiko.target}</artifactId>
             <version>${skiko.version}</version>
         </dependency>
         <!-- Dispatchers.Main on the AWT event thread -->

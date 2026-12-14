@@ -31,6 +31,7 @@ import androidx.compose.ui.window.isTraySupported
 import androidx.compose.ui.window.rememberWindowState
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import picocli.CommandLine
 import picocli.CommandLine.Command
@@ -49,6 +50,12 @@ import kotlin.system.exitProcess
     usageHelpWidth = 110,
 )
 class UiOptions {
+    @Option(
+        names = ["--smoke-test"], paramLabel = "FILE",
+        description = ["start, translate a test sentence when the model is ready, write the result to FILE and exit (0, or 1 on a failure)"],
+    )
+    var smokeTest: java.nio.file.Path? = null
+
     @Option(names = ["--clipboard"], description = ["translate what is in the clipboard; with a window already running, in that one"])
     var clipboard = false
 
@@ -109,7 +116,7 @@ fun main(args: Array<String>) {
 
     // A window that is already running takes the request, and this start is done.
     val request = if (options.quit) "quit" else if (options.clipboard) "clipboard" else "show"
-    if (SingleInstance.send(request) || options.quit) return
+    if (options.smokeTest == null && (SingleInstance.send(request) || options.quit)) return
 
     NativeLog.verbose = options.verbose
     fun log(message: String) {
@@ -117,12 +124,15 @@ fun main(args: Array<String>) {
     }
 
     // What the window is asked to do from outside: by later starts of the program and by the clipboard.
+    // A smoke test is a window of its own: it neither takes the socket of a running window nor the clipboard.
     val requests = Channel<Request>(Channel.UNLIMITED)
-    SingleInstance.listen { word ->
-        requests.trySend(when (word) { "clipboard" -> Request.Clipboard; "quit" -> Request.Quit; else -> Request.Show })
+    if (options.smokeTest == null) {
+        SingleInstance.listen { word ->
+            requests.trySend(when (word) { "clipboard" -> Request.Clipboard; "quit" -> Request.Quit; else -> Request.Show })
+        }
     }
     if (options.clipboard) requests.trySend(Request.Clipboard)
-    if (!options.noDoubleCopy) {
+    if (!options.noDoubleCopy && options.smokeTest == null) {
         val watching = watchForDoubleCopy { requests.trySend(Request.Translate(it)) }
         log(if (watching) "watching the clipboard for Ctrl+C+C" else "no Ctrl+C+C: that needs a Wayland session and wl-paste")
     }
@@ -133,6 +143,8 @@ fun main(args: Array<String>) {
     val engine = TranslationEngine(
         Locations.libDir(options.libDir), Locations.model(options.model), options.cpuOnly, options.threads, options.contextSize,
     )
+
+    options.smokeTest?.let { smokeTest(engine, it, ::log) }
 
     application {
         val icon = remember { BitmapPainter(appIcon().toComposeImageBitmap()) }
@@ -263,10 +275,40 @@ fun main(args: Array<String>) {
     exitProcess(0)
 }
 
+/** Errors the window reported, for --smoke-test. */
+private val windowErrors = java.util.concurrent.atomic.AtomicInteger()
+
+/**
+ * `--smoke-test FILE`: when the engine is ready, translates a test sentence through it, lets the window draw for
+ * two seconds, writes "ok: <translation>" or "failed: <why>" to [file] and ends the program (0 or 1). It runs
+ * on a thread of its own, beside the window: the window must come up and draw without errors as well.
+ */
+private fun smokeTest(engine: TranslationEngine, file: java.nio.file.Path, log: (String) -> Unit) =
+    kotlin.concurrent.thread(isDaemon = true, name = "smoke-test") {
+        val outcome = kotlinx.coroutines.runBlocking {
+            when (val state = engine.state.first { it is EngineState.Ready || it is EngineState.Failed }) {
+                is EngineState.Ready -> try {
+                    val english = state.profile.languages.resolve("en")
+                    val source = if (state.profile.needsSource) state.profile.languages.resolve("sk") else null
+                    "ok: " + engine.translate("Dobrý deň, ako sa máte?", source, english) {}.text
+                } catch (e: Exception) {
+                    "failed: $e"
+                }
+                else -> "failed: ${(state as EngineState.Failed).message}"
+            }
+        }
+        Thread.sleep(2_000)
+        val result = if (windowErrors.get() > 0 && outcome.startsWith("ok: ")) "failed: the window reported an error" else outcome
+        java.nio.file.Files.writeString(file, result + "\n")
+        log("smoke test: $result")
+        exitProcess(if (result.startsWith("ok: ")) 0 else 1)
+    }
+
 /** Compose shows an error in the window in a dialog; this prints it on standard error first. */
 @OptIn(ExperimentalComposeUiApi::class)
 private object LoggingExceptionHandlerFactory : WindowExceptionHandlerFactory {
     override fun exceptionHandler(window: java.awt.Window) = WindowExceptionHandler { throwable ->
+        windowErrors.incrementAndGet()
         System.err.println("lingosmash-ui: error in the window:")
         throwable.printStackTrace()
         DefaultWindowExceptionHandlerFactory.exceptionHandler(window).onException(throwable)

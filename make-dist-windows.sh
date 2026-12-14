@@ -9,8 +9,12 @@
 #     lib\lingosmash.jar           the program (./mvnw package)
 #     native\lib\                  llama.cpp's Windows libraries: CPU backends, Vulkan backend, LLVM OpenMP
 #     README.txt
+#     ui-build\                    the window, when the window's jar has the Windows renderer
+#                                  (./mvnw package -Dskiko.target=windows-x64): its jar and its Java runtime.
+#                                  jpackage, which runs only on Windows, makes ui\ of it and the zip:
+#                                  scripts/package-ui-windows.ps1, as the build on GitHub does.
 #
-# and next to it the same as lingosmash-windows-x64.zip. No model: lingosmash downloads it on first use.
+# and next to it lingosmash-windows-x64.zip of all but ui-build\. No model: lingosmash downloads it on first use.
 #
 #   ./make-dist-windows.sh [DIR]   default DIR: dist/lingosmash-windows-x64
 #
@@ -24,6 +28,7 @@ DIST="${1:-$HERE/dist/lingosmash-windows-x64}"
 ARCHIVE="$DIST.zip"
 CACHE="$HERE/.tools/windows"
 JAR="$HERE/target/lingosmash-0.1.0-SNAPSHOT.jar"
+UI_JAR="$HERE/target/lingosmash-0.1.0-SNAPSHOT-ui.jar"
 
 # llama.cpp, the same release as get-llama.sh: b12977 == v1.1.1, Windows x64 with Vulkan (it has the CPU backends too)
 LLAMA_ZIP=llama-b12977-bin-win-vulkan-x64.zip
@@ -43,7 +48,7 @@ fetch() { # file url sha256
     mkdir -p "$CACHE"
     if [ ! -f "$CACHE/$1" ] || ! echo "$3  $CACHE/$1" | sha256sum -c --quiet - 2>/dev/null; then
         echo "make-dist-windows: downloading $2"
-        curl -fL --retry 3 -o "$CACHE/$1.part" "$2"
+        curl -fsSL --retry 3 -o "$CACHE/$1.part" "$2"
         echo "$3  $CACHE/$1.part" | sha256sum -c --quiet - || die "$1: wrong sha256"
         mv "$CACHE/$1.part" "$CACHE/$1"
     fi
@@ -70,6 +75,21 @@ MODULES="$("${BIN}jdeps" --multi-release 25 --ignore-missing-deps --print-module
 
 cp "$JAR" "$DIST/lib/lingosmash.jar"
 
+# The window's jar and runtime, for scripts/package-ui-windows.ps1 on Windows. The jar carries the renderer of
+# one platform; with the Linux one it would not start on Windows.
+if [ -f "$UI_JAR" ] && unzip -l "$UI_JAR" skiko-windows-x64.dll >/dev/null 2>&1; then
+    mkdir -p "$DIST/ui-build/input"
+    cp "$UI_JAR" "$DIST/ui-build/input/lingosmash-ui.jar"
+    "${BIN}jlink" --module-path "$JMODS" \
+        --add-modules "$("${BIN}jdeps" --multi-release 25 --ignore-missing-deps --print-module-deps "$UI_JAR")" \
+        --strip-native-commands --strip-java-debug-attributes --no-man-pages --no-header-files --compress zip-6 \
+        --output "$DIST/ui-build/runtime"
+    UI=1
+else
+    echo "make-dist-windows: no window: the window's jar has no Windows renderer (./mvnw package -Dskiko.target=windows-x64)"
+    UI=
+fi
+
 # llama.cpp: the libraries only, none of its programs
 unzip -q -j "$CACHE/$LLAMA_ZIP" -d "$WORK/llama" \
     'libomp.dll' 'ggml-base.dll' 'ggml.dll' 'llama.dll' 'ggml-cpu-*.dll' 'ggml-vulkan.dll' 'LICENSE-LLVM-OpenMP'
@@ -93,7 +113,8 @@ exit /b %STATUS%
 EOF
 
 sed "s/\$/\r/; s/@JAVA_VERSION@/$RUNTIME/; s/@MODULES@/$MODULES/" > "$DIST/README.txt" <<'EOF'
-lingosmash: an offline translator for the command line (Windows 10 and 11, x64)
+lingosmash: an offline translator (Windows 10 and 11, x64): lingosmash on the command line, ui\lingosmash-ui.exe
+as a window
 
     lingosmash --to sk "Good morning, how are you?"
     lingosmash --to German < letter.txt > brief.txt      blank lines separate paragraphs and are kept
@@ -105,7 +126,10 @@ there. An interrupted download continues on the next run. --model hymt3-1.8b (1.
 --model translategemma-4b (2.5 GB, needs --from LANG) are the other models it knows; --model also takes the
 path of a GGUF file.
 
-Run it from this directory, or add the directory to the PATH; it finds its parts next to lingosmash.cmd.
+The window: ui\lingosmash-ui.exe. The text on the left, its translation on the right, translated while you type.
+Closing it leaves an icon in the notification area, and the model stays loaded.
+
+Run lingosmash from this directory, or add the directory to the PATH; it finds its parts next to lingosmash.cmd.
 Apart from the model download, nothing is sent anywhere: the model runs on this computer. A GPU (Intel, AMD,
 NVIDIA) is used through Vulkan when its driver is installed, otherwise the CPU; --cpu uses the CPU in any case.
 
@@ -118,7 +142,9 @@ Contents
     lingosmash.cmd               the launcher
     runtime\                     Java (Eclipse Temurin @JAVA_VERSION@), only the modules @MODULES@,
                                  made with jlink; GPLv2 with the Classpath Exception: runtime\legal
-    lib\lingosmash.jar           the program, in Kotlin
+    lib\lingosmash.jar           the command line, in Kotlin
+    ui\                          the window (Kotlin, Compose Multiplatform), packaged with jpackage together with
+                                 a Java runtime of only the modules it needs: ui\runtime\legal
     native\lib\                  llama.cpp v1.1.1 (build b12977), MIT licence: native\lib\LICENSE;
                                  libomp.dll is LLVM's OpenMP runtime: native\lib\LICENSE-LLVM-OpenMP
 EOF
@@ -132,6 +158,8 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for root, dirs, files in os.walk(dist):
         dirs.sort()
         rel = os.path.relpath(root, dist)
+        if rel == "ui-build" or rel.startswith("ui-build" + os.sep):
+            continue  # for scripts/package-ui-windows.ps1 on Windows, which writes the zip again with ui\
         name = top if rel == "." else top + "/" + rel.replace(os.sep, "/")
         for f in sorted(files):
             z.write(os.path.join(root, f), name + "/" + f)
@@ -139,3 +167,4 @@ EOF
 
 complete=1
 echo "make-dist-windows: $DIST ($(du -sh "$DIST" | cut -f1)), $ARCHIVE ($(du -h "$ARCHIVE" | cut -f1))"
+[ -z "$UI" ] || echo "make-dist-windows: the window is prepared in ui-build; on Windows: scripts/package-ui-windows.ps1 makes ui and the zip"

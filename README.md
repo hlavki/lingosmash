@@ -228,7 +228,10 @@ them without a display.
 - **One window.** A second start hands its request over a Unix socket to the first and exits:
   `./lingosmash-ui --clipboard` translates the clipboard in the running window (a command to bind to a
   keyboard shortcut of the desktop), `--hidden` starts in the tray only, `--quit` ends it, `-v` reports what
-  happens on standard error.
+  happens on standard error. Requests are taken from the start, also while the model downloads.
+- **`--smoke-test FILE`** starts a window of its own (without the socket and the clipboard), translates a
+  Slovak sentence once the model is ready, writes `ok: <translation>` or `failed: <why>` to FILE and exits
+  with 0 or 1: the check of a packaged window, which on Windows has no console to report to.
 
 The sources are in `src/main/kotlin/eu/hlavki/lingosmash/ui`: `TranslationEngine.kt` (the loaded model on its own
 thread, a translation as a cancellable coroutine), `TranslatorModel.kt` (what the window shows, without
@@ -262,10 +265,18 @@ on the GPU, `Zasadnutie bolo presunuté` on the CPU.
 
 ## Distribution
 
-`./make-dist.sh` puts the native executable and `native/lib` into `dist/lingosmash-linux-x86_64` (105 MB, with
-a `README.txt`) and packs it as `lingosmash-linux-x86_64.tar.gz` (37 MB): a directory that runs on another
-computer without Java, Docker or this project, from wherever it is copied, because the executable looks for
-`native/lib` next to itself. The model is not in it: the first translation downloads it. It needs Linux on x86-64 with glibc 2.34 or newer,
+`./make-dist.sh` puts the native executable, the window and `native/lib` into `dist/lingosmash-linux-x86_64`
+(202 MB, with a `README.txt`) and packs it as `lingosmash-linux-x86_64.tar.gz` (108 MB): a directory that runs
+on another computer without Java, Docker or this project, from wherever it is copied, because both programs
+look for `native/lib` in it. The model is not in it: the first translation downloads it.
+
+The window is packaged with jpackage (`--type app-image`) into `ui/` (98 MB), with `lingosmash-ui` at the top
+linking to its launcher: the `...-ui.jar` (36 MB, mostly Compose and Skia) and a Java runtime of the 8 modules
+`jdeps` finds (`java.desktop` for AWT, `java.net.http` for the download, ...). The runtime is linked from
+Eclipse Temurin's jmods of the building JDK's version, downloaded once by `scripts/jmods.sh`: openSUSE's JDK
+has no jmods and cannot link from its own runtime, and this way the runtime is the same OpenJDK whatever JDK
+builds it. The launcher's configuration sets `lingosmash.home` to `$APPDIR/../../..`, the distribution, so the
+window uses the command line's `native/lib`. A window as a native executable as well is under "Not done". It needs Linux on x86-64 with glibc 2.34 or newer,
 `libstdc++.so.6` and `libz.so.1`, and uses a GPU where `libvulkan.so.1` and a driver are installed. The script adds `libgomp.so.1` from Ubuntu 22.04 (Docker): a minimal
 Debian or Ubuntu has none, and this copy needs only glibc 2.34, where a newer distribution's needs more.
 In fresh containers it translated on Ubuntu 22.04 and 24.04, Debian 12, Fedora, AlmaLinux 9 (glibc 2.34) and
@@ -274,9 +285,16 @@ Arch; Ubuntu 20.04 (glibc 2.31) and Alpine (musl) cannot start it.
 ## Windows
 
 `./make-dist-windows.sh` makes `dist/lingosmash-windows-x64` (103 MB) and `lingosmash-windows-x64.zip`
-(44 MB), for Windows 10 and 11 on x64; all of it is made here, on Linux. On Windows: unpack and run
+(44 MB), for Windows 10 and 11 on x64; the command line is made here, on Linux. On Windows: unpack and run
 `lingosmash --to sk "Good morning"` in the directory; the first translation downloads the model into
 `%LOCALAPPDATA%\lingosmash\models`. No Java or anything else is installed there.
+
+The window, `ui\lingosmash-ui.exe`, needs one step on Windows, because jpackage makes launchers only for the
+platform it runs on. With the window's jar built for Windows (`./mvnw package -Dskiko.target=windows-x64`: the
+jar carries Skia for one platform), `make-dist-windows.sh` prepares `ui-build\` in the distribution: the jar
+and its Java runtime, linked here. `scripts\package-ui-windows.ps1` then runs jpackage on Windows, puts the
+result into `ui\` and writes the zip again. The build on GitHub does that step on a Windows
+runner, so its zip has the window.
 
 - **Java runtime.** `runtime\` (34 MB) is made by jlink from Eclipse Temurin's Windows modules and holds only
   what the jar needs according to `jdeps --print-module-deps`: `java.base` and `java.net.http` (the model
@@ -297,8 +315,8 @@ Arch; Ubuntu 20.04 (glibc 2.31) and Alpine (musl) cannot start it.
 
 It was run under Wine 12 (in a container): `--info`, translations, exit codes, standard input, a path with a
 space, the zip as unpacked, and arguments with Slovak letters under code pages 1252 and 1250. The two fixes
-above came from those runs. Not run on real Windows: the console's display of UTF-8, a GPU through a Vulkan
-driver, other Windows versions. The Windows build computes slightly differently from the Linux one: "Zajtra
+above came from those runs. The build on GitHub runs it on Windows Server 2025 (see below). Not tried: the
+console's display of UTF-8, a GPU through a Vulkan driver, other Windows versions. The Windows build computes slightly differently from the Linux one: "Zajtra
 ráno mám stretnutie s lekárom." became "Morgen habe ich..." where Linux says "Morgen früh habe ich...".
 
 ## Builds on GitHub
@@ -307,7 +325,9 @@ ráno mám stretnutie s lekárom." became "Morgen habe ich..." where Linux says 
 there), then both distributions as build artifacts. The Linux one is built on Ubuntu 22.04, so that the
 native executable needs no newer glibc; the Windows one on Ubuntu as described above. Each is then tried on
 its platform, on Ubuntu 24.04 and Windows Server 2025: `--info`, the first-run download of the small model
-(cached between runs) and a translation, on Windows with Slovak letters in the arguments. A tag `v*` makes a
+(cached between runs) and a translation, on Windows with Slovak letters in the arguments, and the window's
+`--smoke-test` (on Linux on a virtual display, Xvfb; both drawn by Skia in software). The window of the
+Windows zip is packaged on a Windows runner in between. A tag `v*` makes a
 GitHub release with `lingosmash-linux-x86_64.tar.gz` and `lingosmash-windows-x64.zip`. macOS is not built yet.
 
 ## Tests
