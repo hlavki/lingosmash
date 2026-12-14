@@ -8,12 +8,12 @@
 #                                  jar (with the command line in it), Contents/runtime a Java runtime of only the
 #                                  modules it needs (Eclipse Temurin's jmods), Contents/Frameworks llama.cpp
 #                                  with its Metal backend
-#     lingosmash                   a link to the command line in the bundle
+#     lingosmash                   a script that runs the command line in the bundle
 #     README.txt, LICENSE, LICENSE-llama.cpp.txt
 #
 # and next to it lingosmash-macos-arm64.tar.gz. No model: lingosmash downloads it on first use.
 #
-#   ./get-llama.sh && ./mvnw package -Dskiko.target=macos-arm64 && ./make-dist-macos.sh [DIR]
+#   ./get-llama.sh && (cd .. && ./mvnw -pl app -am package -Dskiko.target=macos-arm64) && ./make-dist-macos.sh [DIR]
 #
 # llama.cpp goes into the bundle as jpackage's app content, not afterwards: a bundle changed after jpackage has
 # signed it (ad hoc) would not open. It goes to Contents/Frameworks, where a bundle keeps its libraries, and
@@ -33,10 +33,10 @@ die() { echo "make-dist-macos: $*" >&2; exit 1; }
 [ "$(uname -s)-$(uname -m)" = Darwin-arm64 ] || die "this runs on macOS on Apple silicon (jpackage makes app bundles only there)"
 for tool in java jlink jpackage jdeps; do command -v "$BIN$tool" >/dev/null || die "no $tool; set JAVA_HOME to a JDK 25 or newer"; done
 [ -e "$HERE/native/lib/libllama.1.dylib" ] || die "native/lib is missing; fetch it with ./get-llama.sh"
-[ -f "$UI_JAR" ] || die "$UI_JAR is missing; build it with ./mvnw package -Dskiko.target=macos-arm64"
+[ -f "$UI_JAR" ] || die "$UI_JAR is missing; build it in the repository root with ./mvnw -pl app -am package -Dskiko.target=macos-arm64"
 # the jar carries the renderer of one platform
 unzip -l "$UI_JAR" libskiko-macos-arm64.dylib >/dev/null 2>&1 \
-    || die "$UI_JAR has no macOS renderer; build it with ./mvnw package -Dskiko.target=macos-arm64"
+    || die "$UI_JAR has no macOS renderer; build it in the repository root with ./mvnw -pl app -am package -Dskiko.target=macos-arm64"
 [ ! -e "$DIST" ] || die "$DIST exists already; remove it first"
 
 # jpackage's --app-version takes numbers only, and on macOS the first must be at least 1: a 0.x version is left
@@ -80,7 +80,22 @@ for file in Contents/MacOS/lingosmash-ui Contents/MacOS/lingosmash Contents/app/
 done
 mkdir -p "$DIST"
 mv "$APP" "$DIST/LingoSmash.app"
-ln -s LingoSmash.app/Contents/MacOS/lingosmash "$DIST/lingosmash"
+# A script, not a link: jpackage's macOS launcher, started through a relative link, looks for the bundle from
+# the current folder instead of the link's. The script follows links to itself (one in ~/bin, say) first.
+cat > "$DIST/lingosmash" <<'EOF'
+#!/bin/sh
+# lingosmash: the command line of LingoSmash.app, which is beside this script
+self=$0
+while [ -L "$self" ]; do
+    target=$(readlink "$self")
+    case $target in
+        /*) self=$target ;;
+        *) self=$(dirname "$self")/$target ;;
+    esac
+done
+exec "$(dirname "$self")/LingoSmash.app/Contents/MacOS/lingosmash" "$@"
+EOF
+chmod 755 "$DIST/lingosmash"
 cp "$HERE/../LICENSE" "$DIST/LICENSE"
 cp "$HERE/native/lib/LICENSE" "$DIST/LICENSE-llama.cpp.txt"
 
@@ -122,7 +137,8 @@ Contents
     LingoSmash.app/Contents/Frameworks/
                                  llama.cpp v1.1.1 (build b12977) with its Metal backend;
                                  https://github.com/ggml-org/llama.cpp
-    lingosmash                   a link to the command line in the bundle
+    lingosmash                   runs the command line in the bundle; it may be linked into a folder
+                                 on the PATH (ln -s "$PWD/lingosmash" /usr/local/bin/)
 EOF
 
 tar -C "$(dirname "$DIST")" -czf "$ARCHIVE" "$(basename "$DIST")"
