@@ -1,6 +1,11 @@
 package eu.hlavki.lingosmash.ui
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +31,8 @@ import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** A finished translation. [complete] is false when the token limit cut it short. */
 class Translated(val text: String, val complete: Boolean, val generatedTokens: Int, val seconds: Double)
@@ -78,12 +85,17 @@ class TranslationEngine(
     private val mutableState = MutableStateFlow<EngineState>(EngineState.Loading)
     val state: StateFlow<EngineState> get() = mutableState
 
-    // Used by the engine thread only.
+    // Used by the engine thread only; generator also by translate()'s abort from the window's thread.
     private var model: Model? = null
     private var context: Context? = null
     private var llamaServer: LlamaServer? = null
+
+    @Volatile
     private var generator: Generator? = null
     private var profile: Profile? = null
+
+    /** close() was called: the translation under way stops at its next piece, no new one starts. */
+    private val closing = AtomicBoolean(false)
 
     init {
         executor.execute {
@@ -91,6 +103,11 @@ class TranslationEngine(
                 if (server != null) connect(server, serverKey) else load(libDir, choice, cpuOnly, threads, contextSize)
             } catch (e: Failure) {
                 EngineState.Failed(e.message.orEmpty())
+            } catch (e: Exception) {
+                // Anything else would leave the window on "Loading" for good, with the error on a standard error
+                // nobody sees (the Windows window has none).
+                e.printStackTrace()
+                EngineState.Failed("unexpected error: ${e.message ?: e.javaClass.simpleName}")
             }
         }
     }
@@ -124,6 +141,31 @@ class TranslationEngine(
     }
 
     override suspend fun translate(text: String, source: Language?, target: Language, onText: (String) -> Unit): Translated =
+        coroutineScope {
+            // A llama-server's answer can stall where llama.cpp here would reach its next token: when this
+            // translation is cancelled, the answer is closed at once (Generator.abort), from the caller's thread.
+            var finished = false
+            val abortWhenCancelled = launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    if (!finished) generator?.abort()
+                }
+            }
+            try {
+                translateOnEngine(text, source, target, onText)
+            } catch (e: Exception) {
+                // A cancelled translation ends as cancelled, not with the error its aborted answer threw
+                // (an exception otherwise wins over the cancellation).
+                ensureActive()
+                throw e
+            } finally {
+                finished = true
+                abortWhenCancelled.cancel()
+            }
+        }
+
+    private suspend fun translateOnEngine(text: String, source: Language?, target: Language, onText: (String) -> Unit): Translated =
         withContext(dispatcher) {
             val generator = generator ?: throw Failure("the model is not loaded")
             val job = coroutineContext.job
@@ -136,8 +178,10 @@ class TranslationEngine(
                 override fun write(byte: Int) = write(byteArrayOf(byte.toByte()), 0, 1)
 
                 override fun write(buffer: ByteArray, offset: Int, length: Int) {
-                    // The place to notice that nobody waits for this translation any more: the text has changed.
+                    // The place to notice that nobody waits for this translation any more: the text has changed,
+                    // or the window closes.
                     job.ensureActive()
+                    if (closing.get()) throw CancellationException("the window closes")
                     bytes.write(buffer, offset, length)
                     onText(text())
                 }
@@ -148,14 +192,24 @@ class TranslationEngine(
             Translated(answer.text(), complete, translator.generatedTokens, (System.nanoTime() - started) / 1e9)
         }
 
-    /** Frees the model. The engine cannot be used afterwards. */
+    /** Frees the model, after the translation under way stops at its next piece. The engine cannot be used afterwards. */
     override fun close() {
+        if (!closing.compareAndSet(false, true)) return
+        generator?.abort()
         executor.execute {
             context?.close()
             model?.close()
             llamaServer?.close()
         }
         executor.shutdown()
+    }
+
+    /**
+     * Waits up to [seconds] for [close] to have freed the model. Before the process exits: llama.cpp's libraries
+     * must not be unloaded while the engine thread is still inside them.
+     */
+    fun awaitClosed(seconds: Long) {
+        executor.awaitTermination(seconds, TimeUnit.SECONDS)
     }
 
     /** The device llama.cpp chooses by default: a discrete GPU, else an integrated one, else the CPU. */

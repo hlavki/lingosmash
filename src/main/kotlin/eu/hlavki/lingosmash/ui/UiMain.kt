@@ -36,10 +36,13 @@ import kotlinx.coroutines.launch
 import picocli.CommandLine
 import picocli.CommandLine.Command
 import picocli.CommandLine.Option
+import eu.hlavki.lingosmash.describe
+import eu.hlavki.lingosmash.Options.Companion.countsArePositive
 import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.LlamaServer
 import eu.hlavki.lingosmash.Locations
 import eu.hlavki.lingosmash.NativeLog
+import java.io.IOException
 import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.StringSelection
@@ -126,7 +129,7 @@ fun main(args: Array<String>) {
         System.getenv("HOME")?.let { System.setProperty("user.home", it) }
     }
     val options = UiOptions()
-    val commandLine = CommandLine(options)
+    val commandLine = CommandLine(options).countsArePositive()
     try {
         commandLine.parseArgs(*args)
     } catch (e: CommandLine.ParameterException) {
@@ -144,9 +147,19 @@ fun main(args: Array<String>) {
         exitProcess(e.exitCode)
     }
 
-    // A window that is already running takes the request, and this start is done.
+    // A window that is already running takes the request, and this start is done; else this start becomes the
+    // window (a smoke test is a window of its own and does neither).
     val request = if (options.quit) "quit" else if (options.clipboard) "clipboard" else "show"
-    if (options.smokeTest == null && (SingleInstance.send(request) || options.quit)) return
+    val instance = if (options.smokeTest == null) SingleInstance() else null
+    try {
+        if (instance != null && (instance.handOver(request) || options.quit)) return
+    } catch (e: Failure) {
+        System.err.println("lingosmash-ui: ${e.message}")
+        exitProcess(e.exitCode)
+    } catch (e: IOException) {
+        System.err.println("lingosmash-ui: ${describe(e)}")
+        exitProcess(1)
+    }
 
     NativeLog.verbose = options.verbose
     fun log(message: String) {
@@ -156,8 +169,8 @@ fun main(args: Array<String>) {
     // What the window is asked to do from outside: by later starts of the program and by the clipboard.
     // A smoke test is a window of its own: it neither takes the socket of a running window nor the clipboard.
     val requests = Channel<Request>(Channel.UNLIMITED)
-    if (options.smokeTest == null) {
-        SingleInstance.listen { word ->
+    instance?.run {
+        listen { word ->
             requests.trySend(when (word) { "clipboard" -> Request.Clipboard; "quit" -> Request.Quit; else -> Request.Show })
         }
     }
@@ -204,7 +217,12 @@ fun main(args: Array<String>) {
         fun translate(text: String) {
             show()
             val ready = currentModel
-            if (ready != null) ready.replace(text) else pending = text
+            if (ready != null) {
+                pending = null // older than this text: it must not take over when the model's effect runs
+                ready.replace(text)
+            } else {
+                pending = text
+            }
         }
 
         fun translateClipboard() {
@@ -220,6 +238,8 @@ fun main(args: Array<String>) {
 
         fun quit() {
             engine.close()
+            // the libraries are unloaded at exit: not while the engine thread is still inside them
+            engine.awaitClosed(5)
             exitApplication()
         }
 
@@ -246,7 +266,7 @@ fun main(args: Array<String>) {
         if (isTraySupported) {
             Tray(
                 icon = icon,
-                tooltip = "lingosmash",
+                tooltip = "LingoSmash",
                 onAction = ::show,
                 menu = {
                     Item("Open translator", onClick = ::show)
@@ -261,7 +281,7 @@ fun main(args: Array<String>) {
             // with a tray icon the window only hides: the model stays loaded
             onCloseRequest = { if (isTraySupported) visible = false else quit() },
             visible = visible,
-            title = "lingosmash",
+            title = "LingoSmash",
             icon = icon,
             state = rememberWindowState(size = DpSize(980.dp * scale, 560.dp * scale)),
             onKeyEvent = { event ->

@@ -22,9 +22,12 @@ fun desktopScale(): Float {
 /** The Xft.dpi resource of the X server, from `xrdb -query`; null when there is none. */
 private fun xftDpi(): Float? = try {
     val process = ProcessBuilder("xrdb", "-query").redirectError(ProcessBuilder.Redirect.DISCARD).start()
-    val output = process.inputStream.bufferedReader().readText()
-    process.waitFor(2, TimeUnit.SECONDS)
-    output.lineSequence().firstOrNull { it.startsWith("Xft.dpi:") }?.substringAfter(':')?.trim()?.toFloatOrNull()
+    // waited for first: reading until the end would wait for a hung xrdb forever (its output is a few lines)
+    if (!process.waitFor(2, TimeUnit.SECONDS)) {
+        process.destroyForcibly()
+        return null
+    }
+    process.inputStream.bufferedReader().readText().lineSequence().firstOrNull { it.startsWith("Xft.dpi:") }?.substringAfter(':')?.trim()?.toFloatOrNull()
 } catch (_: Exception) {
     null // no xrdb
 }

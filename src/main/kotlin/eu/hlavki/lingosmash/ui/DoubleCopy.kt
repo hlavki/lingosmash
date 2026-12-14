@@ -1,5 +1,6 @@
 package eu.hlavki.lingosmash.ui
 
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import kotlin.concurrent.thread
 
@@ -45,10 +46,15 @@ fun watchForDoubleCopy(onDoubleCopy: (String) -> Unit): Boolean {
     thread(isDaemon = true, name = "clipboard-watch") {
         try {
             val process = ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start()
-            Runtime.getRuntime().addShutdownHook(Thread(process::destroy))
+            try {
+                Runtime.getRuntime().addShutdownHook(Thread(process::destroy))
+            } catch (_: IllegalStateException) {
+                process.destroy() // the program is ending already
+                return@thread
+            }
             val detector = DoubleCopy()
             val input = process.inputStream.buffered()
-            val content = java.io.ByteArrayOutputStream()
+            var content = ByteArrayOutputStream()
             while (true) {
                 val byte = input.read()
                 if (byte < 0) break
@@ -57,7 +63,8 @@ fun watchForDoubleCopy(onDoubleCopy: (String) -> Unit): Boolean {
                     continue
                 }
                 val text = content.toString(Charsets.UTF_8)
-                content.reset()
+                // a new buffer: reset() would keep the bytes of every copied text, passwords too, in memory
+                content = ByteArrayOutputStream()
                 if (detector.isSecond(text, System.nanoTime() / 1_000_000)) onDoubleCopy(text)
             }
         } catch (_: IOException) {

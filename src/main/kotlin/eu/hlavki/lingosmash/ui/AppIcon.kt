@@ -6,8 +6,8 @@ import java.awt.image.BufferedImage
 
 /**
  * The icon of the window and of the tray: an "L" on a dark blue square, drawn here, so that the program needs
- * no image file. The letter is two rectangles, not text: AWT's fonts are not needed, which a native image of
- * the window cannot initialize (see README, "Not done").
+ * no image file; the letter is two rectangles, so the icon needs no font. A placeholder until the brand's
+ * symbol (branding/symbol.svg) has PNG renderings.
  */
 fun appIcon(size: Int = 128): BufferedImage {
     val image = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)

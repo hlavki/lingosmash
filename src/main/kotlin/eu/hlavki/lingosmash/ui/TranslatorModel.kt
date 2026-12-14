@@ -3,6 +3,8 @@ package eu.hlavki.lingosmash.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -94,11 +96,16 @@ class TranslatorModel(
                 failed = false
                 log("translated ${request.length} characters into ${to.name}: ${result.text.length} characters, ${result.generatedTokens} tokens in ${"%.1f".format(Locale.ROOT, result.seconds)} s")
                 note = "%.1f s, %.1f tokens/s".format(Locale.ROOT, result.seconds, result.generatedTokens / result.seconds) +
-                    if (result.complete) "" else " (cut short: the text is too long)"
-            } catch (e: Failure) {
+                    if (result.complete) "" else " (cut short at the token limit)"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The error of a translation nobody waits for any more (an exception wins over its cancellation)
+                // is not shown: the window has moved on.
+                ensureActive()
                 failed = true
-                note = e.message.orEmpty()
-                log("failed: ${e.message}")
+                note = if (e is Failure) e.message.orEmpty() else "unexpected error: ${e.message ?: e.javaClass.simpleName}"
+                log("failed: $note")
             } finally {
                 // a newer request has taken over the indicator
                 if (running === coroutineContext[Job]) busy = false
