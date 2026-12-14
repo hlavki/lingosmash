@@ -129,9 +129,9 @@
             <resource>
                 <directory>src/main/resources</directory>
             </resource>
-            <!-- the brand's icons for the window, from branding/, their only copy -->
+            <!-- the brand's icons for the window, from the repository's branding/, their only copy -->
             <resource>
-                <directory>branding</directory>
+                <directory>../branding</directory>
                 <targetPath>eu/hlavki/lingosmash/ui/brand</targetPath>
                 <includes>
                     <include>symbol.svg</include>

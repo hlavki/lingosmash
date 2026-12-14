@@ -1,6 +1,7 @@
 # Project skills
 
-Skills Claude Code loads automatically from context, or that you can invoke by name.
+Skills Claude Code loads automatically from context, or that you can invoke by name. They cover the app in
+`app/` (the website in `site/` follows the brand's rules in `branding/README.md`).
 
 | Skill | Use for |
 |---|---|

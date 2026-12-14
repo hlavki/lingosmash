@@ -24,7 +24,7 @@ matters is what it **runs**, what it **sends**, and what **other local users or 
 
 ### Downloads (the highest-yield area)
 - [ ] Every download is pinned and verified before use: `ModelDownload` (size, SHA-256, then the atomic
-      move), `get-llama.sh`, `scripts/jmods.sh` (Adoptium's checksum), jextract in `gen-bindings.sh`,
+      move), `get-llama.sh`, `app/scripts/jmods.sh` (Adoptium's checksum), jextract in `gen-bindings.sh`,
       the llama.cpp zip in `make-dist-windows.sh`. A new download without a checksum is High.
 - [ ] HTTPS only; a redirect to `http:` or another host is followed only by HttpClient's policy
       (`Redirect.NORMAL` never downgrades). The `.part` file is never used as a model.

@@ -16,11 +16,10 @@ on:
   pull_request:
     types: [opened, reopened, ready_for_review, synchronize]
     # Everything but the agent configuration and the prose. Excluding rather than allow-listing keeps every new
-    # kind of source reviewed by default. `*.md` is the top level only (`*` does not match `/`), and a push is
-    # skipped only when every file it changes is ignored.
+    # kind of source reviewed by default; a push is skipped only when every file it changes is ignored.
     paths-ignore:
       - ".claude/**"
-      - "*.md"
+      - "**/*.md"
   issue_comment:
     types: [created]
 
@@ -94,16 +93,18 @@ jobs:
           # pr-agent sends the diff and this text and reads nothing off the checkout: the conventions of
           # .claude/skills are restated here. It is a copy; when they change, change it too.
           pr_reviewer.extra_instructions: >-
-            This is LingoSmash (commands lingosmash and lingosmash-ui), a desktop translator in Kotlin on
+            This is LingoSmash, a monorepo: app/ is the app (commands lingosmash and lingosmash-ui), site/ the
+            website, branding/ the brand kit; a server/ and a proto/ contract may follow. The app is a desktop
+            translator in Kotlin on
             llama.cpp's C API through Java's FFM (Java 25, Maven wrapper): a command line compiled by GraalVM
             native-image, a Compose Multiplatform window packaged with jpackage (and experimentally as a native
             executable), distributions for Linux x86_64 and Windows x64 built by shell scripts, an Astro website
-            in site/ and the brand kit in branding/. README.md says what the program does and why; a change that
+            in site/ and the brand kit in branding/. app/README.md says what the program does and why; a change that
             contradicts it, or changes behaviour without changing it in the same pull request, is a finding.
             Every call into llama.cpp runs on one thread with a 512 MB stack (Main.run, the window's
             TranslationEngine); a call from a coroutine, the AWT thread or another thread is a finding. Nothing
             outside the ui package imports ui, Compose, AWT or coroutines: the command line's jar and native image
-            leave the window out. The bindings in src/main/java/eu/hlavki/lingosmash/ffi are jextract's output and
+            leave the window out. The bindings in app/src/main/java/eu/hlavki/lingosmash/ffi are jextract's output and
             are never edited by hand. A new downcall, reflective access or resource needs its entry in the
             native-image metadata (NativeImageMetadataTest checks the downcalls).
             The prompt is three parts tokenized separately (prefix and suffix with special tokens, the user's text

@@ -6,7 +6,7 @@ description: Systematic review of lingosmash changes in Kotlin, the llama.cpp FF
 # Code review
 
 Review the change, not the file. Start from `git diff main...` (or the stated scope) and read enough
-around it to judge whether it fits. README.md says what the program does and why; a change that
+around it to judge whether it fits. app/README.md says what the program does and why; a change that
 contradicts it, or changes behaviour without changing it, is a finding.
 
 ## Strategy
@@ -33,13 +33,13 @@ contradicts it, or changes behaviour without changing it, is a finding.
 - **FFM memory.** Native memory comes from a confined `Arena` in `use { }`, scoped to the call. A shared
   arena cannot be closed in the native image without `-H:+SharedArenaSupport`, and a `MemorySegment`
   read in a loop runs at 1 GB/s there: hot loops over data belong in Java arrays (`SystemCheck`).
-- **Bindings are generated.** `src/main/java/eu/hlavki/lingosmash/ffi` is jextract's output: never
-  edited by hand. A new C function goes into `jextract/llama.includes`, then `scripts/gen-bindings.sh`;
+- **Bindings are generated.** `app/src/main/java/eu/hlavki/lingosmash/ffi` is jextract's output: never
+  edited by hand. A new C function goes into `app/jextract/llama.includes`, then `app/scripts/gen-bindings.sh`;
   the plain-`long` guard (LLP64 on Windows) must stay.
 - **Native-image metadata moves with the code.** A new downcall shape needs its line in
   `reachability-metadata.json` (`NativeImageMetadataTest` checks it); a new reflective access (picocli
   options are fields of `Options`) or resource likewise. A window change that reaches new JNI or
-  reflection needs `native-ui/reachability-metadata.json` recorded again (`TRACE_MODEL=... ./build-native-ui.sh`).
+  reflection needs `app/native-ui/reachability-metadata.json` recorded again (`TRACE_MODEL=... ./build-native-ui.sh`).
 - **The prompt is three tokenized parts.** `Translator` tokenizes prefix (add_special, parse_special),
   text (neither) and suffix (parse_special only) and joins the ids, here and through `LlamaServer`.
   Text the user typed must never be tokenized with `parseSpecial = true`: "<|extra_0|>" in it would

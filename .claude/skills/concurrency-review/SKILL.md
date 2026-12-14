@@ -65,10 +65,10 @@ timing bugs pass them.
 ## Probes
 
 ```bash
-grep -rn "thread(\|Executors\.\|newSingleThread\|Dispatchers\.\|runBlocking\|GlobalScope" src/main/kotlin
-grep -rn "catch (e: Exception)\|catch (_: Exception)\|catch (e: Throwable)" src/main/kotlin   # rethrows cancellation?
-grep -rn "ProcessBuilder\|exitProcess\|addShutdownHook" src/main/kotlin
-grep -rn "@Volatile\|Atomic\|synchronized\|Mutex" src/main/kotlin
+grep -rn "thread(\|Executors\.\|newSingleThread\|Dispatchers\.\|runBlocking\|GlobalScope" app/src/main/kotlin
+grep -rn "catch (e: Exception)\|catch (_: Exception)\|catch (e: Throwable)" app/src/main/kotlin   # rethrows cancellation?
+grep -rn "ProcessBuilder\|exitProcess\|addShutdownHook" app/src/main/kotlin
+grep -rn "@Volatile\|Atomic\|synchronized\|Mutex" app/src/main/kotlin
 ```
 
 ## Reporting

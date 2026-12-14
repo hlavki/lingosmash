@@ -6,36 +6,19 @@
 # workflow with a version and publishes what it built. macOS comes later (see the end of this file).
 name: app
 
-# The app's part of the repository: these paths run this workflow; site/ and branding/ have pages.yml,
-# and a change to Markdown documents alone runs neither. (When the app takes its icon from branding/, add
-# branding/** here.)
+# The app's part of the repository runs this workflow: app/, and branding/, whose icons the window takes;
+# site/ has pages.yml, and a change to Markdown documents alone runs neither.
 on:
   push:
     branches: [main]
     paths:
-      - 'src/**'
-      - 'pom.xml'
-      - 'mvnw'
-      - '.mvn/**'
-      - 'jextract/**'
-      - 'native-ui/**'
-      - 'scripts/**'
-      - '*.sh'
-      - 'lingosmash'
-      - 'lingosmash-ui'
+      - 'app/**'
+      - 'branding/**'
       - '.github/workflows/app.yml'
   pull_request:
     paths:
-      - 'src/**'
-      - 'pom.xml'
-      - 'mvnw'
-      - '.mvn/**'
-      - 'jextract/**'
-      - 'native-ui/**'
-      - 'scripts/**'
-      - '*.sh'
-      - 'lingosmash'
-      - 'lingosmash-ui'
+      - 'app/**'
+      - 'branding/**'
       - '.github/workflows/app.yml'
   workflow_dispatch:
   # from app-release.yml: the same build with the release's version in its jars (./mvnw -Drevision=...)
@@ -66,6 +49,9 @@ env:
 jobs:
   test:
     runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: app
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -84,12 +70,15 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: test-reports
-          path: target/surefire-reports
+          path: app/target/surefire-reports
 
   linux:
     needs: test
     # The oldest supported Ubuntu: the native executable then needs no newer glibc than this one.
     runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: app
     steps:
       - uses: actions/checkout@v7
       # GraalVM for the native executable (GRAALVM_HOME)
@@ -117,7 +106,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: lingosmash-linux-x86_64
-          path: dist/lingosmash-linux-x86_64.tar.gz
+          path: app/dist/lingosmash-linux-x86_64.tar.gz
           if-no-files-found: error
       # experimental: the same with the window as a native executable as well
       - name: Native window
@@ -127,7 +116,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: lingosmash-linux-x86_64-native
-          path: dist/lingosmash-linux-x86_64-native.tar.gz
+          path: app/dist/lingosmash-linux-x86_64-native.tar.gz
           if-no-files-found: error
 
   linux-smoke:
@@ -183,7 +172,7 @@ jobs:
       - name: llama-server
         timeout-minutes: 10
         run: |
-          LLAMA_BACKEND=cpu src/get-llama.sh "$PWD/llama/lib"
+          LLAMA_BACKEND=cpu src/app/get-llama.sh "$PWD/llama/lib"
           tar -xzf llama/.dl/llama-*-bin-ubuntu-x64.tar.gz -C llama
           server="$(echo llama/llama-*/llama-server)"
           LD_LIBRARY_PATH="$(dirname "$server")" "$server" -m "models/$SMOKE_MODEL_FILE" \
@@ -202,6 +191,9 @@ jobs:
     needs: test
     # Built on Linux, as locally: jlink links the Windows runtime from Temurin's Windows jmods.
     runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: app
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -219,7 +211,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: lingosmash-windows-x64-build
-          path: dist/lingosmash-windows-x64
+          path: app/dist/lingosmash-windows-x64
           if-no-files-found: error
 
   # jpackage runs only on Windows: it makes the window's ui\ of ui-build\, and the zip.
@@ -238,7 +230,7 @@ jobs:
           path: dist/lingosmash-windows-x64
       - name: Window and zip
         shell: pwsh
-        run: scripts/package-ui-windows.ps1 -Dist dist/lingosmash-windows-x64
+        run: app/scripts/package-ui-windows.ps1 -Dist dist/lingosmash-windows-x64
       - uses: actions/upload-artifact@v7
         with:
           name: lingosmash-windows-x64

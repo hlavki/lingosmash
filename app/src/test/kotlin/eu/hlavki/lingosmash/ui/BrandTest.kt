@@ -29,7 +29,7 @@ class BrandTest {
 
     @Test
     fun `the light and dark tokens are those of branding colors css`() {
-        val css = Files.readString(Locations.home.resolve("branding/colors.css"))
+        val css = Files.readString(Locations.home.resolveSibling("branding").resolve("colors.css"))
         val dark = css.substringAfter("[data-theme=\"dark\"]")
         val light = tokens(css.substringBefore("[data-theme=\"dark\"]"))
         assertSame(light, Brand.Light)
@@ -39,7 +39,7 @@ class BrandTest {
 
     @Test
     fun `the monochrome symbol is one path of one colour, both shapes running the same way round`() {
-        val symbol = Files.readString(Locations.home.resolve("branding/symbol.svg"))
+        val symbol = Files.readString(Locations.home.resolveSibling("branding").resolve("symbol.svg"))
         val mono = Brand.monochromeSvg(symbol, dark = true)
         val paths = Regex("""<path [^>]*>""").findAll(mono).map { it.value }.toList()
         assertEquals(1, paths.size, mono)

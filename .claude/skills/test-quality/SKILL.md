@@ -37,7 +37,7 @@ fun `a server that cannot be reached is a failure, not an exception`() {
   llama-server b12977, read from the real one), `ModelDownloadTest`'s server (ranges, broken connections,
   wrong checksums). A test never downloads a model.
 - **Native code on the CPU, 8 threads, context 4096.** `GoldenTest` compares exactly against
-  `src/test/resources/oracle.json`, recorded by llama.cpp's own tools; GPU arithmetic differs, so tests force
+  `app/src/test/resources/oracle.json`, recorded by llama.cpp's own tools; GPU arithmetic differs, so tests force
   `cpuOnly`. `-Doracle.lenient=true` relaxes the texts on another CPU variant, never the token ids.
 - **One llama thread in tests too.** A test that calls llama.cpp goes through `run()` or the engine, or keeps
   its texts short: the JUnit thread has a 1 MB stack.

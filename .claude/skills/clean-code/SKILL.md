@@ -1,16 +1,16 @@
 ---
 name: clean-code
-description: The house coding standard of lingosmash (names in the README's words, Failure messages users read, comments that explain why in prose, no speculative generality, one place for each fact, scripts that explain themselves, README in the same commit, test names that state the rule, commit messages without trailers, the brand's voice for texts users read); use it whenever writing or changing Kotlin, shell scripts, workflows or user-facing text in this repository, and when reviewing a change for readability.
+description: The house coding standard of lingosmash (names in the app README's words, Failure messages users read, comments that explain why in prose, no speculative generality, one place for each fact, scripts that explain themselves, README in the same commit, test names that state the rule, commit messages without trailers, the brand's voice for texts users read); use it whenever writing or changing Kotlin, shell scripts, workflows or user-facing text in this repository, and when reviewing a change for readability.
 ---
 
 # Clean code
 
-How code in this repository reads. README.md says what the program does and why; this page is the
+How code in this repository reads. app/README.md says what the program does and why; this page is the
 taste in between. Where a file already has code, its neighbour is the model.
 
 ## Names
 
-- **The README's words**: a *model* (a GGUF file), a *profile* (how a model wants to be asked), a
+- **The app README's words**: a *model* (a GGUF file), a *profile* (how a model wants to be asked), a
   *paragraph*, the *prefix*, *text* and *suffix* of a prompt, the *engine* (the window's llama thread), a
   *distribution*, the *native window*. A class is named for what it is: `ModelDownload`, `LlamaServer`,
   `SystemCheck`, not `DownloadManager` or `ServerHelper`.
@@ -95,7 +95,7 @@ swallowed exception, a README that now says something false, text logged). Sever
 
 ## Before you finish
 
-- [ ] Names are the README's words; no `Util`, `Helper`, `Manager`; booleans read as questions.
+- [ ] Names are the app README's words; no `Util`, `Helper`, `Manager`; booleans read as questions.
 - [ ] Every failure a user can meet is a `Failure` with a message that says what to do, and the right exit code.
 - [ ] Comments say why; no history, no commented-out code; scripts have their header.
 - [ ] No option or interface without a reason; each fact in one place.

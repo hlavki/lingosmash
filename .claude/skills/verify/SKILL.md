@@ -7,6 +7,8 @@ description: Build, run and drive lingosmash locally to verify a change: the com
 
 ## Build
 
+The app is in `app/`; its commands below run there (`cd app`). The website is `site/`, the brand kit `branding/`.
+
 - JDK 25 (also builds on 27). `./mvnw package` makes `target/lingosmash.jar` (command line)
   and `...-ui.jar` (window); `-DskipTests` for a quick build, `./mvnw verify` for the whole suite.
 - `./get-llama.sh` fetches llama.cpp b12977 into `native/lib` (Vulkan and CPU; `LLAMA_BACKEND=cpu` for CPU
@@ -30,7 +32,7 @@ description: Build, run and drive lingosmash locally to verify a change: the com
   for the CPU). Translations through it must equal the local ones on the same device and threads.
 - Distributions: `./make-dist.sh` (Linux, jpackage window), `NATIVE_UI=1 ./make-dist.sh` after
   `./build-native-ui.sh` (native window), `./make-dist-windows.sh` (command line; the window needs
-  `-Dskiko.target=windows-x64` and jpackage on Windows, `scripts/package-ui-windows.ps1`). Each refuses an
+  `-Dskiko.target=windows-x64` and jpackage on Windows, `app/scripts/package-ui-windows.ps1`). Each refuses an
   existing output folder: remove it first.
 - Website: `cd site && npm ci && npm run build`, look with `npx astro preview`; headless screenshots with
   Firefox and a throwaway profile (`firefox --headless --no-remote --profile DIR --screenshot ...`), light and

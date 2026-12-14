@@ -1,0 +1,539 @@
+# LingoSmash: the app
+
+Smash language barriers. A translator that runs on your computer: `lingosmash` on the command line and
+`lingosmash-ui`, a window in the manner of DeepL with a tray icon and Ctrl+C+C. The model translates here; the
+text goes elsewhere only to a llama-server you name (`--server`). Written in Kotlin (Maven), it calls the C API
+of [llama.cpp](https://github.com/ggml-org/llama.cpp) through the Java Foreign Function & Memory API
+(`java.lang.foreign`): no JNI, no HTTP server in between, no native code of its own. The command line is picocli's,
+and GraalVM native-image turns it into an executable that needs no JVM. Pinned to llama.cpp v1.1.1
+(prebuilt release b12977), JDK 25 (also built and tested on 27), Kotlin 2.5.0, picocli 4.7.7, Compose
+Multiplatform 1.13.0; Linux x86_64 and Windows x64, command line and window. Tested 2026-12-14 on an Intel
+Core Ultra X9 388H under openSUSE Tumbleweed.
+
+## What it proves
+
+- The libraries load from a directory chosen at run time, with no `LD_LIBRARY_PATH` or `java.library.path`.
+- Generated bindings are enough: jextract output for 49 functions, 3 structs that cross the boundary by value
+  and 1 callback, checked in. Written by hand: libc's `setenv`, and on Windows the kernel32 and shell32 calls
+  for the command line (`WindowsCommandLine.kt`) and the DLL search order (`NativeLibs.kt`).
+- The results are those of llama.cpp's own tools: for 30 recorded prompts (10 texts × 3 models) the token ids
+  equal those of `llama-tokenize` and the translations equal the output of `llama-completion` byte for byte.
+- What runs is one 2.6 MB jar (project classes, kotlin-stdlib, picocli and org.json), 68 MB of libraries and a
+  model.
+- A desktop window in the manner of DeepL works on the same engine: Compose Multiplatform built with Maven,
+  the model kept loaded, a tray icon, and Ctrl+C+C caught through the clipboard.
+- The same jar becomes a 21 MB native executable: FFM downcalls, structs by value and the upcall all work in
+  a GraalVM native image, with the same translations and a start in 3 ms instead of 139.
+
+## Quick start
+
+```bash
+./get-llama.sh     # llama.cpp b12977, CPU and Vulkan backends: 37 MB download, 68 MB in native/lib
+./mvnw package     # target/lingosmash.jar: 3 min with the tests, 6 s with -DskipTests
+./lingosmash --to sk "The meeting has been moved to next Tuesday because the conference room is being renovated."
+                   # the first run downloads the model (3.9 GB) into ~/.local/share/lingosmash/models
+./lingosmash-ui    # the window with the tray icon; see "Desktop window"
+./build-native.sh  # optional: target/lingosmash, the same program as a native executable (GraalVM), 40 s
+./make-dist.sh     # optional: dist/lingosmash-linux-x86_64, everything needed to run it on another computer
+./make-dist-windows.sh  # optional: the same for Windows, with a jlink'ed Java runtime; see "Windows"
+```
+
+Needs bash, curl, GNU tar, sha256sum, JDK 25 or newer (`JAVA_HOME`, else `java` on `PATH`), `libgomp.so.1` and
+`libstdc++.so.6`; a GPU is used when there is one with a Vulkan driver, see "GPU or CPU". `native/`, `models/`, `target/`, `dist/` and `.tools/` are fetched or built, not checked in.
+`./lingosmash` runs the jar; `target/lingosmash` takes the same arguments and finds the libraries and the model
+in the same places.
+
+## Usage
+
+`./lingosmash [options] [TEXT...]`. Without TEXT the text is read from standard input; TEXT that looks like an
+option goes after `--`. A value may also be attached with `=` (`--to=sk`). A blank line separates paragraphs: each is translated by itself, and the blank lines are
+copied unchanged. Standard output carries only the translation, as UTF-8 whatever the locale, token by token;
+warnings, errors, `--stats` and llama.cpp's log go to standard error. Exit codes: 0 translated (also when the
+token limit cut an answer short; a warning on standard error says so), 1 the run failed (libraries, model,
+download, llama-server, a paragraph too long; the message says which and what to do), 2 usage error, 130 Ctrl+C.
+
+| Option | Meaning |
+|---|---|
+| `-t`, `--to LANG` | Target language: a code (`sk`, `de`, `pt-BR`) or an English name (`Slovak`). Default: the language of the locale when the model supports it, otherwise `en` |
+| `-f`, `--from LANG` | Source language. Only TranslateGemma needs it; Hy-MT3 detects the source itself and ignores it |
+| `-m`, `--model MODEL` | `hymt3-7b` (the default), `hymt3-1.8b` or `translategemma-4b`, downloaded on first use (see "Models"); or a GGUF file. Default: `$LINGOSMASH_MODEL`, else `hymt3-7b` |
+| `--server URL` | Translate with the model of a llama-server at URL (see "A llama-server"), not here. Default: `$LINGOSMASH_SERVER` when no `--model` is given |
+| `--lib-dir DIR` | Directory with the llama.cpp shared libraries. Default: `$LLAMA_LIB_DIR`, else `native/lib` next to the launcher or the executable |
+| `--profile NAME` | Prompt profile `translategemma`, `hymt3-7b` or `hymt3-1.8b`. Default: detected from the model |
+| `--threads N` | CPU threads. Default: min(8, available processors) |
+| `--ctx N` | Context size in tokens. Default: 4096 |
+| `--max-tokens N` | Upper limit of generated tokens per paragraph. Default: 8 times the tokens of the text, at least 128 |
+| `--cpu` | Use the CPU even when a GPU backend is installed |
+| `--stats` | Print timing to standard error |
+| `-v`, `--verbose` | Show llama.cpp's own log, INFO and above. Default: errors only |
+| `--list-languages` | Print the languages of the selected model's profile and exit |
+| `--info` | Print library version, backends, devices and model details and exit |
+| `--check` | Check whether this computer can run the models (memory, disk, speed), recommend one and exit (see "Will it run here?") |
+| `--no-check` | Download a model even when the check before the download finds it too big or too slow here |
+| `-h`, `--help`; `-V`, `--version` | Print the help or the version and exit |
+
+The examples show what the CPU answers: they were run with `--cpu` added, because a GPU can choose other
+words (see "GPU or CPU").
+
+```console
+$ ./lingosmash --to sk "The meeting has been moved to next Tuesday because the conference room is being renovated."
+Zasadnutie bolo presunuté na budúci utorok, pretože sa rekonštruuje konferenčná miestnosť.
+
+$ printf 'The library is closed on Friday.\n\nThank you for your understanding.\n' | ./lingosmash --to sk
+Kníhovňa je v piatok zatvorená.
+
+Ďakujeme za vaše pochopenie.
+
+$ ./lingosmash --to German "Zajtra ráno mám stretnutie s lekárom."
+Morgen früh habe ich ein Treffen mit dem Arzt.
+
+$ ./lingosmash -m translategemma-4b --from sk --to en "Topánky som si kúpil minulý týždeň, ale sú mi malé."
+I bought the shoes last week, but they're too small for me.
+```
+
+## Models
+
+| Model (`--model`): file | File size | Licence | Generation, CPU (paragraph of 436 characters) | Slovak in the few texts tried |
+|---|---|---|---|---|
+| Hy-MT3-7B, IQ2 (`hymt3-7b`, the default): `Hy-MT3-7B-IQ2.gguf` | 3.87 GB | Apache-2.0 | 8.6-9.5 tokens/s | Mostly correct; a Czech-looking word now and then (`Kníhovňa` above) |
+| TranslateGemma-4B, Q4_K_M (`translategemma-4b`): `translategemma-4b-it.Q4_K_M.gguf` | 2.49 GB | Gemma Terms of Use | 20.9-21.3 tokens/s | Mostly correct; a wrong or invented word now and then (`verejný doprav`, `predstíži`) |
+| Hy-MT3-1.8B, Q4_K_M (`hymt3-1.8b`): `Hy-MT3-1.8B-Q4_K_M.gguf` | 1.35 GB | Apache-2.0 | 38.9-39.1 tokens/s | Weakest: wrong or invented words in most sentences (`nadchádzajúty úterý`) |
+
+A model is downloaded the first time it is used, from Hugging Face, into the user's models directory:
+`~/.local/share/lingosmash/models` (`$XDG_DATA_HOME`), `%LOCALAPPDATA%\lingosmash\models` on Windows,
+`~/Library/Application Support/lingosmash/models` on macOS, or `$LINGOSMASH_MODELS`. Every later run, and every
+copy of the program, uses it from there; the distributions contain no model. `ModelDownload.kt` downloads to
+`<file>.part` and continues it after an interruption (HTTP range requests), checks size and SHA-256 before
+the file gets its name, and lets a second process that wants the same model wait for the first. The command
+line shows the progress on standard error, the window a progress bar. In a checkout of the project, a model
+in `models/` is used instead (the tests look there). Hy-MT3 has 102 languages and detects the source itself;
+TranslateGemma (581 language codes; the file is a third-party conversion) needs `--from`. `--model` also
+takes any GGUF file; the prompt format is then detected from the file's chat template.
+
+## Will it run here?
+
+`lingosmash --check` measures the computer and says, before anything is downloaded, how each model would
+run on it, and which to use:
+
+```console
+$ ./lingosmash --check
+CPU:                Intel(R) Core(TM) Ultra X9 388H, 16 threads, AVX2
+memory:             62.3 GiB, 37.2 GiB free now
+memory speed:       94 GB/s (read, measured)
+GPU:                Intel(R) Arc(tm) B390 (PTL) (integrated, 46.7 GiB shared, 33.5 GiB free)
+disk:               647.0 GB free in /home/USER/.local/share/lingosmash/models
+
+hymt3-7b:           good: about 17 tokens/s, a sentence in 1.7 s
+                    on the integrated GPU: Intel(R) Arc(tm) B390 (PTL)
+hymt3-1.8b:         good: about 71 tokens/s, a sentence in 0.4 s
+                    on the integrated GPU: Intel(R) Arc(tm) B390 (PTL)
+translategemma-4b:  good: about 36 tokens/s, a sentence in 0.8 s
+                    on the integrated GPU: Intel(R) Arc(tm) B390 (PTL)
+
+recommended:        hymt3-7b, the default: it runs well here
+```
+
+The same check runs before every download, in the command line and in the window: a model that does not fit
+the memory (its measured peak: 4.8, 4.5 and 2.1 GiB, plus 1 GiB for the system) or the disk, or that would
+make less than 3 tokens/s, is not downloaded. The message says what would do instead: the small model when
+that one runs, otherwise a llama-server on another computer (see "A llama-server"). Below 8 tokens/s it
+downloads with a warning; `--no-check` skips the check.
+
+The speed is an estimate, and how it is made is in `SystemCheck.kt`: generating a token reads all of the
+model's weights, so on a CPU the memory's read speed limits it. The check reads 256 MiB (more than any CPU
+cache) with as many threads as a translation uses, for half a second, and takes the share of that speed
+each model reached on this computer (Hy-MT3-1.8B 78 %, TranslateGemma 73 %, Hy-MT3-7B 55 %: its IQ2 weights
+cost computing as well). An integrated GPU counts 1.3 times the CPU, as here; a discrete GPU with room for
+the model counts as fast and gets no number. A CPU without AVX2 a third. Here the estimates came within 10 %
+of the measured speeds (15.7, 69 and 39 tokens/s on the GPU; 52, 27 and 13 on the CPU with `--cpu`); on
+other computers expect a factor of 1.5 either way. Memory comes from `/proc/meminfo` (`MemAvailable`) on
+Linux, from the JDK elsewhere; GPUs and their memory from llama.cpp (`ggml_backend_dev_memory`).
+
+Two things were found by trying the native executable: it cannot close a shared FFM arena (that needs
+`-H:+SharedArenaSupport`), and it reads a `MemorySegment` element by element at 1 GB/s, so the measurement
+reads a Java array; and its portable code (`-march=compatibility`) reads 15 % slower than the JIT's, which
+the measurement makes up for.
+
+## Measured
+
+| What | Result (default model, with `--cpu`) |
+|---|---|
+| `./mvnw package` from a clean tree | 3:09-3:57 min with the 180 tests (before the server and check tests), of which `GoldenTest` takes 170-200 s; 5.4-7.0 s with `-DskipTests` |
+| Jars | 2,483,508 bytes for the command line; 37 MB for the window, with Compose and its renderer |
+| Native executable | 21,039,464 bytes, built in 41-43 s; `--help` in 3 ms and 18 MB of memory, against 139 ms and 80 MB for the jar |
+| Model load | 0.34-0.42 s |
+| First token | 1.33-1.91 s after the start of the program (one sentence, 39 prompt tokens) |
+| Generation | 8.7-13.0 tokens/s for the sentence, 8.6-9.5 for a paragraph of 436 characters |
+| Peak memory (RSS) | 4.8 GiB; TranslateGemma-4B 4.5 GiB, Hy-MT3-1.8B 2.1 GiB |
+| The sentence on the GPU, the default here | first token after 0.87-0.94 s, 16.7 tokens/s, 3.0 s in all against 4.3 s with `--cpu` (2 runs) |
+
+Conditions: 16 cores without SMT, 62 GB RAM, mains power, an otherwise idle desktop session, model files in
+the page cache, defaults (8 threads, `--ctx 4096`), at least 3 runs each (`--stats`, `/usr/bin/time`).
+
+## How it works
+
+**Loading order** (`NativeLibs.kt`). `System.load()` with absolute paths of `libggml-base.so.1`,
+`libggml.so.1` and `libllama.so.1`, dependencies first: the dynamic linker does not search for a library that
+is already loaded, so `LD_LIBRARY_PATH` cannot bring in another build. The caller must share the bindings'
+class loader: they use `SymbolLookup.loaderLookup()`. Then `setenv("GGML_NO_BACKTRACE", "1")`, else a failed
+ggml assertion starts `gdb` against the JVM; `llama_log_set()`; the backends; `llama_backend_init()`.
+
+**Backends** (`NativeLibs.kt`). The code that computes is in separate `libggml-*.so` files that ggml opens at
+run time; of the 14 CPU variants it takes the best one the processor supports. By default ggml searches the
+directory of the executable, which is `java`, and the current directory, so the program calls
+`ggml_backend_load_all_from_path(<library directory>)` and stops if `ggml_backend_reg_count()` is still 0.
+
+**Bindings** (`src/main/java/eu/hlavki/lingosmash/ffi`). Unedited output of jextract 25 for `llama.h`, filtered by
+`jextract/llama.includes`: a static method per C function in `llama_h.java` and a class with layout and
+accessors per struct; opaque types such as `llama_model *` are plain `MemorySegment` addresses. Checked in, so
+that the build needs only a JDK (jextract is a 63 MB download and needs libc headers) and an API change shows
+up as a diff. `scripts/gen-bindings.sh` regenerates them byte for byte, in a Docker container.
+
+**A struct returned and passed by value** (`Model.load()` in `Llama.kt`). `llama_model_default_params()`
+returns 80 bytes, not a pointer: the generated method takes an allocator and returns the segment it filled.
+Passing that segment by value copies its bytes as the C calling convention prescribes. That needs the C
+compiler's exact layout, which `LayoutTest` checks against gcc's numbers in `src/test/resources/layouts.tsv`.
+
+```kotlin
+val params = llama_h.llama_model_default_params(arena)   // struct returned by value, allocated in the arena
+llama_model_params.devices(params, noDevices)            // generated setter (--cpu: an empty device list)
+val model = llama_h.llama_model_load_from_file(arena.allocateFrom(file.toString()), params)   // by value
+```
+
+**The log callback** (`NativeLog.kt`). `ggml_log_callback.allocate(::onLog, Arena.global())` makes an upcall
+stub, native code that calls the Kotlin function, and `llama_log_set()` gets its address. llama.cpp keeps the
+pointer until the process ends, so the stub lives in the global arena. `onLog()` catches every `Throwable`,
+because an exception that leaves an upcall terminates the JVM, and shows errors only (`-v`: INFO and above).
+
+**Prompt profiles** (`Profile.kt`). Each model expects its own prompt format. The three are strings here,
+chosen by a marker in the GGUF file's chat template (`llama_model_chat_template()`). Hy-MT3-7B gets
+`<|startoftext|>Translate the following text into Slovak. Note that you should only output the translated
+result without any additional explanation:\n\n`, the text, and `<|extra_0|>`. `llama_chat_apply_template()` is
+not used: the research found it wrong for two of the three models.
+
+**Tokenizing in three segments** (`Translator.kt`). `parseSpecial` turns marker strings such as `<|extra_0|>`
+into the control tokens they name. The markers of the prompt must become control tokens; the same characters
+in the user's text must not, or a text that mentions `<|extra_0|>` would end the turn in the middle.
+`addSpecial` lets the tokenizer add its begin-of-text token. For ordinary text the ids equal those of the
+whole prompt tokenized at once, which `GoldenTest` checks against `llama-tokenize`.
+
+```kotlin
+private val prefix = model.tokenize(profile.prefix(source, target), addSpecial = true, parseSpecial = true)
+private val suffix = model.tokenize(profile.suffix, addSpecial = false, parseSpecial = true)
+val textTokens = model.tokenize(trimmed, addSpecial = false, parseSpecial = false)   // in prompt(text)
+val tokens = prefix + textTokens + suffix
+```
+
+**One batch for the prompt, then token by token** (`Llama.kt`, `Translator.kt`). The prompt is one
+`llama_batch_ext` (each token with its position, output only for the last) and one `llama_process()` call;
+only a prompt of more than 2048 tokens is split. Per token: `llama_sampler_sample()` with a greedy sampler
+picks the most probable one; `llama_vocab_is_eog()` ends the answer; else its bytes are written and it is
+evaluated as a batch of one. It all runs on one thread with a 512 MB stack (`Main.kt`): the Hy-MT3-1.8B
+tokenizer recurses per character of a word. Misuse of the C API ends in an assertion that aborts the whole
+JVM, so `Llama.kt` checks arguments in Kotlin (`check`, `require`) before each call.
+
+**Incremental UTF-8 decoding** (`Utf8Decoder.kt`, `TrimmedOutput.kt`). `llama_token_to_piece()` gives the
+bytes of one token, and tokens are pieces of UTF-8, not characters: the two bytes of `ň` need not arrive in
+one token, and a `String` per token would print U+FFFD for each half. `Utf8Decoder` keeps one `CharsetDecoder`
+for the answer and holds an unfinished end (at most 3 bytes) back until the next piece. `TrimmedOutput` holds
+whitespace back until a visible character follows, which drops the line end some models append.
+
+**Command line** (`Options.kt`, `Main.kt`). The options are fields with picocli annotations; picocli fills
+them, writes the help text and reports what it does not understand (`lingosmash: Unknown option: '--bogus'
+(see --help)`, exit code 2). `Main.kt` calls `parseArgs()` and decides itself what to run. `@file` expansion
+is off, because `@anna` is text to translate; the converters for numbers and profiles are registered as
+objects, so that picocli creates nothing by reflection but reads the fields of `Options`.
+
+**Native executable** (`build-native.sh`). `native-image` of the GraalVM in `GRAALVM_HOME` (default
+`~/.jdks/graalvm-jdk-25`) compiles the jar ahead of time, and such an image can only do what it was told when
+it was built. That is in the jar, in
+`META-INF/native-image/eu.hlavki.lingosmash/lingosmash/reachability-metadata.json`: the signature of every
+foreign call (29 downcalls, 1 upcall, written like `struct(jint,padding(4),void*)`), `Options` for
+reflection, and the resources. `NativeImageMetadataTest` derives the signatures from the bindings and fails
+when the file lists other ones, printing the lines it should have. `native-image` links with gcc and needs
+the libc headers and zlib, so on a host without them the script runs it in a container with GraalVM mounted.
+`System.load()`, `SymbolLookup.loaderLookup()` and the code-source location of `Locations.kt` work unchanged.
+It is built with `-march=compatibility`, for any x86-64 CPU; the default would require AVX2.
+
+## Desktop window
+
+`./lingosmash-ui` opens a window in the manner of DeepL: the text on the left, its translation on the right,
+the target language above it (a list of the model's 102 languages with a search field). The text is
+translated while it is typed, half a second after the last key; a translation that is under way for an older
+text is given up at its next token. The model is loaded once and stays loaded, on the GPU if there is one, so
+a sentence is there in about a second. `target/ui-screens/*.png` shows the screens: `ScreenshotTest` draws
+them without a display.
+
+- **Brand.** The window wears the brand kit of `../branding/`: its colour tokens (`Brand.kt`; `BrandTest` keeps
+  them equal to `../branding/colors.css`), the symbol and the name above the panes, the orange accent once, on
+  Copy. Light or dark follows the desktop: Compose cannot tell on Linux, so the window asks the freedesktop
+  settings portal (`org.freedesktop.appearance color-scheme`, as KDE Plasma 6 and GNOME answer it); `--theme
+  light|dark` decides by hand. The window's icon is the brand's app tile, the tray's the symbol in one colour as
+  the guide wants it at small sizes (ink on a light desktop, white on a dark one; `--tray-icon color` for the
+  coloured one). The icons are the SVGs of `../branding/`, copied into the jar by the build and drawn by Skia; the
+  one-colour symbol is made from `symbol.svg`, its two shapes merged into one path so that the fold shows no seam.
+
+- **Size.** Under KDE Plasma on Wayland, Java's window gets the screen at full resolution and the desktop's
+  scale only as the X resource `Xft.dpi`, which Java ignores; OpenJDK on Linux also accepts only whole
+  numbers for `sun.java2d.uiScale`. The window therefore reads `Xft.dpi` (`DesktopScale.kt`) and draws its
+  content that much larger (1.6 here, from 153 dpi); `--scale` sets the factor by hand.
+- **Errors** in the window appear in Compose's error dialog and on standard error.
+- **Tray icon.** Closing the window or Esc hides it; the icon in the system tray brings it back and has a
+  menu (open, translate the clipboard, quit). Without a system tray, closing ends the program.
+- **Ctrl+C+C.** Copying the same text twice within 0.9 s brings the window up with its translation. A program
+  cannot watch the keyboard of other windows under Wayland, so `DoubleCopy.kt` watches the clipboard, with
+  `wl-paste --watch` from wl-clipboard. It was tried here by setting the clipboard twice with `wl-copy`, not
+  with key presses in real applications. `--no-double-copy` turns it off.
+- **One window.** A second start hands its request over a Unix socket to the first and exits:
+  `./lingosmash-ui --clipboard` translates the clipboard in the running window (a command to bind to a
+  keyboard shortcut of the desktop), `--hidden` starts in the tray only, `--quit` ends it, `-v` reports what
+  happens on standard error. Requests are taken from the start, also while the model downloads. The socket
+  is in `$XDG_RUNTIME_DIR`, else in a folder of the user's own (mode 0700) in the temporary directory; an OS
+  lock decides which of two starts at the same moment becomes the window.
+- **`--smoke-test FILE`** starts a window of its own (without the socket and the clipboard), translates a
+  Slovak sentence once the model is ready, writes `ok: <translation>` or `failed: <why>` to FILE and exits
+  with 0 or 1: the check of a packaged window, which on Windows has no console to report to.
+
+The sources are in `src/main/kotlin/eu/hlavki/lingosmash/ui`: `TranslationEngine.kt` (the loaded model on its own
+thread, a translation as a cancellable coroutine), `TranslatorModel.kt` (what the window shows, without
+drawing; `TranslatorModelTest` drives it with a fake engine), `TranslatorScreen.kt` (the Compose screen),
+`UiMain.kt` (options, tray, window), `Brand.kt`, `SingleInstance.kt`, `DoubleCopy.kt`, `DesktopScale.kt`.
+
+Compose is built with Maven here, which its makers do not support; what it took is in `pom.xml`: Google's
+repository for the androidx artifacts, the `-desktop` artifacts named directly (through the plain names Maven
+gets the Android ones), one pinned version where two artifacts demand different exact versions, and the
+Compose compiler plugin given to the Kotlin compiler as a file. `./mvnw package` makes two jars from the same
+classes: the command line's, without the window and without Compose (also what `build-native.sh` compiles),
+and `...-ui.jar` with everything.
+
+## GPU or CPU
+
+`./get-llama.sh` installs llama.cpp's CPU backends and its Vulkan backend, and llama.cpp chooses when the
+model is loaded (default device selection in `src/llama.cpp` of v1.1.1): it loads every backend library of the
+directory; it uses a discrete GPU if there is one, an integrated GPU only if there is no discrete one, and
+otherwise the CPU, with the best of the 14 CPU variants for the processor. Vulkan covers Intel, AMD and
+NVIDIA GPUs through their drivers (`libvulkan.so.1`). `--cpu` uses the CPU in any case, `--info` shows the
+devices, and `LLAMA_BACKEND=cpu ./get-llama.sh` installs no GPU backend at all (27 MB instead of 68).
+
+On the integrated GPU here (Intel Arc B390, Mesa 26.2) the paragraph ran at 14.3-16.8 tokens/s against
+8.6-9.5 on the CPU, in a process of about 0.2 GiB, as the model is in GPU memory. The choice is by what is
+there, not by speed: the same GPU with the older Mesa 25.2 of Ubuntu 24.04 gave 8.0 tokens/s in one run.
+Without a usable GPU the CPU is used, silently: that was run in containers without `libvulkan`, with it but
+without a driver, with only Mesa's software Vulkan, and with a libstdc++ too old for the Vulkan backend.
+CPU and GPU translations can differ in single words: the arithmetic is not bit-identical, and greedy
+decoding turns a tiny difference into another word. The quick-start sentence begins `Schôdza bola presunutá`
+on the GPU, `Zasadnutie bolo presunuté` on the CPU.
+
+## A llama-server
+
+For a computer too small for the model, the model can run on another one, in llama.cpp's own server:
+
+```console
+other$ llama-server -m Hy-MT3-7B-IQ2.gguf --host 0.0.0.0 --port 8080 -c 4096
+here$  ./lingosmash --server http://other:8080 --to sk "Good morning"
+here$  ./lingosmash-ui --server http://other:8080
+```
+
+`LINGOSMASH_SERVER=http://other:8080` does the same for every start (an explicit `--model` still runs here),
+and `LINGOSMASH_SERVER_KEY` carries the server's `--api-key`; it is not an option, so that it does not show in
+the process list. lingosmash sends the server the prompt it would give llama.cpp here, as tokens: it has the
+three parts tokenized by `POST /tokenize` (the same rules for special tokens as here), joins them and lets
+`POST /completion` continue them greedily (`temperature` 0, `top_k` 1), streamed, so the text appears token by
+token. The server's chat formatting plays no part, and the translation is the one the model gives here: the
+Hy-MT3-1.8B examples came out word for word the same through a llama-server b12977 as from the libraries.
+Paragraphs, languages, limits and the prompt profile (from the chat template in the server's `/props`) work
+as here; the context is the server's per request, its `-c` divided by its `-np`. No cached prompt is reused
+(`cache_prompt` false): part of a prompt evaluated in another batch can change a word. The window cancels a
+translation whose text has changed by closing the connection at once, which stops the server's work on it; an
+answer that sends nothing for 2 minutes (a connection a suspend left half open) is given up. Over `http://`
+the text and the key travel unencrypted: use `https://` (a reverse proxy in front of llama-server) anywhere
+but a trusted network.
+
+`LlamaServer.kt` is the client, with the JDK's HTTP client and org.json; `Generator.kt` is what the translator
+needs from either side. `LlamaServerTest` and `ServerEngineTest` run against `FakeLlamaServer`, which answers
+in the format of the real one, read from llama-server b12977. The model's server can also be the one any
+llama.cpp build or package brings (`llama-server` is in the same release archive as the libraries).
+
+## Distribution
+
+`./make-dist.sh` puts the native executable, the window and `native/lib` into `dist/lingosmash-linux-x86_64`
+(202 MB, with a `README.txt`) and packs it as `lingosmash-linux-x86_64.tar.gz` (108 MB): a directory that runs
+on another computer without Java, Docker or this project, from wherever it is copied, because both programs
+look for `native/lib` in it. The model is not in it: the first translation downloads it.
+
+The window is packaged with jpackage (`--type app-image`) into `ui/` (98 MB), with `lingosmash-ui` at the top
+linking to its launcher: the `...-ui.jar` (36 MB, mostly Compose and Skia) and a Java runtime of the 8 modules
+`jdeps` finds (`java.desktop` for AWT, `java.net.http` for the download, ...). The runtime is linked from
+Eclipse Temurin's jmods of the building JDK's version, downloaded once by `scripts/jmods.sh`: openSUSE's JDK
+has no jmods and cannot link from its own runtime, and this way the runtime is the same OpenJDK whatever JDK
+builds it. The launcher's configuration sets `lingosmash.home` to `$APPDIR/../../..`, the distribution, so the
+window uses the command line's `native/lib`. It needs Linux on x86-64 with glibc 2.34 or newer,
+`libstdc++.so.6` and `libz.so.1`, and uses a GPU where `libvulkan.so.1` and a driver are installed. The script adds `libgomp.so.1` from Ubuntu 22.04's package (a pinned file
+from Launchpad, its SHA-256 checked): a minimal Debian or Ubuntu has none, and this copy needs only glibc 2.34,
+where a newer distribution's needs more.
+In fresh containers it translated on Ubuntu 22.04 and 24.04, Debian 12, Fedora, AlmaLinux 9 (glibc 2.34) and
+Arch; Ubuntu 20.04 (glibc 2.31) and Alpine (musl) cannot start it.
+
+### The window as a native executable (experimental)
+
+`./build-native-ui.sh` compiles the window with GraalVM native-image as well, into `target/native-ui`, and
+`NATIVE_UI=1 ./make-dist.sh` makes `dist/lingosmash-linux-x86_64-native` with it in `ui/` in place of
+jpackage's (222 MB, 85 MB as tar.gz: the executable compresses better than a Java runtime and jar). Measured
+here with the window's `--smoke-test` (start, Hy-MT3-1.8B on the GPU, one translation, minus the test's 2 s
+pause): 0.6 s and 240 MB at the peak, against 0.9-1.2 s and 410 MB for jpackage's window.
+
+What the window reaches through reflection and JNI (Skia's library, AWT, fontconfig) is in
+`native-ui/reachability-metadata.json`, recorded by GraalVM's tracing agent during `--smoke-test` on this
+KDE Plasma desktop (OpenGL) and on a virtual display in a container (software rendering);
+`TRACE_MODEL=FILE.gguf ./build-native-ui.sh` records it again. The test also measures a text with AWT's fonts,
+which the tray menu is drawn with. Getting it to run took three things in the code: the program sets
+`java.home` to its own folder when there is none (AWT's fonts look there, Skia loads `lib/libjawt.so` from
+there, which the script copies from the GraalVM), takes `$HOME` when `user.home` is "?" (a user without a
+passwd entry: a native image does not fall back to `$HOME` as the JVM does, and AWT's font cache and Skia's
+unpacked library live there), and draws its icon's "L" as two rectangles, not as text. `Locations.homeOf`
+finds `native/lib` one folder up from `ui/`.
+
+It ran on this desktop and in the container; the build on GitHub makes and tries it as well (Xvfb). Not
+tried: the tray menu clicked by hand, other desktops and GPUs, a computer without OpenGL; a window drawn in
+a way the recorded runs never drew may miss an entry, which then shows as an error in the window. Windows
+is not done: jpackage's window there.
+
+## Windows
+
+`./make-dist-windows.sh` makes `dist/lingosmash-windows-x64` (103 MB) and `lingosmash-windows-x64.zip`
+(44 MB), for Windows on x64 (tried on Windows Server 2025 and under Wine); the command line is made here, on Linux. On Windows: unpack and run
+`lingosmash --to sk "Good morning"` in the directory; the first translation downloads the model into
+`%LOCALAPPDATA%\lingosmash\models`. No Java or anything else is installed there.
+
+The window, `ui\lingosmash-ui.exe`, needs one step on Windows, because jpackage makes launchers only for the
+platform it runs on. With the window's jar built for Windows (`./mvnw package -Dskiko.target=windows-x64`: the
+jar carries Skia for one platform), `make-dist-windows.sh` prepares `ui-build\` in the distribution: the jar
+and its Java runtime, linked here. `scripts\package-ui-windows.ps1` then runs jpackage on Windows, puts the
+result into `ui\` and writes the zip again. The build on GitHub does that step on a Windows
+runner, so its zip has the window.
+
+- **Java runtime.** `runtime\` (34 MB) is made by jlink from Eclipse Temurin's Windows modules and holds only
+  what the jar needs according to `jdeps --print-module-deps`: `java.base` and `java.net.http` (the model
+  download). jlink links for another platform from that platform's `jmods`, of exactly its own version: the
+  script asks Adoptium's API for the Windows `jmods` of the release the building JDK has (Temurin publishes
+  them as a download of their own since JDK 24). `--strip-debug` is not used: it calls `objcopy` on the native
+  files.
+- **llama.cpp.** The Windows release of the same build, b12977, with the Vulkan backend: `llama.dll`,
+  `ggml*.dll`, and LLVM's `libomp.dll`, which `NativeLibs.kt` loads first because Windows would look for it
+  only next to `java.exe`. The Visual C++ runtime the DLLs need comes with the Java runtime.
+- **`lingosmash.cmd`** switches the console to UTF-8 (`chcp 65001`) for the translation and back afterwards.
+- **Arguments.** Java's launcher decodes the command line in the ANSI code page (1252 on an English Windows,
+  without "ň"), so `WindowsCommandLine.kt` reads the original UTF-16 command line with `GetCommandLineW` and
+  `CommandLineToArgvW`, through FFM like llama.cpp.
+- **The bindings** are generated on Linux, where `size_t` and `int64_t` are C `long`; jextract writes `long`
+  as the platform's, 32 bits on Windows. `scripts/gen-bindings.sh` therefore fixes `C_LONG` to 64 bits and
+  fails if the headers ever use a plain `long`.
+
+It was run under Wine 12 (in a container): `--info`, translations, exit codes, standard input, a path with a
+space, the zip as unpacked, and arguments with Slovak letters under code pages 1252 and 1250. The two fixes
+above came from those runs. The build on GitHub runs it on Windows Server 2025 (see below). Not tried: the
+console's display of UTF-8, a GPU through a Vulkan driver, other Windows versions. The Windows build computes slightly differently from the Linux one: "Zajtra
+ráno mám stretnutie s lekárom." became "Morgen habe ich..." where Linux says "Morgen früh habe ich...".
+
+## Builds on GitHub
+
+`.github/workflows/app.yml` runs on every push and pull request that changes the app (`src/`, `pom.xml`, the
+scripts, `jextract/`, `native-ui/`; the website in `../site` has its own workflow): the tests on
+Ubuntu (tests that need a model are skipped there), then the distributions as build artifacts. The Linux ones
+are built on Ubuntu 22.04, so that the native executables need no newer glibc; the Windows one on Ubuntu as
+described above, its window packaged on a Windows runner. Each is then tried on its platform, on Ubuntu 24.04
+and Windows Server 2025: `--info`, `--check`, the first-run download of the small model (cached between runs)
+and a translation, on Windows with Slovak letters in the arguments; on Linux the same through a llama-server
+of the same llama.cpp release, which must give the same text; and the window's `--smoke-test`, both windows
+on Linux (on a virtual display, Xvfb; drawn by Skia in software). macOS is not built yet.
+
+## Releases
+
+The repository holds parts that are released on their own (the app now, a server perhaps later), so every
+part has its own tags: `app/v1.2.0`, `server/v1.0.0`, the convention of Go modules in a subfolder. A release of
+the app is made by `.github/workflows/app-release.yml`, in one of two ways:
+
+- **Actions > release app > Run workflow** with the version, `1.2.0` (or `1.3.0-rc.1`, a pre-release): it
+  builds the chosen branch's head with all of `app.yml`, and only when everything passed creates the tag
+  `app/v1.2.0` at that commit and the release.
+- **`git tag app/v1.2.0 && git push origin app/v1.2.0`**: the same for the tagged commit.
+
+The version goes into the jars (`./mvnw package -Drevision=1.2.0`; the pom's own is `0.1.0-SNAPSHOT`) and so
+into `lingosmash --version`; jpackage takes its numbers (`1.3.0` of `1.3.0-rc.1`). The release carries the three
+archives and `SHA256SUMS`, and its notes start at the previous `app/v*` tag, whatever other parts tagged in
+between. Only app releases are the repository's "latest" (pre-releases are not): the website links to
+`releases/latest/download/...`, and GitHub has one latest release per repository.
+
+## Tests
+
+`./mvnw package` runs 222 tests in 27 classes. 128 are in classes that need nothing (options, languages,
+prompts, paragraph splitting, UTF-8 decoding, log filter, struct layouts, the window's behaviour and its
+screens, the llama-server client against a fake server, the system check on made-up computers, the
+single-instance socket in a folder of its own, the brand's colours and icons); 31 are in the five classes that use the libraries and mostly a model (4 of them run without); the 63 of `GoldenTest` need the libraries and
+the three models. What is missing is skipped, not failed: without
+libraries Maven reports `Tests run: 162, Failures: 0, Errors: 0, Skipped: 30`, without models `Skipped: 24`.
+`ModelDownloadTest` runs the model download against a web server on localhost that answers ranges, ignores
+them and breaks off; the tests never download a real model.
+The native executables have no tests in the build. The command line's was run by hand on every option and
+error case and on the 27 recorded texts of one paragraph, all identical to the recording; the build on GitHub
+runs both of them in its smoke tests.
+
+`GoldenTest` forces the CPU, 8 threads and a context of 4096 and expects the recorded text exactly. That holds
+for ggml's CPU variants `alderlake` and `haswell`; with `piledriver` 8 of the 30 texts differed. On a CPU with
+AVX-512 or without AVX2 ggml picks another variant and the build can fail; with `-Doracle.lenient=true` any
+non-blank translation that ends by itself passes, and the token ids stay strict.
+
+## Things to know
+
+- **The first run needs the network**, once: 3.9 GB from Hugging Face (about a minute at 70 MB/s here), then
+  4 GB of disk in the models directory. `HTTPS_PROXY` is used when it is set.
+- **Memory**: the default model needs 4.8 GiB of RAM on the CPU, more with a larger `--ctx`; on a GPU it is in
+  the GPU's memory. The Java heap plays no role.
+- **Threads** (CPU): 8 by default, but `--threads 16` was faster on these 16 cores (10.9-11.0 tokens/s, same text).
+- **Non-ASCII arguments need a UTF-8 locale.** Under `LC_ALL=C` the JVM turns every byte of such a character into U+FFFD;
+  the program warns and translates what it got. Standard input is always read as UTF-8.
+- **A blank line splits paragraphs, also inside a fenced code block**, which then loses its fences.
+- **A paragraph must fit the context together with its translation.** If its prompt leaves less than 16 tokens
+  of room, the run fails before anything is written: shorten it or raise `--ctx`.
+- **A failed write ends the run quietly with exit code 0**: a closed pipe (`... | head -1`) or a full disk.
+- **Ctrl+C** is not handled: the JVM exits with 130 at once, and the text so far has no final line end.
+- **The window keeps the model loaded** for as long as it or its tray icon is there: 4.8 GiB of RAM on the
+  CPU, or the GPU's memory. Its clipboard watcher sees every text that is copied; it keeps a hash of the last
+  one and uses a text only when it was copied twice. Compose's renderer unpacks itself into `~/.skiko` (19 MB).
+- **Help and info go to standard output**: `--help`, `--version`, `--info` and `--list-languages`.
+
+## Bumping llama.cpp
+
+1. In `get-llama.sh` set `BUILD`, `TAG`, the two `ASSET_SHA256` and the seven `HEADERS` checksums; run it.
+   A header that `llama.h` newly includes goes into `HEADERS` here and in `scripts/gen-bindings.sh`.
+2. Run `scripts/gen-bindings.sh` (Docker); it names any entry of `jextract/llama.includes` that is no longer
+   generated. Read the diff and adapt the callers (`Llama.kt`, `NativeLibs.kt`, `NativeLog.kt`, `Info.kt`).
+   Keep `ValueLayout.OfInt` out of what Kotlin touches (see the comment in `jextract/llama.includes`).
+   If `NativeImageMetadataTest` fails, put the lines it prints into `reachability-metadata.json`.
+3. Where a struct changed, update `src/test/resources/layouts.tsv` with gcc's `sizeof`, `offsetof` and
+   `_Alignof` for the new headers (gcc is in the image `scripts/gen-bindings.sh` uses);
+   `LayoutTest` compares the regenerated bindings with it.
+4. Run `./mvnw verify` on JDK 25 and on JDK 27. `ProfileTest` and the token ids of `GoldenTest` must still
+   pass. If only translated texts differ, the new version computes differently: record
+   `src/test/resources/oracle.json` again with the release's own `llama-tokenize` and `llama-completion`.
+5. Update the version in the header comment of `jextract/llama.includes` and in this file.
+
+## Not done
+
+- Linux x86_64 and Windows x64 (Windows only on GitHub's Windows Server 2025 runner and under Wine). The
+  libraries and the model sit next to the program, not inside it. Ctrl+C+C is Linux (Wayland) only.
+- The native executables are built by scripts, not by Maven (no `native-maven-plugin` profile), only with
+  Oracle GraalVM 25 (in a container here, directly on GitHub), and are tried only by the smoke tests of the
+  build on GitHub. It was not run on a CPU without
+  AVX2, and the distribution was not run outside containers on this machine.
+- Greedy decoding only, no sampling options; the token limit is the only guard against a model that loops.
+- A paragraph that is too long is refused, not split. No Markdown awareness, no parallel paragraphs.
+- The GPU path ran on one integrated Intel GPU; no discrete, AMD or NVIDIA GPU was tried, and nothing ran on
+  another machine or CPU apart from GitHub's runners (CPU only). There is no speed check that would prefer the
+  CPU where a GPU is slower; `--check` estimates speeds, it does not measure them.
+- The window: Ctrl+C+C needs a Wayland session with wl-clipboard and was not tried with real key presses;
+  whether the window gets the focus when it comes up is the desktop's decision. No swapping of languages, no
+  settings that survive a restart. Its native executable is experimental (see "Distribution"),
+  and Linux only.
+- Translation quality was not assessed beyond the few texts above.
+- The scripts that made `oracle.json` and `layouts.tsv` belong to the research, not to this project.
