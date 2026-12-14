@@ -1,0 +1,274 @@
+package poc.llamacpp.ui
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Tray
+import androidx.compose.ui.window.DefaultWindowExceptionHandlerFactory
+import androidx.compose.ui.window.LocalWindowExceptionHandlerFactory
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowExceptionHandler
+import androidx.compose.ui.window.WindowExceptionHandlerFactory
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.isTraySupported
+import androidx.compose.ui.window.rememberWindowState
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import picocli.CommandLine
+import picocli.CommandLine.Command
+import picocli.CommandLine.Option
+import poc.llamacpp.Locations
+import poc.llamacpp.NativeLog
+import java.awt.Toolkit
+import java.awt.datatransfer.DataFlavor
+import java.awt.datatransfer.StringSelection
+import kotlin.system.exitProcess
+
+@Command(
+    name = "translate-ui",
+    description = ["The translator as a window with an icon in the system tray. The model stays loaded while it runs."],
+    sortOptions = false,
+    usageHelpWidth = 110,
+)
+class UiOptions {
+    @Option(names = ["--clipboard"], description = ["translate what is in the clipboard; with a window already running, in that one"])
+    var clipboard = false
+
+    @Option(names = ["--hidden"], description = ["start with the icon in the tray only"])
+    var hidden = false
+
+    @Option(names = ["--quit"], description = ["end the window that is running"])
+    var quit = false
+
+    @Option(names = ["--no-double-copy"], description = ["do not watch the clipboard for Ctrl+C+C (the same text copied twice)"])
+    var noDoubleCopy = false
+
+    @Option(names = ["-m", "--model"], paramLabel = "FILE", description = ["GGUF model file (default: \$TRANSLATE_MODEL, else models/${Locations.DEFAULT_MODEL})"])
+    var model: String? = null
+
+    @Option(names = ["--lib-dir"], paramLabel = "DIR", description = ["directory with the llama.cpp libraries (default: \$LLAMA_LIB_DIR, else native/lib)"])
+    var libDir: String? = null
+
+    @Option(names = ["--threads"], paramLabel = "N", description = ["CPU threads (default: min(8, available processors))"])
+    var threads: Int = minOf(8, Runtime.getRuntime().availableProcessors())
+
+    @Option(names = ["--ctx"], paramLabel = "N", description = ["context size in tokens (default: 4096)"])
+    var contextSize: Int = 4096
+
+    @Option(names = ["--cpu"], description = ["use the CPU even when a GPU backend is installed"])
+    var cpuOnly = false
+
+    @Option(
+        names = ["--scale"], paramLabel = "FACTOR",
+        description = ["draw the window this much larger (default: the desktop's scale, from Xft.dpi on Linux)"],
+    )
+    var scale: Float? = null
+
+    @Option(names = ["-v", "--verbose"], description = ["say on standard error what happens, and show llama.cpp's own log"])
+    var verbose = false
+
+    @Option(names = ["-h", "--help"], usageHelp = true, description = ["print this help and exit"])
+    var help = false
+}
+
+@OptIn(ExperimentalComposeUiApi::class) // LocalWindowExceptionHandlerFactory
+fun main(args: Array<String>) {
+    val options = UiOptions()
+    val commandLine = CommandLine(options)
+    try {
+        commandLine.parseArgs(*args)
+    } catch (e: CommandLine.ParameterException) {
+        System.err.println("translate-ui: ${e.message} (see --help)")
+        exitProcess(2)
+    }
+    if (options.help) {
+        commandLine.usage(System.out)
+        return
+    }
+
+    // A window that is already running takes the request, and this start is done.
+    val request = if (options.quit) "quit" else if (options.clipboard) "clipboard" else "show"
+    if (SingleInstance.send(request) || options.quit) return
+
+    NativeLog.verbose = options.verbose
+    fun log(message: String) {
+        if (options.verbose) System.err.println("translate-ui: $message")
+    }
+
+    // What the window is asked to do from outside: by later starts of the program and by the clipboard.
+    val requests = Channel<Request>(Channel.UNLIMITED)
+    SingleInstance.listen { word ->
+        requests.trySend(when (word) { "clipboard" -> Request.Clipboard; "quit" -> Request.Quit; else -> Request.Show })
+    }
+    if (options.clipboard) requests.trySend(Request.Clipboard)
+    if (!options.noDoubleCopy) {
+        val watching = watchForDoubleCopy { requests.trySend(Request.Translate(it)) }
+        log(if (watching) "watching the clipboard for Ctrl+C+C" else "no Ctrl+C+C: that needs a Wayland session and wl-paste")
+    }
+
+    val scale = options.scale ?: desktopScale()
+    log("window scale: $scale")
+
+    val engine = TranslationEngine(
+        Locations.libDir(options.libDir), Locations.model(options.model), options.cpuOnly, options.threads, options.contextSize,
+    )
+
+    application {
+        val icon = remember { BitmapPainter(appIcon().toComposeImageBitmap()) }
+        val scope = rememberCoroutineScope()
+        val state by engine.state.collectAsState()
+        val model = remember(state) {
+            (state as? EngineState.Ready)?.let {
+                log("ready: ${it.modelName}, ${it.device}")
+                TranslatorModel(engine, it.profile.languages, it.profile.needsSource, scope, log = ::log)
+            }
+        }
+
+        var visible by remember { mutableStateOf(!options.hidden) }
+        var raised by remember { mutableStateOf(0) } // counts the times the window was asked for
+
+        fun show() {
+            visible = true
+            raised++
+        }
+
+        fun translate(text: String) {
+            show()
+            model?.replace(text)
+        }
+
+        fun translateClipboard() {
+            show()
+            // a moment for the window to get the focus: under Wayland, only then can it read the clipboard
+            scope.launch {
+                delay(200)
+                val text = clipboardText()
+                log("clipboard: ${text?.length ?: "no"} characters")
+                text?.let { model?.replace(it) }
+            }
+        }
+
+        fun quit() {
+            engine.close()
+            exitApplication()
+        }
+
+        // what later starts of the program ask for; kept until the model is there
+        LaunchedEffect(model) {
+            if (model != null) {
+                for (request in requests) {
+                    when (request) {
+                        Request.Show -> show()
+                        Request.Clipboard -> translateClipboard()
+                        Request.Quit -> quit()
+                        is Request.Translate -> translate(request.text)
+                    }
+                    log("request: ${request::class.simpleName}")
+                }
+            }
+        }
+
+        if (isTraySupported) {
+            Tray(
+                icon = icon,
+                tooltip = "Translate",
+                onAction = ::show,
+                menu = {
+                    Item("Open translator", onClick = ::show)
+                    Item("Translate clipboard", onClick = ::translateClipboard)
+                    Separator()
+                    Item("Quit", onClick = ::quit)
+                },
+            )
+        }
+
+        Window(
+            // with a tray icon the window only hides: the model stays loaded
+            onCloseRequest = { if (isTraySupported) visible = false else quit() },
+            visible = visible,
+            title = "Translate",
+            icon = icon,
+            state = rememberWindowState(size = DpSize(980.dp * scale, 560.dp * scale)),
+            onKeyEvent = { event ->
+                (isTraySupported && event.type == KeyEventType.KeyDown && event.key == Key.Escape).also { if (it) visible = false }
+            },
+        ) {
+            LaunchedEffect(raised) {
+                if (raised > 0) {
+                    // "always on top" for a moment: a window that is open but covered comes up as well
+                    window.isAlwaysOnTop = true
+                    window.toFront()
+                    window.requestFocus()
+                    window.isAlwaysOnTop = false
+                }
+            }
+            // Everything in the window drawn [scale] times larger (see desktopScale()), and every error
+            // reported on standard error as well as in Compose's own dialog.
+            val base = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(base.density * scale, base.fontScale),
+                LocalWindowExceptionHandlerFactory provides LoggingExceptionHandlerFactory,
+            ) {
+                TranslatorTheme {
+                when (val current = state) {
+                    EngineState.Loading -> LoadingScreen()
+                    is EngineState.Failed -> FailedScreen(current.message)
+                    is EngineState.Ready -> TranslatorScreen(
+                        model!!,
+                        status = "${current.modelName}  ·  ${current.device}",
+                        copy = ::copyToClipboard,
+                        paste = ::clipboardText,
+                    )
+                }
+                }
+            }
+        }
+    }
+    exitProcess(0)
+}
+
+/** Compose shows an error in the window in a dialog; this prints it on standard error first. */
+@OptIn(ExperimentalComposeUiApi::class)
+private object LoggingExceptionHandlerFactory : WindowExceptionHandlerFactory {
+    override fun exceptionHandler(window: java.awt.Window) = WindowExceptionHandler { throwable ->
+        System.err.println("translate-ui: error in the window:")
+        throwable.printStackTrace()
+        DefaultWindowExceptionHandlerFactory.exceptionHandler(window).onException(throwable)
+    }
+}
+
+private sealed interface Request {
+    data object Show : Request
+    data object Clipboard : Request
+    data object Quit : Request
+
+    /** A text copied twice in a row. */
+    class Translate(val text: String) : Request
+}
+
+private fun clipboardText(): String? = try {
+    Toolkit.getDefaultToolkit().systemClipboard.getData(DataFlavor.stringFlavor) as? String
+} catch (_: Exception) {
+    null // empty, or not text
+}
+
+private fun copyToClipboard(text: String) {
+    Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+}

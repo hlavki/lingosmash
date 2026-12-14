@@ -1,0 +1,28 @@
+package poc.llamacpp.ui
+
+import kotlinx.coroutines.delay
+import poc.llamacpp.Failure
+import poc.llamacpp.Language
+import java.util.concurrent.CopyOnWriteArrayList
+
+/** An engine that "translates" by putting the text in brackets of the target language, word by word. */
+class FakeEngine(private val pausePerWord: Long = 0, private val failure: String? = null) : Engine {
+    /** Every text that was asked for, with its target. */
+    val requests = CopyOnWriteArrayList<String>()
+
+    fun answerFor(text: String, target: Language) = "[${target.code}] $text"
+
+    override suspend fun translate(text: String, source: Language?, target: Language, onText: (String) -> Unit): Translated {
+        requests += "${target.code}:$text"
+        failure?.let { throw Failure(it) }
+        val soFar = StringBuilder()
+        val words = answerFor(text, target).split(" ")
+        for (word in words) {
+            delay(pausePerWord) // a real engine notices here that it was cancelled
+            if (soFar.isNotEmpty()) soFar.append(' ')
+            soFar.append(word)
+            onText(soFar.toString())
+        }
+        return Translated(soFar.toString(), complete = true, generatedTokens = words.size, seconds = 0.5)
+    }
+}

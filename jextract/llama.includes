@@ -1,0 +1,90 @@
+# jextract filter (argument file) for the part of the llama.cpp C API this project calls.
+# Pinned to llama.cpp v1.1.1 (b12977). One option per line; scripts/gen-bindings.sh passes the file
+# to jextract as @llama.includes and fails if an entry below is not generated.
+# Opaque types (llama_model, llama_context, llama_vocab, llama_sampler, llama_batch_ext) need no entry:
+# they are plain addresses.
+
+# --- library lifecycle, logging, facts
+--include-function llama_backend_init
+--include-function llama_log_set
+--include-function llama_version
+--include-function llama_print_system_info
+--include-function llama_supports_gpu_offload
+
+# --- ggml backend registry (the CPU and Vulkan backends are separate libggml-*.so files)
+--include-function ggml_backend_load_all_from_path
+--include-function ggml_backend_reg_count
+--include-function ggml_backend_reg_get
+--include-function ggml_backend_reg_name
+--include-function ggml_backend_dev_count
+--include-function ggml_backend_dev_get
+--include-function ggml_backend_dev_name
+--include-function ggml_backend_dev_description
+--include-function ggml_backend_dev_type
+
+# --- model
+--include-function llama_model_default_params
+--include-function llama_model_load_from_file
+--include-function llama_model_free
+--include-function llama_model_get_vocab
+--include-function llama_model_desc
+--include-function llama_model_size
+--include-function llama_model_n_params
+--include-function llama_model_n_ctx_train
+--include-function llama_model_chat_template
+
+# --- context and its memory (KV cache)
+--include-function llama_context_default_params
+--include-function llama_init_from_model
+--include-function llama_free
+--include-function llama_n_ctx
+--include-function llama_n_batch
+--include-function llama_get_memory
+--include-function llama_memory_clear
+
+# --- vocabulary and tokens
+--include-function llama_vocab_n_tokens
+--include-function llama_vocab_is_eog
+--include-function llama_tokenize
+--include-function llama_token_to_piece
+
+# --- batch + process (the current API; llama_batch / llama_decode are deprecated in v1.1.1)
+--include-function llama_batch_ext_init
+--include-function llama_batch_ext_free
+--include-function llama_batch_ext_clear
+--include-function llama_batch_ext_add_token
+--include-function llama_batch_ext_set_pos
+--include-function llama_batch_ext_set_output_logits
+--include-function llama_process
+
+# --- sampler chain (greedy)
+--include-function llama_sampler_chain_default_params
+--include-function llama_sampler_chain_init
+--include-function llama_sampler_chain_add
+--include-function llama_sampler_init_greedy
+--include-function llama_sampler_sample
+--include-function llama_sampler_reset
+--include-function llama_sampler_free
+
+# --- structs passed and returned by value
+--include-struct llama_model_params
+--include-struct llama_context_params
+--include-struct llama_sampler_chain_params
+
+# --- typedef: the log callback (as an upcall helper class). The scalar aliases llama_token and llama_pos
+# (int32_t) are left out on purpose: jextract would give them the type ValueLayout.OfInt through a static
+# star import, and the Kotlin 2.5.0 compiler cannot resolve that type when it runs on JDK 27.
+--include-typedef ggml_log_callback
+
+# --- constants (enum values)
+--include-constant LLAMA_PROCESS_TYPE_DECODE
+--include-constant GGML_LOG_LEVEL_DEBUG
+--include-constant GGML_LOG_LEVEL_INFO
+--include-constant GGML_LOG_LEVEL_WARN
+--include-constant GGML_LOG_LEVEL_ERROR
+--include-constant GGML_LOG_LEVEL_CONT
+--include-constant GGML_BACKEND_DEVICE_TYPE_CPU
+--include-constant GGML_BACKEND_DEVICE_TYPE_GPU
+--include-constant GGML_BACKEND_DEVICE_TYPE_IGPU
+--include-constant GGML_BACKEND_DEVICE_TYPE_ACCEL
+--include-constant GGML_BACKEND_DEVICE_TYPE_META

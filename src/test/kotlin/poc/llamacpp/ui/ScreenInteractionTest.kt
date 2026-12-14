@@ -1,0 +1,89 @@
+package poc.llamacpp.ui
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.runComposeUiTest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import poc.llamacpp.Languages
+import kotlin.test.Test
+
+/** The screen clicked and typed into, without a display. */
+@OptIn(ExperimentalTestApi::class)
+class ScreenInteractionTest {
+    private fun model() = TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
+        .also { it.chooseTarget(Languages.HYMT3.resolve("sk")) }
+
+    @Test
+    fun `typing translates`() = runComposeUiTest {
+        val model = model()
+        setContent { TranslatorTheme { TranslatorScreen(model, "status", copy = {}, paste = { null }) } }
+        onNodeWithText("Type or paste text to translate").performTextInput("Good morning")
+        waitForIdle()
+        onNodeWithText("[sk] Good morning").assertExists()
+    }
+
+    @Test
+    fun `the language list opens, filters and chooses`() = runComposeUiTest {
+        val model = model()
+        setContent { TranslatorTheme { TranslatorScreen(model, "status", copy = {}, paste = { null }) } }
+        onNodeWithText("Slovak").performClick()
+        waitForIdle()
+        onNodeWithText("Search").performTextInput("germ")
+        waitForIdle()
+        onNodeWithText("German").performClick()
+        waitForIdle()
+        onAllNodesWithText("German").fetchSemanticsNodes().also { check(it.isNotEmpty()) }
+    }
+
+    @Test
+    fun `paste, clear and copy`() = runComposeUiTest {
+        val model = model()
+        var copied = ""
+        setContent { TranslatorTheme { TranslatorScreen(model, "status", copy = { copied = it }, paste = { "Thank you" }) } }
+        onNodeWithText("Paste").performClick()
+        waitForIdle()
+        onNodeWithText("[sk] Thank you").assertExists()
+        onNodeWithText("Copy").performClick()
+        check(copied == "[sk] Thank you") { "copied <$copied>" }
+        onNodeWithText("Clear").performClick()
+        waitForIdle()
+        onNodeWithText("Type or paste text to translate").assertExists()
+    }
+}
+
+/** The window scales its content with LocalDensity (UiMain.kt): the language list must scale with it. */
+@OptIn(ExperimentalTestApi::class)
+class ScaledScreenTest {
+    private fun heights(scale: Float): Pair<Float, Float> {
+        var result = 0f to 0f
+        runComposeUiTest {
+            val model = TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined))
+            model.chooseTarget(Languages.HYMT3.resolve("sk"))
+            setContent {
+                val base = androidx.compose.ui.platform.LocalDensity.current
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density * scale, base.fontScale),
+                ) { TranslatorTheme { TranslatorScreen(model, "status", copy = {}, paste = { null }) } }
+            }
+            val button = onNodeWithText("Slovak").fetchSemanticsNode().size.height.toFloat()
+            onNodeWithText("Slovak").performClick()
+            waitForIdle()
+            val item = onNodeWithText("German").fetchSemanticsNode().size.height.toFloat()
+            result = button to item
+        }
+        return result
+    }
+
+    @Test
+    fun `the screen and the language list are drawn larger by the factor`() {
+        val (button1, item1) = heights(1f)
+        val (button16, item16) = heights(1.6f)
+        check(button16 / button1 in 1.5f..1.7f) { "label: $button1 -> $button16" }
+        check(item16 / item1 in 1.5f..1.7f) { "list entry: $item1 -> $item16" }
+        println("scale 1.6: label $button1 -> $button16 px, list entry $item1 -> $item16 px")
+    }
+}

@@ -1,0 +1,139 @@
+package poc.llamacpp
+
+import picocli.CommandLine
+import java.io.FileDescriptor
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.io.PrintStream
+import java.nio.file.Path
+import java.util.Locale
+import kotlin.system.exitProcess
+
+private val started = System.nanoTime()
+
+fun main(args: Array<String>) {
+    exitProcess(run(WindowsCommandLine.arguments(args), System.`in`, FileOutputStream(FileDescriptor.out), System.err))
+}
+
+/**
+ * The whole program but the exit; returns the exit code. The translation goes to [stdout] as UTF-8 bytes,
+ * whatever the locale says, and unbuffered: every token shows at once.
+ */
+fun run(args: Array<String>, stdin: InputStream, stdout: OutputStream, stderr: PrintStream): Int {
+    var status = 1
+    // The work is done by a thread with a stack of 512 MB (address space; only the pages that are used
+    // take memory). llama.cpp splits the text for Hy-MT3-1.8B into words with std::regex, which calls
+    // itself once per character: on the 1 MB stack of the JVM's main thread, 2,900 letters without a space
+    // overflow it, and that kills the process. (Translator.prompt() refuses what is too long for this stack
+    // as well.) All calls into llama.cpp come from this one thread; libgomp keeps a team of worker threads
+    // for each thread that calls it.
+    val worker = Thread(null, { status = runCommand(args, stdin, stdout, stderr) }, "translate", 512L shl 20)
+    worker.start()
+    worker.join()
+    return status
+}
+
+private fun runCommand(args: Array<String>, stdin: InputStream, stdout: OutputStream, stderr: PrintStream): Int =
+    try {
+        val options = Options()
+        val commandLine = Options.commandLine(options)
+        commandLine.parseArgs(*args)
+        NativeLog.verbose = options.verbose
+        // For everything but the translation.
+        val out = PrintStream(stdout, true, Charsets.UTF_8)
+        when {
+            options.help -> commandLine.usage(out)
+            options.version -> out.println("translate ${version()}")
+            options.info -> printInfo(out, loadLlama(options), Locations.model(options.model), options.cpuOnly)
+            options.listLanguages -> listLanguages(options, out)
+            else -> translate(options, stdin, stdout, stderr)
+        }
+        0
+    } catch (e: CommandLine.ParameterException) {
+        // picocli's message for an argument it does not understand, e.g. "Unknown option: '--bogus'"
+        stderr.println("translate: ${e.message} (see --help)")
+        2
+    } catch (e: Failure) {
+        stderr.println("translate: ${e.message}")
+        e.exitCode
+    } catch (_: IOException) {
+        // The translation could not be written: the reader has gone (translate ... | head -1). That ends
+        // the run and is no error.
+        0
+    }
+
+private fun translate(options: Options, stdin: InputStream, stdout: OutputStream, stderr: PrintStream) {
+    // Standard input is read as UTF-8 whatever the locale says.
+    val text = options.text ?: try {
+        stdin.readBytes().toString(Charsets.UTF_8)
+    } catch (e: IOException) {
+        throw Failure("cannot read standard input: ${e.message}")
+    }
+    if (text.isBlank()) throw usageError("nothing to translate: give the text as arguments or on standard input")
+    // Arguments were decoded by the JVM, with the charset of the locale: under LC_ALL=C every character
+    // that is not ASCII arrives as U+FFFD, and the model would translate something else.
+    if (options.text?.contains('\uFFFD') == true) {
+        stderr.println(
+            "translate: warning: the text has characters that could not be decoded; " +
+                "use a UTF-8 locale or give the text on standard input",
+        )
+    }
+
+    loadLlama(options)
+    val loadStarted = System.nanoTime()
+    loadModel(options).use { model ->
+        if (options.stats) stderr.println("model load: ${seconds(System.nanoTime() - loadStarted)}")
+        val profile = profileOf(model, options)
+        val target = options.to?.let(profile.languages::resolve) ?: profile.languages.defaultFor(Locale.getDefault())
+        val source = if (profile.needsSource) {
+            val from = options.from ?: throw usageError("this model needs the source language: add --from LANG")
+            profile.languages.resolve(from)
+        } else {
+            null
+        }
+        model.newContext(options.contextSize, options.threads).use { context ->
+            val translator = Translator(model, context, profile, source, target, options.maxTokens)
+            if (!translator.translateParagraphs(text, stdout)) {
+                stderr.println("translate: warning: the token limit cut the translation short (raise --max-tokens or --ctx)")
+            }
+            if (options.stats) stderr.println(stats(translator))
+        }
+    }
+}
+
+private fun listLanguages(options: Options, out: PrintStream) {
+    var profile = options.profile
+    if (profile == null) {
+        // Without --profile the model tells which one it is. With it, neither libraries nor a model are needed.
+        loadLlama(options)
+        profile = loadModel(options).use { profileOf(it, options) }
+    }
+    profile.languages.all.forEach { out.println("${it.code.padEnd(12)}${it.name}") }
+}
+
+/** Loads llama.cpp from the library directory and returns that directory. */
+private fun loadLlama(options: Options): Path = Locations.libDir(options.libDir).also(NativeLibs::load)
+
+private fun loadModel(options: Options): Model = Model.load(Locations.model(options.model), options.cpuOnly)
+
+private fun profileOf(model: Model, options: Options): Profile =
+    options.profile ?: Profile.detect(model.chatTemplate) ?: throw Failure(
+        "unsupported model ${Locations.model(options.model)}: its chat template is not that of a known profile " +
+            "(${Profile.ids}; --profile forces the prompt of one of them)",
+    )
+
+/** Measured with our own clock; the times count from the start of the program. */
+private fun stats(translator: Translator): String {
+    val now = System.nanoTime()
+    val tokensPerSecond = translator.generatedTokens / (translator.generationNanos / 1e9)
+    return "prompt tokens: ${translator.promptTokens}, generated tokens: ${translator.generatedTokens}, " +
+        "first token after: ${seconds((translator.firstTokenAt ?: now) - started)}, " +
+        "generation: ${"%.1f".format(Locale.ROOT, tokensPerSecond)} tokens/s, total: ${seconds(now - started)}"
+}
+
+private fun seconds(nanos: Long): String = "%.2f s".format(Locale.ROOT, nanos / 1e9)
+
+/** From the jar manifest (Implementation-Version); there is none when running from target/classes. */
+private fun version(): String = Locations::class.java.`package`.implementationVersion ?: "(not packaged)"

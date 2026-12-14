@@ -1,0 +1,275 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>poc.llamacpp</groupId>
+    <artifactId>llama-ffm-translator</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>jar</packaging>
+    <name>llama-ffm-translator: llama.cpp from Kotlin through FFM</name>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- javac compiles the jextract-generated bindings in src/main/java; Kotlin follows the same release -->
+        <maven.compiler.release>25</maven.compiler.release>
+        <kotlin.version>2.5.0</kotlin.version>
+        <picocli.version>4.7.7</picocli.version>
+        <!-- the desktop window (poc.llamacpp.ui): Compose Multiplatform, its native renderer, coroutines -->
+        <compose.version>1.13.0</compose.version>
+        <skiko.version>0.156.1</skiko.version>
+        <coroutines.version>1.11.0</coroutines.version>
+        <!-- Compile inside the Maven JVM. The default starts a Kotlin daemon that stays alive for
+             two hours and keeps run files in ~/.local/share/kotlin and logs in /tmp. -->
+        <kotlin.compiler.daemon>false</kotlin.compiler.daemon>
+        <main.class>poc.llamacpp.MainKt</main.class>
+        <ui.main.class>poc.llamacpp.ui.UiMainKt</ui.main.class>
+    </properties>
+
+    <!-- Compose depends on androidx artifacts, which are published here and not on Maven Central. -->
+    <repositories>
+        <repository>
+            <id>google</id>
+            <url>https://maven.google.com</url>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- The androidx artifacts ask for this one in exact versions that differ ([1.11.0] and [1.13.0]).
+                 Gradle takes the newer; Maven gives up unless it is told. -->
+            <dependency>
+                <groupId>androidx.compose.runtime</groupId>
+                <artifactId>runtime-desktop</artifactId>
+                <version>${compose.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.jetbrains.kotlin</groupId>
+            <artifactId>kotlin-stdlib</artifactId>
+            <version>${kotlin.version}</version>
+        </dependency>
+        <!-- the command line: options, help text, error messages -->
+        <dependency>
+            <groupId>info.picocli</groupId>
+            <artifactId>picocli</artifactId>
+            <version>${picocli.version}</version>
+        </dependency>
+        <!-- The window. The "-desktop" artifacts are named directly: Maven cannot read the Gradle metadata that
+             selects them, and through the plain artifacts ("material3") it would get the Android ones. -->
+        <dependency>
+            <groupId>org.jetbrains.compose.material3</groupId>
+            <artifactId>material3-desktop</artifactId>
+            <version>${compose.version}</version>
+            <exclusions>
+                <!-- the renderer for every platform, 45 MB; the one for Linux x86-64 is named below -->
+                <exclusion>
+                    <groupId>org.jetbrains.skiko</groupId>
+                    <artifactId>skiko-awt-runtime-all</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.jetbrains.skiko</groupId>
+            <artifactId>skiko-awt-runtime-linux-x64</artifactId>
+            <version>${skiko.version}</version>
+        </dependency>
+        <!-- Dispatchers.Main on the AWT event thread -->
+        <dependency>
+            <groupId>org.jetbrains.kotlinx</groupId>
+            <artifactId>kotlinx-coroutines-swing</artifactId>
+            <version>${coroutines.version}</version>
+        </dependency>
+        <!-- drives the window's screen in tests: clicks and key presses without a display -->
+        <dependency>
+            <groupId>org.jetbrains.compose.ui</groupId>
+            <artifactId>ui-test-desktop</artifactId>
+            <version>${compose.version}</version>
+            <scope>test</scope>
+            <exclusions>
+                <!-- as above: Maven takes Compose's renderer from the nearest path, which is this one -->
+                <exclusion>
+                    <groupId>org.jetbrains.skiko</groupId>
+                    <artifactId>skiko-awt-runtime-all</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <!-- brings kotlin-test and JUnit Jupiter (api, engine, launcher) -->
+        <dependency>
+            <groupId>org.jetbrains.kotlin</groupId>
+            <artifactId>kotlin-test-junit5</artifactId>
+            <version>${kotlin.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <!-- reads the golden data in src/test/resources/oracle.json; tests only, not in the jar -->
+        <dependency>
+            <groupId>org.json</groupId>
+            <artifactId>json</artifactId>
+            <version>20260814</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- extensions=true replaces the jar lifecycle: kotlin:compile runs before compiler:compile
+                 in the compile phase and reads src/main/kotlin and src/main/java, so Kotlin code can
+                 call the generated Java. kapt is part of that lifecycle and is not needed here. -->
+            <plugin>
+                <groupId>org.jetbrains.kotlin</groupId>
+                <artifactId>kotlin-maven-plugin</artifactId>
+                <version>${kotlin.version}</version>
+                <extensions>true</extensions>
+                <executions>
+                    <execution>
+                        <id>default-kapt</id>
+                        <phase>none</phase>
+                    </execution>
+                    <execution>
+                        <id>default-test-kapt</id>
+                        <phase>none</phase>
+                    </execution>
+                </executions>
+                <configuration>
+                    <args>
+                        <!-- The Compose compiler plugin turns @Composable functions into what the Compose runtime
+                             calls. kotlin-maven-plugin has no name for it, so it is given as a file: the jar the
+                             dependency below puts into the local repository. -->
+                        <arg>-Xplugin=${settings.localRepository}/org/jetbrains/kotlin/kotlin-compose-compiler-plugin-embeddable/${kotlin.version}/kotlin-compose-compiler-plugin-embeddable-${kotlin.version}.jar</arg>
+                    </args>
+                </configuration>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.jetbrains.kotlin</groupId>
+                        <artifactId>kotlin-compose-compiler-plugin-embeddable</artifactId>
+                        <version>${kotlin.version}</version>
+                    </dependency>
+                </dependencies>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.16.0</version>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.7.0</version>
+                <configuration>
+                    <!-- Tests call native code through FFM. -Dllama.lib.dir=... and -Dtranslate.models.dir=...
+                         given to Maven reach the test JVM as system properties (surefire forwards them). -->
+                    <argLine>--enable-native-access=ALL-UNNAMED</argLine>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.5.1</version>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <mainClass>${main.class}</mainClass>
+                            <!-- Implementation-Version: printed by the version option -->
+                            <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
+                        </manifest>
+                        <manifestEntries>
+                            <!-- FFM is a restricted API; with this entry `java -jar` needs no further flag -->
+                            <Enable-Native-Access>ALL-UNNAMED</Enable-Native-Access>
+                        </manifestEntries>
+                    </archive>
+                </configuration>
+            </plugin>
+            <!-- Two runnable jars from the same classes. The manifest written by maven-jar-plugin above is kept.
+                 The window's jar is made first: the second execution replaces the project's jar, from which
+                 the first one reads. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-shade-plugin</artifactId>
+                <version>3.6.2</version>
+                <executions>
+                    <!-- ...-ui.jar: everything, started with poc.llamacpp.ui.UiMainKt -->
+                    <execution>
+                        <id>ui</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>shade</goal>
+                        </goals>
+                        <configuration>
+                            <shadedArtifactAttached>true</shadedArtifactAttached>
+                            <shadedClassifierName>ui</shadedClassifierName>
+                            <createDependencyReducedPom>false</createDependencyReducedPom>
+                            <transformers>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                                    <mainClass>${ui.main.class}</mainClass>
+                                </transformer>
+                                <!-- coroutines find Dispatchers.Main through META-INF/services -->
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+                            </transformers>
+                            <filters>
+                                <filter>
+                                    <artifact>*:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/versions/**</exclude>
+                                        <exclude>META-INF/*.SF</exclude>
+                                        <exclude>META-INF/*.DSA</exclude>
+                                        <exclude>META-INF/*.RSA</exclude>
+                                        <exclude>module-info.class</exclude>
+                                    </excludes>
+                                </filter>
+                            </filters>
+                        </configuration>
+                    </execution>
+                    <!-- the project's jar: the command line with kotlin-stdlib and picocli, nothing of the window;
+                         this is also what ./build-native.sh compiles -->
+                    <execution>
+                        <id>cli</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>shade</goal>
+                        </goals>
+                        <configuration>
+                            <createDependencyReducedPom>false</createDependencyReducedPom>
+                            <artifactSet>
+                                <includes>
+                                    <include>${project.groupId}:${project.artifactId}</include>
+                                    <include>org.jetbrains.kotlin:kotlin-stdlib</include>
+                                    <include>info.picocli:picocli</include>
+                                </includes>
+                            </artifactSet>
+                            <filters>
+                                <filter>
+                                    <artifact>${project.groupId}:${project.artifactId}</artifact>
+                                    <excludes>
+                                        <exclude>poc/llamacpp/ui/**</exclude>
+                                    </excludes>
+                                </filter>
+                                <!-- the dependencies only: the project's own MANIFEST.MF must survive -->
+                                <filter>
+                                    <artifact>org.jetbrains.kotlin:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/MANIFEST.MF</exclude>
+                                        <exclude>META-INF/versions/**</exclude>
+                                    </excludes>
+                                </filter>
+                                <filter>
+                                    <artifact>info.picocli:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/MANIFEST.MF</exclude>
+                                        <exclude>META-INF/versions/**</exclude>
+                                    </excludes>
+                                </filter>
+                            </filters>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>
