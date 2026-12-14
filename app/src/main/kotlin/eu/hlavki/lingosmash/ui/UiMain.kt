@@ -1,6 +1,9 @@
 package eu.hlavki.lingosmash.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -10,7 +13,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -41,6 +46,7 @@ import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.LlamaServer
 import eu.hlavki.lingosmash.Locations
 import eu.hlavki.lingosmash.NativeLog
+import eu.hlavki.lingosmash.version
 import java.io.IOException
 import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
@@ -194,9 +200,18 @@ fun main(args: Array<String>) {
     val scale = options.scale ?: desktopScale()
     log("window scale: $scale")
 
+    // The model chosen in the window's menu, the last time: when neither --model nor $LINGOSMASH_MODEL names
+    // one and no llama-server is used (a smoke test takes the model it is given, or the default).
+    val settings = WindowSettings()
+    val remembered = if (server == null && options.model == null && System.getenv("LINGOSMASH_MODEL").isNullOrEmpty() && options.smokeTest == null) {
+        settings.model
+    } else {
+        null
+    }
+    remembered?.let { log("the model chosen last: ${it.id}") }
     val engine = TranslationEngine(
-        Locations.libDir(options.libDir), Locations.model(options.model), options.cpuOnly, options.threads, options.contextSize,
-        server, LlamaServer.keyOf(), checkFirst = !options.noCheck,
+        Locations.libDir(options.libDir), Locations.model(options.model ?: remembered?.id), options.cpuOnly, options.threads,
+        options.contextSize, server, LlamaServer.keyOf(), checkFirst = !options.noCheck,
     )
 
     options.smokeTest?.let { smokeTest(engine, it, ::log) }
@@ -222,11 +237,25 @@ fun main(args: Array<String>) {
         }
         val scope = rememberCoroutineScope()
         val state by engine.state.collectAsState()
+        val fit by engine.fit.collectAsState()
         val model = remember(state) {
             (state as? EngineState.Ready)?.let {
                 log("ready: ${it.modelName}, ${it.device}")
                 TranslatorModel(engine, it.profile.languages, it.profile.needsSource, scope, log = ::log)
             }
+        }
+        // the model a switch in the menu replaced: the new one takes over its text and languages
+        val previous = remember { arrayOfNulls<TranslatorModel>(1) }
+        val menu = remember {
+            WindowMenu(
+                scope, engine.local, engine::models, engine::check,
+                choose = { known ->
+                    log("model chosen in the menu: ${known.id}")
+                    settings.model = known
+                    engine.use(Locations.model(known.id))
+                },
+                version = version(),
+            )
         }
 
         var visible by remember { mutableStateOf(!options.hidden) }
@@ -284,11 +313,17 @@ fun main(args: Array<String>) {
             }
         }
 
-        // a text that came before the model, translated once the model is there
+        // a text that came before the model, translated once the model is there; after a switch of models,
+        // the text of the one before
         LaunchedEffect(model) {
             val ready = model ?: return@LaunchedEffect
+            previous[0]?.let(ready::takeOver)
+            previous[0] = ready
             pending?.let { ready.replace(it) }
             pending = null
+        }
+        LaunchedEffect(fit) {
+            fit?.let { log("fit of ${it.model.id} here: ${it.fit}${it.tokensPerSecond?.let { speed -> ", about %.0f tokens/s".format(java.util.Locale.ROOT, speed) } ?: ""}") }
         }
 
         if (isTraySupported) {
@@ -336,16 +371,25 @@ fun main(args: Array<String>) {
                 // The window is a composition of its own: when the model is ready it can be drawn before
                 // `model` above has been made for the new state. For that frame it shows the loading screen.
                 val ready = state as? EngineState.Ready
-                when {
-                    state is EngineState.Failed -> FailedScreen((state as EngineState.Failed).message)
-                    state is EngineState.Downloading -> DownloadScreen((state as EngineState.Downloading).progress)
-                    ready == null || model == null -> LoadingScreen()
-                    else -> TranslatorScreen(
-                        model,
-                        status = "${ready.modelName}  ·  ${ready.device}",
-                        copy = ::copyToClipboard,
-                        paste = ::clipboardText,
-                    )
+                Box(Modifier.fillMaxSize()) {
+                    when {
+                        state is EngineState.Failed -> FailedScreen((state as EngineState.Failed).message)
+                        state is EngineState.Downloading -> DownloadScreen((state as EngineState.Downloading).progress)
+                        ready == null || model == null -> LoadingScreen()
+                        else -> TranslatorScreen(
+                            model,
+                            status = "${ready.modelName}  ·  ${ready.device}",
+                            copy = ::copyToClipboard,
+                            paste = ::clipboardText,
+                            note = FitAdvice.statusNote(fit?.takeIf { it.model == ready.known }),
+                            showNote = menu::showCheck,
+                        )
+                    }
+                    // on every screen, also while a model downloads or when it could not start: another
+                    // model can be chosen there
+                    MenuButton(menu, ready?.known, Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 10.dp))
+                    CheckDialog(menu, ready?.known)
+                    AboutDialog(menu)
                 }
                 }
             }

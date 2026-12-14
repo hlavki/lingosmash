@@ -74,6 +74,16 @@ class TranslatorModel(
         translate(after = 0)
     }
 
+    /**
+     * Continues where [old], the window's model before another one was loaded, stopped: its languages (when
+     * this model knows them) and its text, translated again.
+     */
+    fun takeOver(old: TranslatorModel) {
+        languages.find(old.target.code)?.let { target = it }
+        if (needsSource) old.source?.let { languages.find(it.code) }?.let { source = it }
+        if (old.text.isNotEmpty()) replace(old.text)
+    }
+
     private fun translate(after: Long) {
         running?.cancel()
         if (text.isBlank()) {

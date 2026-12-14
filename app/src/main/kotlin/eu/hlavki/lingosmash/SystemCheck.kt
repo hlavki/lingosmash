@@ -331,14 +331,14 @@ object SystemCheck {
 
     // --- numbers for people
 
-    private fun gib(bytes: Long) = "%.1f GiB".format(Locale.ROOT, bytes / GIB.toDouble())
+    internal fun gib(bytes: Long) = "%.1f GiB".format(Locale.ROOT, bytes / GIB.toDouble())
 
-    private fun gb(bytes: Long) = "%.1f GB".format(Locale.ROOT, bytes / 1e9)
+    internal fun gb(bytes: Long) = "%.1f GB".format(Locale.ROOT, bytes / 1e9)
 
-    private fun tokens(perSecond: Double) = "%.0f tokens/s".format(Locale.ROOT, perSecond)
+    internal fun tokens(perSecond: Double) = "%.0f tokens/s".format(Locale.ROOT, perSecond)
 
     /** The time for a sentence of 30 tokens. */
-    private fun sentence(perSecond: Double): String {
+    internal fun sentence(perSecond: Double): String {
         val seconds = 30 / perSecond
         return if (seconds < 10) "%.1f s".format(Locale.ROOT, seconds) else "%.0f s".format(Locale.ROOT, seconds)
     }

@@ -7,6 +7,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import eu.hlavki.lingosmash.KnownModel
 import eu.hlavki.lingosmash.Languages
 import eu.hlavki.lingosmash.Locations
 import eu.hlavki.lingosmash.ModelChoice
@@ -78,6 +80,26 @@ class TranslationEngineTest {
         TranslationEngine(TestEnv.libDir, ModelChoice(Locations.home.resolve("models/no-such-model.gguf"), null), cpuOnly = true, threads = 4, contextSize = 2048).use { engine ->
             val failed = assertIs<EngineState.Failed>(engine.state.first { it != EngineState.Loading })
             assertContains(failed.message, "model file not found")
+        }
+    }
+
+    @Test
+    fun `another model takes the place of the loaded one`() = runBlocking {
+        TestEnv.requireNativeLibs()
+        val file = TestEnv.requireModel("Hy-MT3-1.8B-Q4_K_M.gguf")
+        engine().use { engine ->
+            val first = assertIs<EngineState.Ready>(engine.state.first { it is EngineState.Ready || it is EngineState.Failed })
+            assertEquals(null, engine.fit.value, "a model file of the user's is not judged")
+            engine.use(ModelChoice(file, KnownModel.HYMT3_1_8B))
+            // the state goes through Loading to a Ready of its own
+            val second = assertIs<EngineState.Ready>(engine.state.first { it is EngineState.Ready && it !== first || it is EngineState.Failed })
+            assertEquals(Profile.HYMT3_1_8B, second.profile)
+            assertEquals(KnownModel.HYMT3_1_8B, second.known)
+            assertContains(engine.translate("Thank you.", null, german) {}.text, "ank")
+            // a known model is judged on this computer once it is loaded
+            val fit = withTimeout(30_000) { engine.fit.first { it != null } }!!
+            assertEquals(KnownModel.HYMT3_1_8B, fit.model)
+            assertTrue(fit.fit.usable, "the small model on the CPU here: ${fit.fit}")
         }
     }
 }

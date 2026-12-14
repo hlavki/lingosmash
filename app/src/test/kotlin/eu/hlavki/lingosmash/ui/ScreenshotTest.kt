@@ -7,6 +7,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
@@ -18,7 +20,11 @@ import androidx.compose.ui.ImageComposeScene
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.jetbrains.skia.EncodedImageFormat
+import eu.hlavki.lingosmash.Gpu
+import eu.hlavki.lingosmash.KnownModel
 import eu.hlavki.lingosmash.Language
+import eu.hlavki.lingosmash.Machine
+import eu.hlavki.lingosmash.SystemCheck
 import eu.hlavki.lingosmash.Languages
 import java.nio.file.Files
 import java.nio.file.Path
@@ -35,7 +41,9 @@ class ScreenshotTest {
     private fun draw(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
         val scene = ImageComposeScene(width = 980, height = 600) { TranslatorTheme(dark, content) }
         try {
-            val png = scene.render().encodeToData(EncodedImageFormat.PNG)!!.bytes
+            // a first frame, then one a second later: menus and dialogs open with an animation
+            scene.render(0)
+            val png = scene.render(1_000_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes
             Files.write(directory.resolve("$name.png"), png)
             assertTrue(png.size > 2000, "$name.png has only ${png.size} bytes")
         } finally {
@@ -85,8 +93,50 @@ class ScreenshotTest {
         model.chooseTarget(Languages.HYMT3.resolve("sk"))
         model.replace(source)
         val status = "Hy-MT3-7B-IQ2.gguf  ·  CPU: Intel(R) Core(TM) Ultra X9 388H"
-        draw("readme-light") { TranslatorScreen(model, status, copy = {}, paste = { null }) }
-        draw("readme-dark", dark = true) { TranslatorScreen(model, status, copy = {}, paste = { null }) }
+        val menu = menu()
+        draw("readme-light") { WithMenu(menu) { TranslatorScreen(model, status, copy = {}, paste = { null }) } }
+        draw("readme-dark", dark = true) { WithMenu(menu) { TranslatorScreen(model, status, copy = {}, paste = { null }) } }
+    }
+
+    /** The window's menu: models as this computer would run them, and the check of the computer. */
+    private fun menu() = WindowMenu(
+        CoroutineScope(Dispatchers.Unconfined), local = true,
+        options = { checkResult.verdicts.mapIndexed { i, verdict -> ModelOption(verdict, downloaded = i != 2) } },
+        measure = { checkResult },
+        choose = {},
+        version = "0.1.0",
+    )
+
+    private val checkResult = run {
+        val machine = Machine(
+            "Intel(R) Core(TM) Ultra X9 388H", 16, "AVX2", 62L shl 30, 41L shl 30, listOf(Gpu("Intel(R) Arc(tm) B390 (PTL)", true, 0, 0)), 90e9,
+            Path.of("/home/user/.local/share/lingosmash/models"), 412_000_000_000,
+        )
+        CheckResult(machine, SystemCheck.verdicts(machine) { it != KnownModel.TRANSLATEGEMMA_4B }, librariesLoaded = true)
+    }
+
+    @Composable
+    private fun WithMenu(menu: WindowMenu, current: KnownModel? = KnownModel.HYMT3_7B, content: @Composable () -> Unit) =
+        Box(Modifier.fillMaxSize()) {
+            content()
+            MenuButton(menu, current, Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 10.dp))
+            CheckDialog(menu, current)
+            AboutDialog(menu)
+        }
+
+    @Test
+    fun `the menu, the check of the computer, about, and the note on a slow model`() {
+        val model = TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
+        model.replace("The meeting has been moved to next Tuesday.")
+        val status = "Hy-MT3-7B-IQ2.gguf  ·  CPU: Intel(R) Core(TM) Ultra X9 388H"
+        draw("menu") { WithMenu(menu().also { it.openMenu() }) { TranslatorScreen(model, status, copy = {}, paste = { null }) } }
+        draw("menu-dark", dark = true) { WithMenu(menu().also { it.openMenu() }) { TranslatorScreen(model, status, copy = {}, paste = { null }) } }
+        draw("check") { WithMenu(menu().also { it.showCheck() }) { TranslatorScreen(model, status, copy = {}, paste = { null }) } }
+        draw("about") { WithMenu(menu().also { it.showAbout() }) { TranslatorScreen(model, status, copy = {}, paste = { null }) } }
+        val slow = SystemCheck.verdict(checkResult.machine.let { Machine(it.cpu, it.cores, it.vectors, it.totalMemory, it.availableMemory, emptyList(), 30e9, it.modelsDir, it.freeDisk) }, KnownModel.HYMT3_7B, downloaded = true)
+        draw("slow-note") {
+            WithMenu(menu()) { TranslatorScreen(model, status, copy = {}, paste = { null }, note = FitAdvice.statusNote(slow)) }
+        }
     }
 
     @Test

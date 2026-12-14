@@ -242,4 +242,4 @@ private fun stats(translator: Translator): String {
 private fun seconds(nanos: Long): String = "%.2f s".format(Locale.ROOT, nanos / 1e9)
 
 /** From the jar manifest (Implementation-Version); there is none when running from target/classes. */
-private fun version(): String = Locations::class.java.`package`.implementationVersion ?: "(not packaged)"
+internal fun version(): String = Locations::class.java.`package`.implementationVersion ?: "(not packaged)"

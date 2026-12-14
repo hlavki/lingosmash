@@ -21,7 +21,8 @@ class Languages private constructor(resource: String, private val exactCodes: Bo
     /** The language of [locale] when the model knows it, otherwise English. */
     fun defaultFor(locale: Locale): Language = find(locale.language) ?: resolve("en")
 
-    private fun find(input: String): Language? {
+    /** The language for a code or an English name, as [resolve], or null for one the model does not know. */
+    fun find(input: String): Language? {
         val code = input.trim().replace('_', '-')
         return byCode(code)
             ?: all.firstOrNull { it.name.equals(input.trim(), ignoreCase = true) }

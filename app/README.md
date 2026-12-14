@@ -274,6 +274,22 @@ them without a display.
   coloured one). The icons are the SVGs of `../branding/`, copied into the jar by the build and drawn by Skia; the
   one-colour symbol is made from `symbol.svg`, its two shapes merged into one path so that the fold shows no seam.
 
+- **Menu.** The button at the top right, on every screen (also during a download, and when the model could
+  not start), lists the three models with how each would run on this computer ("Runs well here, about 17
+  tokens/s", "Slow here", "Needs more memory than this computer has"), whether it still has to be
+  downloaded, and a check mark at the one loaded. Another model is loaded in place of the current one at a
+  click, downloaded first if needed; a download under way for the model it replaces stops (what arrived is
+  kept), and the new model takes over the text and the languages. A model that cannot run here is not
+  offered. The choice is remembered (Java's preferences: `~/.java/.userPrefs` on Linux, the registry on
+  Windows) and used at the next start, unless `--model`, `$LINGOSMASH_MODEL` or a llama-server decides.
+  With `--server` the menu names the server's model and offers none. **Check this computer** shows the
+  measurements of `lingosmash --check` and what to do: the best model that runs well here, else a faster
+  computer in one's own network running llama-server (see "A llama-server"). **About** shows the version,
+  the licence and the source.
+- **Fit note.** After a known model is loaded, the engine measures the computer once (half a second, on its
+  own thread) and judges the model as `--check` does. When it is slow here, too slow or too big for the
+  memory, the status line under the panes says so, with a link to the check; a model that runs well gets no
+  note. The note leaves out the free memory, which the loaded model itself has just taken.
 - **Size.** Under KDE Plasma on Wayland, Java's window gets the screen at full resolution and the desktop's
   scale only as the X resource `Xft.dpi`, which Java ignores; OpenJDK on Linux also accepts only whole
   numbers for `sun.java2d.uiScale`. The window therefore reads `Xft.dpi` (`DesktopScale.kt`) and draws its
@@ -298,7 +314,9 @@ them without a display.
 The sources are in `src/main/kotlin/eu/hlavki/lingosmash/ui`: `TranslationEngine.kt` (the loaded model on its own
 thread, a translation as a cancellable coroutine), `TranslatorModel.kt` (what the window shows, without
 drawing; `TranslatorModelTest` drives it with a fake engine), `TranslatorScreen.kt` (the Compose screen),
-`UiMain.kt` (options, tray, window), `Brand.kt`, `SingleInstance.kt`, `DoubleCopy.kt`, `DesktopScale.kt`.
+`WindowMenu.kt` (the menu, the check and about dialogs, and the advice they give), `WindowSettings.kt` (the
+remembered model), `UiMain.kt` (options, tray, window), `Brand.kt`, `SingleInstance.kt`, `DoubleCopy.kt`,
+`DesktopScale.kt`.
 
 Compose is built with Maven here, which its makers do not support; what it took is in `pom.xml`: Google's
 repository for the androidx artifacts, the `-desktop` artifacts named directly (through the plain names Maven

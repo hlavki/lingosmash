@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.hlavki.lingosmash.DownloadProgress
@@ -124,10 +126,18 @@ private fun Centered(content: @Composable () -> Unit) = Column(
 
 /**
  * The translator: the text on the left, its translation on the right, the languages above them.
- * [status] is the line under the panes (model and device); [copy] and [paste] reach the clipboard.
+ * [status] is the line under the panes (model and device), [note] what follows it when the model does not fit
+ * this computer well, [showNote] what a click on the note does; [copy] and [paste] reach the clipboard.
  */
 @Composable
-fun TranslatorScreen(model: TranslatorModel, status: String, copy: (String) -> Unit, paste: () -> String?) {
+fun TranslatorScreen(
+    model: TranslatorModel,
+    status: String,
+    copy: (String) -> Unit,
+    paste: () -> String?,
+    note: StatusNote? = null,
+    showNote: () -> Unit = {},
+) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
         // the guide's desktop application: the symbol and the name above the panes
         Row(Modifier.padding(start = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -160,12 +170,18 @@ fun TranslatorScreen(model: TranslatorModel, status: String, copy: (String) -> U
                 TranslationPane(model, copy, Modifier.weight(1f).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceVariant))
             }
         }
-        Text(
-            status,
-            Modifier.padding(top = 10.dp, start = 4.dp),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(Modifier.padding(top = 10.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(status, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (note != null) {
+                Text("  ·  ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    note.text + " (details)",
+                    Modifier.clickable(onClick = showNote),
+                    style = MaterialTheme.typography.labelMedium.copy(textDecoration = TextDecoration.Underline),
+                    color = if (note.severe) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
     }
 }
 

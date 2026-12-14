@@ -14,10 +14,13 @@ import kotlinx.coroutines.withContext
 import eu.hlavki.lingosmash.Context
 import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.Generator
+import eu.hlavki.lingosmash.KnownModel
 import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.DownloadProgress
 import eu.hlavki.lingosmash.LlamaServer
 import eu.hlavki.lingosmash.LocalGenerator
+import eu.hlavki.lingosmash.Locations
+import eu.hlavki.lingosmash.Machine
 import eu.hlavki.lingosmash.Model
 import eu.hlavki.lingosmash.ModelChoice
 import eu.hlavki.lingosmash.ModelDownload
@@ -25,14 +28,20 @@ import eu.hlavki.lingosmash.NativeLibs
 import eu.hlavki.lingosmash.Profile
 import eu.hlavki.lingosmash.SystemCheck
 import eu.hlavki.lingosmash.Translator
+import eu.hlavki.lingosmash.Verdict
 import eu.hlavki.lingosmash.ffi.llama_h
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+
+/** The computer as measured, and how each known model would run on it ([SystemCheck]). */
+class CheckResult(val machine: Machine, val verdicts: List<Verdict>, val librariesLoaded: Boolean)
 
 /** A finished translation. [complete] is false when the token limit cut it short. */
 class Translated(val text: String, val complete: Boolean, val generatedTokens: Int, val seconds: Double)
@@ -52,8 +61,11 @@ sealed interface EngineState {
     /** The model is being downloaded (only on the first start), or checked afterwards. */
     class Downloading(val progress: DownloadProgress) : EngineState
 
-    /** [device] says where the model computes, for the status line. */
-    class Ready(val profile: Profile, val modelName: String, val device: String) : EngineState
+    /**
+     * [device] says where the model computes, for the status line; [known] is the known model loaded (null for
+     * a file of the user's, and for a llama-server's model).
+     */
+    class Ready(val profile: Profile, val modelName: String, val device: String, val known: KnownModel? = null) : EngineState
 
     class Failed(val message: String) : EngineState
 }
@@ -65,14 +77,17 @@ sealed interface EngineState {
  *
  * One thread makes all calls into llama.cpp, as in Main.kt and for the same reasons: its 512 MB stack, and
  * one team of libgomp workers. Requests wait in its queue.
+ *
+ * Once a known model is loaded, the engine checks how it fits this computer ([fit]); [use] loads another model
+ * in its place.
  */
 class TranslationEngine(
-    libDir: Path,
+    private val libDir: Path,
     choice: ModelChoice,
-    cpuOnly: Boolean,
-    threads: Int,
-    contextSize: Int,
-    server: String? = null,
+    private val cpuOnly: Boolean,
+    private val threads: Int,
+    private val contextSize: Int,
+    private val server: String? = null,
     serverKey: String? = null,
     /** Whether a model that is to be downloaded is checked first: too big or too slow for this computer, it is not. */
     private val checkFirst: Boolean = true,
@@ -84,6 +99,21 @@ class TranslationEngine(
 
     private val mutableState = MutableStateFlow<EngineState>(EngineState.Loading)
     val state: StateFlow<EngineState> get() = mutableState
+
+    private val mutableFit = MutableStateFlow<Verdict?>(null)
+
+    /**
+     * How the loaded model runs on this computer, by [SystemCheck]: null until it is checked, and for a model
+     * that is not a known one or not on this computer (a llama-server's).
+     */
+    val fit: StateFlow<Verdict?> get() = mutableFit
+
+    /** Whether the model is loaded here, and [use] can change it; false with a llama-server. */
+    val local: Boolean get() = server == null
+
+    /** The computer as measured last, on the engine thread; measuring takes about half a second. */
+    private var machine: Machine? = null
+    private var librariesLoaded = false
 
     // Used by the engine thread only; generator also by translate()'s abort from the window's thread.
     private var model: Model? = null
@@ -97,20 +127,106 @@ class TranslationEngine(
     /** close() was called: the translation under way stops at its next piece, no new one starts. */
     private val closing = AtomicBoolean(false)
 
+    /** Models [use] has queued: a download under way for the model before them stops (its part is kept). */
+    private val switches = AtomicInteger()
+
+    /** Ends the loading of a model that another one replaces, or that the closing window no longer needs. */
+    private class Superseded : RuntimeException(null, null, false, false)
+
     init {
         executor.execute {
-            mutableState.value = try {
-                if (server != null) connect(server, serverKey) else load(libDir, choice, cpuOnly, threads, contextSize)
-            } catch (e: Failure) {
-                EngineState.Failed(e.message.orEmpty())
-            } catch (e: Exception) {
-                // Anything else would leave the window on "Loading" for good, with the error on a standard error
-                // nobody sees (the Windows window has none).
-                e.printStackTrace()
-                EngineState.Failed("unexpected error: ${e.message ?: e.javaClass.simpleName}")
-            }
+            start { if (server != null) connect(server, serverKey) else load(choice) }
         }
     }
+
+    /** Runs [step] on the engine thread and makes its outcome the state; then checks the fit of a known model. */
+    private fun start(step: () -> EngineState) {
+        val state = try {
+            step()
+        } catch (_: Superseded) {
+            return // the next model's start, queued behind this one, sets the state
+        } catch (e: Failure) {
+            EngineState.Failed(e.message.orEmpty())
+        } catch (e: Exception) {
+            // Anything else would leave the window on "Loading" for good, with the error on a standard error
+            // nobody sees (the Windows window has none).
+            e.printStackTrace()
+            EngineState.Failed("unexpected error: ${e.message ?: e.javaClass.simpleName}")
+        }
+        mutableState.value = state
+        val known = (state as? EngineState.Ready)?.known ?: return
+        // after the state, so that the window is ready while the check measures; a translation asked for
+        // meanwhile waits for it, half a second at most
+        try {
+            executor.execute {
+                if (closing.get() || mutableState.value !== state) return@execute
+                mutableFit.value = try {
+                    SystemCheck.verdict(measure(), known, downloaded = true)
+                } catch (e: Exception) {
+                    null // the check is advice: without it the window works the same
+                }
+            }
+        } catch (_: RejectedExecutionException) {
+            // the window is closing
+        }
+    }
+
+    /**
+     * Loads [choice] in place of the current model: the translation under way stops, the window shows the
+     * loading (or the first download) and then the new model. Only for a model loaded here ([local]).
+     */
+    fun use(choice: ModelChoice) {
+        check(local) { "the model is the llama-server's" }
+        if (closing.get()) return
+        generator?.abort()
+        switches.incrementAndGet()
+        executor.execute {
+            switches.decrementAndGet()
+            if (closing.get()) return@execute
+            generator = null
+            profile = null
+            context?.close()
+            context = null
+            model?.close()
+            model = null
+            mutableFit.value = null
+            mutableState.value = EngineState.Loading
+            start { load(choice) }
+        }
+    }
+
+    /**
+     * Measures the computer again (memory, disk, the memory's speed) and judges every known model on it:
+     * the window's "Check this computer". On the engine thread, after the translation under way. With a
+     * llama-server the libraries are loaded for it when they are there, for the GPUs.
+     */
+    suspend fun check(): CheckResult = withContext(dispatcher) {
+        if (!librariesLoaded) {
+            librariesLoaded = try {
+                NativeLibs.load(libDir)
+                true
+            } catch (_: Failure) {
+                false
+            } catch (_: Exception) {
+                false
+            } catch (_: LinkageError) {
+                false
+            }
+        }
+        val machine = measure()
+        CheckResult(machine, SystemCheck.verdicts(machine, ::downloaded), librariesLoaded)
+    }
+
+    /** The known models for the window's menu: how each would run here, from the last measurement (none yet: measured now). */
+    suspend fun models(): List<ModelOption> = withContext(dispatcher) {
+        val verdicts = machine?.let { machine -> SystemCheck.verdicts(machine, ::downloaded) } ?: check().verdicts
+        verdicts.map { ModelOption(it, downloaded(it.model)) }
+    }
+
+    private fun downloaded(model: KnownModel) = Files.isRegularFile(Locations.model(model.id).file)
+
+    private fun measure(): Machine =
+        SystemCheck.machine(Locations.modelsDir(), threads, cpuOnly, librariesLoaded).also { machine = it }
 
     private fun connect(server: String, serverKey: String?): EngineState {
         val connected = LlamaServer(server, serverKey).also { llamaServer = it }
@@ -122,22 +238,27 @@ class TranslationEngine(
         return EngineState.Ready(profile!!, connected.modelName, "llama-server ${connected.url.authority}")
     }
 
-    private fun load(libDir: Path, choice: ModelChoice, cpuOnly: Boolean, threads: Int, contextSize: Int): EngineState {
+    private fun load(choice: ModelChoice): EngineState {
         NativeLibs.load(libDir)
+        librariesLoaded = true
         val known = choice.known
         if (known != null && checkFirst && !Files.isRegularFile(choice.file)) {
             val machine = SystemCheck.machine(choice.file.parent, threads, cpuOnly, librariesLoaded = true)
             SystemCheck.requireUsable(machine, known, "lingosmash-ui --no-check")
         }
-        val modelFile = known?.let { ModelDownload.ensure(it, choice.file) { progress -> mutableState.value = EngineState.Downloading(progress) } }
-            ?: choice.file
+        val modelFile = known?.let {
+            ModelDownload.ensure(it, choice.file) { progress ->
+                if (switches.get() > 0 || closing.get()) throw Superseded()
+                mutableState.value = EngineState.Downloading(progress)
+            }
+        } ?: choice.file
         mutableState.value = EngineState.Loading
         val model = Model.load(modelFile, cpuOnly).also { this.model = it }
         val profile = Profile.detect(model.chatTemplate)
             ?: throw Failure("unsupported model $modelFile: its chat template is not that of a known profile (${Profile.ids})")
         this.profile = profile
         context = model.newContext(contextSize, threads).also { generator = LocalGenerator(model, it) }
-        return EngineState.Ready(profile, modelFile.fileName.toString(), device(cpuOnly))
+        return EngineState.Ready(profile, modelFile.fileName.toString(), device(cpuOnly), known)
     }
 
     override suspend fun translate(text: String, source: Language?, target: Language, onText: (String) -> Unit): Translated =
