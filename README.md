@@ -1,22 +1,25 @@
-# lingosmash
+# LingoSmash
 
-An offline translator: `lingosmash` on the command line and `lingosmash-ui`, a DeepL-like window with a tray
-icon and Ctrl+C+C. A local model translates; nothing leaves the computer. Written in Kotlin (Maven), it calls
-the C API of [llama.cpp](https://github.com/ggml-org/llama.cpp) through the Java Foreign Function & Memory
-API (`java.lang.foreign`): no JNI, no HTTP server, no native code of its own. The command line is picocli's,
+Smash language barriers. A translator that runs on your computer: `lingosmash` on the command line and
+`lingosmash-ui`, a window in the manner of DeepL with a tray icon and Ctrl+C+C. The model translates here; the
+text goes elsewhere only to a llama-server you name (`--server`). Written in Kotlin (Maven), it calls the C API
+of [llama.cpp](https://github.com/ggml-org/llama.cpp) through the Java Foreign Function & Memory API
+(`java.lang.foreign`): no JNI, no HTTP server in between, no native code of its own. The command line is picocli's,
 and GraalVM native-image turns it into an executable that needs no JVM. Pinned to llama.cpp v1.1.1
 (prebuilt release b12977), JDK 25 (also built and tested on 27), Kotlin 2.5.0, picocli 4.7.7, Compose
-Multiplatform 1.13.0; Linux x86_64, and Windows x64 for the command line. Tested 2026-12-14 on an Intel
+Multiplatform 1.13.0; Linux x86_64 and Windows x64, command line and window. Tested 2026-12-14 on an Intel
 Core Ultra X9 388H under openSUSE Tumbleweed.
 
 ## What it proves
 
 - The libraries load from a directory chosen at run time, with no `LD_LIBRARY_PATH` or `java.library.path`.
-- Generated bindings are enough: jextract output for 48 functions, 3 structs that cross the boundary by value
-  and 1 callback, checked in. The only hand-written downcall is libc's `setenv`.
+- Generated bindings are enough: jextract output for 49 functions, 3 structs that cross the boundary by value
+  and 1 callback, checked in. Written by hand: libc's `setenv`, and on Windows the kernel32 and shell32 calls
+  for the command line (`WindowsCommandLine.kt`) and the DLL search order (`NativeLibs.kt`).
 - The results are those of llama.cpp's own tools: for 30 recorded prompts (10 texts × 3 models) the token ids
   equal those of `llama-tokenize` and the translations equal the output of `llama-completion` byte for byte.
-- What runs is one 2.5 MB jar (project classes, kotlin-stdlib and picocli), 68 MB of libraries and a model.
+- What runs is one 2.6 MB jar (project classes, kotlin-stdlib, picocli and org.json), 68 MB of libraries and a
+  model.
 - A desktop window in the manner of DeepL works on the same engine: Compose Multiplatform built with Maven,
   the model kept loaded, a tray icon, and Ctrl+C+C caught through the clipboard.
 - The same jar becomes a 21 MB native executable: FFM downcalls, structs by value and the upcall all work in
@@ -46,8 +49,8 @@ in the same places.
 option goes after `--`. A value may also be attached with `=` (`--to=sk`). A blank line separates paragraphs: each is translated by itself, and the blank lines are
 copied unchanged. Standard output carries only the translation, as UTF-8 whatever the locale, token by token;
 warnings, errors, `--stats` and llama.cpp's log go to standard error. Exit codes: 0 translated (also when the
-token limit cut an answer short; a warning on standard error says so), 1 libraries or model not loadable or a
-paragraph too long, 2 usage error, 130 Ctrl+C.
+token limit cut an answer short; a warning on standard error says so), 1 the run failed (libraries, model,
+download, llama-server, a paragraph too long; the message says which and what to do), 2 usage error, 130 Ctrl+C.
 
 | Option | Meaning |
 |---|---|
@@ -245,7 +248,7 @@ objects, so that picocli creates nothing by reflection but reads the fields of `
 `~/.jdks/graalvm-jdk-25`) compiles the jar ahead of time, and such an image can only do what it was told when
 it was built. That is in the jar, in
 `META-INF/native-image/eu.hlavki.lingosmash/lingosmash/reachability-metadata.json`: the signature of every
-foreign call (28 downcalls, 1 upcall, written like `struct(jint,padding(4),void*)`), `Options` for
+foreign call (29 downcalls, 1 upcall, written like `struct(jint,padding(4),void*)`), `Options` for
 reflection, and the resources. `NativeImageMetadataTest` derives the signatures from the bindings and fails
 when the file lists other ones, printing the lines it should have. `native-image` links with gcc and needs
 the libc headers and zlib, so on a host without them the script runs it in a container with GraalVM mounted.
@@ -265,7 +268,7 @@ them without a display.
   scale only as the X resource `Xft.dpi`, which Java ignores; OpenJDK on Linux also accepts only whole
   numbers for `sun.java2d.uiScale`. The window therefore reads `Xft.dpi` (`DesktopScale.kt`) and draws its
   content that much larger (1.6 here, from 153 dpi); `--scale` sets the factor by hand.
-- **Errors** in the window appear in Compose's error dialog and on standard error (with `-v` in a terminal).
+- **Errors** in the window appear in Compose's error dialog and on standard error.
 - **Tray icon.** Closing the window or Esc hides it; the icon in the system tray brings it back and has a
   menu (open, translate the clipboard, quit). Without a system tray, closing ends the program.
 - **Ctrl+C+C.** Copying the same text twice within 0.9 s brings the window up with its translation. A program
@@ -275,7 +278,9 @@ them without a display.
 - **One window.** A second start hands its request over a Unix socket to the first and exits:
   `./lingosmash-ui --clipboard` translates the clipboard in the running window (a command to bind to a
   keyboard shortcut of the desktop), `--hidden` starts in the tray only, `--quit` ends it, `-v` reports what
-  happens on standard error. Requests are taken from the start, also while the model downloads.
+  happens on standard error. Requests are taken from the start, also while the model downloads. The socket
+  is in `$XDG_RUNTIME_DIR`, else in a folder of the user's own (mode 0700) in the temporary directory; an OS
+  lock decides which of two starts at the same moment becomes the window.
 - **`--smoke-test FILE`** starts a window of its own (without the socket and the clipboard), translates a
   Slovak sentence once the model is ready, writes `ok: <translation>` or `failed: <why>` to FILE and exits
   with 0 or 1: the check of a packaged window, which on Windows has no console to report to.
@@ -328,8 +333,12 @@ three parts tokenized by `POST /tokenize` (the same rules for special tokens as 
 token. The server's chat formatting plays no part, and the translation is the one the model gives here: the
 Hy-MT3-1.8B examples came out word for word the same through a llama-server b12977 as from the libraries.
 Paragraphs, languages, limits and the prompt profile (from the chat template in the server's `/props`) work
-as here; the context is the server's per request, its `-c` divided by its `-np`. The window cancels a
-translation whose text has changed by closing the connection, which stops the server's work on it.
+as here; the context is the server's per request, its `-c` divided by its `-np`. No cached prompt is reused
+(`cache_prompt` false): part of a prompt evaluated in another batch can change a word. The window cancels a
+translation whose text has changed by closing the connection at once, which stops the server's work on it; an
+answer that sends nothing for 2 minutes (a connection a suspend left half open) is given up. Over `http://`
+the text and the key travel unencrypted: use `https://` (a reverse proxy in front of llama-server) anywhere
+but a trusted network.
 
 `LlamaServer.kt` is the client, with the JDK's HTTP client and org.json; `Generator.kt` is what the translator
 needs from either side. `LlamaServerTest` and `ServerEngineTest` run against `FakeLlamaServer`, which answers
@@ -350,8 +359,9 @@ Eclipse Temurin's jmods of the building JDK's version, downloaded once by `scrip
 has no jmods and cannot link from its own runtime, and this way the runtime is the same OpenJDK whatever JDK
 builds it. The launcher's configuration sets `lingosmash.home` to `$APPDIR/../../..`, the distribution, so the
 window uses the command line's `native/lib`. It needs Linux on x86-64 with glibc 2.34 or newer,
-`libstdc++.so.6` and `libz.so.1`, and uses a GPU where `libvulkan.so.1` and a driver are installed. The script adds `libgomp.so.1` from Ubuntu 22.04 (Docker): a minimal
-Debian or Ubuntu has none, and this copy needs only glibc 2.34, where a newer distribution's needs more.
+`libstdc++.so.6` and `libz.so.1`, and uses a GPU where `libvulkan.so.1` and a driver are installed. The script adds `libgomp.so.1` from Ubuntu 22.04's package (a pinned file
+from Launchpad, its SHA-256 checked): a minimal Debian or Ubuntu has none, and this copy needs only glibc 2.34,
+where a newer distribution's needs more.
 In fresh containers it translated on Ubuntu 22.04 and 24.04, Debian 12, Fedora, AlmaLinux 9 (glibc 2.34) and
 Arch; Ubuntu 20.04 (glibc 2.31) and Alpine (musl) cannot start it.
 
@@ -382,7 +392,7 @@ is not done: jpackage's window there.
 ## Windows
 
 `./make-dist-windows.sh` makes `dist/lingosmash-windows-x64` (103 MB) and `lingosmash-windows-x64.zip`
-(44 MB), for Windows 10 and 11 on x64; the command line is made here, on Linux. On Windows: unpack and run
+(44 MB), for Windows on x64 (tried on Windows Server 2025 and under Wine); the command line is made here, on Linux. On Windows: unpack and run
 `lingosmash --to sk "Good morning"` in the directory; the first translation downloads the model into
 `%LOCALAPPDATA%\lingosmash\models`. No Java or anything else is installed there.
 
@@ -447,15 +457,17 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw package` runs 203 tests in 26 classes. 109 are in classes that need nothing (options, languages,
+`./mvnw package` runs 217 tests in 26 classes. 123 are in classes that need nothing (options, languages,
 prompts, paragraph splitting, UTF-8 decoding, log filter, struct layouts, the window's behaviour and its
-screens, the llama-server client against a fake server, the system check on made-up computers); 31 are in the five classes that use the libraries and mostly a model (4 of them run without); the 63 of `GoldenTest` need the libraries and
+screens, the llama-server client against a fake server, the system check on made-up computers, the
+single-instance socket in a folder of its own); 31 are in the five classes that use the libraries and mostly a model (4 of them run without); the 63 of `GoldenTest` need the libraries and
 the three models. What is missing is skipped, not failed: without
-libraries Maven reports `Tests run: 143, Failures: 0, Errors: 0, Skipped: 30`, without models `Skipped: 24`.
+libraries Maven reports `Tests run: 157, Failures: 0, Errors: 0, Skipped: 30`, without models `Skipped: 24`.
 `ModelDownloadTest` runs the model download against a web server on localhost that answers ranges, ignores
 them and breaks off; the tests never download a real model.
-The native executable has no tests in the build: it was run by hand on every option and error case and on
-the 27 recorded texts of one paragraph, all identical to the recording.
+The native executables have no tests in the build. The command line's was run by hand on every option and
+error case and on the 27 recorded texts of one paragraph, all identical to the recording; the build on GitHub
+runs both of them in its smoke tests.
 
 `GoldenTest` forces the CPU, 8 threads and a context of 4096 and expects the recorded text exactly. That holds
 for ggml's CPU variants `alderlake` and `haswell`; with `piledriver` 8 of the 30 texts differed. On a CPU with
@@ -506,8 +518,8 @@ project that imports the brand assets from `branding/` and is published on GitHu
 
 ## Not done
 
-- Linux x86_64 and, untested on real hardware, Windows x64. The libraries and the model sit next to the
-  program, not inside it. The window is Linux only.
+- Linux x86_64 and Windows x64 (Windows only on GitHub's Windows Server 2025 runner and under Wine). The
+  libraries and the model sit next to the program, not inside it. Ctrl+C+C is Linux (Wayland) only.
 - The native executables are built by scripts, not by Maven (no `native-maven-plugin` profile), only with
   Oracle GraalVM 25 (in a container here, directly on GitHub), and are tried only by the smoke tests of the
   build on GitHub. It was not run on a CPU without

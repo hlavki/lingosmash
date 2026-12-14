@@ -5,7 +5,7 @@ this page is the short version and says where each file is used.
 
 | File | What | Used by |
 |---|---|---|
-| `logo.svg` | Horizontal lockup: symbol and the outlined "LingoSmash" wordmark in ink | the website's header (`site/build.sh` also makes the white-wordmark variant for dark backgrounds from it) |
+| `logo.svg` | Horizontal lockup: symbol and the outlined "LingoSmash" wordmark in ink | the website's header, inlined so that the wordmark takes white on dark (`site/src/layouts/Base.astro`) |
 | `symbol.svg` | The folded L alone, transparent | the website's favicon and hero |
 | `app-icon.svg` | The symbol on a white rounded tile, 512 px | desktop launchers (not used by the app yet) |
 | `colors.css` | The colour tokens as CSS custom properties, light and `[data-theme="dark"]` | the website |

@@ -79,9 +79,9 @@ A test name states the rule it proves, as a sentence in backticks:
 
 ## Commits
 
-A sentence-case subject that says what changed (`--server URL: translate with the model of a
-llama-server`), a body that says why and how it was verified. **No trailers**: no `Co-Authored-By`, no
-generated-by lines.
+`area: what changed`, with a lower-case area (`server: translate with the model of a llama-server`,
+`ci: release per part`), under 50 characters and never past 72; a body that says why and how it was
+verified. **No trailers**: no `Co-Authored-By`, no generated-by lines. One idea per commit.
 
 ## Dead code
 
