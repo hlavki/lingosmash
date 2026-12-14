@@ -301,6 +301,15 @@ above came from those runs. Not run on real Windows: the console's display of UT
 driver, other Windows versions. The Windows build computes slightly differently from the Linux one: "Zajtra
 ráno mám stretnutie s lekárom." became "Morgen habe ich..." where Linux says "Morgen früh habe ich...".
 
+## Builds on GitHub
+
+`.github/workflows/build.yml` runs on every push: the tests on Ubuntu (tests that need a model are skipped
+there), then both distributions as build artifacts. The Linux one is built on Ubuntu 22.04, so that the
+native executable needs no newer glibc; the Windows one on Ubuntu as described above. Each is then tried on
+its platform, on Ubuntu 24.04 and Windows Server 2025: `--info`, the first-run download of the small model
+(cached between runs) and a translation, on Windows with Slovak letters in the arguments. A tag `v*` makes a
+GitHub release with `lingosmash-linux-x86_64.tar.gz` and `lingosmash-windows-x64.zip`. macOS is not built yet.
+
 ## Tests
 
 `./mvnw package` runs 180 tests in 23 classes. 86 are in classes that need nothing (options, languages,
