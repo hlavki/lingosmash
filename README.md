@@ -29,8 +29,8 @@ it leaves your computer only if you point LingoSmash at a server of your own.
 
 ## What you get
 
-- **A window that feels like DeepL**: two panes, a list of over a hundred languages, translation while you
-  type, an icon in the tray that keeps the model loaded.
+- **A window that stays out of your way**: two panes, a list of over a hundred languages, translation while
+  you type, an icon in the tray that keeps the model loaded.
 - **A command line** for scripts and pipes: `lingosmash --to de "Dobrý deň"`, or a whole file on standard input.
 - **A model that fits your computer.** `lingosmash --check` looks at memory, disk and speed before anything is
   downloaded and says which model will run well. The default is Tencent's Hy-MT3 7B; Hy-MT3 1.8B is there

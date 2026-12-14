@@ -1,7 +1,7 @@
 # LingoSmash: the app
 
 Smash language barriers. A translator that runs on your computer: `lingosmash` on the command line and
-`lingosmash-ui`, a window in the manner of DeepL with a tray icon and Ctrl+C+C. The model translates here; the
+`lingosmash-ui`, a window with two panes, a tray icon and Ctrl+C+C. The model translates here; the
 text goes elsewhere only to a llama-server you name (`--server`). Written in Kotlin (Maven), it calls the C API
 of [llama.cpp](https://github.com/ggml-org/llama.cpp) through the Java Foreign Function & Memory API
 (`java.lang.foreign`): no JNI, no HTTP server in between, no native code of its own. The command line is picocli's,
@@ -20,7 +20,7 @@ Core Ultra X9 388H under openSUSE Tumbleweed.
   equal those of `llama-tokenize` and the translations equal the output of `llama-completion` byte for byte.
 - What runs is one 2.6 MB jar (project classes, kotlin-stdlib, picocli and org.json), 68 MB of libraries and a
   model.
-- A desktop window in the manner of DeepL works on the same engine: Compose Multiplatform built with Maven,
+- A desktop window with two panes works on the same engine: Compose Multiplatform built with Maven,
   the model kept loaded, a tray icon, and Ctrl+C+C caught through the clipboard.
 - The same jar becomes a 21 MB native executable: FFM downcalls, structs by value and the upcall all work in
   a GraalVM native image, with the same translations and a start in 3 ms instead of 139.
@@ -257,7 +257,7 @@ It is built with `-march=compatibility`, for any x86-64 CPU; the default would r
 
 ## Desktop window
 
-`./lingosmash-ui` opens a window in the manner of DeepL: the text on the left, its translation on the right,
+`./lingosmash-ui` opens a window with two panes: the text on the left, its translation on the right,
 the target language above it (a list of the model's 102 languages with a search field). The text is
 translated while it is typed, half a second after the last key; a translation that is under way for an older
 text is given up at its next token. The model is loaded once and stays loaded, on the GPU if there is one, so
