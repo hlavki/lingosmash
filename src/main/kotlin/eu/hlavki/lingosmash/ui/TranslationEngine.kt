@@ -9,7 +9,10 @@ import kotlinx.coroutines.withContext
 import eu.hlavki.lingosmash.Context
 import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.Language
+import eu.hlavki.lingosmash.DownloadProgress
 import eu.hlavki.lingosmash.Model
+import eu.hlavki.lingosmash.ModelChoice
+import eu.hlavki.lingosmash.ModelDownload
 import eu.hlavki.lingosmash.NativeLibs
 import eu.hlavki.lingosmash.Profile
 import eu.hlavki.lingosmash.Translator
@@ -34,6 +37,9 @@ interface Engine {
 sealed interface EngineState {
     data object Loading : EngineState
 
+    /** The model is being downloaded (only on the first start), or checked afterwards. */
+    class Downloading(val progress: DownloadProgress) : EngineState
+
     /** [device] says where the model computes, for the status line. */
     class Ready(val profile: Profile, val modelName: String, val device: String) : EngineState
 
@@ -48,7 +54,7 @@ sealed interface EngineState {
  * One thread makes all calls into llama.cpp, as in Main.kt and for the same reasons: its 512 MB stack, and
  * one team of libgomp workers. Requests wait in its queue.
  */
-class TranslationEngine(libDir: Path, modelFile: Path, cpuOnly: Boolean, threads: Int, contextSize: Int) : Engine, AutoCloseable {
+class TranslationEngine(libDir: Path, choice: ModelChoice, cpuOnly: Boolean, threads: Int, contextSize: Int) : Engine, AutoCloseable {
     private val executor = Executors.newSingleThreadExecutor { task ->
         Thread(null, task, "llama", 512L shl 20).apply { isDaemon = true }
     }
@@ -66,6 +72,10 @@ class TranslationEngine(libDir: Path, modelFile: Path, cpuOnly: Boolean, threads
         executor.execute {
             mutableState.value = try {
                 NativeLibs.load(libDir)
+                val modelFile = choice.known?.let { known ->
+                    ModelDownload.ensure(known, choice.file) { mutableState.value = EngineState.Downloading(it) }
+                } ?: choice.file
+                mutableState.value = EngineState.Loading
                 val model = Model.load(modelFile, cpuOnly).also { this.model = it }
                 val profile = Profile.detect(model.chatTemplate)
                     ?: throw Failure("unsupported model $modelFile: its chat template is not that of a known profile (${Profile.ids})")

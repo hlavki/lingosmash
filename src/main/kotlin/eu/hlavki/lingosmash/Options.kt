@@ -41,8 +41,11 @@ class Options {
     var from: String? = null
 
     @Option(
-        names = ["-m", "--model"], paramLabel = "FILE",
-        description = ["GGUF model file (default: \$LINGOSMASH_MODEL, else models/${Locations.DEFAULT_MODEL})"],
+        names = ["-m", "--model"], paramLabel = "MODEL",
+        description = [
+            "hymt3-7b (the default), hymt3-1.8b or translategemma-4b, downloaded on first use; or a GGUF file",
+            "(default: \$LINGOSMASH_MODEL, else hymt3-7b)",
+        ],
     )
     var model: String? = null
 

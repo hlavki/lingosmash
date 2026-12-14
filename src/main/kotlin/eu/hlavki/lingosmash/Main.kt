@@ -7,6 +7,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.io.PrintStream
+import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Locale
 import kotlin.system.exitProcess
@@ -82,10 +83,11 @@ private fun translate(options: Options, stdin: InputStream, stdout: OutputStream
     }
 
     loadLlama(options)
+    val modelFile = ensureModel(Locations.model(options.model), stderr)
     val loadStarted = System.nanoTime()
-    loadModel(options).use { model ->
+    Model.load(modelFile, options.cpuOnly).use { model ->
         if (options.stats) stderr.println("model load: ${seconds(System.nanoTime() - loadStarted)}")
-        val profile = profileOf(model, options)
+        val profile = profileOf(model, modelFile, options)
         val target = options.to?.let(profile.languages::resolve) ?: profile.languages.defaultFor(Locale.getDefault())
         val source = if (profile.needsSource) {
             val from = options.from ?: throw usageError("this model needs the source language: add --from LANG")
@@ -104,23 +106,51 @@ private fun translate(options: Options, stdin: InputStream, stdout: OutputStream
 }
 
 private fun listLanguages(options: Options, out: PrintStream) {
-    var profile = options.profile
-    if (profile == null) {
-        // Without --profile the model tells which one it is. With it, neither libraries nor a model are needed.
+    // A known model's profile is known without the model; another model has to be loaded to tell.
+    val choice = Locations.model(options.model)
+    val profile = options.profile ?: choice.known?.profile ?: run {
         loadLlama(options)
-        profile = loadModel(options).use { profileOf(it, options) }
+        Model.load(choice.file, options.cpuOnly).use { profileOf(it, choice.file, options) }
     }
     profile.languages.all.forEach { out.println("${it.code.padEnd(12)}${it.name}") }
+}
+
+/**
+ * The model's file, downloaded first when it is a known model that is not there yet (only the first run).
+ * The progress goes to [stderr]: one line that is rewritten on a terminal, a line per tenth otherwise.
+ */
+private fun ensureModel(choice: ModelChoice, stderr: PrintStream): Path {
+    val known = choice.known
+    if (known == null || Files.isRegularFile(choice.file)) return choice.file
+    stderr.println("lingosmash: downloading ${known.title} (${known.size}, ${known.licence}) to ${choice.file.parent}; this happens once")
+    val terminal = System.console()?.isTerminal == true
+    var lastTenth = -1L
+    ModelDownload.ensure(known, choice.file) { p ->
+        val percent = p.done * 100 / p.total
+        val text = if (p.checking) {
+            "checking: $percent %"
+        } else {
+            "%d %%, %.1f of %.1f GB, %.0f MB/s".format(Locale.ROOT, percent, p.done / 1e9, p.total / 1e9, p.bytesPerSecond / 1e6)
+        }
+        if (terminal) {
+            stderr.print("\r\u001B[2K$text")
+            stderr.flush()
+        } else if (percent / 10 != lastTenth) {
+            lastTenth = percent / 10
+            stderr.println(text)
+        }
+    }
+    if (terminal) stderr.print("\r\u001B[2K")
+    stderr.println("lingosmash: ${known.title} is ready in ${choice.file}")
+    return choice.file
 }
 
 /** Loads llama.cpp from the library directory and returns that directory. */
 private fun loadLlama(options: Options): Path = Locations.libDir(options.libDir).also(NativeLibs::load)
 
-private fun loadModel(options: Options): Model = Model.load(Locations.model(options.model), options.cpuOnly)
-
-private fun profileOf(model: Model, options: Options): Profile =
+private fun profileOf(model: Model, file: Path, options: Options): Profile =
     options.profile ?: Profile.detect(model.chatTemplate) ?: throw Failure(
-        "unsupported model ${Locations.model(options.model)}: its chat template is not that of a known profile " +
+        "unsupported model $file: its chat template is not that of a known profile " +
             "(${Profile.ids}; --profile forces the prompt of one of them)",
     )
 

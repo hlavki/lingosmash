@@ -19,7 +19,7 @@ class GoldenTest {
     private val lenient = System.getProperty("oracle.lenient").toBoolean()
 
     @TestFactory
-    fun `Hy-MT3-7B`() = golden(Locations.DEFAULT_MODEL)
+    fun `Hy-MT3-7B`() = golden(KnownModel.DEFAULT.file)
 
     @TestFactory
     fun `Hy-MT3-1_8B`() = golden("Hy-MT3-1.8B-Q4_K_M.gguf")

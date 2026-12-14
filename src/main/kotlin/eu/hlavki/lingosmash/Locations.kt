@@ -1,10 +1,16 @@
 package eu.hlavki.lingosmash
 
+import java.nio.file.Files
 import java.nio.file.Path
 
-/** Where the native libraries and the model are looked for: command-line option, then environment, then `<home>`. */
+/**
+ * The model to use: [file], and the known model it is, if it is one (then it can be downloaded when the file
+ * is not there yet).
+ */
+class ModelChoice(val file: Path, val known: KnownModel?)
+
+/** Where the native libraries and the models are: command-line option, then environment, then defaults. */
 object Locations {
-    const val DEFAULT_MODEL = "Hy-MT3-7B-IQ2.gguf"
 
     /**
      * The directory that holds `native/lib` and `models`: the system property `lingosmash.home` (the launcher
@@ -15,16 +21,43 @@ object Locations {
     fun libDir(option: String?, env: Map<String, String> = System.getenv()): Path =
         (option ?: env.nonEmpty("LLAMA_LIB_DIR"))?.let(::absolute) ?: home.resolve("native/lib")
 
-    fun model(option: String?, env: Map<String, String> = System.getenv()): Path =
-        (option ?: env.nonEmpty("LINGOSMASH_MODEL"))?.let(::absolute) ?: home.resolve("models").resolve(DEFAULT_MODEL)
+    /**
+     * The model of `--model` (else `$LINGOSMASH_MODEL`, else the default model): a known model's name or a
+     * file. A known model is taken from `<home>/models` when it is there (a checkout of the project), else
+     * from [modelsDir], where it is downloaded on first use.
+     */
+    fun model(option: String?, env: Map<String, String> = System.getenv()): ModelChoice {
+        val given = option ?: env.nonEmpty("LINGOSMASH_MODEL")
+        val known = if (given == null) KnownModel.DEFAULT else KnownModel.byId(given)
+        known ?: return ModelChoice(absolute(given!!), null)
+        val local = home.resolve("models").resolve(known.file)
+        return ModelChoice(if (Files.isRegularFile(local)) local else modelsDir(env).resolve(known.file), known)
+    }
+
+    /**
+     * Where downloaded models are kept, for every run and every copy of the program: `$LINGOSMASH_MODELS`,
+     * else the user's data directory: `%LOCALAPPDATA%\lingosmash\models` on Windows,
+     * `~/Library/Application Support/lingosmash/models` on macOS, `$XDG_DATA_HOME/lingosmash/models`
+     * (`~/.local/share/...`) elsewhere.
+     */
+    fun modelsDir(env: Map<String, String> = System.getenv(), os: String = System.getProperty("os.name")): Path {
+        env.nonEmpty("LINGOSMASH_MODELS")?.let { return absolute(it) }
+        val userHome = Path.of(System.getProperty("user.home"))
+        val data = when {
+            os.startsWith("Windows") -> env.nonEmpty("LOCALAPPDATA")?.let(Path::of) ?: userHome.resolve("AppData/Local")
+            os.startsWith("Mac") -> userHome.resolve("Library/Application Support")
+            else -> env.nonEmpty("XDG_DATA_HOME")?.let(Path::of) ?: userHome.resolve(".local/share")
+        }
+        return data.resolve("lingosmash").resolve("models").toAbsolutePath().normalize()
+    }
 
     private fun Map<String, String>.nonEmpty(name: String): String? = this[name]?.takeIf { it.isNotEmpty() }
 
     private fun absolute(path: String): Path = Path.of(path).toAbsolutePath().normalize()
 
     /**
-     * `<x>` for code in `<x>/lingosmash` or `<x>/<jar>` (a distribution: the executable next to `native/lib`
-     * and `models`), and for code in `<x>/target/<file>` or `<x>/target/classes` (a build of the project).
+     * `<x>` for code in `<x>/lingosmash` or `<x>/<jar>` (a distribution: the executable next to `native/lib`),
+     * and for code in `<x>/target/<file>` or `<x>/target/classes` (a build of the project).
      */
     internal fun homeOf(code: Path): Path? {
         val directory = code.parent ?: return null

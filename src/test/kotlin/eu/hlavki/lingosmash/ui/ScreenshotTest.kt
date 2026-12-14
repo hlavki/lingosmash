@@ -53,6 +53,6 @@ class ScreenshotTest {
     @Test
     fun `loading and failure`() {
         draw("loading") { LoadingScreen() }
-        draw("failed") { FailedScreen("model file not found: models/Hy-MT3-7B-IQ2.gguf (fetch a model with ./get-model.sh)") }
+        draw("failed") { FailedScreen("model file not found: /data/models/my-model.gguf") }
     }
 }

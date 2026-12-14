@@ -60,7 +60,10 @@ class UiOptions {
     @Option(names = ["--no-double-copy"], description = ["do not watch the clipboard for Ctrl+C+C (the same text copied twice)"])
     var noDoubleCopy = false
 
-    @Option(names = ["-m", "--model"], paramLabel = "FILE", description = ["GGUF model file (default: \$LINGOSMASH_MODEL, else models/${Locations.DEFAULT_MODEL})"])
+    @Option(
+        names = ["-m", "--model"], paramLabel = "MODEL",
+        description = ["hymt3-7b (the default), hymt3-1.8b or translategemma-4b, downloaded on first use; or a GGUF file"],
+    )
     var model: String? = null
 
     @Option(names = ["--lib-dir"], paramLabel = "DIR", description = ["directory with the llama.cpp libraries (default: \$LLAMA_LIB_DIR, else native/lib)"])
@@ -232,6 +235,7 @@ fun main(args: Array<String>) {
                 val ready = state as? EngineState.Ready
                 when {
                     state is EngineState.Failed -> FailedScreen((state as EngineState.Failed).message)
+                    state is EngineState.Downloading -> DownloadScreen((state as EngineState.Downloading).progress)
                     ready == null || model == null -> LoadingScreen()
                     else -> TranslatorScreen(
                         model,

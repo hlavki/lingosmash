@@ -4,6 +4,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LocationsTest {
@@ -32,10 +33,25 @@ class LocationsTest {
     }
 
     @Test
-    fun `model - option, then environment, then the default model in home`() {
+    fun `model - option, then environment, then the default model`() {
         val env = mapOf("LINGOSMASH_MODEL" to "/from/env.gguf")
-        assertEquals(cwd.resolve("some.gguf"), Locations.model("dir/../some.gguf", env))
-        assertEquals(Path.of("/from/env.gguf"), Locations.model(null, env))
-        assertEquals(Locations.home.resolve("models/Hy-MT3-7B-IQ2.gguf"), Locations.model(null, emptyMap()))
+        Locations.model("dir/../some.gguf", env).let {
+            assertEquals(cwd.resolve("some.gguf"), it.file)
+            assertNull(it.known, "a file of the user's is not downloaded")
+        }
+        assertEquals(Path.of("/from/env.gguf"), Locations.model(null, env).file)
+        assertEquals(KnownModel.HYMT3_1_8B, Locations.model("hymt3-1.8b", env).known)
+    }
+
+    @Test
+    fun `a known model is used from the project's models when it is there, else from the user's directory`() {
+        val users = Path.of("/users/models")
+        for (model in KnownModel.entries) {
+            val choice = Locations.model(model.id, mapOf("LINGOSMASH_MODELS" to "$users"))
+            val inProject = Locations.home.resolve("models").resolve(model.file)
+            assertEquals(model, choice.known)
+            assertEquals(if (Files.isRegularFile(inProject)) inProject else users.resolve(model.file), choice.file)
+        }
+        assertEquals(KnownModel.DEFAULT, Locations.model(null, emptyMap()).known)
     }
 }

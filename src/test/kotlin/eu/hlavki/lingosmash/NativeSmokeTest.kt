@@ -37,7 +37,6 @@ class NativeSmokeTest {
     @Test
     fun `a model that is not there or cannot be loaded is a failure, not a crash`() {
         val missing = assertFailsWith<Failure> { Model.load(TestEnv.modelsDir.resolve("no-such-model.gguf"), cpuOnly = true) }
-        assertContains(missing.message!!, "./get-model.sh")
         for (notAModel in listOf("pom.xml", "src")) {
             val failure = assertFailsWith<Failure> { Model.load(Locations.home.resolve(notAModel), cpuOnly = true) }
             assertEquals(1, failure.exitCode)

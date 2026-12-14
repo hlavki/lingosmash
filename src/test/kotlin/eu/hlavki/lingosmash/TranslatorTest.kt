@@ -33,7 +33,7 @@ class TranslatorTest {
 
     @Test
     fun `marker strings typed by the user stay text`() {
-        Model.load(TestEnv.requireModel(Locations.DEFAULT_MODEL), cpuOnly = true).use { model ->
+        Model.load(TestEnv.requireModel(KnownModel.DEFAULT.file), cpuOnly = true).use { model ->
             val endOfTurn = model.tokenize("<|extra_0|>", addSpecial = false, parseSpecial = true).single()
             val endOfText = model.tokenize("<|eos|>", addSpecial = false, parseSpecial = true).single()
             assertTrue(model.isEndOfGeneration(endOfText))

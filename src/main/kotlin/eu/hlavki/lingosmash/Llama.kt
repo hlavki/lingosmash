@@ -80,10 +80,7 @@ class Model private constructor(internal val handle: MemorySegment) : AutoClosea
     companion object {
         /** [cpuOnly] keeps the model off the GPU when the library directory has a GPU backend. */
         fun load(file: Path, cpuOnly: Boolean): Model = Arena.ofConfined().use { arena ->
-            if (!Files.exists(file)) {
-                val fetch = if (System.getProperty("os.name").startsWith("Windows")) "get-model.cmd" else "./get-model.sh"
-                throw Failure("model file not found: $file (fetch a model with $fetch)")
-            }
+            if (!Files.exists(file)) throw Failure("model file not found: $file")
             // A struct returned by value: the binding takes an allocator and returns the segment it filled.
             val params = llama_h.llama_model_default_params(arena)
             if (cpuOnly) {

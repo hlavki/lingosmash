@@ -26,9 +26,9 @@ Core Ultra X9 388H under openSUSE Tumbleweed.
 
 ```bash
 ./get-llama.sh     # llama.cpp b12977, CPU and Vulkan backends: 37 MB download, 68 MB in native/lib
-./get-model.sh     # the default model into models/: 3.87 GB, resumable
 ./mvnw package     # target/lingosmash-0.1.0-SNAPSHOT.jar: 3 min with the tests, 6 s with -DskipTests
 ./lingosmash --to sk "The meeting has been moved to next Tuesday because the conference room is being renovated."
+                   # the first run downloads the model (3.9 GB) into ~/.local/share/lingosmash/models
 ./lingosmash-ui    # the window with the tray icon; see "Desktop window"
 ./build-native.sh  # optional: target/lingosmash, the same program as a native executable (GraalVM), 40 s
 ./make-dist.sh     # optional: dist/lingosmash-linux-x86_64, everything needed to run it on another computer
@@ -53,7 +53,7 @@ paragraph too long, 2 usage error, 130 Ctrl+C.
 |---|---|
 | `-t`, `--to LANG` | Target language: a code (`sk`, `de`, `pt-BR`) or an English name (`Slovak`). Default: the language of the locale when the model supports it, otherwise `en` |
 | `-f`, `--from LANG` | Source language. Only TranslateGemma needs it; Hy-MT3 detects the source itself and ignores it |
-| `-m`, `--model FILE` | GGUF model file. Default: `$LINGOSMASH_MODEL`, else `models/Hy-MT3-7B-IQ2.gguf` next to the launcher or the executable |
+| `-m`, `--model MODEL` | `hymt3-7b` (the default), `hymt3-1.8b` or `translategemma-4b`, downloaded on first use (see "Models"); or a GGUF file. Default: `$LINGOSMASH_MODEL`, else `hymt3-7b` |
 | `--lib-dir DIR` | Directory with the llama.cpp shared libraries. Default: `$LLAMA_LIB_DIR`, else `native/lib` next to the launcher or the executable |
 | `--profile NAME` | Prompt profile `translategemma`, `hymt3-7b` or `hymt3-1.8b`. Default: detected from the model |
 | `--threads N` | CPU threads. Default: min(8, available processors) |
@@ -81,27 +81,34 @@ Kníhovňa je v piatok zatvorená.
 $ ./lingosmash --to German "Zajtra ráno mám stretnutie s lekárom."
 Morgen früh habe ich ein Treffen mit dem Arzt.
 
-$ ./lingosmash -m models/translategemma-4b-it.Q4_K_M.gguf --from sk --to en "Topánky som si kúpil minulý týždeň, ale sú mi malé."
+$ ./lingosmash -m translategemma-4b --from sk --to en "Topánky som si kúpil minulý týždeň, ale sú mi malé."
 I bought the shoes last week, but they're too small for me.
 ```
 
 ## Models
 
-| Model (`./get-model.sh` argument): file in `models/` | File size | Licence | Generation, CPU (paragraph of 436 characters) | Slovak in the few texts tried |
+| Model (`--model`): file | File size | Licence | Generation, CPU (paragraph of 436 characters) | Slovak in the few texts tried |
 |---|---|---|---|---|
 | Hy-MT3-7B, IQ2 (`hymt3-7b`, the default): `Hy-MT3-7B-IQ2.gguf` | 3.87 GB | Apache-2.0 | 8.6-9.5 tokens/s | Mostly correct; a Czech-looking word now and then (`Kníhovňa` above) |
 | TranslateGemma-4B, Q4_K_M (`translategemma-4b`): `translategemma-4b-it.Q4_K_M.gguf` | 2.49 GB | Gemma Terms of Use | 20.9-21.3 tokens/s | Mostly correct; a wrong or invented word now and then (`verejný doprav`, `predstíži`) |
 | Hy-MT3-1.8B, Q4_K_M (`hymt3-1.8b`): `Hy-MT3-1.8B-Q4_K_M.gguf` | 1.35 GB | Apache-2.0 | 38.9-39.1 tokens/s | Weakest: wrong or invented words in most sentences (`nadchádzajúty úterý`) |
 
-To switch, fetch the file with `./get-model.sh ARGUMENT` and name it with `--model` or `$LINGOSMASH_MODEL`; the
-prompt format is detected from the file. Hy-MT3 has 102 languages and detects the source itself;
-TranslateGemma (581 language codes; the file is a third-party conversion) needs `--from`.
+A model is downloaded the first time it is used, from Hugging Face, into the user's models directory:
+`~/.local/share/lingosmash/models` (`$XDG_DATA_HOME`), `%LOCALAPPDATA%\lingosmash\models` on Windows,
+`~/Library/Application Support/lingosmash/models` on macOS, or `$LINGOSMASH_MODELS`. Every later run, and every
+copy of the program, uses it from there; the distributions contain no model. `ModelDownload.kt` downloads to
+`<file>.part` and continues it after an interruption (HTTP range requests), checks size and SHA-256 before
+the file gets its name, and lets a second process that wants the same model wait for the first. The command
+line shows the progress on standard error, the window a progress bar. In a checkout of the project, a model
+in `models/` is used instead (the tests look there). Hy-MT3 has 102 languages and detects the source itself;
+TranslateGemma (581 language codes; the file is a third-party conversion) needs `--from`. `--model` also
+takes any GGUF file; the prompt format is then detected from the file's chat template.
 
 ## Measured
 
 | What | Result (default model, with `--cpu`) |
 |---|---|
-| `./mvnw package` from a clean tree | 3:09-3:49 min with the 169 tests, of which `GoldenTest` takes 170-200 s; 5.4-7.0 s with `-DskipTests` |
+| `./mvnw package` from a clean tree | 3:09-3:57 min with the 180 tests, of which `GoldenTest` takes 170-200 s; 5.4-7.0 s with `-DskipTests` |
 | Jars | 2,483,508 bytes for the command line; 37 MB for the window, with Compose and its renderer |
 | Native executable | 21,039,464 bytes, built in 41-43 s; `--help` in 3 ms and 18 MB of memory, against 139 ms and 80 MB for the jar |
 | Model load | 0.34-0.42 s |
@@ -255,10 +262,10 @@ on the GPU, `Zasadnutie bolo presunuté` on the CPU.
 
 ## Distribution
 
-`./make-dist.sh` puts the native executable, `native/lib` and the default model into
-`dist/lingosmash-linux-x86_64` (3.7 GB, with a `README.txt`): a directory that runs on another computer
-without Java, Docker or this project, from wherever it is copied, because the executable looks for
-`native/lib` and `models/` next to itself. It needs Linux on x86-64 with glibc 2.34 or newer,
+`./make-dist.sh` puts the native executable and `native/lib` into `dist/lingosmash-linux-x86_64` (105 MB, with
+a `README.txt`) and packs it as `lingosmash-linux-x86_64.tar.gz` (37 MB): a directory that runs on another
+computer without Java, Docker or this project, from wherever it is copied, because the executable looks for
+`native/lib` next to itself. The model is not in it: the first translation downloads it. It needs Linux on x86-64 with glibc 2.34 or newer,
 `libstdc++.so.6` and `libz.so.1`, and uses a GPU where `libvulkan.so.1` and a driver are installed. The script adds `libgomp.so.1` from Ubuntu 22.04 (Docker): a minimal
 Debian or Ubuntu has none, and this copy needs only glibc 2.34, where a newer distribution's needs more.
 In fresh containers it translated on Ubuntu 22.04 and 24.04, Debian 12, Fedora, AlmaLinux 9 (glibc 2.34) and
@@ -266,15 +273,17 @@ Arch; Ubuntu 20.04 (glibc 2.31) and Alpine (musl) cannot start it.
 
 ## Windows
 
-`./make-dist-windows.sh` makes `dist/lingosmash-windows-x64` (3.8 GB) and, next to it,
-`lingosmash-windows-x64-without-model.zip` (43 MB), for Windows 10 and 11 on x64; all of it is made here, on
-Linux. On Windows: unpack, download the model as its `README.txt` says, and run
-`lingosmash.cmd --to sk "Good morning"` in the directory. No Java or anything else is installed there.
+`./make-dist-windows.sh` makes `dist/lingosmash-windows-x64` (103 MB) and `lingosmash-windows-x64.zip`
+(44 MB), for Windows 10 and 11 on x64; all of it is made here, on Linux. On Windows: unpack and run
+`lingosmash --to sk "Good morning"` in the directory; the first translation downloads the model into
+`%LOCALAPPDATA%\lingosmash\models`. No Java or anything else is installed there.
 
-- **Java runtime.** `runtime\` (32 MB) is made by jlink from Eclipse Temurin 25.0.5.1's Windows modules and
-  holds only `java.base`, all the jar needs (`jdeps --print-module-deps`). jlink links for another platform
-  from that platform's `jmods`; Temurin publishes them as a download of their own since JDK 24, and their
-  version must be that of the jlink. `--strip-debug` is not used: it calls `objcopy` on the native files.
+- **Java runtime.** `runtime\` (34 MB) is made by jlink from Eclipse Temurin's Windows modules and holds only
+  what the jar needs according to `jdeps --print-module-deps`: `java.base` and `java.net.http` (the model
+  download). jlink links for another platform from that platform's `jmods`, of exactly its own version: the
+  script asks Adoptium's API for the Windows `jmods` of the release the building JDK has (Temurin publishes
+  them as a download of their own since JDK 24). `--strip-debug` is not used: it calls `objcopy` on the native
+  files.
 - **llama.cpp.** The Windows release of the same build, b12977, with the Vulkan backend: `llama.dll`,
   `ggml*.dll`, and LLVM's `libomp.dll`, which `NativeLibs.kt` loads first because Windows would look for it
   only next to `java.exe`. The Visual C++ runtime the DLLs need comes with the Java runtime.
@@ -294,11 +303,13 @@ ráno mám stretnutie s lekárom." became "Morgen habe ich..." where Linux says 
 
 ## Tests
 
-`./mvnw package` runs 169 tests in 21 classes. 75 are in classes that need nothing (options, languages,
+`./mvnw package` runs 180 tests in 23 classes. 86 are in classes that need nothing (options, languages,
 prompts, paragraph splitting, UTF-8 decoding, log filter, struct layouts, the window's behaviour and its
 screens); 31 are in the five classes that use the libraries and mostly a model (4 of them run without); the 63 of `GoldenTest` need the libraries and
 the three models. What is missing is skipped, not failed: without
-libraries Maven reports `Tests run: 109, Failures: 0, Errors: 0, Skipped: 30`, without models `Skipped: 24`.
+libraries Maven reports `Tests run: 120, Failures: 0, Errors: 0, Skipped: 30`, without models `Skipped: 24`.
+`ModelDownloadTest` runs the model download against a web server on localhost that answers ranges, ignores
+them and breaks off; the tests never download a real model.
 The native executable has no tests in the build: it was run by hand on every option and error case and on
 the 27 recorded texts of one paragraph, all identical to the recording.
 
@@ -309,6 +320,8 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
 
 ## Things to know
 
+- **The first run needs the network**, once: 3.9 GB from Hugging Face (about a minute at 70 MB/s here), then
+  4 GB of disk in the models directory. `HTTPS_PROXY` is used when it is set.
 - **Memory**: the default model needs 4.8 GiB of RAM on the CPU, more with a larger `--ctx`; on a GPU it is in
   the GPU's memory. The Java heap plays no role.
 - **Threads** (CPU): 8 by default, but `--threads 16` was faster on these 16 cores (10.9-11.0 tokens/s, same text).

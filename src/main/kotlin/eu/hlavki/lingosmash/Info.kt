@@ -3,11 +3,16 @@ package eu.hlavki.lingosmash
 import eu.hlavki.lingosmash.ffi.llama_h
 import java.io.PrintStream
 import java.lang.foreign.Arena
+import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Locale
 
-/** `lingosmash --info`: facts about the loaded libraries, then about the model. Fails when the model cannot be loaded. */
-fun printInfo(out: PrintStream, libDir: Path, modelFile: Path, cpuOnly: Boolean) {
+/**
+ * `lingosmash --info`: facts about the loaded libraries, then about the model. A known model that has not been
+ * downloaded yet is reported as such; any other model that cannot be loaded is a failure.
+ */
+fun printInfo(out: PrintStream, libDir: Path, choice: ModelChoice, cpuOnly: Boolean) {
+    val modelFile = choice.file
     fun line(label: String, value: Any) = out.println("%-20s%s".format(Locale.ROOT, "$label:", value))
 
     // A returned `const char *` is a MemorySegment; getString(0) reads the NUL-terminated UTF-8 text.
@@ -27,6 +32,11 @@ fun printInfo(out: PrintStream, libDir: Path, modelFile: Path, cpuOnly: Boolean)
     line("GPU offload", if (llama_h.llama_supports_gpu_offload()) "yes" else "no")
 
     line("model", modelFile)
+    val known = choice.known
+    if (known != null && !Files.isRegularFile(modelFile)) {
+        line("  status", "not downloaded yet (${known.title}, ${known.size}); the first translation downloads it")
+        return
+    }
     Model.load(modelFile, cpuOnly).use { model ->
         val description = Arena.ofConfined().use { arena ->
             // The function fills a buffer of the caller with NUL-terminated text.

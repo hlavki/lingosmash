@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import eu.hlavki.lingosmash.Languages
 import eu.hlavki.lingosmash.Locations
+import eu.hlavki.lingosmash.ModelChoice
 import eu.hlavki.lingosmash.Profile
 import eu.hlavki.lingosmash.TestEnv
 import java.util.concurrent.CopyOnWriteArrayList
@@ -24,7 +25,7 @@ class TranslationEngineTest {
 
     private fun engine(modelFile: String = "Hy-MT3-1.8B-Q4_K_M.gguf"): TranslationEngine {
         TestEnv.requireNativeLibs()
-        return TranslationEngine(TestEnv.libDir, TestEnv.requireModel(modelFile), cpuOnly = true, threads = 4, contextSize = 2048)
+        return TranslationEngine(TestEnv.libDir, ModelChoice(TestEnv.requireModel(modelFile), null), cpuOnly = true, threads = 4, contextSize = 2048)
     }
 
     @Test
@@ -74,7 +75,7 @@ class TranslationEngineTest {
     @Test
     fun `a model that is not there is a state with a message, not an exception`() = runBlocking {
         TestEnv.requireNativeLibs()
-        TranslationEngine(TestEnv.libDir, Locations.home.resolve("models/no-such-model.gguf"), cpuOnly = true, threads = 4, contextSize = 2048).use { engine ->
+        TranslationEngine(TestEnv.libDir, ModelChoice(Locations.home.resolve("models/no-such-model.gguf"), null), cpuOnly = true, threads = 4, contextSize = 2048).use { engine ->
             val failed = assertIs<EngineState.Failed>(engine.state.first { it != EngineState.Loading })
             assertContains(failed.message, "model file not found")
         }

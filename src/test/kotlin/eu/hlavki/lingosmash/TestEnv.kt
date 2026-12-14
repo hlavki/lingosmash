@@ -7,9 +7,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * Where tests find the native libraries and the models: `native/lib` and `models` of the project, or
- * `-Dllama.lib.dir=...` / `-Dlingosmash.models.dir=...`. A test that needs something that is not there
- * is skipped, not failed.
+ * Where tests find the native libraries and the models: `native/lib` and `models` of the project (or
+ * `-Dllama.lib.dir=...` / `-Dlingosmash.models.dir=...`), and the user's models directory. A test that needs
+ * something that is not there is skipped, not failed.
  */
 object TestEnv {
     val libDir: Path = System.getProperty("llama.lib.dir")?.let(Path::of) ?: Locations.home.resolve("native/lib")
@@ -21,11 +21,14 @@ object TestEnv {
         NativeLibs.load(libDir)
     }
 
-    /** The model file, or skips the calling test when it was not fetched. */
+    /**
+     * The model file, from [modelsDir] or else from the user's models directory (where lingosmash downloads
+     * it); skips the calling test when it is in neither: tests do not download 4 GB.
+     */
     fun requireModel(fileName: String): Path {
-        val file = modelsDir.resolve(fileName)
-        assumeTrue(Files.isRegularFile(file), "no model $file (run ./get-model.sh)")
-        return file
+        val file = listOf(modelsDir, Locations.modelsDir()).map { it.resolve(fileName) }.firstOrNull(Files::isRegularFile)
+        assumeTrue(file != null, "no model $fileName in $modelsDir or ${Locations.modelsDir()} (lingosmash downloads it on first use)")
+        return file!!
     }
 }
 

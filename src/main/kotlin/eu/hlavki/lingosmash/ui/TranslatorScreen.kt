@@ -44,8 +44,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.hlavki.lingosmash.DownloadProgress
 import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.Languages
+import java.util.Locale
 
 private val Navy = Color(0xFF0F2B46)
 private val LanguageStyle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -69,6 +71,30 @@ fun LoadingScreen() = Centered {
     CircularProgressIndicator()
     Spacer(Modifier.height(16.dp))
     Text("Loading the model…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** The first start: the model is downloaded once, then kept. */
+@Composable
+fun DownloadScreen(progress: DownloadProgress) = Centered {
+    val model = progress.model
+    Text(if (progress.checking) "Checking ${model.title}" else "Downloading ${model.title}", style = MaterialTheme.typography.titleMedium)
+    Spacer(Modifier.height(16.dp))
+    LinearProgressIndicator(progress = { progress.done.toFloat() / progress.total }, modifier = Modifier.width(360.dp))
+    Spacer(Modifier.height(12.dp))
+    Text(
+        if (progress.checking) {
+            "%d %% checked".format(Locale.ROOT, progress.done * 100 / progress.total)
+        } else {
+            "%.1f of %.1f GB, %.0f MB/s".format(Locale.ROOT, progress.done / 1e9, progress.total / 1e9, progress.bytesPerSecond / 1e6)
+        },
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(8.dp))
+    Text(
+        "This happens once: the model (${model.licence}) is kept for every later start.",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** The libraries or the model could not be loaded. */

@@ -140,7 +140,7 @@ class CliTest {
     }
 
     @Test
-    fun `info shows the default model with its prompt profile`() = assertProfile(Locations.DEFAULT_MODEL, "hymt3-7b")
+    fun `info shows the default model with its prompt profile`() = assertProfile(KnownModel.DEFAULT.file, "hymt3-7b")
 
     @Test
     fun `info shows the small Hy-MT3 model with its prompt profile`() = assertProfile("Hy-MT3-1.8B-Q4_K_M.gguf", "hymt3-1.8b")
@@ -165,6 +165,5 @@ class CliTest {
         assertEquals(1, result.status)
         assertContains(result.out, Regex("""backends: +.*CPU"""))
         assertContains(result.err, "model file not found")
-        assertContains(result.err, "./get-model.sh")
     }
 }
