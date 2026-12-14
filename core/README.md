@@ -1,0 +1,26 @@
+# LingoSmash: the library
+
+What the app ([`../app`](../app/README.md)) and the server ([`../server`](../server/README.md)) share, so that
+both translate the same way:
+
+- **`Profile.kt`**: how each model wants to be asked, its chat template written out, and how a model is told
+  from its template.
+- **`Languages.kt`** with `hymt3-languages.tsv` and `translategemma-languages.tsv`: the models' languages, by
+  code or English name.
+- **`Translator.kt`**, `Paragraphs.kt`, `TrimmedOutput.kt`, `Utf8Decoder.kt`: the prompt in three parts (the
+  text without special tokens), the limits, paragraph by paragraph, the answer as it is made.
+- **`Generator.kt`**: what continues a prompt. The app has two: llama.cpp in its own process (its
+  `LocalGenerator`, through FFM) and a llama-server; the server has the second.
+- **`LlamaServer.kt`**: the client of llama.cpp's llama-server (`/props`, `/tokenize`, `/completion`, streamed).
+- **`Failure.kt`**: errors meant for the user.
+
+No llama.cpp, no FFM and no framework here: Kotlin with org.json. It is compiled as Kotlin 2.4 (language and
+library), because the server's Quarkus platform brings Kotlin 2.4, whose compiler reads these classes and
+whose library runs them; the app builds it with its own Kotlin 2.5.
+
+```bash
+./mvnw -pl core verify          # in the repository root: its 44 tests, which need nothing
+```
+
+Its test jar carries the fake llama-server and the recorded prompts (`Oracle`, `oracle.json`) to the app's
+tests as well.

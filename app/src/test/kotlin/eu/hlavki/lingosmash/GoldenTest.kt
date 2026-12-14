@@ -36,7 +36,7 @@ class GoldenTest {
         val context = model.newContext(settings.contextSize, settings.threads)
 
         fun translator(entry: OracleEntry, context: Context) =
-            Translator(model, context, entry.profile, entry.source, entry.target)
+            Translator(LocalGenerator(model, context), entry.profile, entry.source, entry.target)
 
         val tests = entries.flatMap { entry ->
             listOf(

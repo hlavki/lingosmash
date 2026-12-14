@@ -67,5 +67,5 @@ Low value: getters, data classes, the generated bindings.
 Flag: a test with no assertion beyond "no exception"; assertions on timing or random ports; one test proving
 five unrelated rules; tests that depend on order or on another test's state (the libraries load once per
 JVM: `NativeLibs` refuses a second directory); a fix whose test passes with the fix reverted (say it
-explicitly). `./mvnw verify` runs everything; record the counts with and without libraries and models when
+explicitly). `./mvnw verify` in the repository root runs everything (core, app, server); record the counts with and without libraries and models when
 they change (README "Tests").

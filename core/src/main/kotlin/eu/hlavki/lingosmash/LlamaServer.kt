@@ -202,7 +202,7 @@ class LlamaServer(url: String, private val apiKey: String? = null) : Generator, 
         /** The server's API key: `$LINGOSMASH_SERVER_KEY`, not an option, so that it is not in the process list. */
         fun keyOf(env: Map<String, String> = System.getenv()): String? = env["LINGOSMASH_SERVER_KEY"]?.takeIf { it.isNotBlank() }
 
-        internal fun parse(url: String): URI {
+        fun parse(url: String): URI {
             val uri = try {
                 URI(url.trim())
             } catch (_: URISyntaxException) {

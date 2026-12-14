@@ -18,7 +18,7 @@
     </licenses>
 
     <properties>
-        <!-- the version: ./mvnw package -Drevision=1.2.0 for a release, as the app's -->
+        <!-- the version: ./mvnw -pl server -am package -Drevision=1.2.0 for a release, as the app's -->
         <revision>0.1.0-SNAPSHOT</revision>
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -49,6 +49,12 @@
     </dependencyManagement>
 
     <dependencies>
+        <!-- ../core: the app's prompts, languages, translator and llama-server client -->
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>lingosmash-core</artifactId>
+            <version>${revision}</version>
+        </dependency>
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-kotlin</artifactId>
@@ -91,13 +97,6 @@
         <resources>
             <resource>
                 <directory>src/main/resources</directory>
-            </resource>
-            <!-- the languages of the models, the app's tables: one copy for both -->
-            <resource>
-                <directory>../app/src/main/resources</directory>
-                <includes>
-                    <include>eu/hlavki/lingosmash/*-languages.tsv</include>
-                </includes>
             </resource>
         </resources>
 

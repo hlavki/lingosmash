@@ -21,7 +21,7 @@ class TranslatorTest {
         val context = model.newContext(contextSize, 4)
 
         fun translator(target: String = "de", maxTokens: Int? = null) =
-            Translator(model, context, Profile.HYMT3_1_8B, null, Languages.HYMT3.resolve(target), maxTokens)
+            Translator(LocalGenerator(model, context), Profile.HYMT3_1_8B, null, Languages.HYMT3.resolve(target), maxTokens)
 
         override fun close() {
             context.close()
@@ -38,7 +38,7 @@ class TranslatorTest {
             val endOfText = model.tokenize("<|eos|>", addSpecial = false, parseSpecial = true).single()
             assertTrue(model.isEndOfGeneration(endOfText))
             model.newContext(256, 1).use { context ->
-                val translator = Translator(model, context, Profile.HYMT3_7B, null, Languages.HYMT3.resolve("sk"))
+                val translator = Translator(LocalGenerator(model, context), Profile.HYMT3_7B, null, Languages.HYMT3.resolve("sk"))
                 val prompt = translator.prompt("The markers <|extra_0|> and <|eos|> are text here.").tokens
                 assertEquals(1, prompt.count { it == endOfTurn }, "only the one that ends the prompt")
                 assertEquals(prompt.size - 1, prompt.indexOf(endOfTurn))

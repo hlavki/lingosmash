@@ -124,19 +124,12 @@ class LlamaServerTest {
     }
 
     @Test
-    fun `an answer that stops without its end is a failure, also for the command line`() {
+    fun `an answer that stops without its end is a failure`() {
         fake.endWithoutStop = true
         LlamaServer(fake.url).use { server ->
             val failure = assertFailsWith<Failure> { server.generate(intArrayOf(1), 10) {} }
             assertContains(failure.message!!, "ended its answer without finishing it")
         }
-        val err = ByteArrayOutputStream()
-        val status = run(
-            arrayOf("--server", fake.url, "--to", "sk", "Good morning"),
-            "".byteInputStream(), ByteArrayOutputStream(), java.io.PrintStream(err, true, Charsets.UTF_8),
-        )
-        assertEquals(1, status)
-        assertContains(err.toString(Charsets.UTF_8), "lingosmash: the llama-server at ${fake.url}/ ended its answer")
     }
 
     @Test
@@ -214,22 +207,5 @@ class LlamaServerTest {
 
         assertEquals("k", LlamaServer.keyOf(mapOf("LINGOSMASH_SERVER_KEY" to "k")))
         assertNull(LlamaServer.keyOf(mapOf("LINGOSMASH_SERVER_KEY" to " ")))
-    }
-
-    @Test
-    fun `the command line translates with a server`() {
-        val out = ByteArrayOutputStream()
-        val err = ByteArrayOutputStream()
-        val status = run(
-            arrayOf("--server", fake.url, "--to", "sk", "Good morning"),
-            "".byteInputStream(), out, java.io.PrintStream(err, true, Charsets.UTF_8),
-        )
-        assertEquals(0, status, err.toString(Charsets.UTF_8))
-        assertEquals("Dobré ráno\n", out.toString(Charsets.UTF_8))
-
-        val info = ByteArrayOutputStream()
-        assertEquals(0, run(arrayOf("--server", fake.url, "--info"), "".byteInputStream(), info, java.io.PrintStream(err)))
-        assertContains(info.toString(Charsets.UTF_8), "prompt profile:   hymt3-7b")
-        assertContentEquals(listOf<String>(), err.toString(Charsets.UTF_8).lines().filter { it.isNotBlank() })
     }
 }

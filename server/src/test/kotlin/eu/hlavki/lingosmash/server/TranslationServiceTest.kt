@@ -55,6 +55,12 @@ class TranslationServiceTest {
     }
 
     @Test
+    fun `paragraphs are translated one by one and keep the blank line between them, with no line break at the end`() {
+        val pieces = translate("Good morning.\n\nThank you.").filter { it.hasText() }.joinToString("") { it.text }
+        assertEquals("[German] Good morning.\n\n[German] Thank you.", pieces)
+    }
+
+    @Test
     fun `an error of the llama-server ends the call as unavailable`() {
         assertEquals(Status.Code.UNAVAILABLE, failure { translate("this will fail midway") })
     }

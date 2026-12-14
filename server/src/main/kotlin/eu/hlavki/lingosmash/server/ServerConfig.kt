@@ -20,10 +20,6 @@ interface ServerConfig {
 
         /** Its `--api-key`, sent as a bearer token. */
         fun apiKey(): Optional<String>
-
-        /** The most tokens one translation may generate. */
-        @WithDefault("2048")
-        fun maxTokens(): Int
     }
 
     interface Auth {

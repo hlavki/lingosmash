@@ -16,7 +16,7 @@
 # dist/lingosmash-windows-x64; scripts/package-windows.ps1, on Windows, makes the application of app-build\ and
 # lingosmash-windows-x64.zip, as the build on GitHub does. No model: lingosmash downloads it on first use.
 #
-#   ./mvnw package -Dskiko.target=windows-x64      the jar with the window's renderer for Windows
+#   (cd .. && ./mvnw -pl app -am package -Dskiko.target=windows-x64)   the jar with the window's renderer for Windows
 #   ./make-dist-windows.sh [DIR]                     default DIR: dist/lingosmash-windows-x64
 #
 # jlink links a runtime for another platform from that platform's modules (jmods) of exactly its own version:
@@ -39,10 +39,10 @@ die() { echo "make-dist-windows: $*" >&2; exit 1; }
 BIN="${JAVA_HOME:+$JAVA_HOME/bin/}"
 for tool in java jlink jdeps; do command -v "$BIN$tool" >/dev/null || die "no $tool; set JAVA_HOME to a JDK 25 or newer"; done
 for tool in curl unzip sha256sum; do command -v "$tool" >/dev/null || die "$tool is needed"; done
-[ -f "$UI_JAR" ] || die "$UI_JAR is missing; build it with ./mvnw package -Dskiko.target=windows-x64"
+[ -f "$UI_JAR" ] || die "$UI_JAR is missing; build it in the repository root with ./mvnw -pl app -am package -Dskiko.target=windows-x64"
 # the jar carries the renderer of one platform; with the Linux one the window would not start on Windows
 unzip -l "$UI_JAR" skiko-windows-x64.dll >/dev/null 2>&1 \
-    || die "$UI_JAR has no Windows renderer; build it with ./mvnw package -Dskiko.target=windows-x64"
+    || die "$UI_JAR has no Windows renderer; build it in the repository root with ./mvnw -pl app -am package -Dskiko.target=windows-x64"
 [ -f "$HERE/native/lib/LICENSE" ] || die "native/lib/LICENSE is missing (llama.cpp's licence); fetch it with ./get-llama.sh"
 [ ! -e "$DIST" ] || die "$DIST exists already; remove it first"
 

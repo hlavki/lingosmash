@@ -3,23 +3,27 @@
 # packaged server in front of it, and a gRPC call as a client makes it.
 name: server
 
-# The server's part of the repository: server/, the contract in proto/, and what it shares with the app (the
-# language tables, and Profile.kt, which PromptsTest compares its prompts with).
+# The server's part of the repository: server/, the contract in proto/, core/ (the library it shares with the
+# app) and the Maven build at the root, where Maven runs: ./mvnw -pl server -am builds the server with core.
 on:
   push:
     branches: [main]
     paths:
       - 'server/**'
+      - 'core/**'
       - 'proto/**'
-      - 'app/src/main/resources/eu/hlavki/lingosmash/*-languages.tsv'
-      - 'app/src/main/kotlin/eu/hlavki/lingosmash/Profile.kt'
+      - 'pom.xml'
+      - '.mvn/**'
+      - 'mvnw'
       - '.github/workflows/server.yml'
   pull_request:
     paths:
       - 'server/**'
+      - 'core/**'
       - 'proto/**'
-      - 'app/src/main/resources/eu/hlavki/lingosmash/*-languages.tsv'
-      - 'app/src/main/kotlin/eu/hlavki/lingosmash/Profile.kt'
+      - 'pom.xml'
+      - '.mvn/**'
+      - 'mvnw'
       - '.github/workflows/server.yml'
   workflow_dispatch:
 
@@ -39,9 +43,6 @@ env:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: server
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -49,15 +50,17 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-          cache-dependency-path: server/pom.xml
+      # the server's tests and core's
       - name: Tests and package
-        run: ./mvnw -B -ntp verify
+        run: ./mvnw -B -ntp -pl server -am verify
       - name: Test reports
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: server-test-reports
-          path: server/target/surefire-reports
+          path: |
+            server/target/surefire-reports
+            core/target/surefire-reports
       - uses: actions/upload-artifact@v7
         with:
           name: lingosmash-server

@@ -30,19 +30,19 @@ class TranslationGrpcService(
 
     @Blocking
     override fun translate(request: TranslateRequest): Multi<TranslateResponse> {
-        val prompts = try {
-            backend.model().prompts
+        val profile = try {
+            backend.model().profile
         } catch (e: BackendException) {
             return Multi.createFrom().failure(unavailable(e))
         }
         val text = request.text.trim()
         if (text.isEmpty()) return Multi.createFrom().failure(invalid("the text is empty"))
         if (text.length > MAX_TEXT_LENGTH) return Multi.createFrom().failure(invalid("the text has ${text.length} characters, more than $MAX_TEXT_LENGTH"))
-        val target = prompts.languages.find(request.targetLanguage)
+        val target = profile.languages.find(request.targetLanguage)
             ?: return Multi.createFrom().failure(invalid("unknown target language \"${request.targetLanguage}\" (ListLanguages lists them)"))
-        val source = if (prompts.needsSource) {
+        val source = if (profile.needsSource) {
             if (request.sourceLanguage.isBlank()) return Multi.createFrom().failure(invalid("the server's model needs source_language"))
-            prompts.languages.find(request.sourceLanguage)
+            profile.languages.find(request.sourceLanguage)
                 ?: return Multi.createFrom().failure(invalid("unknown source language \"${request.sourceLanguage}\""))
         } else {
             null
@@ -68,7 +68,7 @@ class TranslationGrpcService(
     @Blocking
     override fun listLanguages(request: ListLanguagesRequest): Uni<ListLanguagesResponse> = Uni.createFrom().item {
         val languages = try {
-            backend.model().prompts.languages.all
+            backend.model().profile.languages.all
         } catch (e: BackendException) {
             throw unavailable(e)
         }
@@ -87,8 +87,8 @@ class TranslationGrpcService(
         GetServerInfoResponse.newBuilder()
             .setVersion(version)
             .setModel(model.name)
-            .setProfile(model.prompts.id)
-            .setNeedsSourceLanguage(model.prompts.needsSource)
+            .setProfile(model.profile.id)
+            .setNeedsSourceLanguage(model.profile.needsSource)
             .build()
     }
 
@@ -99,7 +99,7 @@ class TranslationGrpcService(
     private fun unavailable(e: BackendException) = Status.UNAVAILABLE.withDescription(e.message).asRuntimeException()
 
     companion object {
-        /** About ten pages; the app translates paragraph by paragraph, this skeleton in one prompt. */
+        /** About ten pages, translated paragraph by paragraph. */
         const val MAX_TEXT_LENGTH = 20_000
     }
 }

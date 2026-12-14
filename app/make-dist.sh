@@ -32,13 +32,13 @@ BIN="${JAVA_HOME:+$JAVA_HOME/bin/}"
 die() { echo "make-dist: $*" >&2; exit 1; }
 
 [ -e "$HERE/native/lib/libllama.so.1" ] || die "native/lib is missing; fetch it with ./get-llama.sh"
-[ -f "$UI_JAR" ] || die "$UI_JAR is missing; build it with ./mvnw package"
+[ -f "$UI_JAR" ] || die "$UI_JAR is missing; build it in the repository root with ./mvnw -pl app -am package"
 if [ -n "$NATIVE" ]; then
     [ -x "$HERE/target/lingosmash" ] || die "target/lingosmash is missing; build it with ./build-native.sh"
     [ -x "$HERE/target/native-ui/lingosmash-ui" ] || die "target/native-ui is missing; build it with ./build-native-ui.sh"
 fi
 
-# The version of this build (./mvnw package -Drevision=...), from the jar's manifest; jpackage takes only its
+# The version of this build (./mvnw -pl app -am package -Drevision=...), from the jar's manifest; jpackage takes only its
 # numbers: 1.2.0 of 1.2.0-rc.1, 0.1.0 of 0.1.0-SNAPSHOT.
 VERSION="$(unzip -p "$UI_JAR" META-INF/MANIFEST.MF | sed -n 's/^Implementation-Version: *//p' | tr -d '\r')"
 [ -n "$VERSION" ] || die "$UI_JAR has no Implementation-Version"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Launcher of the translator: runs the jar built by ./mvnw package. See ./lingosmash --help.
+# Launcher of the translator: runs the jar built by ./mvnw -pl app -am package (in the repository root). See ./lingosmash --help.
 # Needs Java 25 or newer: the one in JAVA_HOME when that is set, otherwise the java on the PATH.
 set -euo pipefail
 
@@ -7,7 +7,7 @@ set -euo pipefail
 HERE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 JAR="$HERE/target/lingosmash.jar"
 if [ ! -f "$JAR" ]; then
-    echo "lingosmash: $JAR is missing; build it with: (cd \"$HERE\" && ./mvnw package)" >&2
+    echo "lingosmash: $JAR is missing; build it with: (cd \"$HERE/..\" && ./mvnw -pl app -am package)" >&2
     exit 1
 fi
 

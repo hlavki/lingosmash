@@ -9,8 +9,9 @@ description: Build, run and drive lingosmash locally to verify a change: the com
 
 The app is in `app/`; its commands below run there (`cd app`). The website is `site/`, the brand kit `branding/`.
 
-- JDK 25 (also builds on 27). `./mvnw package` makes `target/lingosmash.jar` (command line)
-  and `...-ui.jar` (window); `-DskipTests` for a quick build, `./mvnw verify` for the whole suite.
+- JDK 25 (also builds on 27). In the repository root, `./mvnw -pl app -am package` makes
+  `app/target/lingosmash.jar` (command line) and `...-ui.jar` (window) with `core/`; `-DskipTests` for a
+  quick build, `./mvnw verify` for the whole suite of core, app and server.
 - `./get-llama.sh` fetches llama.cpp b12977 into `native/lib` (Vulkan and CPU; `LLAMA_BACKEND=cpu` for CPU
   only). Models: `models/` in the checkout is preferred, else the user's models folder.
 - Native executables need GraalVM (`GRAALVM_HOME`, default `~/.jdks/graalvm-jdk-25`). Without gcc and the zlib

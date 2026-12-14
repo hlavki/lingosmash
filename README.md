@@ -103,6 +103,7 @@ flowchart TB
 | Folder | What |
 |---|---|
 | [`app/`](app/README.md) | The app: command line and window, its build scripts and tests |
+| [`core/`](core/README.md) | The library the app and the server share: the models' prompts and languages, the translator, the llama-server client |
 | [`server/`](server/README.md) | The server, a skeleton: translations over gRPC with the model of a llama-server, for clients in one's own network |
 | [`proto/`](proto/lingosmash/v1/translator.proto) | The gRPC contract between clients and the server |
 | [`site/`](site/README.md) | The website, built with Astro and published on GitHub Pages |
@@ -115,12 +116,14 @@ flowchart TB
 You need JDK 25. Everything else is fetched by the scripts and checked against pinned checksums.
 
 ```console
+$ ./mvnw -pl app -am package                # the app's jars with the library they share, with the tests
 $ cd app
 $ ./get-llama.sh                            # llama.cpp's libraries
-$ ./mvnw package                            # the jars, with the tests
 $ ./lingosmash -m hymt3-1.8b --to sk "Good morning"
 $ ./lingosmash-ui
 ```
+
+`./mvnw verify` in the root builds and tests everything: `core/`, `app/` and `server/` are one Maven reactor.
 
 The distributions (`./make-dist.sh`, `./make-dist-windows.sh`, `./make-dist-macos.sh`) and the native
 executables (`./build-native.sh`, `./build-native-ui.sh`) are described in [`app/README.md`](app/README.md).

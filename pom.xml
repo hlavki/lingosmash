@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The repository's build: its Maven projects, built together in one reactor. Each is a project of its own
+  (no parent: the app's Compose and the server's Quarkus platform do not share a build); this file only
+  lists them, so that a part is built with what it needs from the others:
+
+    ./mvnw verify                      everything, with the tests
+    ./mvnw -pl app -am package         the app, and the library it uses
+    ./mvnw -pl server -am verify       the server, and the library it uses
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>eu.hlavki.lingosmash</groupId>
+    <artifactId>lingosmash-build</artifactId>
+    <version>${revision}</version>
+    <packaging>pom</packaging>
+    <name>LingoSmash</name>
+
+    <properties>
+        <!-- every part's version; a release sets it: -Drevision=1.2.0 -->
+        <revision>0.1.0-SNAPSHOT</revision>
+    </properties>
+
+    <modules>
+        <!-- what the app and the server share: prompts, languages, the translator, the llama-server client -->
+        <module>core</module>
+        <module>app</module>
+        <module>server</module>
+    </modules>
+</project>

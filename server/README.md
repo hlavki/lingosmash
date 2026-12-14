@@ -20,7 +20,8 @@ flowchart TB
     class gpu hw
 ```
 
-Kotlin on [Quarkus](https://quarkus.io) 4.0.2 (JDK 25), gRPC with the code generated from
+Kotlin on [Quarkus](https://quarkus.io) 4.0.2 (JDK 25), translating with the app's code in
+[`../core`](../core/README.md), gRPC with the code generated from
 [`../proto/lingosmash/v1/translator.proto`](../proto/lingosmash/v1/translator.proto), the contract the
 clients share.
 
@@ -28,11 +29,13 @@ clients share.
 
 ```bash
 llama-server -m Hy-MT3-7B-IQ2.gguf --host 127.0.0.1 --port 8080   # llama.cpp's server with a model
-./mvnw package                                                    # target/quarkus-app, with the tests
-java -jar target/quarkus-app/quarkus-run.jar                       # the server on port 8070
+./mvnw -pl server -am package             # in the repository root: target/quarkus-app, with the tests
+java -jar server/target/quarkus-app/quarkus-run.jar                # the server on port 8070
 ```
 
-`./mvnw quarkus:dev` runs it with live reload. On port 8070, one port for everything:
+Live reload: `./mvnw -pl core install` once (and after a change of `core/`), then
+`./mvnw -f server/pom.xml quarkus:dev` (through the reactor, Quarkus would start `core/` as well). On
+port 8070, one port for everything:
 
 - **gRPC**: `lingosmash.v1.TranslationService` with `Translate` (the translation streamed in pieces as
   the model writes it, then a summary), `ListLanguages` and `GetServerInfo`; and gRPC's health service.
@@ -60,7 +63,6 @@ $ grpcurl -plaintext -import-path ../proto -proto lingosmash/v1/translator.proto
 |---|---|---|
 | `lingosmash.llama-server.url` | `LINGOSMASH_LLAMA_SERVER_URL` | `http://localhost:8080` |
 | `lingosmash.llama-server.api-key` | `LINGOSMASH_LLAMA_SERVER_API_KEY` | none (the llama-server's `--api-key`) |
-| `lingosmash.llama-server.max-tokens` | `LINGOSMASH_LLAMA_SERVER_MAX_TOKENS` | 2048 |
 | `lingosmash.auth.api-keys` | `LINGOSMASH_AUTH_API_KEYS` | none: no check |
 | `lingosmash.rate-limit.per-minute` | `LINGOSMASH_RATE_LIMIT_PER_MINUTE` | 60; 0 turns it off |
 | `quarkus.http.port` | `QUARKUS_HTTP_PORT` | 8070 |
@@ -75,26 +77,25 @@ $ grpcurl -plaintext -import-path ../proto -proto lingosmash/v1/translator.proto
 
 ## How it translates
 
-As the app does with `--server`: the prompts are the app's (`Prompts.kt`, a copy of the app's
-`Profile.kt` that `PromptsTest` compares word for word), sent as tokens, with the text tokenized without
-special tokens, so that a text cannot pose as the model's own markers; then a greedy completion, streamed.
-The model is told from the llama-server's chat template (`/props`). The language tables are the app's
-(the build copies `../app/src/main/resources/eu/hlavki/lingosmash/*-languages.tsv`). Run against a real
-llama-server with Hy-MT3 1.8B, the server gave the same German as `lingosmash --server`.
+With the app's own code, [`../core`](../core/README.md): its `LlamaServer` client and `Translator`, as
+`lingosmash --server` does. The text is split into paragraphs, each prompt is sent as tokens with the text
+tokenized without special tokens (a text cannot pose as the model's own markers), the answer comes from a
+greedy completion, streamed, and the blank lines between paragraphs are kept. The model is told from the
+llama-server's chat template (`/props`); its languages are core's tables. Every call connects anew, so a
+llama-server restarted with another model is noticed. Run against a real llama-server with Hy-MT3 1.8B, the
+server gave the same German as `lingosmash --server`.
 
 ## Tests
 
-`./mvnw verify`: the service over gRPC against a fake llama-server (`FakeLlamaServer`, whose answer shows
-which part of the prompt came as special tokens), the API keys and the rate limit switched on, the rate
-limiter's arithmetic, the prompts against the app's. `.github/workflows/server.yml` runs them on every
-change of `server/`, `proto/` or what the server shares with the app, and then translates through the
-packaged server for real: a llama-server of the app's llama.cpp release with the small model, and grpcurl.
+`./mvnw -pl server -am verify` (in the repository root): core's tests, then the service over gRPC against a
+fake llama-server (`FakeLlamaServer`, whose answer shows which part of the prompt came as special tokens),
+paragraphs, the API keys and the rate limit switched on, the rate limiter's arithmetic.
+`.github/workflows/server.yml` runs them on every change of `server/`, `core/` or `proto/`, and then
+translates through the packaged server for real: a llama-server of the app's llama.cpp release with the
+small model, and grpcurl.
 
 ## Not done yet
 
-- **A module both sides share**: the prompts, the language tables and the paragraph handling of the app
-  (`Profile.kt`, `Languages.kt`, `Paragraphs.kt`), so that the server has no copy. The skeleton translates a
-  text in one prompt (up to 20,000 characters); the app translates paragraph by paragraph.
 - **The app as a client of this server** (it speaks to a llama-server directly today).
 - **Releases**: tags `server/vX.Y.Z`, like the app's `app/vX.Y.Z`, with a container image.
 - Accounts instead of fixed keys, a limit shared by several servers, TLS of its own.

@@ -1,7 +1,9 @@
 # LingoSmash: the app
 
 Smash language barriers. A translator that runs on your computer: `lingosmash` on the command line and
-`lingosmash-ui`, a window with two panes, a tray icon and Ctrl+C+C. The model translates here; the
+`lingosmash-ui`, a window with two panes, a tray icon and Ctrl+C+C. The prompts, the languages, the
+translator and the llama-server client are in [`../core`](../core/README.md), which the server uses as well.
+The model translates here; the
 text goes elsewhere only to a llama-server you name (`--server`). Written in Kotlin (Maven), it calls the C API
 of [llama.cpp](https://github.com/ggml-org/llama.cpp) through the Java Foreign Function & Memory API
 (`java.lang.foreign`): no JNI, no HTTP server in between, no native code of its own. The command line is picocli's;
@@ -30,7 +32,7 @@ Core Ultra X9 388H under openSUSE Tumbleweed.
 
 ```bash
 ./get-llama.sh     # llama.cpp b12977, CPU and Vulkan backends: 37 MB download, 68 MB in native/lib
-./mvnw package     # target/lingosmash.jar: 3 min with the tests, 6 s with -DskipTests
+(cd .. && ./mvnw -pl app -am package)   # target/lingosmash.jar, with ../core: 3 min with the tests, 6 s with -DskipTests
 ./lingosmash --to sk "The meeting has been moved to next Tuesday because the conference room is being renovated."
                    # the first run downloads the model (3.9 GB) into ~/.local/share/lingosmash/models
 ./lingosmash-ui    # the window with the tray icon; see "Desktop window"
@@ -159,7 +161,7 @@ the measurement makes up for.
 
 | What | Result (default model, with `--cpu`) |
 |---|---|
-| `./mvnw package` from a clean tree | 3:09-3:57 min with the 180 tests (before the server and check tests), of which `GoldenTest` takes 170-200 s; 5.4-7.0 s with `-DskipTests` |
+| `./mvnw package` (the app alone, before `../core`) from a clean tree | 3:09-3:57 min with the 180 tests (before the server and check tests), of which `GoldenTest` takes 170-200 s; 5.4-7.0 s with `-DskipTests` |
 | Jars | 2,483,508 bytes for the command line; 37 MB for the window, with Compose and its renderer |
 | Native executable | 21,039,464 bytes, built in 41-43 s; `--help` in 3 ms and 18 MB of memory, against 139 ms and 80 MB for the jar |
 | Model load | 0.34-0.42 s |
@@ -321,7 +323,8 @@ remembered model), `UiMain.kt` (options, tray, window), `Brand.kt`, `SingleInsta
 Compose is built with Maven here, which its makers do not support; what it took is in `pom.xml`: Google's
 repository for the androidx artifacts, the `-desktop` artifacts named directly (through the plain names Maven
 gets the Android ones), one pinned version where two artifacts demand different exact versions, and the
-Compose compiler plugin given to the Kotlin compiler as a file. `./mvnw package` makes two jars from the same
+Compose compiler plugin given to the Kotlin compiler as a file. `./mvnw -pl app -am package` (in the
+repository root) makes two jars from the same
 classes: the command line's, without the window and without Compose (also what `build-native.sh` compiles),
 and `...-ui.jar` with everything.
 
@@ -424,7 +427,7 @@ GitHub"); the window as a native executable is Linux only.
 ## Windows
 
 `./make-dist-windows.sh`, on Linux, prepares `dist/lingosmash-windows-x64` for Windows on x64: in `app-build\`
-the window's jar (built with `./mvnw package -Dskiko.target=windows-x64`: the jar carries Skia for one
+the window's jar (built with `./mvnw -pl app -am package -Dskiko.target=windows-x64`: the jar carries Skia for one
 platform), a Java runtime linked here from Temurin's Windows jmods, and llama.cpp. jpackage makes launchers only
 for the platform it runs on, so `scripts\package-windows.ps1` then runs it on Windows: it makes `lingosmash.exe`
 (a console program) and `lingosmash-ui.exe` (the window) at the top of the distribution, with `app\`,
@@ -455,10 +458,12 @@ stretnutie s lek√°rom." became "Morgen habe ich..." where Linux says "Morgen fr√
 ## macOS
 
 `./make-dist-macos.sh` runs on macOS on Apple silicon (jpackage makes app bundles only there), after
-`./get-llama.sh` (llama.cpp's macos-arm64 release, with Metal) and `./mvnw package -Dskiko.target=macos-arm64`.
+`./get-llama.sh` (llama.cpp's macos-arm64 release, with Metal) and `./mvnw -pl app -am package -Dskiko.target=macos-arm64`.
 It makes `dist/lingosmash-macos-arm64` with `LingoSmash.app` and `lingosmash-macos-arm64.tar.gz`. The bundle's
 main launcher is the window (`Contents/MacOS/lingosmash-ui`, what a double-click opens), the command line is
-the second one (`Contents/MacOS/lingosmash`, linked as `lingosmash` beside the bundle). llama.cpp's libraries
+the second one (`Contents/MacOS/lingosmash`, run by the script `lingosmash` beside the bundle: started
+through a relative link, jpackage's macOS launcher looks for the bundle from the current folder, which failed
+on GitHub's runner). llama.cpp's libraries
 are in `Contents/Frameworks`, where a bundle keeps its code: codesign, which jpackage runs (ad hoc), takes
 every file there for code, so llama.cpp's licence is beside the bundle as `LICENSE-llama.cpp.txt`, and the
 launchers name the folder with `-Dlingosmash.libdir`. The models go to
@@ -495,7 +500,7 @@ the app is made by `.github/workflows/app-release.yml`, in one of two ways:
   `app/v1.2.0` at that commit and the release.
 - **`git tag app/v1.2.0 && git push origin app/v1.2.0`**: the same for the tagged commit.
 
-The version goes into the jars (`./mvnw package -Drevision=1.2.0`; the pom's own is `0.1.0-SNAPSHOT`) and so
+The version goes into the jars (`./mvnw -pl app -am package -Drevision=1.2.0`; the pom's own is `0.1.0-SNAPSHOT`) and so
 into `lingosmash --version`; jpackage takes its numbers (`1.3.0` of `1.3.0-rc.1`; on macOS a 0.x version
 stays jpackage's default 1.0 in the bundle). The release carries the three archives (Linux, Windows, macOS)
 and `SHA256SUMS`, and its notes start at the previous `app/v*` tag, whatever other parts tagged in
@@ -504,12 +509,15 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw package` runs 222 tests in 27 classes. 128 are in classes that need nothing (options, languages,
-prompts, paragraph splitting, UTF-8 decoding, log filter, struct layouts, the window's behaviour and its
-screens, the llama-server client against a fake server, the system check on made-up computers, the
-single-instance socket in a folder of its own, the brand's colours and icons); 31 are in the five classes that use the libraries and mostly a model (4 of them run without); the 63 of `GoldenTest` need the libraries and
-the three models. What is missing is skipped, not failed: without
-libraries Maven reports `Tests run: 162, Failures: 0, Errors: 0, Skipped: 30`, without models `Skipped: 24`.
+`./mvnw -pl app -am verify` (in the repository root) runs 239 tests: 44 in `../core` (languages, prompts,
+paragraph splitting, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
+which need nothing, and 195 in 27 classes here. Of those, most need nothing either (options, log filter,
+struct layouts, the window's behaviour, menu and screens, the command line against core's fake llama-server,
+the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
+and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
+the libraries and the three models. What is missing is skipped, not failed: before the split into `../core`,
+without libraries Maven reported `Tests run: 162, Failures: 0, Errors: 0, Skipped: 30`, without models
+`Skipped: 24`.
 `ModelDownloadTest` runs the model download against a web server on localhost that answers ranges, ignores
 them and breaks off; the tests never download a real model.
 The native executables have no tests in the build. The command line's was run by hand on every option and

@@ -4,7 +4,7 @@ import java.io.OutputStream
 
 /**
  * The longest paragraph that is given to llama.cpp, in characters. Its tokenizer for Hy-MT3-1.8B calls
- * itself once for every character of a word (std::regex). On the 512 MB stack of our thread (Main.kt)
+ * itself once for every character of a word (std::regex). On the 512 MB stack of the app's thread (Main.kt)
  * 1,500,000 letters without a space went through; 1,600,000 overflowed it, and that kills the JVM.
  * The limit is no loss: English text of a million characters makes about 190,000 tokens, and the default
  * context has room for 4096.
@@ -23,10 +23,6 @@ class Translator(
     /** The most tokens an answer may have; null derives the limit from the length of the text. */
     private val maxTokens: Int? = null,
 ) {
-    /** With a model loaded in this process. */
-    constructor(model: Model, context: Context, profile: Profile, source: Language?, target: Language, maxTokens: Int? = null) :
-        this(LocalGenerator(model, context), profile, source, target, maxTokens)
-
     // The prompt is tokenized in three parts and the ids are joined. Marker strings ("<|extra_0|>",
     // "<end_of_turn>") become control tokens in the prefix and the suffix only; in the text between them
     // they stay ordinary characters, whatever the user typed. Only the prefix may get a begin-of-text token.

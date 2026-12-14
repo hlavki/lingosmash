@@ -32,7 +32,7 @@ IMAGE=lingosmash-native-ui
 die() { echo "build-native-ui: $*" >&2; exit 1; }
 
 [ -x "$GRAALVM_HOME/bin/native-image" ] || die "no native-image in $GRAALVM_HOME (set GRAALVM_HOME)"
-[ -f "$JAR" ] || die "$JAR is missing: run ./mvnw package first"
+[ -f "$JAR" ] || die "$JAR is missing: build it in the repository root with ./mvnw -pl app -am package"
 
 # The container: gcc and zlib for native-image, Xvfb and the libraries AWT and Skia load for the traced runs.
 image() {

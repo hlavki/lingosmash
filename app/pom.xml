@@ -6,7 +6,7 @@
 
     <groupId>eu.hlavki.lingosmash</groupId>
     <artifactId>lingosmash</artifactId>
-    <!-- the release sets it: ./mvnw package -Drevision=1.2.0 (.github/workflows/app-release.yml) -->
+    <!-- the release sets it: ./mvnw -pl app -am package -Drevision=1.2.0 (.github/workflows/app-release.yml) -->
     <version>${revision}</version>
     <packaging>jar</packaging>
     <name>lingosmash: an offline translator on llama.cpp through Java FFM</name>
@@ -29,7 +29,7 @@
         <compose.version>1.13.0</compose.version>
         <skiko.version>0.156.1</skiko.version>
         <!-- the platform whose renderer goes into the window's jar: linux-x64, or windows-x64 for
-             make-dist-windows.sh (./mvnw package -Dskiko.target=windows-x64) -->
+             make-dist-windows.sh (./mvnw -pl app -am package -Dskiko.target=windows-x64) -->
         <skiko.target>linux-x64</skiko.target>
         <coroutines.version>1.11.0</coroutines.version>
         <!-- Compile inside the Maven JVM. The default starts a Kotlin daemon that stays alive for
@@ -120,11 +120,19 @@
             <version>${kotlin.version}</version>
             <scope>test</scope>
         </dependency>
-        <!-- the llama-server's JSON (LlamaServer.kt); the tests read src/test/resources/oracle.json with it -->
+        <!-- ../core: the prompts, the languages, the translator, the llama-server client (with org.json);
+             its tests' fake llama-server and recorded prompts for the tests here -->
         <dependency>
-            <groupId>org.json</groupId>
-            <artifactId>json</artifactId>
-            <version>20260814</version>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>lingosmash-core</artifactId>
+            <version>${revision}</version>
+        </dependency>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>lingosmash-core</artifactId>
+            <version>${revision}</version>
+            <type>test-jar</type>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 
@@ -267,6 +275,7 @@
                             <artifactSet>
                                 <includes>
                                     <include>${project.groupId}:${project.artifactId}</include>
+                                    <include>${project.groupId}:lingosmash-core</include>
                                     <include>org.jetbrains.kotlin:kotlin-stdlib</include>
                                     <include>info.picocli:picocli</include>
                                     <include>org.json:json</include>

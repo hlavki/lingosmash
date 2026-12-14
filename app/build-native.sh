@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds target/lingosmash, a native executable of the translator, from the jar with GraalVM native-image.
 #
-#   ./mvnw package && ./build-native.sh
+#   (cd .. && ./mvnw -pl app -am package) && ./build-native.sh
 #
 # GRAALVM_HOME names a GraalVM for JDK 25 or newer (default: ~/.jdks/graalvm-jdk-25).
 # native-image links with gcc and needs the libc headers and zlib. On a host without them it runs in a
@@ -17,7 +17,7 @@ IMAGE=lingosmash-native-image
 die() { echo "build-native: $*" >&2; exit 1; }
 
 [ -x "$GRAALVM_HOME/bin/native-image" ] || die "no native-image in $GRAALVM_HOME/bin; set GRAALVM_HOME to a GraalVM JDK"
-[ -f "$JAR" ] || die "$JAR is missing; build it with ./mvnw package"
+[ -f "$JAR" ] || die "$JAR is missing; build it in the repository root with ./mvnw -pl app -am package"
 
 # What the image may do at run time is in the jar: META-INF/native-image/.../reachability-metadata.json
 # (the signatures of the foreign calls, the class picocli reads by reflection, the resources).

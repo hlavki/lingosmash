@@ -10,19 +10,30 @@
 # released.
 name: app
 
-# The app's part of the repository runs this workflow: app/, and branding/, whose icons the window takes;
-# site/ has pages.yml, and a change to Markdown documents alone runs neither.
+# The app's part of the repository runs this workflow: app/, core/ (the library it shares with the server),
+# the Maven build at the root, and branding/, whose icons the window takes; site/ has pages.yml. Maven runs in
+# the root: ./mvnw -pl app -am builds the app with core.
 on:
   push:
     branches: [main]
     paths:
       - 'app/**'
+      - 'core/**'
       - 'branding/**'
+      - 'pom.xml'
+      - '.mvn/**'
+      - 'mvnw'
+      - 'mvnw.cmd'
       - '.github/workflows/app.yml'
   pull_request:
     paths:
       - 'app/**'
+      - 'core/**'
       - 'branding/**'
+      - 'pom.xml'
+      - '.mvn/**'
+      - 'mvnw'
+      - 'mvnw.cmd'
       - '.github/workflows/app.yml'
   workflow_dispatch:
     inputs:
@@ -76,14 +87,18 @@ jobs:
         run: ./get-llama.sh
       # Tests that need a model are skipped: CI does not download 7.7 GB for them (the smoke tests below
       # translate with one).
+      # the app's tests and core's
       - name: Tests
-        run: ./mvnw -B -ntp verify $REVISION
+        working-directory: .
+        run: ./mvnw -B -ntp -pl app -am verify $REVISION
       - name: Test reports
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: test-reports
-          path: app/target/surefire-reports
+          path: |
+            app/target/surefire-reports
+            core/target/surefire-reports
 
   linux:
     needs: test
@@ -103,7 +118,8 @@ jobs:
       - name: llama.cpp libraries
         run: ./get-llama.sh
       - name: Jar
-        run: ./mvnw -B -ntp package -DskipTests $REVISION
+        working-directory: .
+        run: ./mvnw -B -ntp -pl app -am package -DskipTests $REVISION
       - name: Distribution
         run: ./make-dist.sh
       - uses: actions/upload-artifact@v7
@@ -139,7 +155,8 @@ jobs:
       - name: llama.cpp libraries
         run: ./get-llama.sh
       - name: Jar
-        run: ./mvnw -B -ntp package -DskipTests $REVISION
+        working-directory: .
+        run: ./mvnw -B -ntp -pl app -am package -DskipTests $REVISION
       - name: Native executables
         run: |
           ./build-native.sh
@@ -265,7 +282,8 @@ jobs:
         run: ./get-llama.sh
       # the window's jar with Compose's Windows renderer
       - name: Jar
-        run: ./mvnw -B -ntp package -DskipTests -Dskiko.target=windows-x64 $REVISION
+        working-directory: .
+        run: ./mvnw -B -ntp -pl app -am package -DskipTests -Dskiko.target=windows-x64 $REVISION
       - name: Distribution (prepared for jpackage in app-build)
         run: ./make-dist-windows.sh
       - uses: actions/upload-artifact@v7
@@ -377,10 +395,9 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Jar
         shell: pwsh
-        working-directory: app
         run: |
           $revision = @($env:REVISION | Where-Object { $_ })   # nothing at all when it is empty
-          .\mvnw.cmd -B -ntp package -DskipTests @revision
+          .\mvnw.cmd -B -ntp -pl app -am package -DskipTests @revision
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Native executable
         shell: pwsh
@@ -451,7 +468,8 @@ jobs:
         run: ./get-llama.sh
       # the window's jar with Compose's macOS renderer
       - name: Jar
-        run: ./mvnw -B -ntp package -DskipTests -Dskiko.target=macos-arm64 $REVISION
+        working-directory: .
+        run: ./mvnw -B -ntp -pl app -am package -DskipTests -Dskiko.target=macos-arm64 $REVISION
       - name: Distribution
         run: ./make-dist-macos.sh
       - uses: actions/upload-artifact@v7
