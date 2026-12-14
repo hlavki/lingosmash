@@ -6,8 +6,8 @@ this page is the short version and says where each file is used.
 | File | What | Used by |
 |---|---|---|
 | `logo.svg` | Horizontal lockup: symbol and the outlined "LingoSmash" wordmark in ink | the website's header, inlined so that the wordmark takes white on dark (`site/src/layouts/Base.astro`) |
-| `symbol.svg` | The folded L alone, transparent | the website's favicon and hero |
-| `app-icon.svg` | The symbol on a white rounded tile, 512 px | desktop launchers (not used by the app yet) |
+| `symbol.svg` | The folded L alone, transparent | the website's favicon and hero; the window's header and waiting screens; the tray, in one colour (made from it by `Brand.kt`) |
+| `app-icon.svg` | The symbol on a white rounded tile, 512 px | the window's icon (task bar, window list) |
 | `colors.css` | The colour tokens as CSS custom properties, light and `[data-theme="dark"]` | the website |
 | `brand-guide.pdf` | The guide: logo use, colour system, typography, voice | people |
 
@@ -29,6 +29,6 @@ this page is the short version and says where each file is used.
 
 The guide's handoff lists assets that are not here yet: PNG sizes 16 to 1024 px, ICO (Windows), ICNS
 (macOS), the reverse and single-colour lockups, the dark desktop icon, and a monochrome symbolic tray icon
-for Linux. The app still draws its own placeholder icon (`AppIcon.kt`, an "L" built from two rectangles);
-it should take the symbol once there are PNGs of it, and jpackage its `--icon` (PNG on Linux, ICO on
-Windows).
+for Linux. The window draws its icons from the SVGs here, the tray's one-colour symbol included; what still
+needs files is jpackage's `--icon` (PNG on Linux, ICO on Windows), which gives the launcher file itself
+(`lingosmash-ui.exe`) its icon.

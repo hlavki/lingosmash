@@ -1,5 +1,6 @@
 package eu.hlavki.lingosmash.ui
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -10,8 +11,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -109,6 +108,18 @@ class UiOptions {
     )
     var scale: Float? = null
 
+    @Option(
+        names = ["--theme"], paramLabel = "THEME",
+        description = ["light, dark, or system (the default: the desktop's choice, on Linux from its settings portal)"],
+    )
+    var theme: Theme = Theme.SYSTEM
+
+    @Option(
+        names = ["--tray-icon"], paramLabel = "KIND",
+        description = ["mono (the default: the symbol in one colour, as the brand wants it in the tray) or color"],
+    )
+    var trayIcon: TrayIcon = TrayIcon.MONO
+
     @Option(names = ["-v", "--verbose"], description = ["say on standard error what happens, and show llama.cpp's own log"])
     var verbose = false
 
@@ -129,7 +140,7 @@ fun main(args: Array<String>) {
         System.getenv("HOME")?.let { System.setProperty("user.home", it) }
     }
     val options = UiOptions()
-    val commandLine = CommandLine(options).countsArePositive()
+    val commandLine = CommandLine(options).countsArePositive().setCaseInsensitiveEnumValuesAllowed(true)
     try {
         commandLine.parseArgs(*args)
     } catch (e: CommandLine.ParameterException) {
@@ -191,7 +202,24 @@ fun main(args: Array<String>) {
     options.smokeTest?.let { smokeTest(engine, it, ::log) }
 
     application {
-        val icon = remember { BitmapPainter(appIcon().toComposeImageBitmap()) }
+        // the brand's app tile for the window and the task bar, the transparent symbol for the tray
+        val density = LocalDensity.current
+        val windowIcon = remember { Brand.appIcon(density) }
+        val systemDark = isSystemInDarkTheme()
+        val dark = remember {
+            when (options.theme) {
+                Theme.LIGHT -> false
+                Theme.DARK -> true
+                Theme.SYSTEM -> Brand.prefersDark(fallback = systemDark)
+            }
+        }
+        // the panel follows the desktop's theme, not --theme: white on a dark desktop, ink on a light one
+        val trayIcon = remember {
+            when (options.trayIcon) {
+                TrayIcon.MONO -> Brand.monochromeSymbol(density, dark = Brand.prefersDark(fallback = systemDark))
+                TrayIcon.COLOR -> Brand.symbol(density)
+            }
+        }
         val scope = rememberCoroutineScope()
         val state by engine.state.collectAsState()
         val model = remember(state) {
@@ -265,7 +293,7 @@ fun main(args: Array<String>) {
 
         if (isTraySupported) {
             Tray(
-                icon = icon,
+                icon = trayIcon,
                 tooltip = "LingoSmash",
                 onAction = ::show,
                 menu = {
@@ -282,7 +310,7 @@ fun main(args: Array<String>) {
             onCloseRequest = { if (isTraySupported) visible = false else quit() },
             visible = visible,
             title = "LingoSmash",
-            icon = icon,
+            icon = windowIcon,
             state = rememberWindowState(size = DpSize(980.dp * scale, 560.dp * scale)),
             onKeyEvent = { event ->
                 (isTraySupported && event.type == KeyEventType.KeyDown && event.key == Key.Escape).also { if (it) visible = false }
@@ -304,7 +332,7 @@ fun main(args: Array<String>) {
                 LocalDensity provides Density(base.density * scale, base.fontScale),
                 LocalWindowExceptionHandlerFactory provides LoggingExceptionHandlerFactory,
             ) {
-                TranslatorTheme {
+                TranslatorTheme(dark) {
                 // The window is a composition of its own: when the model is ready it can be drawn before
                 // `model` above has been made for the new state. For that frame it shows the loading screen.
                 val ready = state as? EngineState.Ready
@@ -396,3 +424,9 @@ private fun clipboardText(): String? = try {
 private fun copyToClipboard(text: String) {
     Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
 }
+
+/** The window's colours: `--theme`. */
+enum class Theme { LIGHT, DARK, SYSTEM }
+
+/** The tray's icon: `--tray-icon`. */
+enum class TrayIcon { MONO, COLOR }

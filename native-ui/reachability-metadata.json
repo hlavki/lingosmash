@@ -80,6 +80,9 @@
           "name": "smokeTest"
         },
         {
+          "name": "theme"
+        },
+        {
           "name": "threads"
         },
         {
@@ -800,6 +803,9 @@
     },
     {
       "type": "kotlinx.coroutines.CancellableContinuationImpl"
+    },
+    {
+      "type": "kotlinx.coroutines.CancelledContinuation"
     },
     {
       "type": "kotlinx.coroutines.CompletedExceptionally"
@@ -2691,6 +2697,12 @@
     },
     {
       "glob": "eu/hlavki/lingosmash/translategemma-languages.tsv"
+    },
+    {
+      "glob": "eu/hlavki/lingosmash/ui/brand/app-icon.svg"
+    },
+    {
+      "glob": "eu/hlavki/lingosmash/ui/brand/symbol.svg"
     },
     {
       "glob": "libskiko-linux-x64.so"

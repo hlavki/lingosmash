@@ -1,5 +1,11 @@
 package eu.hlavki.lingosmash.ui
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +35,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,25 +54,26 @@ import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.Languages
 import java.util.Locale
 
-private val Navy = Color(0xFF0F2B46)
 private val LanguageStyle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-private val Line = Color(0xFFDDE2E7)
-private val Colors = lightColorScheme(
-    primary = Navy,
-    background = Color(0xFFF3F5F7),
-    surface = Color.White,
-    surfaceVariant = Color(0xFFF7F8FA),
-    onSurface = Color(0xFF1B1E25),
-    onSurfaceVariant = Color(0xFF6B7480),
-    error = Color(0xFFB3261E),
-)
 
+/** The brand's light or dark interface (Brand.kt). */
 @Composable
-fun TranslatorTheme(content: @Composable () -> Unit) = MaterialTheme(colorScheme = Colors, content = content)
+fun TranslatorTheme(dark: Boolean = false, content: @Composable () -> Unit) =
+    MaterialTheme(colorScheme = Brand.colorScheme(if (dark) Brand.Dark else Brand.Light), content = content)
+
+/** The folded L, [size] high. */
+@Composable
+private fun Symbol(size: Dp) {
+    val density = LocalDensity.current
+    val symbol = remember(density) { Brand.symbol(density) }
+    Image(symbol, contentDescription = null, modifier = Modifier.size(size))
+}
 
 /** While the model is being loaded. */
 @Composable
 fun LoadingScreen() = Centered {
+    Symbol(64.dp)
+    Spacer(Modifier.height(24.dp))
     CircularProgressIndicator()
     Spacer(Modifier.height(16.dp))
     Text("Loading the model…", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -77,6 +83,8 @@ fun LoadingScreen() = Centered {
 @Composable
 fun DownloadScreen(progress: DownloadProgress) = Centered {
     val model = progress.model
+    Symbol(64.dp)
+    Spacer(Modifier.height(24.dp))
     Text(if (progress.checking) "Checking ${model.title}" else "Downloading ${model.title}", style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(16.dp))
     LinearProgressIndicator(progress = { progress.done.toFloat() / progress.total }, modifier = Modifier.width(360.dp))
@@ -97,9 +105,11 @@ fun DownloadScreen(progress: DownloadProgress) = Centered {
     )
 }
 
-/** The libraries or the model could not be loaded. */
+/** The translator could not start: libraries, model, download, the check before it, a llama-server. */
 @Composable
 fun FailedScreen(message: String) = Centered {
+    Symbol(64.dp)
+    Spacer(Modifier.height(24.dp))
     Text("The translator cannot start", style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(8.dp))
     SelectionContainer { Text(message, color = MaterialTheme.colorScheme.error) }
@@ -119,28 +129,34 @@ private fun Centered(content: @Composable () -> Unit) = Column(
 @Composable
 fun TranslatorScreen(model: TranslatorModel, status: String, copy: (String) -> Unit, paste: () -> String?) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
+        // the guide's desktop application: the symbol and the name above the panes
+        Row(Modifier.padding(start = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Symbol(26.dp)
+            Spacer(Modifier.width(10.dp))
+            Text("LingoSmash", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onBackground)
+        }
         Column(
             Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surface).border(1.dp, Line, RoundedCornerShape(12.dp)),
+                .background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp)),
         ) {
             Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                     val source = model.source
                     if (source == null) {
-                        Text("Detect language", Modifier.padding(horizontal = 12.dp), style = LanguageStyle, color = Navy)
+                        Text("Detect language", Modifier.padding(horizontal = 12.dp), style = LanguageStyle, color = MaterialTheme.colorScheme.primary)
                     } else {
                         LanguagePicker(source, model.languages, model::chooseSource)
                     }
                 }
-                VerticalDivider(color = Line)
+                VerticalDivider(color = MaterialTheme.colorScheme.outline)
                 Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                     LanguagePicker(model.target, model.languages, model::chooseTarget)
                 }
             }
-            HorizontalDivider(color = Line)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             Row(Modifier.weight(1f)) {
                 SourcePane(model, paste, Modifier.weight(1f).fillMaxHeight())
-                VerticalDivider(color = Line)
+                VerticalDivider(color = MaterialTheme.colorScheme.outline)
                 TranslationPane(model, copy, Modifier.weight(1f).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceVariant))
             }
         }
@@ -162,7 +178,7 @@ private fun SourcePane(model: TranslatorModel, paste: () -> String?, modifier: M
         onValueChange = model::edit,
         modifier = Modifier.weight(1f).fillMaxWidth().padding(20.dp),
         textStyle = style,
-        cursorBrush = SolidColor(Navy),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         decorationBox = { field ->
             if (model.text.isEmpty()) {
                 Text("Type or paste text to translate", style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -198,7 +214,17 @@ private fun TranslationPane(model: TranslatorModel, copy: (String) -> Unit, modi
         )
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { copy(model.translation) }, enabled = model.translation.isNotEmpty()) { Text("Copy") }
+        // the guide's one accent on the screen: orange, with its on-accent text
+        Button(
+            onClick = { copy(model.translation) },
+            enabled = model.translation.isNotEmpty(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.secondary,
+                contentColor = MaterialTheme.colorScheme.onSecondary,
+            ),
+            shape = RoundedCornerShape(8.dp),
+            modifier = Modifier.padding(start = 8.dp),
+        ) { Text("Copy", fontWeight = FontWeight.SemiBold) }
         Spacer(Modifier.weight(1f))
         Text(
             model.note,

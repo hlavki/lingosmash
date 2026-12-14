@@ -1,5 +1,18 @@
 package eu.hlavki.lingosmash.ui
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
 import kotlinx.coroutines.CoroutineScope
@@ -18,8 +31,8 @@ import kotlin.test.assertTrue
 class ScreenshotTest {
     private val directory: Path = Files.createDirectories(Path.of("target", "ui-screens"))
 
-    private fun draw(name: String, content: @Composable () -> Unit) {
-        val scene = ImageComposeScene(width = 980, height = 560) { TranslatorTheme(content) }
+    private fun draw(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
+        val scene = ImageComposeScene(width = 980, height = 600) { TranslatorTheme(dark, content) }
         try {
             val png = scene.render().encodeToData(EncodedImageFormat.PNG)!!.bytes
             Files.write(directory.resolve("$name.png"), png)
@@ -36,6 +49,7 @@ class ScreenshotTest {
         model.chooseTarget(Languages.HYMT3.resolve("sk"))
         model.replace("The meeting has been moved to next Tuesday because the conference room is being renovated.\n\nThank you for your understanding.")
         draw("translator") { TranslatorScreen(model, "Hy-MT3-7B-IQ2.gguf  ·  GPU: Intel(R) Arc(tm) B390 (PTL)", copy = {}, paste = { null }) }
+        draw("translator-dark", dark = true) { TranslatorScreen(model, "Hy-MT3-7B-IQ2.gguf  ·  GPU: Intel(R) Arc(tm) B390 (PTL)", copy = {}, paste = { null }) }
     }
 
     @Test
@@ -51,8 +65,34 @@ class ScreenshotTest {
     }
 
     @Test
+    fun `the tray icons on light and dark panels, at the sizes trays use`() {
+        draw("tray-icons") {
+            val density = LocalDensity.current
+            val kinds = listOf(
+                Triple("mono", false, Brand.monochromeSymbol(density, dark = false)),
+                Triple("mono", true, Brand.monochromeSymbol(density, dark = true)),
+                Triple("color", false, Brand.symbol(density)),
+                Triple("color", true, Brand.symbol(density)),
+            )
+            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                for ((name, dark, icon) in kinds) {
+                    Row(
+                        Modifier.background(if (dark) Color(0xFF1C2A42) else Color(0xFFEEF2F7)).padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        for (size in listOf(16, 22, 24, 32, 48, 64)) Image(icon, null, Modifier.size(size.dp))
+                        Text("$name, ${if (dark) "dark" else "light"} panel", color = if (dark) Color.White else Color.Black)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun `loading and failure`() {
         draw("loading") { LoadingScreen() }
+        draw("loading-dark", dark = true) { LoadingScreen() }
         draw("failed") { FailedScreen("model file not found: /data/models/my-model.gguf") }
     }
 }

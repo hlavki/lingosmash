@@ -264,6 +264,15 @@ text is given up at its next token. The model is loaded once and stays loaded, o
 a sentence is there in about a second. `target/ui-screens/*.png` shows the screens: `ScreenshotTest` draws
 them without a display.
 
+- **Brand.** The window wears the brand kit of `branding/`: its colour tokens (`Brand.kt`; `BrandTest` keeps
+  them equal to `branding/colors.css`), the symbol and the name above the panes, the orange accent once, on
+  Copy. Light or dark follows the desktop: Compose cannot tell on Linux, so the window asks the freedesktop
+  settings portal (`org.freedesktop.appearance color-scheme`, as KDE Plasma 6 and GNOME answer it); `--theme
+  light|dark` decides by hand. The window's icon is the brand's app tile, the tray's the symbol in one colour as
+  the guide wants it at small sizes (ink on a light desktop, white on a dark one; `--tray-icon color` for the
+  coloured one). The icons are the SVGs of `branding/`, copied into the jar by the build and drawn by Skia; the
+  one-colour symbol is made from `symbol.svg`, its two shapes merged into one path so that the fold shows no seam.
+
 - **Size.** Under KDE Plasma on Wayland, Java's window gets the screen at full resolution and the desktop's
   scale only as the X resource `Xft.dpi`, which Java ignores; OpenJDK on Linux also accepts only whole
   numbers for `sun.java2d.uiScale`. The window therefore reads `Xft.dpi` (`DesktopScale.kt`) and draws its
@@ -288,7 +297,7 @@ them without a display.
 The sources are in `src/main/kotlin/eu/hlavki/lingosmash/ui`: `TranslationEngine.kt` (the loaded model on its own
 thread, a translation as a cancellable coroutine), `TranslatorModel.kt` (what the window shows, without
 drawing; `TranslatorModelTest` drives it with a fake engine), `TranslatorScreen.kt` (the Compose screen),
-`UiMain.kt` (options, tray, window), `SingleInstance.kt`, `DoubleCopy.kt`.
+`UiMain.kt` (options, tray, window), `Brand.kt`, `SingleInstance.kt`, `DoubleCopy.kt`, `DesktopScale.kt`.
 
 Compose is built with Maven here, which its makers do not support; what it took is in `pom.xml`: Google's
 repository for the androidx artifacts, the `-desktop` artifacts named directly (through the plain names Maven
@@ -457,12 +466,12 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw package` runs 217 tests in 26 classes. 123 are in classes that need nothing (options, languages,
+`./mvnw package` runs 222 tests in 27 classes. 128 are in classes that need nothing (options, languages,
 prompts, paragraph splitting, UTF-8 decoding, log filter, struct layouts, the window's behaviour and its
 screens, the llama-server client against a fake server, the system check on made-up computers, the
-single-instance socket in a folder of its own); 31 are in the five classes that use the libraries and mostly a model (4 of them run without); the 63 of `GoldenTest` need the libraries and
+single-instance socket in a folder of its own, the brand's colours and icons); 31 are in the five classes that use the libraries and mostly a model (4 of them run without); the 63 of `GoldenTest` need the libraries and
 the three models. What is missing is skipped, not failed: without
-libraries Maven reports `Tests run: 157, Failures: 0, Errors: 0, Skipped: 30`, without models `Skipped: 24`.
+libraries Maven reports `Tests run: 162, Failures: 0, Errors: 0, Skipped: 30`, without models `Skipped: 24`.
 `ModelDownloadTest` runs the model download against a web server on localhost that answers ranges, ignores
 them and breaks off; the tests never download a real model.
 The native executables have no tests in the build. The command line's was run by hand on every option and
@@ -531,7 +540,7 @@ project that imports the brand assets from `branding/` and is published on GitHu
   CPU where a GPU is slower; `--check` estimates speeds, it does not measure them.
 - The window: Ctrl+C+C needs a Wayland session with wl-clipboard and was not tried with real key presses;
   whether the window gets the focus when it comes up is the desktop's decision. No swapping of languages, no
-  settings that survive a restart, no dark theme. Its native executable is experimental (see "Distribution"),
+  settings that survive a restart. Its native executable is experimental (see "Distribution"),
   and Linux only.
 - Translation quality was not assessed beyond the few texts above.
 - The scripts that made `oracle.json` and `layouts.tsv` belong to the research, not to this project.

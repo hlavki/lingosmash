@@ -125,6 +125,20 @@
         <!-- target/lingosmash.jar and target/lingosmash-ui.jar whatever the version: the scripts name them;
              the version is in their manifests (Implementation-Version) -->
         <finalName>lingosmash</finalName>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- the brand's icons for the window, from branding/, their only copy -->
+            <resource>
+                <directory>branding</directory>
+                <targetPath>eu/hlavki/lingosmash/ui/brand</targetPath>
+                <includes>
+                    <include>symbol.svg</include>
+                    <include>app-icon.svg</include>
+                </includes>
+            </resource>
+        </resources>
         <plugins>
             <!-- extensions=true replaces the jar lifecycle: kotlin:compile runs before compiler:compile
                  in the compile phase and reads src/main/kotlin and src/main/java, so Kotlin code can
