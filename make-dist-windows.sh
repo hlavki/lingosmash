@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Puts together a directory that runs the command-line translator on Windows 10 or 11 (x64), without Java
+# Puts together a directory that runs the command-line translator on Windows x64, without Java
 # installed there and without this project:
 #
 #   lingosmash-windows-x64/
@@ -107,18 +107,18 @@ rem lingosmash: an offline translator. See lingosmash --help and README.txt.
 setlocal
 set "HERE=%~dp0"
 rem The translation is written as UTF-8: switch the console to it, and back afterwards.
-for /f "tokens=2 delims=:." %%c in ('chcp') do set "CODEPAGE=%%c"
-chcp 65001 >nul
+for /f "tokens=2 delims=:." %%c in ('"%SystemRoot%\System32\chcp.com"') do set "CODEPAGE=%%c"
+"%SystemRoot%\System32\chcp.com" 65001 >nul
 rem "%HERE%." because a path ending in a backslash before a quote would escape the quote
 "%HERE%runtime\bin\java.exe" -Dlingosmash.home="%HERE%." -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -jar "%HERE%lib\lingosmash.jar" %*
 set "STATUS=%ERRORLEVEL%"
-if defined CODEPAGE chcp %CODEPAGE% >nul
+if defined CODEPAGE "%SystemRoot%\System32\chcp.com" %CODEPAGE% >nul
 exit /b %STATUS%
 EOF
 
 sed "s/\$/\r/; s/@JAVA_VERSION@/$RUNTIME/; s/@MODULES@/$MODULES/" > "$DIST/README.txt" <<'EOF'
-lingosmash: an offline translator (Windows 10 and 11, x64): lingosmash on the command line, ui\lingosmash-ui.exe
-as a window
+LingoSmash: desktop translation, without the friction (Windows x64): lingosmash on the command line,
+ui\lingosmash-ui.exe as a window
 
     lingosmash --to sk "Good morning, how are you?"
     lingosmash --to German < letter.txt > brief.txt      blank lines separate paragraphs and are kept
@@ -134,12 +134,17 @@ The window: ui\lingosmash-ui.exe. The text on the left, its translation on the r
 Closing it leaves an icon in the notification area, and the model stays loaded.
 
 Run lingosmash from this directory, or add the directory to the PATH; it finds its parts next to lingosmash.cmd.
-Apart from the model download, nothing is sent anywhere: the model runs on this computer. A GPU (Intel, AMD,
-NVIDIA) is used through Vulkan when its driver is installed, otherwise the CPU; --cpu uses the CPU in any case.
+The model runs on this computer; the text goes elsewhere only when you name a llama-server with --server (or
+LINGOSMASH_SERVER), and over plain http unencrypted. A GPU is used through Vulkan when its driver is
+installed, otherwise the CPU; --cpu uses the CPU in any case. lingosmash --check tells whether the models fit
+this computer.
 
 Things to know
     The translation is printed as UTF-8: lingosmash.cmd switches the console to code page 65001 and back.
-    Characters that cmd.exe treats specially (& | < > ^ %) must be inside quotes.
+    Characters that cmd.exe treats specially (& | < > ^ %) must be inside quotes. Text from somewhere else
+    (another program, the clipboard) belongs on standard input, not in the arguments: a " in it would let
+    cmd.exe read the rest as commands.
+    It was tried on Windows Server 2025 (the build on GitHub) and under Wine; other Windows versions may work.
     It needs about 5 GB of free memory and 4 GB of disk for the model.
 
 Contents

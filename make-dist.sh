@@ -7,7 +7,7 @@
 #     ui/                          the window, packaged by jpackage with a Java runtime of only the modules it
 #                                  needs (the ...-ui.jar of ./mvnw package)
 #     native/lib/                  llama.cpp's libraries, for both  (./get-llama.sh)
-#                                  and libgomp.so.1 of Ubuntu 22.04 (fetched here, with Docker)
+#                                  and libgomp.so.1 of Ubuntu 22.04 (a pinned package from Launchpad)
 #     README.txt
 #
 # and next to it the same as lingosmash-linux-x86_64.tar.gz. No model: lingosmash downloads it on first use.
@@ -39,7 +39,7 @@ VERSION="$(unzip -p "$UI_JAR" META-INF/MANIFEST.MF | sed -n 's/^Implementation-V
 [ -n "$VERSION" ] || die "$UI_JAR has no Implementation-Version"
 APP_VERSION="${VERSION%%-*}"
 for tool in java jlink jpackage jdeps; do command -v "$BIN$tool" >/dev/null || die "no $tool; set JAVA_HOME to a JDK 25 or newer"; done
-command -v docker >/dev/null || die "docker is needed to fetch libgomp.so.1 from Ubuntu 22.04"
+for tool in curl python3 zstd; do command -v "$tool" >/dev/null || die "no $tool (libgomp.so.1 comes from Ubuntu 22.04's package)"; done
 [ ! -e "$DIST" ] || die "$DIST exists already; remove it first"
 
 # a run that fails leaves nothing behind
@@ -54,11 +54,34 @@ cp -a "$HERE/native/lib" "$DIST/native/lib"            # -a keeps the libfoo.so.
 # libgomp.so.1, GCC's OpenMP runtime, is the one library llama.cpp needs that a minimal Debian or Ubuntu does
 # not have. Ubuntu 22.04's copy needs glibc 2.34, as llama.cpp's libraries do; this host's own may need a
 # newer one. libggml-base.so looks next to itself first (RUNPATH $ORIGIN), so this copy is the one used.
-docker run --rm --network host ubuntu:22.04 sh -c '
-    apt-get -qq update >/dev/null && apt-get -qq install -y libgomp1 >/dev/null 2>&1 &&
-    tar -C / -cf - usr/lib/x86_64-linux-gnu/libgomp.so.1.0.0 usr/share/doc/libgomp1/copyright' |
-    tar -x -C "$DIST/native/lib" \
-        --transform 's|.*/libgomp\.so\.1\.0\.0|libgomp.so.1|' --transform 's|.*/copyright|LICENSE.libgomp|'
+# The packages are pinned: Launchpad keeps every published file at its URL, and the SHA-256 is checked.
+# Its licence text is in gcc-12-base, which libgomp1's documentation folder links to.
+UBUNTU_GCC=12.3.0-1ubuntu1~22.04.5
+deb() { # NAME SHA256: the package's data, unpacked into $WORK/deb
+    local file="$HERE/.tools/ubuntu/${1}_${UBUNTU_GCC}_amd64.deb"
+    if [ ! -f "$file" ]; then
+        mkdir -p "$HERE/.tools/ubuntu"
+        curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$file.part" \
+            "https://launchpad.net/ubuntu/+archive/primary/+files/${1}_${UBUNTU_GCC}_amd64.deb"
+        mv "$file.part" "$file"
+    fi
+    echo "$2  $file" | sha256sum -c --quiet - || { rm -f "$file"; die "${1}: wrong sha256"; }
+    mkdir -p "$WORK/deb"
+    # a .deb is an ar archive; its data.tar.zst member holds the files
+    python3 -I -c 'import sys
+data = open(sys.argv[1], "rb").read()
+pos = 8
+while pos < len(data):
+    name, size = data[pos:pos + 16].decode().strip().rstrip("/"), int(data[pos + 48:pos + 58])
+    if name == "data.tar.zst":
+        sys.stdout.buffer.write(data[pos + 60:pos + 60 + size])
+        break
+    pos += 60 + size + (size & 1)' "$file" | zstd -dcq | tar -x -C "$WORK/deb"
+}
+deb libgomp1 8527ebbdda9ebc63102676f8de0c7de2ec02e9fec96f8f850919826718f412fa
+deb gcc-12-base 9635868a03bc5bf8bd575f0b4563ea2e1203a2e325c30cfe8abe6eef1c9dcd7a
+cp "$WORK/deb/usr/lib/x86_64-linux-gnu/libgomp.so.1.0.0" "$DIST/native/lib/libgomp.so.1"
+cp "$WORK/deb/usr/share/doc/gcc-12-base/copyright" "$DIST/native/lib/LICENSE.libgomp"
 [ -s "$DIST/native/lib/libgomp.so.1" ] || die "could not fetch libgomp.so.1"
 
 if [ -n "$NATIVE_UI" ]; then
@@ -80,19 +103,20 @@ else
     mkdir -p "$WORK/input"
     cp "$UI_JAR" "$WORK/input/lingosmash-ui.jar"
     "${BIN}jpackage" --type app-image --dest "$WORK/app" --name lingosmash-ui --app-version "$APP_VERSION" \
-        --description "lingosmash: an offline translator" --vendor lingosmash --runtime-image "$WORK/runtime" \
+        --description "LingoSmash: desktop translation, without the friction" --vendor LingoSmash --runtime-image "$WORK/runtime" \
         --input "$WORK/input" --main-jar lingosmash-ui.jar --main-class eu.hlavki.lingosmash.ui.UiMainKt \
         --java-options "--enable-native-access=ALL-UNNAMED" \
         --java-options '-Dlingosmash.home=$APPDIR/../../..'
     mv "$WORK/app/lingosmash-ui" "$DIST/ui"
     ln -s ui/bin/lingosmash-ui "$DIST/lingosmash-ui"
     UI_TEXT="the window: Kotlin and Compose Multiplatform, packaged with jpackage together
-                                 with a Java 25 runtime (Eclipse Temurin) of only the modules it needs; GPLv2 with
+                                 with a Java runtime (Eclipse Temurin) of only the modules it needs; GPLv2 with
                                  the Classpath Exception: ui/lib/runtime/legal"
 fi
 
 README="$(cat <<'EOF'
-lingosmash: an offline translator (Linux x86_64): lingosmash on the command line, lingosmash-ui as a window
+LingoSmash: desktop translation, without the friction (Linux x86_64): lingosmash on the command line,
+lingosmash-ui as a window
 
     ./lingosmash --to sk "Good morning, how are you?"
     echo "Dobrý deň, ako sa máte?" | ./lingosmash        # target: the language of the locale, else English
@@ -111,12 +135,13 @@ Closing it leaves an icon in the system tray, and the model stays loaded; copyin
 lists its options.
 
 Both run from any directory and through a symlink: they look for native/lib next to themselves.
-Apart from the model download, nothing is sent anywhere: the model runs on this computer. A GPU from Intel,
-AMD or NVIDIA is used through Vulkan when the system has one with a driver, otherwise the CPU; --cpu uses
-the CPU in any case. Translations by the GPU and by the CPU can differ in single words.
+The model runs on this computer; the text goes elsewhere only when you name a llama-server with --server (or
+LINGOSMASH_SERVER), and over plain http unencrypted. A GPU is used through Vulkan when the system has one with
+a driver, otherwise the CPU; --cpu uses the CPU in any case. Translations by the GPU and by the CPU can differ
+in single words. ./lingosmash --check tells whether the models fit this computer.
 
 Needs
-    Linux on x86-64 with glibc 2.34 or newer (Ubuntu 22.04, Debian 12, Fedora 35, RHEL 9 and later)
+    Linux on x86-64 with glibc 2.34 or newer (tried: Ubuntu 22.04 and 24.04, Debian 12, Fedora, AlmaLinux 9, Arch)
     libstdc++.so.6 and libz.so.1, which every such system has
     5 GB of free memory and 4 GB of disk for the model; no Java; for a GPU, libvulkan.so.1 and a driver
 

@@ -22,7 +22,7 @@ $jpackage = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin\jpackage.exe' } 
 
 # '$APPDIR' is for jpackage's launcher, which replaces it with ui\app: the distribution is two levels up.
 & $jpackage --type app-image --dest (Join-Path $build 'out') --name lingosmash-ui --app-version $appVersion `
-    --description 'lingosmash: an offline translator' --vendor lingosmash `
+    --description 'LingoSmash: desktop translation, without the friction' --vendor LingoSmash `
     --runtime-image (Join-Path $build 'runtime') --input (Join-Path $build 'input') `
     --main-jar lingosmash-ui.jar --main-class eu.hlavki.lingosmash.ui.UiMainKt `
     --java-options '--enable-native-access=ALL-UNNAMED' --java-options '-Dlingosmash.home=$APPDIR\..\..'
