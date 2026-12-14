@@ -6,6 +6,7 @@ this page is the short version and says where each file is used.
 | File | What | Used by |
 |---|---|---|
 | `logo.svg` | Horizontal lockup: symbol and the outlined "LingoSmash" wordmark in ink | the website's header, inlined so that the wordmark takes white on dark (`site/src/layouts/Base.astro`) |
+| `logo-reverse.svg` | The reverse lockup: `logo.svg` with the wordmark white, for dark backgrounds (made from it: change `logo.svg`, then this) | the repository's README in dark mode |
 | `symbol.svg` | The folded L alone, transparent | the website's favicon and hero; the window's header and waiting screens; the tray, in one colour (made from it by `Brand.kt`) |
 | `app-icon.svg` | The symbol on a white rounded tile, 512 px | the window's icon (task bar, window list) |
 | `colors.css` | The colour tokens as CSS custom properties, light and `[data-theme="dark"]` | the website |

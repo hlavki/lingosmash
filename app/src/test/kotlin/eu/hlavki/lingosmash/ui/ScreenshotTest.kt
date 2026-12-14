@@ -18,6 +18,7 @@ import androidx.compose.ui.ImageComposeScene
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.jetbrains.skia.EncodedImageFormat
+import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.Languages
 import java.nio.file.Files
 import java.nio.file.Path
@@ -62,6 +63,30 @@ class ScreenshotTest {
     fun `a model that names the source language`() {
         val model = TranslatorModel(FakeEngine(), Languages.TRANSLATEGEMMA, needsSource = true, CoroutineScope(Dispatchers.Unconfined))
         draw("with-source") { TranslatorScreen(model, "translategemma-4b-it.Q4_K_M.gguf  ·  CPU", copy = {}, paste = { null }) }
+    }
+
+    /**
+     * The screens of the repository's README: the translations are what Hy-MT3-7B answered on the CPU (app
+     * README, "Usage"), the speed the one measured there (12.9 tokens/s).
+     */
+    @Test
+    fun `the README's screens, light and dark`() {
+        val source = "The meeting has been moved to next Tuesday because the conference room is being renovated.\n\n" +
+            "Thank you for your understanding."
+        val translation = "Zasadnutie bolo presunuté na budúci utorok, pretože sa rekonštruuje konferenčná miestnosť.\n\n" +
+            "Ďakujeme za vaše pochopenie."
+        val recorded = object : Engine {
+            override suspend fun translate(text: String, source: Language?, target: Language, onText: (String) -> Unit): Translated {
+                onText(translation)
+                return Translated(translation, complete = true, generatedTokens = 33, seconds = 2.56)
+            }
+        }
+        val model = TranslatorModel(recorded, Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
+        model.chooseTarget(Languages.HYMT3.resolve("sk"))
+        model.replace(source)
+        val status = "Hy-MT3-7B-IQ2.gguf  ·  CPU: Intel(R) Core(TM) Ultra X9 388H"
+        draw("readme-light") { TranslatorScreen(model, status, copy = {}, paste = { null }) }
+        draw("readme-dark", dark = true) { TranslatorScreen(model, status, copy = {}, paste = { null }) }
     }
 
     @Test

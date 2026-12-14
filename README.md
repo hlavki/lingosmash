@@ -1,26 +1,174 @@
-# LingoSmash
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="branding/logo-reverse.svg">
+    <img src="branding/logo.svg" alt="LingoSmash" width="380">
+  </picture>
+</p>
 
-**Smash language barriers.** Desktop translation, without the friction: LingoSmash translates on your computer,
-with a translation model that runs locally through llama.cpp. A window with a tray icon and Ctrl+C+C, and a
-command line, for Linux and Windows.
+<p align="center">
+  <strong>Smash language barriers.</strong><br>
+  Desktop translation, without the friction.
+</p>
+
+<p align="center">
+  <a href="https://github.com/hlavki/lingosmash/actions/workflows/app.yml"><img src="https://github.com/hlavki/lingosmash/actions/workflows/app.yml/badge.svg" alt="app build"></a>
+</p>
+
+Welcome! LingoSmash is a translator for your desktop that runs on your own computer. Type or paste a text,
+and its translation appears next to it while you type; copy a text twice (<kbd>Ctrl</kbd>+<kbd>C</kbd>+<kbd>C</kbd>)
+anywhere, and the window comes up with the translation. The translation model runs locally through
+[llama.cpp](https://github.com/ggml-org/llama.cpp), on your GPU when you have one, so the text stays with you;
+it leaves your computer only if you point LingoSmash at a server of your own.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/window-dark.png">
+    <img src="docs/screenshots/window-light.png" alt="The LingoSmash window: an English text on the left, its Slovak translation on the right" width="760">
+  </picture>
+</p>
+
+## What you get
+
+- **A window that feels like DeepL**: two panes, a list of over a hundred languages, translation while you
+  type, an icon in the tray that keeps the model loaded.
+- **A command line** for scripts and pipes: `lingosmash --to de "Dobrý deň"`, or a whole file on standard input.
+- **A model that fits your computer.** `lingosmash --check` looks at memory, disk and speed before anything is
+  downloaded and says which model will run well. The default is Tencent's Hy-MT3 7B; Hy-MT3 1.8B is there
+  for smaller machines, TranslateGemma 4B as an alternative.
+- **Your own server, when the computer is too small**: run llama.cpp's `llama-server` on a bigger one and
+  start LingoSmash with `--server http://that-machine:8080`. The same model gives the same translations there.
+- **No account, no installer.** Unpack and run; the model is downloaded on first use and checked.
+- **Linux and Windows** today, x86-64. macOS is planned.
+
+## Try it
+
+Grab the archive for your system from [Releases](https://github.com/hlavki/lingosmash/releases), unpack it, and:
+
+```console
+$ ./lingosmash --check                      # will the models run well here?
+$ ./lingosmash --to de "Dobrý deň, ako sa máte?"
+Guten Tag, wie geht es Ihnen?
+$ ./lingosmash-ui                           # the window
+```
+
+On Windows it is `lingosmash` in the unpacked folder and `ui\lingosmash-ui.exe` for the window. The first
+translation downloads the model (1.3 to 3.9 GB) once.
+
+## How it works
+
+LingoSmash is written in Kotlin and calls llama.cpp's C API directly through Java's Foreign Function & Memory
+API: no JNI, no bundled server, no native code of its own. The prompt is built here and handed to the model as
+tokens, whether the model runs in the same process or in a llama-server.
+
+```mermaid
+flowchart LR
+    you(["You"]) --> window["lingosmash-ui<br/>window · tray · Ctrl+C+C"]
+    you --> cli["lingosmash<br/>command line"]
+    window --> translator["Translator<br/>prompt as tokens"]
+    cli --> translator
+    translator -->|"Java FFM, in process"| llama["llama.cpp"]
+    llama --> gpu["GPU<br/>Vulkan"]
+    llama --> cpu["CPU"]
+    translator -.->|"--server URL"| server["llama-server<br/>on another computer"]
+    hf[("Hugging Face")] -.->|"first run: download,<br/>SHA-256 checked"| models[("models folder")]
+    models --> llama
+
+    classDef app fill:#0057D9,stroke:#0049BA,color:#FFFFFF
+    classDef accent fill:#FF8200,stroke:#FF6500,color:#081128
+    class window,cli app
+    class translator accent
+```
+
+The command line is compiled by GraalVM into a native executable that starts in milliseconds; the window is
+Compose Multiplatform, shipped with a small Java runtime (or, experimentally, as a native executable too).
+The details, the measurements and the traps met on the way are in [`app/README.md`](app/README.md).
+
+## What is in this repository
+
+```mermaid
+flowchart TB
+    branding["branding/<br/>logo · colours · guide"] --> app["app/<br/>command line · window"]
+    branding --> site["site/<br/>website"]
+    proto["proto/ · later<br/>shared contract"] -.-> app
+    proto -.-> server["server/ · later"]
+
+    classDef part fill:#0057D9,stroke:#0049BA,color:#FFFFFF
+    classDef brand fill:#FF8200,stroke:#FF6500,color:#081128
+    classDef later fill:#EEF2F7,stroke:#CDD6E2,color:#536174,stroke-dasharray:4 3
+    class app,site part
+    class branding brand
+    class proto,server later
+```
 
 | Folder | What |
 |---|---|
-| [`app/`](app/README.md) | The app: `lingosmash` on the command line and `lingosmash-ui`, the window. Kotlin on llama.cpp's C API through Java's FFM, GraalVM native images, distributions for Linux x86_64 and Windows x64 |
-| [`site/`](site/README.md) | The website, an Astro project published on GitHub Pages |
-| [`branding/`](branding/README.md) | The brand kit: logo, symbol, app icon, colours, the guide; the app and the website take their artwork from here |
-| `server/`, `proto/` | Not yet: a server, and the protobuf contract it shares with the app |
+| [`app/`](app/README.md) | The app: command line and window, its build scripts and tests |
+| [`site/`](site/README.md) | The website, built with Astro and published on GitHub Pages |
+| [`branding/`](branding/README.md) | The brand kit: logo, symbol, app icon, colours and the guide; the app and the website take their artwork from here |
+| `.github/` | The workflows, one per part, each running only when its files change |
+| `.claude/skills/` | The review and working rules used with Claude Code |
 
-Each part builds on its own, when its files change: `.github/workflows/app.yml` for `app/` (and `branding/`,
-whose icons the window takes), `pages.yml` for `site/` and `branding/`. `pr-agent.yml` reviews pull requests.
-`.claude/skills/` are the review and working rules for Claude Code.
+## Building from source
 
-## Releases
+You need JDK 25. Everything else is fetched by the scripts and checked against pinned checksums.
 
-Each part is released on its own, with tags of its own: `app/v1.2.0`, later `server/v1.0.0`. An app release
-is made by **Actions > release app > Run workflow** with the version, or by pushing such a tag; see
-[`app/README.md`](app/README.md#releases). Downloads: [GitHub releases](https://github.com/hlavki/lingosmash/releases).
+```console
+$ cd app
+$ ./get-llama.sh                            # llama.cpp's libraries
+$ ./mvnw package                            # the jars, with the tests
+$ ./lingosmash -m hymt3-1.8b --to sk "Good morning"
+$ ./lingosmash-ui
+```
+
+The native executable (`./build-native.sh`), the distributions (`./make-dist.sh`, `./make-dist-windows.sh`)
+and the experimental native window (`./build-native-ui.sh`) are described in [`app/README.md`](app/README.md).
+
+## From a commit to a release
+
+Every push and pull request that touches the app is built and tried on real Linux and Windows machines:
+the tests, then the distributions, then a translation with a real model, the window on a virtual display, and
+the same text through a llama-server, which must come out word for word the same.
+
+```mermaid
+flowchart LR
+    push(["push or<br/>pull request"]) --> test["tests"]
+    test --> linux["Linux build<br/>native · jpackage"]
+    test --> windows["Windows build<br/>jlink · jpackage"]
+    linux --> lsmoke["tried on<br/>Ubuntu"]
+    windows --> wsmoke["tried on<br/>Windows"]
+    lsmoke -.-> release["app/vX.Y.Z"]
+    wsmoke -.-> release
+    release -.-> downloads[("GitHub release<br/>and website")]
+
+    classDef step fill:#0057D9,stroke:#0049BA,color:#FFFFFF
+    classDef rel fill:#FF8200,stroke:#FF6500,color:#081128
+    class test,linux,windows,lsmoke,wsmoke step
+    class release,downloads rel
+```
+
+Each part is released on its own, with tags of its own (`app/v1.2.0`, later `server/v1.0.0`). An app
+release is one click: **Actions > release app > Run workflow** with the version.
+
+## Contributing
+
+Issues and pull requests are very welcome, small ones included. A few things that make reviews easy:
+
+- New behaviour comes with a test named after the rule it proves; a bug fix with a test that fails without it.
+- Commit subjects read `area: what changed`, for example `window: remember the last target language`.
+- `app/README.md` changes together with the behaviour it describes.
+- Pull requests get an automatic first review as a comment; a maintainer has the last word.
+
+If you work with Claude Code, the skills in `.claude/skills/` hold the project's review checklists and
+conventions.
 
 ## Support
 
 LingoSmash is free. If it saves you time, you can [buy me a coffee](https://buymeacoffee.com/hlavki).
+
+## Thanks
+
+LingoSmash stands on [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT), the
+[Hy-MT3](https://huggingface.co/tencent/Hy-MT3-7B-GGUF) models by Tencent (Apache-2.0),
+[TranslateGemma](https://huggingface.co/mradermacher/translategemma-4b-it-GGUF) (Gemma Terms of Use),
+[Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/), [GraalVM](https://www.graalvm.org/)
+and [picocli](https://picocli.info/).
