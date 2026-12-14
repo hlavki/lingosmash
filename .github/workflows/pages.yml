@@ -1,4 +1,5 @@
 # The website: the Astro project in site/, with the brand assets of branding/, published on GitHub Pages.
+# Its part of the repository is site/ and branding/; build.yml has the app's.
 #
 # The site is built on every change; it is published only from a public repository (GitHub Pages of a
 # private one needs a paid plan) and once Settings > Pages > Source is "GitHub Actions".
@@ -7,7 +8,16 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'branding/**', '.github/workflows/pages.yml']
+    paths:
+      - 'site/**'
+      - 'branding/**'
+      - '.github/workflows/pages.yml'
+  # a pull request builds the site, and does not publish it (deploy needs a push to main)
+  pull_request:
+    paths:
+      - 'site/**'
+      - 'branding/**'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -29,7 +39,7 @@ jobs:
 
   deploy:
     needs: build
-    if: ${{ !github.event.repository.private }}
+    if: ${{ github.event_name != 'pull_request' && !github.event.repository.private }}
     runs-on: ubuntu-24.04
     permissions:
       pages: write

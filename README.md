@@ -418,7 +418,9 @@ ráno mám stretnutie s lekárom." became "Morgen habe ich..." where Linux says 
 
 ## Builds on GitHub
 
-`.github/workflows/build.yml` runs on every push: the tests on Ubuntu (tests that need a model are skipped
+`.github/workflows/build.yml` runs on every push and pull request that changes the app (`src/`, `pom.xml`,
+the scripts, `jextract/`, `native-ui/`; the website has its own workflow, see "Branding and website"), and on
+every tag: the tests on Ubuntu (tests that need a model are skipped
 there), then both distributions as build artifacts. The Linux one is built on Ubuntu 22.04, so that the
 native executable needs no newer glibc; the Windows one on Ubuntu as described above. Each is then tried on
 its platform, on Ubuntu 24.04 and Windows Server 2025: `--info`, the first-run download of the small model

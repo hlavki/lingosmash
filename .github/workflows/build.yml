@@ -5,11 +5,38 @@
 # archives. macOS comes later (see the end of this file).
 name: build
 
+# The app's part of the repository: these paths run this workflow; site/ and branding/ have pages.yml,
+# and a change to Markdown documents alone runs neither. (When the app takes its icon from branding/, add
+# branding/** here.) Tags always build: GitHub does not apply path filters to tag pushes.
 on:
   push:
     branches: [main]
     tags: ['v*']
+    paths:
+      - 'src/**'
+      - 'pom.xml'
+      - 'mvnw'
+      - '.mvn/**'
+      - 'jextract/**'
+      - 'native-ui/**'
+      - 'scripts/**'
+      - '*.sh'
+      - 'lingosmash'
+      - 'lingosmash-ui'
+      - '.github/workflows/build.yml'
   pull_request:
+    paths:
+      - 'src/**'
+      - 'pom.xml'
+      - 'mvnw'
+      - '.mvn/**'
+      - 'jextract/**'
+      - 'native-ui/**'
+      - 'scripts/**'
+      - '*.sh'
+      - 'lingosmash'
+      - 'lingosmash-ui'
+      - '.github/workflows/build.yml'
   workflow_dispatch:
 
 permissions:
