@@ -53,6 +53,17 @@ fun printInfo(out: PrintStream, libDir: Path, choice: ModelChoice, cpuOnly: Bool
     }
 }
 
+/** `lingosmash --info --server URL`: the server and its model, as the server describes them. */
+fun printServerInfo(out: PrintStream, server: LlamaServer) {
+    fun line(label: String, value: Any) = out.println("%-20s%s".format(Locale.ROOT, "$label:", value))
+    line("llama-server", server.url)
+    line("llama.cpp", server.build)
+    line("java", Runtime.version())
+    line("model", server.modelPath)
+    line("  context", "${server.contextSize} tokens per request")
+    line("  prompt profile", server.profile?.id ?: "none (not a supported model)")
+}
+
 private fun deviceType(type: Int): String = when (type) {
     llama_h.GGML_BACKEND_DEVICE_TYPE_CPU() -> "CPU"
     llama_h.GGML_BACKEND_DEVICE_TYPE_GPU() -> "GPU"

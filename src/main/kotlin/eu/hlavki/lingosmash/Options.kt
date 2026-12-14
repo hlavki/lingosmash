@@ -14,7 +14,7 @@ import picocli.CommandLine.Parameters
  */
 @Command(
     name = "lingosmash",
-    description = ["Translates text with a local model, through llama.cpp."],
+    description = ["Translates text with a local model, through llama.cpp, or with the model of a llama-server."],
     footer = ["", "Without TEXT the text is read from standard input."],
     abbreviateSynopsis = true,
     sortOptions = false,
@@ -48,6 +48,15 @@ class Options {
         ],
     )
     var model: String? = null
+
+    @Option(
+        names = ["--server"], paramLabel = "URL",
+        description = [
+            "translate with the model of a llama-server (llama.cpp's) at URL, e.g. http://host:8080, not here",
+            "(default: \$LINGOSMASH_SERVER when no --model is given; its API key in \$LINGOSMASH_SERVER_KEY)",
+        ],
+    )
+    var server: String? = null
 
     @Option(
         names = ["--lib-dir"], paramLabel = "DIR",

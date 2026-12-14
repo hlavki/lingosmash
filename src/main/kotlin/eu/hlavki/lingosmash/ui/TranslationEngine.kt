@@ -8,8 +8,11 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 import eu.hlavki.lingosmash.Context
 import eu.hlavki.lingosmash.Failure
+import eu.hlavki.lingosmash.Generator
 import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.DownloadProgress
+import eu.hlavki.lingosmash.LlamaServer
+import eu.hlavki.lingosmash.LocalGenerator
 import eu.hlavki.lingosmash.Model
 import eu.hlavki.lingosmash.ModelChoice
 import eu.hlavki.lingosmash.ModelDownload
@@ -49,12 +52,20 @@ sealed interface EngineState {
 /**
  * llama.cpp with a model that stays loaded, for as long as the window (or its tray icon) lives. The command
  * line loads the model for every run; here it is loaded once, in the background, and every translation
- * reuses it.
+ * reuses it. With [server], a llama-server's URL, the model is the server's, and nothing is loaded here.
  *
  * One thread makes all calls into llama.cpp, as in Main.kt and for the same reasons: its 512 MB stack, and
  * one team of libgomp workers. Requests wait in its queue.
  */
-class TranslationEngine(libDir: Path, choice: ModelChoice, cpuOnly: Boolean, threads: Int, contextSize: Int) : Engine, AutoCloseable {
+class TranslationEngine(
+    libDir: Path,
+    choice: ModelChoice,
+    cpuOnly: Boolean,
+    threads: Int,
+    contextSize: Int,
+    server: String? = null,
+    serverKey: String? = null,
+) : Engine, AutoCloseable {
     private val executor = Executors.newSingleThreadExecutor { task ->
         Thread(null, task, "llama", 512L shl 20).apply { isDaemon = true }
     }
@@ -66,34 +77,50 @@ class TranslationEngine(libDir: Path, choice: ModelChoice, cpuOnly: Boolean, thr
     // Used by the engine thread only.
     private var model: Model? = null
     private var context: Context? = null
+    private var llamaServer: LlamaServer? = null
+    private var generator: Generator? = null
     private var profile: Profile? = null
 
     init {
         executor.execute {
             mutableState.value = try {
-                NativeLibs.load(libDir)
-                val modelFile = choice.known?.let { known ->
-                    ModelDownload.ensure(known, choice.file) { mutableState.value = EngineState.Downloading(it) }
-                } ?: choice.file
-                mutableState.value = EngineState.Loading
-                val model = Model.load(modelFile, cpuOnly).also { this.model = it }
-                val profile = Profile.detect(model.chatTemplate)
-                    ?: throw Failure("unsupported model $modelFile: its chat template is not that of a known profile (${Profile.ids})")
-                this.profile = profile
-                context = model.newContext(contextSize, threads)
-                EngineState.Ready(profile, modelFile.fileName.toString(), device(cpuOnly))
+                if (server != null) connect(server, serverKey) else load(libDir, choice, cpuOnly, threads, contextSize)
             } catch (e: Failure) {
                 EngineState.Failed(e.message.orEmpty())
             }
         }
     }
 
+    private fun connect(server: String, serverKey: String?): EngineState {
+        val connected = LlamaServer(server, serverKey).also { llamaServer = it }
+        profile = connected.profile ?: throw Failure(
+            "unsupported model ${connected.modelName} on the llama-server at ${connected.url}: " +
+                "its chat template is not that of a known profile (${Profile.ids})",
+        )
+        generator = connected
+        return EngineState.Ready(profile!!, connected.modelName, "llama-server ${connected.url.authority}")
+    }
+
+    private fun load(libDir: Path, choice: ModelChoice, cpuOnly: Boolean, threads: Int, contextSize: Int): EngineState {
+        NativeLibs.load(libDir)
+        val modelFile = choice.known?.let { known ->
+            ModelDownload.ensure(known, choice.file) { mutableState.value = EngineState.Downloading(it) }
+        } ?: choice.file
+        mutableState.value = EngineState.Loading
+        val model = Model.load(modelFile, cpuOnly).also { this.model = it }
+        val profile = Profile.detect(model.chatTemplate)
+            ?: throw Failure("unsupported model $modelFile: its chat template is not that of a known profile (${Profile.ids})")
+        this.profile = profile
+        context = model.newContext(contextSize, threads).also { generator = LocalGenerator(model, it) }
+        return EngineState.Ready(profile, modelFile.fileName.toString(), device(cpuOnly))
+    }
+
     override suspend fun translate(text: String, source: Language?, target: Language, onText: (String) -> Unit): Translated =
         withContext(dispatcher) {
-            val model = model ?: throw Failure("the model is not loaded")
+            val generator = generator ?: throw Failure("the model is not loaded")
             val job = coroutineContext.job
             val started = System.nanoTime()
-            val translator = Translator(model, context!!, profile!!, source, target)
+            val translator = Translator(generator, profile!!, source, target)
             // The translator writes the answer token by token, each time whole characters.
             val answer = object : OutputStream() {
                 val bytes = ByteArrayOutputStream()
@@ -118,6 +145,7 @@ class TranslationEngine(libDir: Path, choice: ModelChoice, cpuOnly: Boolean, thr
         executor.execute {
             context?.close()
             model?.close()
+            llamaServer?.close()
         }
         executor.shutdown()
     }

@@ -111,12 +111,11 @@
             <version>${kotlin.version}</version>
             <scope>test</scope>
         </dependency>
-        <!-- reads the golden data in src/test/resources/oracle.json; tests only, not in the jar -->
+        <!-- the llama-server's JSON (LlamaServer.kt); the tests read src/test/resources/oracle.json with it -->
         <dependency>
             <groupId>org.json</groupId>
             <artifactId>json</artifactId>
             <version>20260814</version>
-            <scope>test</scope>
         </dependency>
     </dependencies>
 
@@ -229,7 +228,7 @@
                             </filters>
                         </configuration>
                     </execution>
-                    <!-- the project's jar: the command line with kotlin-stdlib and picocli, nothing of the window;
+                    <!-- the project's jar: the command line with kotlin-stdlib, picocli and org.json, nothing of the window;
                          this is also what ./build-native.sh compiles -->
                     <execution>
                         <id>cli</id>
@@ -244,6 +243,7 @@
                                     <include>${project.groupId}:${project.artifactId}</include>
                                     <include>org.jetbrains.kotlin:kotlin-stdlib</include>
                                     <include>info.picocli:picocli</include>
+                                    <include>org.json:json</include>
                                 </includes>
                             </artifactSet>
                             <filters>
@@ -266,6 +266,14 @@
                                     <excludes>
                                         <exclude>META-INF/MANIFEST.MF</exclude>
                                         <exclude>META-INF/versions/**</exclude>
+                                    </excludes>
+                                </filter>
+                                <filter>
+                                    <artifact>org.json:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/MANIFEST.MF</exclude>
+                                        <exclude>META-INF/versions/**</exclude>
+                                        <exclude>module-info.class</exclude>
                                     </excludes>
                                 </filter>
                             </filters>

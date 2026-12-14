@@ -54,6 +54,7 @@ paragraph too long, 2 usage error, 130 Ctrl+C.
 | `-t`, `--to LANG` | Target language: a code (`sk`, `de`, `pt-BR`) or an English name (`Slovak`). Default: the language of the locale when the model supports it, otherwise `en` |
 | `-f`, `--from LANG` | Source language. Only TranslateGemma needs it; Hy-MT3 detects the source itself and ignores it |
 | `-m`, `--model MODEL` | `hymt3-7b` (the default), `hymt3-1.8b` or `translategemma-4b`, downloaded on first use (see "Models"); or a GGUF file. Default: `$LINGOSMASH_MODEL`, else `hymt3-7b` |
+| `--server URL` | Translate with the model of a llama-server at URL (see "A llama-server"), not here. Default: `$LINGOSMASH_SERVER` when no `--model` is given |
 | `--lib-dir DIR` | Directory with the llama.cpp shared libraries. Default: `$LLAMA_LIB_DIR`, else `native/lib` next to the launcher or the executable |
 | `--profile NAME` | Prompt profile `translategemma`, `hymt3-7b` or `hymt3-1.8b`. Default: detected from the model |
 | `--threads N` | CPU threads. Default: min(8, available processors) |
@@ -262,6 +263,32 @@ without a driver, with only Mesa's software Vulkan, and with a libstdc++ too old
 CPU and GPU translations can differ in single words: the arithmetic is not bit-identical, and greedy
 decoding turns a tiny difference into another word. The quick-start sentence begins `Schôdza bola presunutá`
 on the GPU, `Zasadnutie bolo presunuté` on the CPU.
+
+## A llama-server
+
+For a computer too small for the model, the model can run on another one, in llama.cpp's own server:
+
+```console
+other$ llama-server -m Hy-MT3-7B-IQ2.gguf --host 0.0.0.0 --port 8080 -c 4096
+here$  ./lingosmash --server http://other:8080 --to sk "Good morning"
+here$  ./lingosmash-ui --server http://other:8080
+```
+
+`LINGOSMASH_SERVER=http://other:8080` does the same for every start (an explicit `--model` still runs here),
+and `LINGOSMASH_SERVER_KEY` carries the server's `--api-key`; it is not an option, so that it does not show in
+the process list. lingosmash sends the server the prompt it would give llama.cpp here, as tokens: it has the
+three parts tokenized by `POST /tokenize` (the same rules for special tokens as here), joins them and lets
+`POST /completion` continue them greedily (`temperature` 0, `top_k` 1), streamed, so the text appears token by
+token. The server's chat formatting plays no part, and the translation is the one the model gives here: the
+Hy-MT3-1.8B examples came out word for word the same through a llama-server b12977 as from the libraries.
+Paragraphs, languages, limits and the prompt profile (from the chat template in the server's `/props`) work
+as here; the context is the server's per request, its `-c` divided by its `-np`. The window cancels a
+translation whose text has changed by closing the connection, which stops the server's work on it.
+
+`LlamaServer.kt` is the client, with the JDK's HTTP client and org.json; `Generator.kt` is what the translator
+needs from either side. `LlamaServerTest` and `ServerEngineTest` run against `FakeLlamaServer`, which answers
+in the format of the real one, read from llama-server b12977. The model's server can also be the one any
+llama.cpp build or package brings (`llama-server` is in the same release archive as the libraries).
 
 ## Distribution
 

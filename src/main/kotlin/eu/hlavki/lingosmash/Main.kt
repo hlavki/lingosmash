@@ -47,7 +47,10 @@ private fun runCommand(args: Array<String>, stdin: InputStream, stdout: OutputSt
         when {
             options.help -> commandLine.usage(out)
             options.version -> out.println("lingosmash ${version()}")
-            options.info -> printInfo(out, loadLlama(options), Locations.model(options.model), options.cpuOnly)
+            options.info -> when (val url = LlamaServer.urlOf(options.server, options.model)) {
+                null -> printInfo(out, loadLlama(options), Locations.model(options.model), options.cpuOnly)
+                else -> LlamaServer(url, LlamaServer.keyOf()).use { printServerInfo(out, it) }
+            }
             options.listLanguages -> listLanguages(options, out)
             else -> translate(options, stdin, stdout, stderr)
         }
@@ -82,31 +85,53 @@ private fun translate(options: Options, stdin: InputStream, stdout: OutputStream
         )
     }
 
+    LlamaServer.urlOf(options.server, options.model)?.let { url ->
+        LlamaServer(url, LlamaServer.keyOf()).use { server ->
+            translate(server, serverProfile(server, options), text, options, stdout, stderr)
+        }
+        return
+    }
+
     loadLlama(options)
     val modelFile = ensureModel(Locations.model(options.model), stderr)
     val loadStarted = System.nanoTime()
     Model.load(modelFile, options.cpuOnly).use { model ->
         if (options.stats) stderr.println("model load: ${seconds(System.nanoTime() - loadStarted)}")
         val profile = profileOf(model, modelFile, options)
-        val target = options.to?.let(profile.languages::resolve) ?: profile.languages.defaultFor(Locale.getDefault())
-        val source = if (profile.needsSource) {
-            val from = options.from ?: throw usageError("this model needs the source language: add --from LANG")
-            profile.languages.resolve(from)
-        } else {
-            null
-        }
         model.newContext(options.contextSize, options.threads).use { context ->
-            val translator = Translator(model, context, profile, source, target, options.maxTokens)
-            if (!translator.translateParagraphs(text, stdout)) {
-                stderr.println("lingosmash: warning: the token limit cut the translation short (raise --max-tokens or --ctx)")
-            }
-            if (options.stats) stderr.println(stats(translator))
+            translate(LocalGenerator(model, context), profile, text, options, stdout, stderr)
         }
     }
 }
 
+private fun translate(generator: Generator, profile: Profile, text: String, options: Options, stdout: OutputStream, stderr: PrintStream) {
+    val target = options.to?.let(profile.languages::resolve) ?: profile.languages.defaultFor(Locale.getDefault())
+    val source = if (profile.needsSource) {
+        val from = options.from ?: throw usageError("this model needs the source language: add --from LANG")
+        profile.languages.resolve(from)
+    } else {
+        null
+    }
+    val translator = Translator(generator, profile, source, target, options.maxTokens)
+    if (!translator.translateParagraphs(text, stdout)) {
+        stderr.println("lingosmash: warning: the token limit cut the translation short (raise --max-tokens or --ctx)")
+    }
+    if (options.stats) stderr.println(stats(translator))
+}
+
+private fun serverProfile(server: LlamaServer, options: Options): Profile =
+    options.profile ?: server.profile ?: throw Failure(
+        "unsupported model ${server.modelName} on the llama-server at ${server.url}: its chat template is not that " +
+            "of a known profile (${Profile.ids}; --profile forces the prompt of one of them)",
+    )
+
 private fun listLanguages(options: Options, out: PrintStream) {
     // A known model's profile is known without the model; another model has to be loaded to tell.
+    LlamaServer.urlOf(options.server, options.model)?.let { url ->
+        val profile = options.profile ?: LlamaServer(url, LlamaServer.keyOf()).use { serverProfile(it, options) }
+        profile.languages.all.forEach { out.println("${it.code.padEnd(12)}${it.name}") }
+        return
+    }
     val choice = Locations.model(options.model)
     val profile = options.profile ?: choice.known?.profile ?: run {
         loadLlama(options)

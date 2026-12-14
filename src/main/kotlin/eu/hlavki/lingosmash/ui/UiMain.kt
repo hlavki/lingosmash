@@ -36,6 +36,8 @@ import kotlinx.coroutines.launch
 import picocli.CommandLine
 import picocli.CommandLine.Command
 import picocli.CommandLine.Option
+import eu.hlavki.lingosmash.Failure
+import eu.hlavki.lingosmash.LlamaServer
 import eu.hlavki.lingosmash.Locations
 import eu.hlavki.lingosmash.NativeLog
 import java.awt.Toolkit
@@ -73,6 +75,15 @@ class UiOptions {
         description = ["hymt3-7b (the default), hymt3-1.8b or translategemma-4b, downloaded on first use; or a GGUF file"],
     )
     var model: String? = null
+
+    @Option(
+        names = ["--server"], paramLabel = "URL",
+        description = [
+            "translate with the model of a llama-server (llama.cpp's) at URL, e.g. http://host:8080",
+            "(default: \$LINGOSMASH_SERVER when no --model is given; its API key in \$LINGOSMASH_SERVER_KEY)",
+        ],
+    )
+    var server: String? = null
 
     @Option(names = ["--lib-dir"], paramLabel = "DIR", description = ["directory with the llama.cpp libraries (default: \$LLAMA_LIB_DIR, else native/lib)"])
     var libDir: String? = null
@@ -113,6 +124,12 @@ fun main(args: Array<String>) {
         commandLine.usage(System.out)
         return
     }
+    val server = try {
+        LlamaServer.urlOf(options.server, options.model)?.also(LlamaServer::parse)
+    } catch (e: Failure) {
+        System.err.println("lingosmash-ui: ${e.message} (see --help)")
+        exitProcess(e.exitCode)
+    }
 
     // A window that is already running takes the request, and this start is done.
     val request = if (options.quit) "quit" else if (options.clipboard) "clipboard" else "show"
@@ -142,6 +159,7 @@ fun main(args: Array<String>) {
 
     val engine = TranslationEngine(
         Locations.libDir(options.libDir), Locations.model(options.model), options.cpuOnly, options.threads, options.contextSize,
+        server, LlamaServer.keyOf(),
     )
 
     options.smokeTest?.let { smokeTest(engine, it, ::log) }
