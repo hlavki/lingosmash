@@ -227,12 +227,15 @@ fun main(args: Array<String>) {
                 LocalWindowExceptionHandlerFactory provides LoggingExceptionHandlerFactory,
             ) {
                 TranslatorTheme {
-                when (val current = state) {
-                    EngineState.Loading -> LoadingScreen()
-                    is EngineState.Failed -> FailedScreen(current.message)
-                    is EngineState.Ready -> TranslatorScreen(
-                        model!!,
-                        status = "${current.modelName}  ·  ${current.device}",
+                // The window is a composition of its own: when the model is ready it can be drawn before
+                // `model` above has been made for the new state. For that frame it shows the loading screen.
+                val ready = state as? EngineState.Ready
+                when {
+                    state is EngineState.Failed -> FailedScreen((state as EngineState.Failed).message)
+                    ready == null || model == null -> LoadingScreen()
+                    else -> TranslatorScreen(
+                        model,
+                        status = "${ready.modelName}  ·  ${ready.device}",
                         copy = ::copyToClipboard,
                         paste = ::clipboardText,
                     )
