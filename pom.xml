@@ -4,11 +4,11 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>poc.llamacpp</groupId>
-    <artifactId>llama-ffm-translator</artifactId>
+    <groupId>eu.hlavki.lingosmash</groupId>
+    <artifactId>lingosmash</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <packaging>jar</packaging>
-    <name>llama-ffm-translator: llama.cpp from Kotlin through FFM</name>
+    <name>lingosmash: an offline translator on llama.cpp through Java FFM</name>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -16,15 +16,15 @@
         <maven.compiler.release>25</maven.compiler.release>
         <kotlin.version>2.5.0</kotlin.version>
         <picocli.version>4.7.7</picocli.version>
-        <!-- the desktop window (poc.llamacpp.ui): Compose Multiplatform, its native renderer, coroutines -->
+        <!-- the desktop window (eu.hlavki.lingosmash.ui): Compose Multiplatform, its native renderer, coroutines -->
         <compose.version>1.13.0</compose.version>
         <skiko.version>0.156.1</skiko.version>
         <coroutines.version>1.11.0</coroutines.version>
         <!-- Compile inside the Maven JVM. The default starts a Kotlin daemon that stays alive for
              two hours and keeps run files in ~/.local/share/kotlin and logs in /tmp. -->
         <kotlin.compiler.daemon>false</kotlin.compiler.daemon>
-        <main.class>poc.llamacpp.MainKt</main.class>
-        <ui.main.class>poc.llamacpp.ui.UiMainKt</ui.main.class>
+        <main.class>eu.hlavki.lingosmash.MainKt</main.class>
+        <ui.main.class>eu.hlavki.lingosmash.ui.UiMainKt</ui.main.class>
     </properties>
 
     <!-- Compose depends on androidx artifacts, which are published here and not on Maven Central. -->
@@ -163,7 +163,7 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.7.0</version>
                 <configuration>
-                    <!-- Tests call native code through FFM. -Dllama.lib.dir=... and -Dtranslate.models.dir=...
+                    <!-- Tests call native code through FFM. -Dllama.lib.dir=... and -Dlingosmash.models.dir=...
                          given to Maven reach the test JVM as system properties (surefire forwards them). -->
                     <argLine>--enable-native-access=ALL-UNNAMED</argLine>
                 </configuration>
@@ -194,7 +194,7 @@
                 <artifactId>maven-shade-plugin</artifactId>
                 <version>3.6.2</version>
                 <executions>
-                    <!-- ...-ui.jar: everything, started with poc.llamacpp.ui.UiMainKt -->
+                    <!-- ...-ui.jar: everything, started with eu.hlavki.lingosmash.ui.UiMainKt -->
                     <execution>
                         <id>ui</id>
                         <phase>package</phase>
@@ -247,7 +247,7 @@
                                 <filter>
                                     <artifact>${project.groupId}:${project.artifactId}</artifact>
                                     <excludes>
-                                        <exclude>poc/llamacpp/ui/**</exclude>
+                                        <exclude>eu/hlavki/lingosmash/ui/**</exclude>
                                     </excludes>
                                 </filter>
                                 <!-- the dependencies only: the project's own MANIFEST.MF must survive -->

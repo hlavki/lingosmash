@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds target/translate, a native executable of the translator, from the jar with GraalVM native-image.
+# Builds target/lingosmash, a native executable of the translator, from the jar with GraalVM native-image.
 #
 #   ./mvnw package && ./build-native.sh
 #
@@ -9,10 +9,10 @@
 set -euo pipefail
 
 HERE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-JAR="$HERE/target/llama-ffm-translator-0.1.0-SNAPSHOT.jar"
-OUT="$HERE/target/translate"
+JAR="$HERE/target/lingosmash-0.1.0-SNAPSHOT.jar"
+OUT="$HERE/target/lingosmash"
 GRAALVM_HOME="${GRAALVM_HOME:-$HOME/.jdks/graalvm-jdk-25}"
-IMAGE=llama-ffm-translator-native-image
+IMAGE=lingosmash-native-image
 
 die() { echo "build-native: $*" >&2; exit 1; }
 
@@ -46,4 +46,4 @@ EOF
         "$IMAGE" "$GRAALVM_HOME/bin/native-image" "${ARGS[@]}"
 fi
 
-echo "build-native: $OUT ($(du -h "$OUT" | cut -f1)); try: target/translate --to sk \"Good morning\""
+echo "build-native: $OUT ($(du -h "$OUT" | cut -f1)); try: target/lingosmash --to sk \"Good morning\""

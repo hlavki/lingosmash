@@ -4,7 +4,7 @@
 #
 #   scripts/gen-bindings.sh [SOURCE_ROOT]      default SOURCE_ROOT: src/main/java
 #
-# Writes SOURCE_ROOT/poc/llamacpp/ffi from the headers in native/include (fetched by ./get-llama.sh)
+# Writes SOURCE_ROOT/eu/hlavki/lingosmash/ffi from the headers in native/include (fetched by ./get-llama.sh)
 # and the filter jextract/llama.includes. The result is checked in and is NOT part of the normal
 # build: run this only after bumping llama.cpp or editing the filter, then review the diff.
 # With another SOURCE_ROOT nothing in the project changes, which allows comparing a fresh run with
@@ -32,7 +32,7 @@ INCLUDE_DIR="$HERE/native/include"
 FILTER="$HERE/jextract/llama.includes"
 PROPERTIES="$HERE/jextract/bindings.properties"
 IMAGE=registry.opensuse.org/opensuse/bci/gcc:15
-PACKAGE=poc.llamacpp.ffi
+PACKAGE=eu.hlavki.lingosmash.ffi
 SOURCE_ROOT="${1:-$HERE/src/main/java}"
 mkdir -p "$SOURCE_ROOT"
 SOURCE_ROOT="$(cd "$SOURCE_ROOT" && pwd)"

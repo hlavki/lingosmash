@@ -1,25 +1,25 @@
 #!/usr/bin/env bash
 # Puts together a directory that runs on another Linux x86_64 computer, without this project, Java or Docker:
 #
-#   translate-linux-x86_64/
+#   lingosmash-linux-x86_64/
 #     translate                    the native executable            (./build-native.sh)
 #     native/lib/                  llama.cpp's libraries            (./get-llama.sh)
 #                                  and libgomp.so.1 of Ubuntu 22.04 (fetched here, with Docker)
 #     models/Hy-MT3-7B-IQ2.gguf    the default model                (./get-model.sh)
 #     README.txt
 #
-#   ./make-dist.sh [DIR]           default DIR: dist/translate-linux-x86_64
+#   ./make-dist.sh [DIR]           default DIR: dist/lingosmash-linux-x86_64
 #
 # The executable looks for native/lib and models/ next to itself, so the directory can be copied anywhere.
 set -euo pipefail
 
 HERE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-DIST="${1:-$HERE/dist/translate-linux-x86_64}"
+DIST="${1:-$HERE/dist/lingosmash-linux-x86_64}"
 MODEL=Hy-MT3-7B-IQ2.gguf
 
 die() { echo "make-dist: $*" >&2; exit 1; }
 
-[ -x "$HERE/target/translate" ] || die "target/translate is missing; build it with ./mvnw package && ./build-native.sh"
+[ -x "$HERE/target/lingosmash" ] || die "target/lingosmash is missing; build it with ./mvnw package && ./build-native.sh"
 [ -e "$HERE/native/lib/libllama.so.1" ] || die "native/lib is missing; fetch it with ./get-llama.sh"
 [ -f "$HERE/models/$MODEL" ] || die "models/$MODEL is missing; fetch it with ./get-model.sh"
 command -v docker >/dev/null || die "docker is needed to fetch libgomp.so.1 from Ubuntu 22.04"
@@ -30,7 +30,7 @@ complete=
 trap '[ -n "$complete" ] || rm -rf -- "$DIST"' EXIT
 
 mkdir -p "$DIST/native" "$DIST/models"
-cp "$HERE/target/translate" "$DIST/translate"
+cp "$HERE/target/lingosmash" "$DIST/lingosmash"
 cp -a "$HERE/native/lib" "$DIST/native/lib"            # -a keeps the libfoo.so.1 symlinks
 # The model is 3.9 GB: a hard link where the file system allows it, a copy otherwise.
 cp -l "$HERE/models/$MODEL" "$DIST/models/$MODEL" 2>/dev/null || cp "$HERE/models/$MODEL" "$DIST/models/$MODEL"
@@ -46,12 +46,12 @@ docker run --rm --network host ubuntu:22.04 sh -c '
 [ -s "$DIST/native/lib/libgomp.so.1" ] || die "could not fetch libgomp.so.1"
 
 cat > "$DIST/README.txt" <<'EOF'
-translate: an offline translator for the command line (Linux x86_64)
+lingosmash: an offline translator for the command line (Linux x86_64)
 
-    ./translate --to sk "Good morning, how are you?"
-    echo "Dobrý deň, ako sa máte?" | ./translate        # target: the language of the locale, else English
-    ./translate --to German < letter.txt > brief.txt    # blank lines separate paragraphs and are kept
-    ./translate --help                                  # all options; --list-languages: the 102 languages
+    ./lingosmash --to sk "Good morning, how are you?"
+    echo "Dobrý deň, ako sa máte?" | ./lingosmash        # target: the language of the locale, else English
+    ./lingosmash --to German < letter.txt > brief.txt    # blank lines separate paragraphs and are kept
+    ./lingosmash --help                                  # all options; --list-languages: the 102 languages
 
 It runs from any directory and through a symlink: it looks for native/lib and models/ next to the executable.
 Nothing is sent anywhere; the model runs on this computer. A GPU from Intel, AMD or NVIDIA is used through

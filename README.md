@@ -1,12 +1,13 @@
-# llama.cpp from Kotlin through FFM: a translator CLI
+# lingosmash
 
-A proof of concept: `translate` is a command-line translator in Kotlin (Maven) that calls the C API of
-[llama.cpp](https://github.com/ggml-org/llama.cpp) through the Java Foreign Function & Memory API
-(`java.lang.foreign`). No JNI, no HTTP server, no native code of our own. The command line is picocli's,
-GraalVM native-image turns the jar into an executable that needs no JVM, and `translate-ui` is the same
-engine behind a Compose Multiplatform window with a tray icon. Pinned to llama.cpp v1.1.1 (prebuilt
-release b12977), JDK 25 (also built and tested on 27), Kotlin 2.5.0, picocli 4.7.7, Compose Multiplatform 1.13.0, Linux x86_64. Tested
-2026-12-14 on an Intel Core Ultra X9 388H under openSUSE Tumbleweed.
+An offline translator: `lingosmash` on the command line and `lingosmash-ui`, a DeepL-like window with a tray
+icon and Ctrl+C+C. A local model translates; nothing leaves the computer. Written in Kotlin (Maven), it calls
+the C API of [llama.cpp](https://github.com/ggml-org/llama.cpp) through the Java Foreign Function & Memory
+API (`java.lang.foreign`): no JNI, no HTTP server, no native code of its own. The command line is picocli's,
+and GraalVM native-image turns it into an executable that needs no JVM. Pinned to llama.cpp v1.1.1
+(prebuilt release b12977), JDK 25 (also built and tested on 27), Kotlin 2.5.0, picocli 4.7.7, Compose
+Multiplatform 1.13.0; Linux x86_64, and Windows x64 for the command line. Tested 2026-12-14 on an Intel
+Core Ultra X9 388H under openSUSE Tumbleweed.
 
 ## What it proves
 
@@ -26,22 +27,22 @@ release b12977), JDK 25 (also built and tested on 27), Kotlin 2.5.0, picocli 4.7
 ```bash
 ./get-llama.sh     # llama.cpp b12977, CPU and Vulkan backends: 37 MB download, 68 MB in native/lib
 ./get-model.sh     # the default model into models/: 3.87 GB, resumable
-./mvnw package     # target/llama-ffm-translator-0.1.0-SNAPSHOT.jar: 3 min with the tests, 6 s with -DskipTests
-./translate --to sk "The meeting has been moved to next Tuesday because the conference room is being renovated."
-./translate-ui     # the window with the tray icon; see "Desktop window"
-./build-native.sh  # optional: target/translate, the same program as a native executable (GraalVM), 40 s
-./make-dist.sh     # optional: dist/translate-linux-x86_64, everything needed to run it on another computer
+./mvnw package     # target/lingosmash-0.1.0-SNAPSHOT.jar: 3 min with the tests, 6 s with -DskipTests
+./lingosmash --to sk "The meeting has been moved to next Tuesday because the conference room is being renovated."
+./lingosmash-ui    # the window with the tray icon; see "Desktop window"
+./build-native.sh  # optional: target/lingosmash, the same program as a native executable (GraalVM), 40 s
+./make-dist.sh     # optional: dist/lingosmash-linux-x86_64, everything needed to run it on another computer
 ./make-dist-windows.sh  # optional: the same for Windows, with a jlink'ed Java runtime; see "Windows"
 ```
 
 Needs bash, curl, GNU tar, sha256sum, JDK 25 or newer (`JAVA_HOME`, else `java` on `PATH`), `libgomp.so.1` and
 `libstdc++.so.6`; a GPU is used when there is one with a Vulkan driver, see "GPU or CPU". `native/`, `models/`, `target/`, `dist/` and `.tools/` are fetched or built, not checked in.
-`./translate` runs the jar; `target/translate` takes the same arguments and finds the libraries and the model
+`./lingosmash` runs the jar; `target/lingosmash` takes the same arguments and finds the libraries and the model
 in the same places.
 
 ## Usage
 
-`./translate [options] [TEXT...]`. Without TEXT the text is read from standard input; TEXT that looks like an
+`./lingosmash [options] [TEXT...]`. Without TEXT the text is read from standard input; TEXT that looks like an
 option goes after `--`. A value may also be attached with `=` (`--to=sk`). A blank line separates paragraphs: each is translated by itself, and the blank lines are
 copied unchanged. Standard output carries only the translation, as UTF-8 whatever the locale, token by token;
 warnings, errors, `--stats` and llama.cpp's log go to standard error. Exit codes: 0 translated (also when the
@@ -52,7 +53,7 @@ paragraph too long, 2 usage error, 130 Ctrl+C.
 |---|---|
 | `-t`, `--to LANG` | Target language: a code (`sk`, `de`, `pt-BR`) or an English name (`Slovak`). Default: the language of the locale when the model supports it, otherwise `en` |
 | `-f`, `--from LANG` | Source language. Only TranslateGemma needs it; Hy-MT3 detects the source itself and ignores it |
-| `-m`, `--model FILE` | GGUF model file. Default: `$TRANSLATE_MODEL`, else `models/Hy-MT3-7B-IQ2.gguf` next to the launcher or the executable |
+| `-m`, `--model FILE` | GGUF model file. Default: `$LINGOSMASH_MODEL`, else `models/Hy-MT3-7B-IQ2.gguf` next to the launcher or the executable |
 | `--lib-dir DIR` | Directory with the llama.cpp shared libraries. Default: `$LLAMA_LIB_DIR`, else `native/lib` next to the launcher or the executable |
 | `--profile NAME` | Prompt profile `translategemma`, `hymt3-7b` or `hymt3-1.8b`. Default: detected from the model |
 | `--threads N` | CPU threads. Default: min(8, available processors) |
@@ -69,18 +70,18 @@ The examples show what the CPU answers: they were run with `--cpu` added, becaus
 words (see "GPU or CPU").
 
 ```console
-$ ./translate --to sk "The meeting has been moved to next Tuesday because the conference room is being renovated."
+$ ./lingosmash --to sk "The meeting has been moved to next Tuesday because the conference room is being renovated."
 Zasadnutie bolo presunuté na budúci utorok, pretože sa rekonštruuje konferenčná miestnosť.
 
-$ printf 'The library is closed on Friday.\n\nThank you for your understanding.\n' | ./translate --to sk
+$ printf 'The library is closed on Friday.\n\nThank you for your understanding.\n' | ./lingosmash --to sk
 Kníhovňa je v piatok zatvorená.
 
 Ďakujeme za vaše pochopenie.
 
-$ ./translate --to German "Zajtra ráno mám stretnutie s lekárom."
+$ ./lingosmash --to German "Zajtra ráno mám stretnutie s lekárom."
 Morgen früh habe ich ein Treffen mit dem Arzt.
 
-$ ./translate -m models/translategemma-4b-it.Q4_K_M.gguf --from sk --to en "Topánky som si kúpil minulý týždeň, ale sú mi malé."
+$ ./lingosmash -m models/translategemma-4b-it.Q4_K_M.gguf --from sk --to en "Topánky som si kúpil minulý týždeň, ale sú mi malé."
 I bought the shoes last week, but they're too small for me.
 ```
 
@@ -92,7 +93,7 @@ I bought the shoes last week, but they're too small for me.
 | TranslateGemma-4B, Q4_K_M (`translategemma-4b`): `translategemma-4b-it.Q4_K_M.gguf` | 2.49 GB | Gemma Terms of Use | 20.9-21.3 tokens/s | Mostly correct; a wrong or invented word now and then (`verejný doprav`, `predstíži`) |
 | Hy-MT3-1.8B, Q4_K_M (`hymt3-1.8b`): `Hy-MT3-1.8B-Q4_K_M.gguf` | 1.35 GB | Apache-2.0 | 38.9-39.1 tokens/s | Weakest: wrong or invented words in most sentences (`nadchádzajúty úterý`) |
 
-To switch, fetch the file with `./get-model.sh ARGUMENT` and name it with `--model` or `$TRANSLATE_MODEL`; the
+To switch, fetch the file with `./get-model.sh ARGUMENT` and name it with `--model` or `$LINGOSMASH_MODEL`; the
 prompt format is detected from the file. Hy-MT3 has 102 languages and detects the source itself;
 TranslateGemma (581 language codes; the file is a third-party conversion) needs `--from`.
 
@@ -125,7 +126,7 @@ run time; of the 14 CPU variants it takes the best one the processor supports. B
 directory of the executable, which is `java`, and the current directory, so the program calls
 `ggml_backend_load_all_from_path(<library directory>)` and stops if `ggml_backend_reg_count()` is still 0.
 
-**Bindings** (`src/main/java/poc/llamacpp/ffi`). Unedited output of jextract 25 for `llama.h`, filtered by
+**Bindings** (`src/main/java/eu/hlavki/lingosmash/ffi`). Unedited output of jextract 25 for `llama.h`, filtered by
 `jextract/llama.includes`: a static method per C function in `llama_h.java` and a class with layout and
 accessors per struct; opaque types such as `llama_model *` are plain `MemorySegment` addresses. Checked in, so
 that the build needs only a JDK (jextract is a 63 MB download and needs libc headers) and an API change shows
@@ -181,7 +182,7 @@ for the answer and holds an unfinished end (at most 3 bytes) back until the next
 whitespace back until a visible character follows, which drops the line end some models append.
 
 **Command line** (`Options.kt`, `Main.kt`). The options are fields with picocli annotations; picocli fills
-them, writes the help text and reports what it does not understand (`translate: Unknown option: '--bogus'
+them, writes the help text and reports what it does not understand (`lingosmash: Unknown option: '--bogus'
 (see --help)`, exit code 2). `Main.kt` calls `parseArgs()` and decides itself what to run. `@file` expansion
 is off, because `@anna` is text to translate; the converters for numbers and profiles are registered as
 objects, so that picocli creates nothing by reflection but reads the fields of `Options`.
@@ -189,7 +190,7 @@ objects, so that picocli creates nothing by reflection but reads the fields of `
 **Native executable** (`build-native.sh`). `native-image` of the GraalVM in `GRAALVM_HOME` (default
 `~/.jdks/graalvm-jdk-25`) compiles the jar ahead of time, and such an image can only do what it was told when
 it was built. That is in the jar, in
-`META-INF/native-image/poc.llamacpp/llama-ffm-translator/reachability-metadata.json`: the signature of every
+`META-INF/native-image/eu.hlavki.lingosmash/lingosmash/reachability-metadata.json`: the signature of every
 foreign call (28 downcalls, 1 upcall, written like `struct(jint,padding(4),void*)`), `Options` for
 reflection, and the resources. `NativeImageMetadataTest` derives the signatures from the bindings and fails
 when the file lists other ones, printing the lines it should have. `native-image` links with gcc and needs
@@ -199,7 +200,7 @@ It is built with `-march=compatibility`, for any x86-64 CPU; the default would r
 
 ## Desktop window
 
-`./translate-ui` opens a window in the manner of DeepL: the text on the left, its translation on the right,
+`./lingosmash-ui` opens a window in the manner of DeepL: the text on the left, its translation on the right,
 the target language above it (a list of the model's 102 languages with a search field). The text is
 translated while it is typed, half a second after the last key; a translation that is under way for an older
 text is given up at its next token. The model is loaded once and stays loaded, on the GPU if there is one, so
@@ -218,11 +219,11 @@ them without a display.
   `wl-paste --watch` from wl-clipboard. It was tried here by setting the clipboard twice with `wl-copy`, not
   with key presses in real applications. `--no-double-copy` turns it off.
 - **One window.** A second start hands its request over a Unix socket to the first and exits:
-  `./translate-ui --clipboard` translates the clipboard in the running window (a command to bind to a
+  `./lingosmash-ui --clipboard` translates the clipboard in the running window (a command to bind to a
   keyboard shortcut of the desktop), `--hidden` starts in the tray only, `--quit` ends it, `-v` reports what
   happens on standard error.
 
-The sources are in `src/main/kotlin/poc/llamacpp/ui`: `TranslationEngine.kt` (the loaded model on its own
+The sources are in `src/main/kotlin/eu/hlavki/lingosmash/ui`: `TranslationEngine.kt` (the loaded model on its own
 thread, a translation as a cancellable coroutine), `TranslatorModel.kt` (what the window shows, without
 drawing; `TranslatorModelTest` drives it with a fake engine), `TranslatorScreen.kt` (the Compose screen),
 `UiMain.kt` (options, tray, window), `SingleInstance.kt`, `DoubleCopy.kt`.
@@ -255,7 +256,7 @@ on the GPU, `Zasadnutie bolo presunuté` on the CPU.
 ## Distribution
 
 `./make-dist.sh` puts the native executable, `native/lib` and the default model into
-`dist/translate-linux-x86_64` (3.7 GB, with a `README.txt`): a directory that runs on another computer
+`dist/lingosmash-linux-x86_64` (3.7 GB, with a `README.txt`): a directory that runs on another computer
 without Java, Docker or this project, from wherever it is copied, because the executable looks for
 `native/lib` and `models/` next to itself. It needs Linux on x86-64 with glibc 2.34 or newer,
 `libstdc++.so.6` and `libz.so.1`, and uses a GPU where `libvulkan.so.1` and a driver are installed. The script adds `libgomp.so.1` from Ubuntu 22.04 (Docker): a minimal
@@ -265,10 +266,10 @@ Arch; Ubuntu 20.04 (glibc 2.31) and Alpine (musl) cannot start it.
 
 ## Windows
 
-`./make-dist-windows.sh` makes `dist/translate-windows-x64` (3.8 GB) and, next to it,
-`translate-windows-x64-without-model.zip` (43 MB), for Windows 10 and 11 on x64; all of it is made here, on
+`./make-dist-windows.sh` makes `dist/lingosmash-windows-x64` (3.8 GB) and, next to it,
+`lingosmash-windows-x64-without-model.zip` (43 MB), for Windows 10 and 11 on x64; all of it is made here, on
 Linux. On Windows: unpack, download the model as its `README.txt` says, and run
-`translate.cmd --to sk "Good morning"` in the directory. No Java or anything else is installed there.
+`lingosmash.cmd --to sk "Good morning"` in the directory. No Java or anything else is installed there.
 
 - **Java runtime.** `runtime\` (32 MB) is made by jlink from Eclipse Temurin 25.0.5.1's Windows modules and
   holds only `java.base`, all the jar needs (`jdeps --print-module-deps`). jlink links for another platform
@@ -277,7 +278,7 @@ Linux. On Windows: unpack, download the model as its `README.txt` says, and run
 - **llama.cpp.** The Windows release of the same build, b12977, with the Vulkan backend: `llama.dll`,
   `ggml*.dll`, and LLVM's `libomp.dll`, which `NativeLibs.kt` loads first because Windows would look for it
   only next to `java.exe`. The Visual C++ runtime the DLLs need comes with the Java runtime.
-- **`translate.cmd`** switches the console to UTF-8 (`chcp 65001`) for the translation and back afterwards.
+- **`lingosmash.cmd`** switches the console to UTF-8 (`chcp 65001`) for the translation and back afterwards.
 - **Arguments.** Java's launcher decodes the command line in the ANSI code page (1252 on an English Windows,
   without "ň"), so `WindowsCommandLine.kt` reads the original UTF-16 command line with `GetCommandLineW` and
   `CommandLineToArgvW`, through FFM like llama.cpp.

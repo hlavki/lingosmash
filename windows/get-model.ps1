@@ -5,7 +5,7 @@
 .DESCRIPTION
     .\get-model.ps1                      Hy-MT3 7B, the default model (3.9 GB)
     .\get-model.ps1 hymt3-1.8b           Hy-MT3 1.8B (1.3 GB): faster, weaker
-    .\get-model.ps1 translategemma-4b    TranslateGemma 4B (2.5 GB): translate.cmd needs --from with it
+    .\get-model.ps1 translategemma-4b    TranslateGemma 4B (2.5 GB): lingosmash.cmd needs --from with it
 
     An interrupted download continues where it stopped (models\<file>.part). Size and SHA-256 are
     checked before the file gets its name; a model that is there and correct is not downloaded again.

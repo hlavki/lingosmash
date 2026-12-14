@@ -1,0 +1,50 @@
+{
+  "reflection": [
+    {"type": "eu.hlavki.lingosmash.Options", "allDeclaredFields": true},
+    {"type": "eu.hlavki.lingosmash.ffi.ggml_log_callback$Function", "methods": [{"name": "apply", "parameterTypes": ["int", "java.lang.foreign.MemorySegment", "java.lang.foreign.MemorySegment"]}]},
+    {"type": "java.lang.System", "methods": [{"name": "console", "parameterTypes": []}]},
+    {"type": "sun.text.resources.BreakIteratorInfo"},
+    {"type": "sun.text.resources.BreakIteratorResources"},
+    {"type": "sun.text.resources.cldr.FormatData"}
+  ],
+  "resources": [
+    {"glob": "eu/hlavki/lingosmash/hymt3-languages.tsv"},
+    {"glob": "eu/hlavki/lingosmash/translategemma-languages.tsv"},
+    {"module": "java.base", "glob": "sun/text/resources/LineBreakIteratorData"}
+  ],
+  "foreign": {
+    "downcalls": [
+      {"returnType": "jboolean", "parameterTypes": ["void*", "jint", "jboolean"]},
+      {"returnType": "jboolean", "parameterTypes": ["void*", "jint", "void*"]},
+      {"returnType": "jboolean", "parameterTypes": ["void*", "jint"]},
+      {"returnType": "jboolean", "parameterTypes": []},
+      {"returnType": "jint", "parameterTypes": ["void*", "jint", "jint"]},
+      {"returnType": "jint", "parameterTypes": ["void*", "jint", "void*", "jint", "jint", "jboolean"]},
+      {"returnType": "jint", "parameterTypes": ["void*", "jint", "void*"]},
+      {"returnType": "jint", "parameterTypes": ["void*", "void*", "jint", "void*", "jint", "jboolean", "jboolean"]},
+      {"returnType": "jint", "parameterTypes": ["void*", "void*", "jint"]},
+      {"returnType": "jint", "parameterTypes": ["void*", "void*", "jlong"]},
+      {"returnType": "jint", "parameterTypes": ["void*"]},
+      {"returnType": "jlong", "parameterTypes": ["void*"]},
+      {"returnType": "jlong", "parameterTypes": []},
+      {"returnType": "struct(jboolean)", "parameterTypes": []},
+      {"returnType": "struct(jint,jint,jint,jint,jint,jint,jint,jint,jint,jint,jint,jint,jint,jint,jfloat,jfloat,jfloat,jfloat,jfloat,jfloat,jint,padding(4),void*,void*,jint,jint,jlong,jfloat,padding(4),void*,void*,jboolean,jboolean,jboolean,jboolean,jboolean,jboolean,padding(2),void*,jlong,void*)", "parameterTypes": []},
+      {"returnType": "struct(void*,void*,jint,jint,jint,jint,jint,padding(4),void*,void*,void*,void*,jboolean,jboolean,jboolean,jboolean,jboolean,jboolean,padding(2))", "parameterTypes": []},
+      {"returnType": "void", "parameterTypes": ["jint", "void*", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "jboolean"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*"]},
+      {"returnType": "void", "parameterTypes": []},
+      {"returnType": "void*", "parameterTypes": ["jlong"]},
+      {"returnType": "void*", "parameterTypes": ["struct(jboolean)"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "struct(jint,jint,jint,jint,jint,jint,jint,jint,jint,jint,jint,jint,jint,jint,jfloat,jfloat,jfloat,jfloat,jfloat,jfloat,jint,padding(4),void*,void*,jint,jint,jlong,jfloat,padding(4),void*,void*,jboolean,jboolean,jboolean,jboolean,jboolean,jboolean,padding(2),void*,jlong,void*)"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "struct(void*,void*,jint,jint,jint,jint,jint,padding(4),void*,void*,void*,void*,jboolean,jboolean,jboolean,jboolean,jboolean,jboolean,padding(2))"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*"]},
+      {"returnType": "void*", "parameterTypes": ["void*"]},
+      {"returnType": "void*", "parameterTypes": []}
+    ],
+    "upcalls": [
+      {"returnType": "void", "parameterTypes": ["jint", "void*", "void*"]}
+    ]
+  }
+}
