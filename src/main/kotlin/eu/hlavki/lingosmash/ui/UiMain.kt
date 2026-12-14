@@ -85,6 +85,9 @@ class UiOptions {
     )
     var server: String? = null
 
+    @Option(names = ["--no-check"], description = ["download the model even when the check finds it too big or too slow here"])
+    var noCheck = false
+
     @Option(names = ["--lib-dir"], paramLabel = "DIR", description = ["directory with the llama.cpp libraries (default: \$LLAMA_LIB_DIR, else native/lib)"])
     var libDir: String? = null
 
@@ -159,7 +162,7 @@ fun main(args: Array<String>) {
 
     val engine = TranslationEngine(
         Locations.libDir(options.libDir), Locations.model(options.model), options.cpuOnly, options.threads, options.contextSize,
-        server, LlamaServer.keyOf(),
+        server, LlamaServer.keyOf(), checkFirst = !options.noCheck,
     )
 
     options.smokeTest?.let { smokeTest(engine, it, ::log) }

@@ -18,10 +18,12 @@ import eu.hlavki.lingosmash.ModelChoice
 import eu.hlavki.lingosmash.ModelDownload
 import eu.hlavki.lingosmash.NativeLibs
 import eu.hlavki.lingosmash.Profile
+import eu.hlavki.lingosmash.SystemCheck
 import eu.hlavki.lingosmash.Translator
 import eu.hlavki.lingosmash.ffi.llama_h
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
+import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.Executors
 
@@ -65,6 +67,8 @@ class TranslationEngine(
     contextSize: Int,
     server: String? = null,
     serverKey: String? = null,
+    /** Whether a model that is to be downloaded is checked first: too big or too slow for this computer, it is not. */
+    private val checkFirst: Boolean = true,
 ) : Engine, AutoCloseable {
     private val executor = Executors.newSingleThreadExecutor { task ->
         Thread(null, task, "llama", 512L shl 20).apply { isDaemon = true }
@@ -103,9 +107,13 @@ class TranslationEngine(
 
     private fun load(libDir: Path, choice: ModelChoice, cpuOnly: Boolean, threads: Int, contextSize: Int): EngineState {
         NativeLibs.load(libDir)
-        val modelFile = choice.known?.let { known ->
-            ModelDownload.ensure(known, choice.file) { mutableState.value = EngineState.Downloading(it) }
-        } ?: choice.file
+        val known = choice.known
+        if (known != null && checkFirst && !Files.isRegularFile(choice.file)) {
+            val machine = SystemCheck.machine(choice.file.parent, threads, cpuOnly, librariesLoaded = true)
+            SystemCheck.requireUsable(machine, known, "lingosmash-ui --no-check")
+        }
+        val modelFile = known?.let { ModelDownload.ensure(it, choice.file) { progress -> mutableState.value = EngineState.Downloading(progress) } }
+            ?: choice.file
         mutableState.value = EngineState.Loading
         val model = Model.load(modelFile, cpuOnly).also { this.model = it }
         val profile = Profile.detect(model.chatTemplate)

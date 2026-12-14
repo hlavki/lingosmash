@@ -97,6 +97,18 @@ class Options {
     @Option(names = ["--info"], description = ["print library version, backends, devices and model details and exit"])
     var info = false
 
+    @Option(
+        names = ["--check"],
+        description = ["check whether this computer can run the models (memory, disk, speed), recommend one and exit"],
+    )
+    var check = false
+
+    @Option(
+        names = ["--no-check"],
+        description = ["download a model even when the check before the download finds it too big or too slow here"],
+    )
+    var noCheck = false
+
     @Option(names = ["-h", "--help"], usageHelp = true, description = ["print this help and exit"])
     var help = false
 

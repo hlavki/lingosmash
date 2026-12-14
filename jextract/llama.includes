@@ -21,6 +21,7 @@
 --include-function ggml_backend_dev_name
 --include-function ggml_backend_dev_description
 --include-function ggml_backend_dev_type
+--include-function ggml_backend_dev_memory
 
 # --- model
 --include-function llama_model_default_params

@@ -32,6 +32,7 @@
       {"returnType": "struct(void*,void*,jint,jint,jint,jint,jint,padding(4),void*,void*,void*,void*,jboolean,jboolean,jboolean,jboolean,jboolean,jboolean,padding(2))", "parameterTypes": []},
       {"returnType": "void", "parameterTypes": ["jint", "void*", "void*"]},
       {"returnType": "void", "parameterTypes": ["void*", "jboolean"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "void*"]},
       {"returnType": "void", "parameterTypes": ["void*", "void*"]},
       {"returnType": "void", "parameterTypes": ["void*"]},
       {"returnType": "void", "parameterTypes": []},

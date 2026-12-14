@@ -65,6 +65,8 @@ paragraph too long, 2 usage error, 130 Ctrl+C.
 | `-v`, `--verbose` | Show llama.cpp's own log, INFO and above. Default: errors only |
 | `--list-languages` | Print the languages of the selected model's profile and exit |
 | `--info` | Print library version, backends, devices and model details and exit |
+| `--check` | Check whether this computer can run the models (memory, disk, speed), recommend one and exit (see "Will it run here?") |
+| `--no-check` | Download a model even when the check before the download finds it too big or too slow here |
 | `-h`, `--help`; `-V`, `--version` | Print the help or the version and exit |
 
 The examples show what the CPU answers: they were run with `--cpu` added, because a GPU can choose other
@@ -105,11 +107,55 @@ in `models/` is used instead (the tests look there). Hy-MT3 has 102 languages an
 TranslateGemma (581 language codes; the file is a third-party conversion) needs `--from`. `--model` also
 takes any GGUF file; the prompt format is then detected from the file's chat template.
 
+## Will it run here?
+
+`lingosmash --check` measures the computer and says, before anything is downloaded, how each model would
+run on it, and which to use:
+
+```console
+$ ./lingosmash --check
+CPU:                Intel(R) Core(TM) Ultra X9 388H, 16 threads, AVX2
+memory:             62.3 GiB, 37.2 GiB free now
+memory speed:       94 GB/s (read, measured)
+GPU:                Intel(R) Arc(tm) B390 (PTL) (integrated, 46.7 GiB shared, 33.5 GiB free)
+disk:               647.0 GB free in /home/USER/.local/share/lingosmash/models
+
+hymt3-7b:           good: about 17 tokens/s, a sentence in 1.7 s
+                    on the integrated GPU: Intel(R) Arc(tm) B390 (PTL)
+hymt3-1.8b:         good: about 71 tokens/s, a sentence in 0.4 s
+                    on the integrated GPU: Intel(R) Arc(tm) B390 (PTL)
+translategemma-4b:  good: about 36 tokens/s, a sentence in 0.8 s
+                    on the integrated GPU: Intel(R) Arc(tm) B390 (PTL)
+
+recommended:        hymt3-7b, the default: it runs well here
+```
+
+The same check runs before every download, in the command line and in the window: a model that does not fit
+the memory (its measured peak: 4.8, 4.5 and 2.1 GiB, plus 1 GiB for the system) or the disk, or that would
+make less than 3 tokens/s, is not downloaded. The message says what would do instead: the small model when
+that one runs, otherwise a llama-server on another computer (see "A llama-server"). Below 8 tokens/s it
+downloads with a warning; `--no-check` skips the check.
+
+The speed is an estimate, and how it is made is in `SystemCheck.kt`: generating a token reads all of the
+model's weights, so on a CPU the memory's read speed limits it. The check reads 256 MiB (more than any CPU
+cache) with as many threads as a translation uses, for half a second, and takes the share of that speed
+each model reached on this computer (Hy-MT3-1.8B 78 %, TranslateGemma 73 %, Hy-MT3-7B 55 %: its IQ2 weights
+cost computing as well). An integrated GPU counts 1.3 times the CPU, as here; a discrete GPU with room for
+the model counts as fast and gets no number. A CPU without AVX2 a third. Here the estimates came within 10 %
+of the measured speeds (15.7, 69 and 39 tokens/s on the GPU; 52, 27 and 13 on the CPU with `--cpu`); on
+other computers expect a factor of 1.5 either way. Memory comes from `/proc/meminfo` (`MemAvailable`) on
+Linux, from the JDK elsewhere; GPUs and their memory from llama.cpp (`ggml_backend_dev_memory`).
+
+Two things were found by trying the native executable: it cannot close a shared FFM arena (that needs
+`-H:+SharedArenaSupport`), and it reads a `MemorySegment` element by element at 1 GB/s, so the measurement
+reads a Java array; and its portable code (`-march=compatibility`) reads 15 % slower than the JIT's, which
+the measurement makes up for.
+
 ## Measured
 
 | What | Result (default model, with `--cpu`) |
 |---|---|
-| `./mvnw package` from a clean tree | 3:09-3:57 min with the 180 tests, of which `GoldenTest` takes 170-200 s; 5.4-7.0 s with `-DskipTests` |
+| `./mvnw package` from a clean tree | 3:09-3:57 min with the 180 tests (before the server and check tests), of which `GoldenTest` takes 170-200 s; 5.4-7.0 s with `-DskipTests` |
 | Jars | 2,483,508 bytes for the command line; 37 MB for the window, with Compose and its renderer |
 | Native executable | 21,039,464 bytes, built in 41-43 s; `--help` in 3 ms and 18 MB of memory, against 139 ms and 80 MB for the jar |
 | Model load | 0.34-0.42 s |
@@ -359,11 +405,11 @@ GitHub release with `lingosmash-linux-x86_64.tar.gz` and `lingosmash-windows-x64
 
 ## Tests
 
-`./mvnw package` runs 180 tests in 23 classes. 86 are in classes that need nothing (options, languages,
+`./mvnw package` runs 203 tests in 26 classes. 109 are in classes that need nothing (options, languages,
 prompts, paragraph splitting, UTF-8 decoding, log filter, struct layouts, the window's behaviour and its
-screens); 31 are in the five classes that use the libraries and mostly a model (4 of them run without); the 63 of `GoldenTest` need the libraries and
+screens, the llama-server client against a fake server, the system check on made-up computers); 31 are in the five classes that use the libraries and mostly a model (4 of them run without); the 63 of `GoldenTest` need the libraries and
 the three models. What is missing is skipped, not failed: without
-libraries Maven reports `Tests run: 120, Failures: 0, Errors: 0, Skipped: 30`, without models `Skipped: 24`.
+libraries Maven reports `Tests run: 143, Failures: 0, Errors: 0, Skipped: 30`, without models `Skipped: 24`.
 `ModelDownloadTest` runs the model download against a web server on localhost that answers ranges, ignores
 them and breaks off; the tests never download a real model.
 The native executable has no tests in the build: it was run by hand on every option and error case and on

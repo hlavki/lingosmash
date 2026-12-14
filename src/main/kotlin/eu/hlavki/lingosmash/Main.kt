@@ -52,6 +52,7 @@ private fun runCommand(args: Array<String>, stdin: InputStream, stdout: OutputSt
                 else -> LlamaServer(url, LlamaServer.keyOf()).use { printServerInfo(out, it) }
             }
             options.listLanguages -> listLanguages(options, out)
+            options.check -> check(options, out)
             else -> translate(options, stdin, stdout, stderr)
         }
         0
@@ -93,7 +94,7 @@ private fun translate(options: Options, stdin: InputStream, stdout: OutputStream
     }
 
     loadLlama(options)
-    val modelFile = ensureModel(Locations.model(options.model), stderr)
+    val modelFile = ensureModel(Locations.model(options.model), options, stderr)
     val loadStarted = System.nanoTime()
     Model.load(modelFile, options.cpuOnly).use { model ->
         if (options.stats) stderr.println("model load: ${seconds(System.nanoTime() - loadStarted)}")
@@ -144,9 +145,20 @@ private fun listLanguages(options: Options, out: PrintStream) {
  * The model's file, downloaded first when it is a known model that is not there yet (only the first run).
  * The progress goes to [stderr]: one line that is rewritten on a terminal, a line per tenth otherwise.
  */
-private fun ensureModel(choice: ModelChoice, stderr: PrintStream): Path {
+private fun ensureModel(choice: ModelChoice, options: Options, stderr: PrintStream): Path {
     val known = choice.known
     if (known == null || Files.isRegularFile(choice.file)) return choice.file
+    if (!options.noCheck) {
+        val machine = SystemCheck.machine(choice.file.parent, options.threads, options.cpuOnly, librariesLoaded = true)
+        val verdict = SystemCheck.requireUsable(machine, known, "--no-check")
+        if (verdict.fit == Fit.SLOW) {
+            stderr.println(
+                "lingosmash: warning: ${known.id} will be slow here, about %.0f tokens/s (lingosmash --check tells more)"
+                    .format(Locale.ROOT, verdict.tokensPerSecond),
+            )
+        }
+        verdict.notes.forEach { stderr.println("lingosmash: warning: $it") }
+    }
     stderr.println("lingosmash: downloading ${known.title} (${known.size}, ${known.licence}) to ${choice.file.parent}; this happens once")
     val terminal = System.console()?.isTerminal == true
     var lastTenth = -1L
@@ -168,6 +180,20 @@ private fun ensureModel(choice: ModelChoice, stderr: PrintStream): Path {
     if (terminal) stderr.print("\r\u001B[2K")
     stderr.println("lingosmash: ${known.title} is ready in ${choice.file}")
     return choice.file
+}
+
+/** `--check`: this computer against the known models. Works without the libraries too, with less to say. */
+private fun check(options: Options, out: PrintStream) {
+    val note = try {
+        loadLlama(options)
+        null
+    } catch (e: Failure) {
+        "unknown: the llama.cpp libraries did not load (${e.message})"
+    }
+    val modelsDir = Locations.modelsDir()
+    val machine = SystemCheck.machine(modelsDir, options.threads, options.cpuOnly, librariesLoaded = note == null)
+    val verdicts = SystemCheck.verdicts(machine) { Files.isRegularFile(Locations.model(it.id).file) }
+    SystemCheck.report(out, machine, verdicts, note)
 }
 
 /** Loads llama.cpp from the library directory and returns that directory. */
