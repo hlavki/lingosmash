@@ -96,10 +96,11 @@ jobs:
         with:
           path: models
           key: model-${{ env.SMOKE_MODEL_FILE }}
-      - name: Version and info
+      - name: Version, info and check
         run: |
           lingosmash-linux-x86_64/lingosmash --version
           lingosmash-linux-x86_64/lingosmash -m "$SMOKE_MODEL" --info
+          lingosmash-linux-x86_64/lingosmash --check
       - name: Translate (downloads the model on a cache miss)
         run: |
           out="$(lingosmash-linux-x86_64/lingosmash -m "$SMOKE_MODEL" --to de "Dobrý deň, ako sa máte?")"
@@ -113,6 +114,28 @@ jobs:
           SKIKO_RENDER_API=SOFTWARE xvfb-run -a lingosmash-linux-x86_64/lingosmash-ui \
               --smoke-test "$PWD/window.txt" -m "$SMOKE_MODEL" -v || { cat window.txt; exit 1; }
           cat window.txt
+      # --server: the same model in a llama-server of the same llama.cpp release must give the same text as
+      # the model here (both on the CPU, with the same threads)
+      - uses: actions/checkout@v7
+        with:
+          path: src
+      - name: llama-server
+        timeout-minutes: 10
+        run: |
+          LLAMA_BACKEND=cpu src/get-llama.sh "$PWD/llama/lib"
+          tar -xzf llama/.dl/llama-*-bin-ubuntu-x64.tar.gz -C llama
+          server="$(echo llama/llama-*/llama-server)"
+          LD_LIBRARY_PATH="$(dirname "$server")" "$server" -m "models/$SMOKE_MODEL_FILE" \
+              --host 127.0.0.1 --port 8090 -c 4096 -np 1 -t 4 > server.log 2>&1 &
+          for i in $(seq 120); do curl -fs http://127.0.0.1:8090/health > /dev/null && break; sleep 1; done
+          lingosmash-linux-x86_64/lingosmash --server http://127.0.0.1:8090 --info
+          for text in "Dobrý deň, ako sa máte?" "Zajtra ráno mám stretnutie s lekárom."; do
+              here="$(lingosmash-linux-x86_64/lingosmash -m "$SMOKE_MODEL" --cpu --threads 4 --to de "$text")"
+              there="$(lingosmash-linux-x86_64/lingosmash --server http://127.0.0.1:8090 --to de "$text")"
+              echo "here:   $here"
+              echo "server: $there"
+              [ "$here" = "$there" ]
+          done
 
   windows:
     needs: test
@@ -177,12 +200,14 @@ jobs:
         with:
           path: models
           key: model-${{ env.SMOKE_MODEL_FILE }}
-      - name: Version and info
+      - name: Version, info and check
         shell: pwsh
         run: |
           & .\lingosmash-windows-x64\lingosmash.cmd --version
           if ($LASTEXITCODE -ne 0) { exit 1 }
           & .\lingosmash-windows-x64\lingosmash.cmd -m $env:SMOKE_MODEL --info
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & .\lingosmash-windows-x64\lingosmash.cmd --check
           if ($LASTEXITCODE -ne 0) { exit 1 }
       # Slovak letters in the argument: they reach the program through GetCommandLineW, whatever the code page.
       - name: Translate (downloads the model on a cache miss)
