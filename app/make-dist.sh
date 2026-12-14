@@ -145,7 +145,11 @@ Needs
     libstdc++.so.6 and libz.so.1, which every such system has
     5 GB of free memory and 4 GB of disk for the model; no Java; for a GPU, libvulkan.so.1 and a driver
 
+LingoSmash is free software under the GNU Affero General Public License, version 3 or later: LICENSE.
+Its source code: https://github.com/hlavki/lingosmash
+
 Contents
+    LICENSE                      LingoSmash's licence, the GNU AGPL v3
     lingosmash                   the command line: Kotlin, compiled to a native executable with GraalVM native-image
     lingosmash-ui, ui/           @UI@
     native/lib/                  llama.cpp v1.1.1 (build b12977) with its CPU and Vulkan backends,
@@ -156,6 +160,7 @@ Contents
 EOF
 )"
 printf '%s\n' "${README//@UI@/$UI_TEXT}" > "$DIST/README.txt"
+cp "$HERE/../LICENSE" "$DIST/LICENSE"
 
 tar -C "$(dirname "$DIST")" -czf "$ARCHIVE" "$(basename "$DIST")"
 

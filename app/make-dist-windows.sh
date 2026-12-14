@@ -74,6 +74,7 @@ MODULES="$("${BIN}jdeps" --multi-release 25 --ignore-missing-deps --print-module
     --strip-java-debug-attributes --no-header-files --no-man-pages --compress zip-6 --output "$DIST/runtime"
 
 cp "$JAR" "$DIST/lib/lingosmash.jar"
+sed 's/$/\r/' "$HERE/../LICENSE" > "$DIST/LICENSE.txt" # Notepad and Explorer know .txt
 
 # The window's jar and runtime, for scripts/package-ui-windows.ps1 on Windows. The jar carries the renderer of
 # one platform; with the Linux one it would not start on Windows.
@@ -147,7 +148,11 @@ Things to know
     It was tried on Windows Server 2025 (the build on GitHub) and under Wine; other Windows versions may work.
     It needs about 5 GB of free memory and 4 GB of disk for the model.
 
+LingoSmash is free software under the GNU Affero General Public License, version 3 or later: LICENSE.txt.
+Its source code: https://github.com/hlavki/lingosmash
+
 Contents
+    LICENSE.txt                  LingoSmash's licence, the GNU AGPL v3
     lingosmash.cmd               the launcher
     runtime\                     Java (Eclipse Temurin @JAVA_VERSION@), only the modules @MODULES@,
                                  made with jlink; GPLv2 with the Classpath Exception: runtime\legal

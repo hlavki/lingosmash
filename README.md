@@ -165,6 +165,12 @@ conventions.
 
 LingoSmash is free. If it saves you time, you can [buy me a coffee](https://buymeacoffee.com/hlavki).
 
+## License
+
+LingoSmash is free software, licensed under the [GNU Affero General Public License, version 3](LICENSE) or
+later. You may use, study, change and share it; if you distribute it, or offer a changed version to others as
+a service, you share your changes under the same licence.
+
 ## Thanks
 
 LingoSmash stands on [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT), the
