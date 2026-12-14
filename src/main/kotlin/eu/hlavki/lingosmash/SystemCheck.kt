@@ -83,7 +83,8 @@ object SystemCheck {
         val (total, available) = memory()
         val devices = if (librariesLoaded) (0 until llama_h.ggml_backend_dev_count()).map { llama_h.ggml_backend_dev_get(it) } else emptyList()
         fun type(device: MemorySegment) = llama_h.ggml_backend_dev_type(device)
-        fun description(device: MemorySegment) = llama_h.ggml_backend_dev_description(device).getString(0)
+        // trimmed: Windows pads some CPU names with spaces
+        fun description(device: MemorySegment) = llama_h.ggml_backend_dev_description(device).getString(0).trim()
         val cpu = devices.firstOrNull { type(it) == llama_h.GGML_BACKEND_DEVICE_TYPE_CPU() }?.let(::description) ?: cpuName()
         val gpus = if (cpuOnly) {
             emptyList()

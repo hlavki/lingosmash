@@ -21,6 +21,11 @@ class LocationsTest {
         assertEquals(Path.of("/opt/lingosmash"), Locations.homeOf(Path.of("/opt/lingosmash/lingosmash.jar")))
         assertEquals(Path.of("/work/project"), Locations.homeOf(Path.of("/work/project/target/lingosmash")))
         assertEquals(Path.of("/work/project"), Locations.homeOf(Path.of("/work/project/target/classes")))
+        // the native window of a distribution, in ui/ beside native/; a folder named ui elsewhere is a home
+        val dist = kotlin.io.path.createTempDirectory("lingosmash-dist")
+        Files.createDirectories(dist.resolve("native/lib"))
+        assertEquals(dist, Locations.homeOf(dist.resolve("ui/lingosmash-ui")))
+        assertEquals(Path.of("/opt/ui"), Locations.homeOf(Path.of("/opt/ui/lingosmash-ui")))
     }
 
     @Test

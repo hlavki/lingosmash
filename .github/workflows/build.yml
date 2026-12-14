@@ -80,6 +80,16 @@ jobs:
           name: lingosmash-linux-x86_64
           path: dist/lingosmash-linux-x86_64.tar.gz
           if-no-files-found: error
+      # experimental: the same with the window as a native executable as well
+      - name: Native window
+        run: ./build-native-ui.sh
+      - name: Distribution with the native window
+        run: NATIVE_UI=1 ./make-dist.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lingosmash-linux-x86_64-native
+          path: dist/lingosmash-linux-x86_64-native.tar.gz
+          if-no-files-found: error
 
   linux-smoke:
     needs: linux
@@ -90,8 +100,13 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: lingosmash-linux-x86_64
+      - uses: actions/download-artifact@v8
+        with:
+          name: lingosmash-linux-x86_64-native
       - name: Unpack
-        run: tar -xzf lingosmash-linux-x86_64.tar.gz
+        run: |
+          tar -xzf lingosmash-linux-x86_64.tar.gz
+          tar -xzf lingosmash-linux-x86_64-native.tar.gz
       - uses: actions/cache@v6
         with:
           path: models
@@ -103,7 +118,7 @@ jobs:
           lingosmash-linux-x86_64/lingosmash --check
       - name: Translate (downloads the model on a cache miss)
         run: |
-          out="$(lingosmash-linux-x86_64/lingosmash -m "$SMOKE_MODEL" --to de "Dobrý deň, ako sa máte?")"
+          out="$(lingosmash-linux-x86_64/lingosmash -m "$SMOKE_MODEL" --stats --to de "Dobrý deň, ako sa máte?")"
           echo "translation: $out"
           grep -q -i 'tag\|morgen' <<< "$out"
       # The window on a virtual display, drawn by Skia in software: it loads the model and translates.
@@ -114,6 +129,9 @@ jobs:
           SKIKO_RENDER_API=SOFTWARE xvfb-run -a lingosmash-linux-x86_64/lingosmash-ui \
               --smoke-test "$PWD/window.txt" -m "$SMOKE_MODEL" -v || { cat window.txt; exit 1; }
           cat window.txt
+          SKIKO_RENDER_API=SOFTWARE xvfb-run -a lingosmash-linux-x86_64-native/lingosmash-ui \
+              --smoke-test "$PWD/native-window.txt" -m "$SMOKE_MODEL" -v || { cat native-window.txt; exit 1; }
+          cat native-window.txt
       # --server: the same model in a llama-server of the same llama.cpp release must give the same text as
       # the model here (both on the CPU, with the same threads)
       - uses: actions/checkout@v7
@@ -214,7 +232,7 @@ jobs:
         shell: pwsh
         run: |
           [Console]::OutputEncoding = [Text.Encoding]::UTF8   # lingosmash writes UTF-8
-          $out = (& .\lingosmash-windows-x64\lingosmash.cmd -m $env:SMOKE_MODEL --to de "Dobrý deň, ako sa máte?") -join "`n"
+          $out = (& .\lingosmash-windows-x64\lingosmash.cmd -m $env:SMOKE_MODEL --stats --to de "Dobrý deň, ako sa máte?") -join "`n"
           if ($LASTEXITCODE -ne 0) { exit 1 }
           "translation: $out"
           if ($out -notmatch 'tag|morgen') { throw "unexpected translation: $out" }
@@ -243,12 +261,15 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: lingosmash-windows-x64
+      - uses: actions/download-artifact@v8
+        with:
+          name: lingosmash-linux-x86_64-native
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes
-          lingosmash-linux-x86_64.tar.gz lingosmash-windows-x64.zip
+          lingosmash-linux-x86_64.tar.gz lingosmash-linux-x86_64-native.tar.gz lingosmash-windows-x64.zip
 
 # macOS, later: a job on macos-15 (Arm64) like `linux`, with llama.cpp's macos-arm64 release (Metal), the
 # .dylib names in NativeLibs.kt, and either a GraalVM native executable or a jlink'ed runtime.

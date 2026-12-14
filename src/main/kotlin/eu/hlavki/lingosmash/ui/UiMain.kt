@@ -115,6 +115,16 @@ class UiOptions {
 
 @OptIn(ExperimentalComposeUiApi::class) // LocalWindowExceptionHandlerFactory
 fun main(args: Array<String>) {
+    // A native image (the experimental native window) has no java.home, and AWT's fonts look there for their
+    // configuration: the executable's folder will do, AWT then asks fontconfig.
+    if (System.getProperty("java.home") == null) {
+        ProcessHandle.current().info().command().ifPresent { System.setProperty("java.home", java.nio.file.Path.of(it).parent.toString()) }
+    }
+    // A user without an entry in /etc/passwd (a container) has the home "?"; the JVM then takes $HOME, a native
+    // image does not, and Skia's library loader unpacks itself there.
+    if (System.getProperty("user.home").let { it == null || it == "?" }) {
+        System.getenv("HOME")?.let { System.setProperty("user.home", it) }
+    }
     val options = UiOptions()
     val commandLine = CommandLine(options)
     try {
@@ -319,7 +329,19 @@ private fun smokeTest(engine: TranslationEngine, file: java.nio.file.Path, log: 
             }
         }
         Thread.sleep(2_000)
-        val result = if (windowErrors.get() > 0 && outcome.startsWith("ok: ")) "failed: the window reported an error" else outcome
+        // The tray's menu is AWT's, drawn with AWT's fonts: they must work too (in a native image they need care).
+        val fonts = try {
+            val width = java.awt.Canvas().getFontMetrics(java.awt.Font(java.awt.Font.DIALOG, java.awt.Font.PLAIN, 12)).stringWidth("Translate clipboard")
+            if (width > 0) null else "AWT's fonts measure the menu's text as empty"
+        } catch (e: Throwable) {
+            "AWT's fonts, for the tray's menu: $e"
+        }
+        val result = when {
+            !outcome.startsWith("ok: ") -> outcome
+            windowErrors.get() > 0 -> "failed: the window reported an error"
+            fonts != null -> "failed: $fonts"
+            else -> outcome
+        }
         java.nio.file.Files.writeString(file, result + "\n")
         log("smoke test: $result")
         exitProcess(if (result.startsWith("ok: ")) 0 else 1)

@@ -61,7 +61,12 @@ object Locations {
      */
     internal fun homeOf(code: Path): Path? {
         val directory = code.parent ?: return null
-        return if (directory.fileName?.toString() == "target") directory.parent else directory
+        return when {
+            directory.fileName?.toString() == "target" -> directory.parent
+            // the native window of a distribution (NATIVE_UI=1 ./make-dist.sh) in ui/, beside native/
+            directory.fileName?.toString() == "ui" && Files.isDirectory(directory.resolveSibling("native")) -> directory.parent
+            else -> directory
+        }
     }
 
     /** The jar, the classes directory or, in a native image, the executable this class was loaded from. */

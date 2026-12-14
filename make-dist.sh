@@ -13,12 +13,15 @@
 # and next to it the same as lingosmash-linux-x86_64.tar.gz. No model: lingosmash downloads it on first use.
 #
 #   ./make-dist.sh [DIR]           default DIR: dist/lingosmash-linux-x86_64
+#   NATIVE_UI=1 ./make-dist.sh     the window as a native executable (experimental, ./build-native-ui.sh) in
+#                                  place of jpackage's: ui/lingosmash-ui; default DIR then ...-x86_64-native
 #
 # The executable looks for native/lib next to itself, so the directory can be copied anywhere.
 set -euo pipefail
 
 HERE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-DIST="${1:-$HERE/dist/lingosmash-linux-x86_64}"
+NATIVE_UI="${NATIVE_UI:-}"
+DIST="${1:-$HERE/dist/lingosmash-linux-x86_64${NATIVE_UI:+-native}}"
 ARCHIVE="$DIST.tar.gz"
 UI_JAR="$HERE/target/lingosmash-0.1.0-SNAPSHOT-ui.jar"
 BIN="${JAVA_HOME:+$JAVA_HOME/bin/}"
@@ -28,6 +31,7 @@ die() { echo "make-dist: $*" >&2; exit 1; }
 [ -x "$HERE/target/lingosmash" ] || die "target/lingosmash is missing; build it with ./mvnw package && ./build-native.sh"
 [ -e "$HERE/native/lib/libllama.so.1" ] || die "native/lib is missing; fetch it with ./get-llama.sh"
 [ -f "$UI_JAR" ] || die "$UI_JAR is missing; build it with ./mvnw package"
+[ -z "$NATIVE_UI" ] || [ -x "$HERE/target/native-ui/lingosmash-ui" ] || die "target/native-ui is missing; build it with ./build-native-ui.sh"
 for tool in java jlink jpackage jdeps; do command -v "$BIN$tool" >/dev/null || die "no $tool; set JAVA_HOME to a JDK 25 or newer"; done
 command -v docker >/dev/null || die "docker is needed to fetch libgomp.so.1 from Ubuntu 22.04"
 [ ! -e "$DIST" ] || die "$DIST exists already; remove it first"
@@ -51,25 +55,37 @@ docker run --rm --network host ubuntu:22.04 sh -c '
         --transform 's|.*/libgomp\.so\.1\.0\.0|libgomp.so.1|' --transform 's|.*/copyright|LICENSE.libgomp|'
 [ -s "$DIST/native/lib/libgomp.so.1" ] || die "could not fetch libgomp.so.1"
 
-# The window: jpackage puts the jar, a launcher and a Java runtime into ui/. The runtime holds the modules
-# jdeps finds and is linked from Eclipse Temurin's jmods (scripts/jmods.sh): an OpenJDK runtime whatever JDK
-# builds it, and some JDKs (openSUSE's, for one) have no jmods of their own. The launcher points
-# lingosmash.home at the distribution ($APPDIR is ui/lib/app), so that the window uses native/lib above it.
-"${BIN}jlink" --module-path "$("$HERE/scripts/jmods.sh" linux)" \
-    --add-modules "$("${BIN}jdeps" --multi-release 25 --ignore-missing-deps --print-module-deps "$UI_JAR")" \
-    --strip-native-commands --strip-java-debug-attributes --no-man-pages --no-header-files --compress zip-6 \
-    --output "$WORK/runtime"
-mkdir -p "$WORK/input"
-cp "$UI_JAR" "$WORK/input/lingosmash-ui.jar"
-"${BIN}jpackage" --type app-image --dest "$WORK/app" --name lingosmash-ui --app-version 0.1.0 \
-    --description "lingosmash: an offline translator" --vendor lingosmash --runtime-image "$WORK/runtime" \
-    --input "$WORK/input" --main-jar lingosmash-ui.jar --main-class eu.hlavki.lingosmash.ui.UiMainKt \
-    --java-options "--enable-native-access=ALL-UNNAMED" \
-    --java-options '-Dlingosmash.home=$APPDIR/../../..'
-mv "$WORK/app/lingosmash-ui" "$DIST/ui"
-ln -s ui/bin/lingosmash-ui "$DIST/lingosmash-ui"
+if [ -n "$NATIVE_UI" ]; then
+    # The native window: it finds native/lib one folder up (Locations.homeOf), its JDK libraries beside it.
+    cp -a "$HERE/target/native-ui" "$DIST/ui"
+    ln -s ui/lingosmash-ui "$DIST/lingosmash-ui"
+    UI_TEXT="the window: Kotlin and Compose Multiplatform, compiled to a native executable with GraalVM
+                                 native-image (experimental), with the JDK's AWT libraries; GPLv2 with the
+                                 Classpath Exception"
+else
+    # The window: jpackage puts the jar, a launcher and a Java runtime into ui/. The runtime holds the modules
+    # jdeps finds and is linked from Eclipse Temurin's jmods (scripts/jmods.sh): an OpenJDK runtime whatever JDK
+    # builds it, and some JDKs (openSUSE's, for one) have no jmods of their own. The launcher points
+    # lingosmash.home at the distribution ($APPDIR is ui/lib/app), so that the window uses native/lib above it.
+    "${BIN}jlink" --module-path "$("$HERE/scripts/jmods.sh" linux)" \
+        --add-modules "$("${BIN}jdeps" --multi-release 25 --ignore-missing-deps --print-module-deps "$UI_JAR")" \
+        --strip-native-commands --strip-java-debug-attributes --no-man-pages --no-header-files --compress zip-6 \
+        --output "$WORK/runtime"
+    mkdir -p "$WORK/input"
+    cp "$UI_JAR" "$WORK/input/lingosmash-ui.jar"
+    "${BIN}jpackage" --type app-image --dest "$WORK/app" --name lingosmash-ui --app-version 0.1.0 \
+        --description "lingosmash: an offline translator" --vendor lingosmash --runtime-image "$WORK/runtime" \
+        --input "$WORK/input" --main-jar lingosmash-ui.jar --main-class eu.hlavki.lingosmash.ui.UiMainKt \
+        --java-options "--enable-native-access=ALL-UNNAMED" \
+        --java-options '-Dlingosmash.home=$APPDIR/../../..'
+    mv "$WORK/app/lingosmash-ui" "$DIST/ui"
+    ln -s ui/bin/lingosmash-ui "$DIST/lingosmash-ui"
+    UI_TEXT="the window: Kotlin and Compose Multiplatform, packaged with jpackage together
+                                 with a Java 25 runtime (Eclipse Temurin) of only the modules it needs; GPLv2 with
+                                 the Classpath Exception: ui/lib/runtime/legal"
+fi
 
-cat > "$DIST/README.txt" <<'EOF'
+README="$(cat <<'EOF'
 lingosmash: an offline translator (Linux x86_64): lingosmash on the command line, lingosmash-ui as a window
 
     ./lingosmash --to sk "Good morning, how are you?"
@@ -100,15 +116,15 @@ Needs
 
 Contents
     lingosmash                   the command line: Kotlin, compiled to a native executable with GraalVM native-image
-    lingosmash-ui, ui/           the window: Kotlin and Compose Multiplatform, packaged with jpackage together
-                                 with a Java 25 runtime (Eclipse Temurin) of only the modules it needs; GPLv2 with
-                                 the Classpath Exception: ui/lib/runtime/legal
+    lingosmash-ui, ui/           @UI@
     native/lib/                  llama.cpp v1.1.1 (build b12977) with its CPU and Vulkan backends,
                                  MIT licence: native/lib/LICENSE
                                  https://github.com/ggml-org/llama.cpp
     native/lib/libgomp.so.1      GCC's OpenMP runtime from Ubuntu 22.04, GPL-3 with the GCC Runtime Library
                                  Exception: native/lib/LICENSE.libgomp
 EOF
+)"
+printf '%s\n' "${README//@UI@/$UI_TEXT}" > "$DIST/README.txt"
 
 tar -C "$(dirname "$DIST")" -czf "$ARCHIVE" "$(basename "$DIST")"
 

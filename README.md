@@ -349,11 +349,35 @@ linking to its launcher: the `...-ui.jar` (36 MB, mostly Compose and Skia) and a
 Eclipse Temurin's jmods of the building JDK's version, downloaded once by `scripts/jmods.sh`: openSUSE's JDK
 has no jmods and cannot link from its own runtime, and this way the runtime is the same OpenJDK whatever JDK
 builds it. The launcher's configuration sets `lingosmash.home` to `$APPDIR/../../..`, the distribution, so the
-window uses the command line's `native/lib`. A window as a native executable as well is under "Not done". It needs Linux on x86-64 with glibc 2.34 or newer,
+window uses the command line's `native/lib`. It needs Linux on x86-64 with glibc 2.34 or newer,
 `libstdc++.so.6` and `libz.so.1`, and uses a GPU where `libvulkan.so.1` and a driver are installed. The script adds `libgomp.so.1` from Ubuntu 22.04 (Docker): a minimal
 Debian or Ubuntu has none, and this copy needs only glibc 2.34, where a newer distribution's needs more.
 In fresh containers it translated on Ubuntu 22.04 and 24.04, Debian 12, Fedora, AlmaLinux 9 (glibc 2.34) and
 Arch; Ubuntu 20.04 (glibc 2.31) and Alpine (musl) cannot start it.
+
+### The window as a native executable (experimental)
+
+`./build-native-ui.sh` compiles the window with GraalVM native-image as well, into `target/native-ui`, and
+`NATIVE_UI=1 ./make-dist.sh` makes `dist/lingosmash-linux-x86_64-native` with it in `ui/` in place of
+jpackage's (222 MB, 85 MB as tar.gz: the executable compresses better than a Java runtime and jar). Measured
+here with the window's `--smoke-test` (start, Hy-MT3-1.8B on the GPU, one translation, minus the test's 2 s
+pause): 0.6 s and 240 MB at the peak, against 0.9-1.2 s and 410 MB for jpackage's window.
+
+What the window reaches through reflection and JNI (Skia's library, AWT, fontconfig) is in
+`native-ui/reachability-metadata.json`, recorded by GraalVM's tracing agent during `--smoke-test` on this
+KDE Plasma desktop (OpenGL) and on a virtual display in a container (software rendering);
+`TRACE_MODEL=FILE.gguf ./build-native-ui.sh` records it again. The test also measures a text with AWT's fonts,
+which the tray menu is drawn with. Getting it to run took three things in the code: the program sets
+`java.home` to its own folder when there is none (AWT's fonts look there, Skia loads `lib/libjawt.so` from
+there, which the script copies from the GraalVM), takes `$HOME` when `user.home` is "?" (a user without a
+passwd entry: a native image does not fall back to `$HOME` as the JVM does, and AWT's font cache and Skia's
+unpacked library live there), and draws its icon's "L" as two rectangles, not as text. `Locations.homeOf`
+finds `native/lib` one folder up from `ui/`.
+
+It ran on this desktop and in the container; the build on GitHub makes and tries it as well (Xvfb). Not
+tried: the tray menu clicked by hand, other desktops and GPUs, a computer without OpenGL; a window drawn in
+a way the recorded runs never drew may miss an entry, which then shows as an error in the window. Windows
+is not done: jpackage's window there.
 
 ## Windows
 
@@ -459,15 +483,18 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
 
 - Linux x86_64 and, untested on real hardware, Windows x64. The libraries and the model sit next to the
   program, not inside it. The window is Linux only.
-- The native executable is built by a script, not by Maven (no `native-maven-plugin` profile), only with
-  Oracle GraalVM 25 in the container, and is not covered by automated tests. It was not run on a CPU without
+- The native executables are built by scripts, not by Maven (no `native-maven-plugin` profile), only with
+  Oracle GraalVM 25 (in a container here, directly on GitHub), and are tried only by the smoke tests of the
+  build on GitHub. It was not run on a CPU without
   AVX2, and the distribution was not run outside containers on this machine.
 - Greedy decoding only, no sampling options; the token limit is the only guard against a model that loops.
 - A paragraph that is too long is refused, not split. No Markdown awareness, no parallel paragraphs.
 - The GPU path ran on one integrated Intel GPU; no discrete, AMD or NVIDIA GPU was tried, and nothing ran on
-  another machine or CPU. There is no speed check that would prefer the CPU where a GPU is slower.
+  another machine or CPU apart from GitHub's runners (CPU only). There is no speed check that would prefer the
+  CPU where a GPU is slower; `--check` estimates speeds, it does not measure them.
 - The window: Ctrl+C+C needs a Wayland session with wl-clipboard and was not tried with real key presses;
   whether the window gets the focus when it comes up is the desktop's decision. No swapping of languages, no
-  settings that survive a restart, no dark theme. It is not part of `make-dist.sh` or of the native executable.
+  settings that survive a restart, no dark theme. Its native executable is experimental (see "Distribution"),
+  and Linux only.
 - Translation quality was not assessed beyond the few texts above.
 - The scripts that made `oracle.json` and `layouts.tsv` belong to the research, not to this project.
