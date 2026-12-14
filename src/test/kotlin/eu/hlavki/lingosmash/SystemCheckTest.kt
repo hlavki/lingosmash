@@ -110,6 +110,19 @@ class SystemCheckTest {
     }
 
     @Test
+    fun `vector support that is not known is not taken for slow`() {
+        val known = verdict(machine(vectors = "AVX2"), KnownModel.HYMT3_1_8B).tokensPerSecond!!
+        val unknown = verdict(machine(vectors = null), KnownModel.HYMT3_1_8B)
+        assertEquals(known, unknown.tokensPerSecond!!, 0.001)
+        assertTrue(unknown.notes.isEmpty())
+    }
+
+    @Test
+    fun `the server hint works from another computer`() {
+        assertContains(SystemCheck.SERVER_HINT, "--host 0.0.0.0")
+    }
+
+    @Test
     fun `what the system tells`() {
         val meminfo = "MemTotal:       65326472 kB\nMemFree:         1000000 kB\nMemAvailable:   39182176 kB\n"
         assertEquals(65326472L * 1024 to 39182176L * 1024, SystemCheck.parseMeminfo(meminfo))

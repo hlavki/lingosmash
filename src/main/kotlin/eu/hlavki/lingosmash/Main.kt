@@ -36,8 +36,9 @@ fun run(args: Array<String>, stdin: InputStream, stdout: OutputStream, stderr: P
     return status
 }
 
-private fun runCommand(args: Array<String>, stdin: InputStream, stdout: OutputStream, stderr: PrintStream): Int =
+private fun runCommand(args: Array<String>, stdin: InputStream, rawStdout: OutputStream, stderr: PrintStream): Int =
     try {
+        val stdout = ReaderGuard(rawStdout)
         val options = Options()
         val commandLine = Options.commandLine(options)
         commandLine.parseArgs(*args)
@@ -63,16 +64,39 @@ private fun runCommand(args: Array<String>, stdin: InputStream, stdout: OutputSt
     } catch (e: Failure) {
         stderr.println("lingosmash: ${e.message}")
         e.exitCode
-    } catch (_: IOException) {
-        // The translation could not be written: the reader has gone (translate ... | head -1). That ends
+    } catch (_: ReaderGone) {
+        // The translation could not be written: the reader has gone (lingosmash ... | head -1). That ends
         // the run and is no error.
         0
+    } catch (e: IOException) {
+        // any other I/O error the code did not turn into a Failure
+        stderr.println("lingosmash: ${describe(e)}")
+        1
     }
+
+/** A failed write to standard output: the reader has gone. Not an IOException, so that no other one passes for it. */
+private class ReaderGone(cause: IOException) : RuntimeException(cause)
+
+/** Standard output whose write errors are [ReaderGone]. */
+private class ReaderGuard(private val out: OutputStream) : OutputStream() {
+    override fun write(byte: Int) = guarded { out.write(byte) }
+
+    override fun write(buffer: ByteArray, offset: Int, length: Int) = guarded { out.write(buffer, offset, length) }
+
+    override fun flush() = guarded { out.flush() }
+
+    private inline fun guarded(write: () -> Unit) = try {
+        write()
+    } catch (e: IOException) {
+        throw ReaderGone(e)
+    }
+}
 
 private fun translate(options: Options, stdin: InputStream, stdout: OutputStream, stderr: PrintStream) {
     // Standard input is read as UTF-8 whatever the locale says.
     val text = options.text ?: try {
-        stdin.readBytes().toString(Charsets.UTF_8)
+        // without the byte order mark Windows editors put at the start of UTF-8 files
+        stdin.readBytes().toString(Charsets.UTF_8).removePrefix("\uFEFF")
     } catch (e: IOException) {
         throw Failure("cannot read standard input: ${e.message}")
     }

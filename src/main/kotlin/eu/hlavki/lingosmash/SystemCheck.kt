@@ -1,6 +1,7 @@
 package eu.hlavki.lingosmash
 
 import eu.hlavki.lingosmash.ffi.llama_h
+import java.io.IOException
 import java.lang.foreign.Arena
 import java.lang.foreign.MemorySegment
 import java.lang.foreign.ValueLayout
@@ -115,10 +116,11 @@ object SystemCheck {
             discrete != null -> "GPU: ${discrete.name}"
             else -> {
                 var estimate = efficiency(model) * machine.bandwidth / model.bytes
-                if (machine.vectors == null || machine.vectors in setOf("SSE", "AVX")) {
-                    // without AVX2 (or NEON) llama.cpp's CPU code is several times slower
+                // Without AVX2 (or NEON) llama.cpp's CPU code is several times slower. Unknown (the libraries did not
+                // load) is not taken for slow.
+                if (machine.vectors in setOf("SSE", "AVX")) {
                     estimate /= 3
-                    machine.vectors?.let { notes += "the CPU has no AVX2, which llama.cpp's CPU code is made for" }
+                    notes += "the CPU has no AVX2, which llama.cpp's CPU code is made for"
                 }
                 if (integrated != null) estimate *= 1.3
                 speed = estimate
@@ -173,7 +175,7 @@ object SystemCheck {
         }
     }
 
-    const val SERVER_HINT = "llama-server -m MODEL --port 8080 there, lingosmash --server http://THERE:8080 here"
+    const val SERVER_HINT = "llama-server -m MODEL --host 0.0.0.0 --port 8080 there, lingosmash --server http://THERE:8080 here"
 
     /**
      * The check before [model] is downloaded: a [Failure] when it cannot run here or would be too slow,
@@ -202,7 +204,7 @@ object SystemCheck {
             val memory = if (gpu.totalMemory > 0) ", ${gib(gpu.totalMemory)}${if (gpu.integrated) " shared" else ""}, ${gib(gpu.freeMemory)} free" else ""
             line("GPU", "${gpu.name} (${if (gpu.integrated) "integrated" else "discrete"}$memory)")
         }
-        line("disk", "${gb(machine.freeDisk)} free in ${machine.modelsDir}")
+        line("disk", "${if (machine.freeDisk == Long.MAX_VALUE) "unknown space" else gb(machine.freeDisk)} free in ${machine.modelsDir}")
         out.println()
         for (verdict in verdicts) {
             val speed = verdict.tokensPerSecond?.let { "about ${tokens(it)}, a sentence in ${sentence(it)}" } ?: "fast"
@@ -224,7 +226,7 @@ object SystemCheck {
     /** Total and available memory: /proc/meminfo on Linux (MemAvailable counts the page cache as free), else the JDK's. */
     private fun memory(): Pair<Long, Long> {
         val meminfo = Path.of("/proc/meminfo")
-        if (Files.isReadable(meminfo)) parseMeminfo(Files.readString(meminfo))?.let { return it }
+        readable(meminfo)?.let(::parseMeminfo)?.let { return it }
         val os = ManagementFactory.getOperatingSystemMXBean() as com.sun.management.OperatingSystemMXBean
         return os.totalMemorySize to os.freeMemorySize
     }
@@ -248,17 +250,28 @@ object SystemCheck {
     }
 
     private fun cpuName(): String {
-        val cpuinfo = Path.of("/proc/cpuinfo")
-        if (Files.isReadable(cpuinfo)) {
-            Regex("^model name\\s*:\\s*(.+)$", RegexOption.MULTILINE).find(Files.readString(cpuinfo))?.let { return it.groupValues[1].trim() }
+        readable(Path.of("/proc/cpuinfo"))?.let { cpuinfo ->
+            Regex("^model name\\s*:\\s*(.+)$", RegexOption.MULTILINE).find(cpuinfo)?.let { return it.groupValues[1].trim() }
         }
         return System.getenv("PROCESSOR_IDENTIFIER") ?: System.getProperty("os.arch")
     }
 
+    /** Free space where [directory] is or would be; [Long.MAX_VALUE] when the system does not tell: not a reason to refuse. */
     private fun freeDisk(directory: Path): Long {
         var existing: Path? = directory.toAbsolutePath()
         while (existing != null && !Files.exists(existing)) existing = existing.parent
-        return existing?.let { Files.getFileStore(it).usableSpace } ?: 0
+        return try {
+            existing?.let { Files.getFileStore(it).usableSpace } ?: Long.MAX_VALUE
+        } catch (_: IOException) {
+            Long.MAX_VALUE
+        }
+    }
+
+    /** A system file's text; null when it is not there or cannot be read (then the check knows less). */
+    private fun readable(file: Path): String? = try {
+        if (Files.isReadable(file)) Files.readString(file) else null
+    } catch (_: IOException) {
+        null
     }
 
     /**
@@ -269,7 +282,8 @@ object SystemCheck {
      * A Java array, not native memory: a native image reads a MemorySegment element by element at about
      * 1 GB/s, an array at the memory's speed. With a small Java heap the array is smaller.
      */
-    fun bandwidth(threads: Int): Double {
+    fun bandwidth(requestedThreads: Int): Double {
+        val threads = requestedThreads.coerceAtLeast(1)
         val memory = try {
             LongArray(32 shl 20)
         } catch (_: OutOfMemoryError) {

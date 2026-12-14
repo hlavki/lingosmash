@@ -13,6 +13,7 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption.APPEND
 import java.nio.file.StandardOpenOption.CREATE
+import java.nio.file.StandardOpenOption.TRUNCATE_EXISTING
 import java.nio.file.StandardOpenOption.WRITE
 import java.security.MessageDigest
 import java.time.Duration
@@ -24,7 +25,7 @@ data class DownloadProgress(val model: ModelSource, val done: Long, val total: L
  * Gets a known model onto the disk: downloads it to `<file>.part`, continuing what an earlier, interrupted
  * run left there, checks size and SHA-256, and only then gives it its name. A file that is already there is
  * used as it is (checking 4 GB on every start would take seconds). Two processes that need the same model at
- * the same time do not both download it: the second waits for the first.
+ * the same time do not both download it: the second waits for the first. Every failure is a [Failure].
  */
 object ModelDownload {
     private const val ATTEMPTS = 5
@@ -35,10 +36,12 @@ object ModelDownload {
     /** The model file, downloaded first if it is not there. [onProgress] is called a few times a second. */
     fun ensure(model: ModelSource, file: Path, onProgress: (DownloadProgress) -> Unit): Path {
         if (Files.isRegularFile(file)) return file
-        Files.createDirectories(file.parent)
         val part = file.resolveSibling(file.fileName.toString() + ".part")
+        // The lock file stays. Deleted, it would let a process that starts later lock a new file of the same
+        // name while one that waited holds the old one, and both would write the .part.
         val lock = file.resolveSibling(file.fileName.toString() + ".lock")
         try {
+            Files.createDirectories(file.parent)
             FileChannel.open(lock, CREATE, WRITE).use { channel ->
                 channel.lock().use {
                     // Another process may have finished it while this one waited for the lock.
@@ -49,8 +52,8 @@ object ModelDownload {
                     }
                 }
             }
-        } finally {
-            Files.deleteIfExists(lock)
+        } catch (e: IOException) {
+            throw Failure("cannot store ${model.title} in ${file.parent}: ${describe(e)} (\$LINGOSMASH_MODELS names another folder)")
         }
         return file
     }
@@ -61,7 +64,7 @@ object ModelDownload {
             .connectTimeout(Duration.ofSeconds(30))
             .proxy(proxy())
             .build()
-        var failure: Exception? = null
+        var failure: IOException? = null
         for (attempt in 1..ATTEMPTS) {
             var have = if (Files.exists(part)) Files.size(part) else 0L
             if (have > model.bytes) {
@@ -88,13 +91,15 @@ object ModelDownload {
                 val startedAt = done
                 var reported = 0L
                 response.body().use { body ->
-                    Files.newOutputStream(part, CREATE, WRITE, if (append) APPEND else java.nio.file.StandardOpenOption.TRUNCATE_EXISTING).use { out ->
+                    Files.newOutputStream(part, CREATE, WRITE, if (append) APPEND else TRUNCATE_EXISTING).use { out ->
                         val buffer = ByteArray(1 shl 20)
                         while (true) {
                             val n = body.read(buffer)
                             if (n < 0) break
                             out.write(buffer, 0, n)
                             done += n
+                            // more than the model is not the model: the next attempt starts again
+                            if (done > model.bytes) throw IOException("the server sent more than the ${model.bytes} bytes of the model")
                             val now = System.nanoTime()
                             if (now - reported > 250_000_000) {
                                 reported = now
@@ -112,7 +117,7 @@ object ModelDownload {
             }
         }
         throw Failure(
-            "cannot download ${model.title} from ${model.url}: ${failure?.message} " +
+            "cannot download ${model.title} from ${model.url}: ${failure?.let(::describe)} " +
                 "(what has arrived is kept in $part; the next run continues it)",
         )
     }

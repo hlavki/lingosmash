@@ -129,7 +129,10 @@ class Options {
             .registerConverter(Profile::class.java) { id ->
                 Profile.byId(id) ?: throw CommandLine.TypeConversionException("unknown profile \"$id\" (there are: ${Profile.ids})")
             }
-            // every number on this command line is a count
+            .countsArePositive()
+
+        /** Every number of a command line here is a count: 0 and below are refused (the window's options too). */
+        fun CommandLine.countsArePositive(): CommandLine = this
             .registerConverter(Int::class.javaObjectType, ::positive)
             .registerConverter(Int::class.javaPrimitiveType!!, ::positive)
 

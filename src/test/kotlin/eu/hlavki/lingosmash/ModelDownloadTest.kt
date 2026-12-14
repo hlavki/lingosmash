@@ -31,6 +31,7 @@ class ModelDownloadTest {
     private lateinit var server: HttpServer
     private val ranges = CopyOnWriteArrayList<String?>() // the Range header of every request
     private var honourRanges = true
+    private var failWith: Int? = null // every request answers this HTTP status
     private val breakOffs = AtomicInteger(0) // so many requests end after half of what they should send
 
     private fun source(sha256: String = this.sha256) = object : ModelSource {
@@ -48,6 +49,11 @@ class ModelDownloadTest {
         server.createContext("/test.gguf") { exchange ->
             val range = exchange.requestHeaders.getFirst("Range")
             ranges += range
+            failWith?.let {
+                exchange.sendResponseHeaders(it, -1)
+                exchange.close()
+                return@createContext
+            }
             val from = if (honourRanges && range != null) range.removePrefix("bytes=").removeSuffix("-").toInt() else 0
             val body = content.copyOfRange(from, content.size)
             exchange.sendResponseHeaders(if (from > 0) 206 else 200, body.size.toLong())
@@ -78,7 +84,8 @@ class ModelDownloadTest {
         assertEquals(file, ModelDownload.ensure(source(), file) { progress += it })
         assertContentEquals(content, file.readBytes())
         assertEquals(listOf<String?>(null), ranges)
-        assertEquals(emptyList(), leftovers(), "no .part, no .lock")
+        // the lock file stays: deleted, it would let a later process lock a new one while another waits on the old
+        assertEquals(listOf("test.gguf.lock"), leftovers(), "no .part")
     }
 
     @Test
@@ -123,13 +130,50 @@ class ModelDownloadTest {
         val failure = assertFailsWith<Failure> { ModelDownload.ensure(source(sha256 = "0".repeat(64)), file) {} }
         assertContains(failure.message!!, "is not the expected file")
         assertFalse(Files.exists(file))
-        assertEquals(emptyList(), leftovers())
+        assertEquals(listOf("test.gguf.lock"), leftovers(), "no .part")
+    }
+
+    @Test
+    fun `a server that keeps failing is a Failure after five attempts, and what arrived is kept`() {
+        breakOffs.set(5)
+        val failure = assertFailsWith<Failure> { ModelDownload.ensure(source(), file) {} }
+        assertContains(failure.message!!, "the next run continues it")
+        assertEquals(5, ranges.size)
+        val part = file.resolveSibling("test.gguf.part")
+        assertTrue(Files.size(part) > 0, "the arrived part is kept")
+        // the next run continues it
+        ModelDownload.ensure(source(), file) {}
+        assertContentEquals(content, file.readBytes())
+    }
+
+    @Test
+    fun `an HTTP error is reported with its status`() {
+        failWith = 500
+        val failure = assertFailsWith<Failure> { ModelDownload.ensure(source(), file) {} }
+        assertContains(failure.message!!, "answered HTTP 500")
+    }
+
+    @Test
+    fun `a folder that cannot be written is a Failure that says so, not an exception`() {
+        val folder = file.parent
+        Files.createDirectories(folder)
+        folder.toFile().setWritable(false)
+        try {
+            if (folder.toFile().canWrite()) return // as root: no permissions to test
+            val failure = assertFailsWith<Failure> { ModelDownload.ensure(source(), file) {} }
+            assertContains(failure.message!!, "cannot store Test model in $folder")
+            assertContains(failure.message!!, "permission denied")
+            assertContains(failure.message!!, "LINGOSMASH_MODELS")
+        } finally {
+            folder.toFile().setWritable(true)
+        }
     }
 
     @Test
     fun `progress ends with the check`() {
         val progress = CopyOnWriteArrayList<DownloadProgress>()
         ModelDownload.ensure(source(), file) { progress += it }
+        assertTrue(progress.isNotEmpty(), "some progress")
         assertTrue(progress.zipWithNext().all { (a, b) -> !a.checking || b.checking }, "downloading, then checking")
     }
 }

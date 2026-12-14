@@ -71,7 +71,9 @@ class Model private constructor(internal val handle: MemorySegment) : AutoClosea
         llama_context_params.n_threads(params, threads) // for single tokens
         llama_context_params.n_threads_batch(params, threads) // for the prompt
         val context = llama_h.llama_init_from_model(handle, params)
-        if (context == MemorySegment.NULL) throw Failure("cannot create a context of $size tokens")
+        if (context == MemorySegment.NULL) {
+            throw Failure("cannot create a context of $size tokens (a smaller --ctx needs less memory; with -v, llama.cpp says why)")
+        }
         Context(context)
     }
 
@@ -80,7 +82,7 @@ class Model private constructor(internal val handle: MemorySegment) : AutoClosea
     companion object {
         /** [cpuOnly] keeps the model off the GPU when the library directory has a GPU backend. */
         fun load(file: Path, cpuOnly: Boolean): Model = Arena.ofConfined().use { arena ->
-            if (!Files.exists(file)) throw Failure("model file not found: $file")
+            if (!Files.exists(file)) throw Failure("model file not found: $file (--model takes ${KnownModel.ids}, or a GGUF file)")
             // A struct returned by value: the binding takes an allocator and returns the segment it filled.
             val params = llama_h.llama_model_default_params(arena)
             if (cpuOnly) {
@@ -151,7 +153,7 @@ class Context internal constructor(private val handle: MemorySegment) : AutoClos
                 check(llama_h.llama_batch_ext_set_output_logits(batch, end - start - 1, true)) { "llama_batch_ext_set_output_logits failed" }
             }
             val status = llama_h.llama_process(handle, llama_h.LLAMA_PROCESS_TYPE_DECODE(), batch)
-            if (status != 0) throw Failure("llama.cpp could not evaluate the tokens (llama_process returned $status)")
+            if (status != 0) throw Failure("llama.cpp could not evaluate the text (status $status; with -v, its messages say why)")
         }
     }
 

@@ -1,6 +1,7 @@
 package eu.hlavki.lingosmash
 
 import eu.hlavki.lingosmash.ffi.llama_h
+import java.lang.foreign.SymbolLookup
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
 import java.lang.foreign.Linker
@@ -49,8 +50,14 @@ object NativeLibs {
 
         val files = LIBRARIES.map(dir::resolve)
         files.firstOrNull { !Files.isRegularFile(it) }?.let {
-            throw Failure("llama.cpp library not found: $it (fetch the libraries with ./get-llama.sh)")
+            throw Failure(
+                "llama.cpp library not found: $it (--lib-dir or \$LLAMA_LIB_DIR names their folder; " +
+                    "in a checkout of the project, ./get-llama.sh fetches them)",
+            )
         }
+        // The backends' own imports (vulkan-1.dll, for one) are searched for by Windows' default order, which
+        // includes the current directory: a DLL planted where the user runs the program would be loaded.
+        if (windows) withoutCurrentDirectoryInDllSearch()
         for (file in files) {
             try {
                 System.load(file.toString())
@@ -73,11 +80,24 @@ object NativeLibs {
         Arena.ofConfined().use { arena ->
             llama_h.ggml_backend_load_all_from_path(arena.allocateFrom(dir.toString()))
         }
-        if (llama_h.ggml_backend_reg_count() == 0L) throw Failure("no usable backend in $dir")
+        if (llama_h.ggml_backend_reg_count() == 0L) {
+            throw Failure("no usable backend in $dir: its libggml-cpu-* files are missing; unpack the distribution again")
+        }
 
         // llama_backend_free() is never called: llama.cpp stays initialised until the process ends.
         llama_h.llama_backend_init()
         loadedFrom = dir
+    }
+
+    /** `BOOL SetDllDirectoryW(LPCWSTR lpPathName)` with "": the current directory leaves the DLL search order. */
+    private fun withoutCurrentDirectoryInDllSearch() = Arena.ofConfined().use { arena ->
+        val linker = Linker.nativeLinker()
+        val setDllDirectoryW = linker.downcallHandle(
+            SymbolLookup.libraryLookup("kernel32", arena).findOrThrow("SetDllDirectoryW"),
+            FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS),
+        )
+        val ok = setDllDirectoryW.invoke(arena.allocateFrom("", Charsets.UTF_16LE)) as Int
+        check(ok != 0) { "SetDllDirectoryW failed" }
     }
 
     /** `int setenv(const char *name, const char *value, int overwrite)` */
