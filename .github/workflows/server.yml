@@ -35,6 +35,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # Maven Central answers GitHub's runners with HTTP 429 now and then: Maven, and the wrapper's download of
+  # Maven itself, use Google's mirror of it (.github/maven-settings.xml, passed with -s; checksums still checked)
+  MVNW_REPOURL: https://maven-central.storage-download.googleapis.com/maven2
   # the app's smoke-test model, from the same cache: small, and KnownModel's pinned file
   SMOKE_MODEL_FILE: Hy-MT3-1.8B-Q4_K_M.gguf
   SMOKE_MODEL_URL: https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/02969629feae5b30a9c084179517a5de188f8862/Hy-MT3-1.8B-Q4_K_M.gguf
@@ -52,7 +55,7 @@ jobs:
           cache: maven
       # the server's tests and core's
       - name: Tests and package
-        run: ./mvnw -B -ntp -pl server -am verify
+        run: ./mvnw -B -ntp -s "$GITHUB_WORKSPACE/.github/maven-settings.xml" -pl server -am verify
       - name: Test reports
         if: failure()
         uses: actions/upload-artifact@v7

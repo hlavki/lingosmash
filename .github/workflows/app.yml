@@ -62,6 +62,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # Maven Central answers GitHub's runners with HTTP 429 now and then: Maven, and the wrapper's download of
+  # Maven itself, use Google's mirror of it (.github/maven-settings.xml, passed with -s; checksums still checked)
+  MVNW_REPOURL: https://maven-central.storage-download.googleapis.com/maven2
   # -Drevision=... for every Maven call when a release builds this
   REVISION: ${{ inputs.version && format('-Drevision={0}', inputs.version) || '' }}
   # the model the smoke tests download and translate with: small, and cached between runs
@@ -90,7 +93,7 @@ jobs:
       # the app's tests and core's
       - name: Tests
         working-directory: .
-        run: ./mvnw -B -ntp -pl app -am verify $REVISION
+        run: ./mvnw -B -ntp -s "$GITHUB_WORKSPACE/.github/maven-settings.xml" -pl app -am verify $REVISION
       - name: Test reports
         if: failure()
         uses: actions/upload-artifact@v7
@@ -119,7 +122,7 @@ jobs:
         run: ./get-llama.sh
       - name: Jar
         working-directory: .
-        run: ./mvnw -B -ntp -pl app -am package -DskipTests $REVISION
+        run: ./mvnw -B -ntp -s "$GITHUB_WORKSPACE/.github/maven-settings.xml" -pl app -am package -DskipTests $REVISION
       - name: Distribution
         run: ./make-dist.sh
       - uses: actions/upload-artifact@v7
@@ -156,7 +159,7 @@ jobs:
         run: ./get-llama.sh
       - name: Jar
         working-directory: .
-        run: ./mvnw -B -ntp -pl app -am package -DskipTests $REVISION
+        run: ./mvnw -B -ntp -s "$GITHUB_WORKSPACE/.github/maven-settings.xml" -pl app -am package -DskipTests $REVISION
       - name: Native executables
         run: |
           ./build-native.sh
@@ -283,7 +286,7 @@ jobs:
       # the window's jar with Compose's Windows renderer
       - name: Jar
         working-directory: .
-        run: ./mvnw -B -ntp -pl app -am package -DskipTests -Dskiko.target=windows-x64 $REVISION
+        run: ./mvnw -B -ntp -s "$GITHUB_WORKSPACE/.github/maven-settings.xml" -pl app -am package -DskipTests -Dskiko.target=windows-x64 $REVISION
       - name: Distribution (prepared for jpackage in app-build)
         run: ./make-dist-windows.sh
       - uses: actions/upload-artifact@v7
@@ -398,7 +401,7 @@ jobs:
         shell: pwsh
         run: |
           $revision = @($env:REVISION | Where-Object { $_ })   # nothing at all when it is empty
-          .\mvnw.cmd -B -ntp -pl app -am package -DskipTests @revision
+          .\mvnw.cmd -B -ntp -s "$env:GITHUB_WORKSPACE\.github\maven-settings.xml" -pl app -am package -DskipTests @revision
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Native executable
         shell: pwsh
@@ -470,7 +473,7 @@ jobs:
       # the window's jar with Compose's macOS renderer
       - name: Jar
         working-directory: .
-        run: ./mvnw -B -ntp -pl app -am package -DskipTests -Dskiko.target=macos-arm64 $REVISION
+        run: ./mvnw -B -ntp -s "$GITHUB_WORKSPACE/.github/maven-settings.xml" -pl app -am package -DskipTests -Dskiko.target=macos-arm64 $REVISION
       - name: Distribution
         run: ./make-dist-macos.sh
       - uses: actions/upload-artifact@v7
