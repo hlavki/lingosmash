@@ -30,7 +30,7 @@ clients share.
 ## Run it
 
 ```bash
-llama-server -m Hy-MT3-7B-IQ2.gguf --host 127.0.0.1 --port 8080   # llama.cpp's server with a model
+llama-server -m Hy-MT3-7B-Q4_K_M.gguf --host 127.0.0.1 --port 8080   # llama.cpp's server with a model
 ./mvnw -pl server -am package             # in the repository root: target/quarkus-app, with the tests
 java -jar server/target/quarkus-app/quarkus-run.jar                # the server on port 8070
 ```

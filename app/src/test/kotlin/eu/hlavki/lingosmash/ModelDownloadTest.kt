@@ -89,6 +89,25 @@ class ModelDownloadTest {
     }
 
     @Test
+    fun `once downloaded, it removes the earlier version it replaces, and what arrived of it`() {
+        Files.createDirectories(file.parent)
+        val old = file.resolveSibling("test-old.gguf")
+        Files.writeString(old, "the earlier version")
+        Files.writeString(file.resolveSibling("test-old.gguf.part"), "half of it")
+        val keep = file.resolveSibling("someone-elses.gguf").also { Files.writeString(it, "not ours to remove") }
+        val replacing = object : ModelSource by source() {
+            override val replaces = listOf("test-old.gguf")
+        }
+        val removed = CopyOnWriteArrayList<Path>()
+        ModelDownload.ensure(replacing, file, onRemoved = { removed.add(it) }) {}
+        assertEquals(listOf(old), removed.toList())
+        assertFalse(Files.exists(old))
+        assertFalse(Files.exists(file.resolveSibling("test-old.gguf.part")))
+        assertTrue(Files.exists(keep))
+        assertContentEquals(content, file.readBytes())
+    }
+
+    @Test
     fun `a model that is there is not downloaded again`() {
         Files.createDirectories(file.parent)
         file.writeBytes(byteArrayOf(1, 2, 3)) // not checked: it is the user's

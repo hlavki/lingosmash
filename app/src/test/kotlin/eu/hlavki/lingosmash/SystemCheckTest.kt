@@ -28,9 +28,9 @@ class SystemCheckTest {
 
     @Test
     fun `the computer this was calibrated on gets the speeds measured there`() {
-        // 90 GB/s, integrated GPU: measured 15.7, 69.3 and 38.7 tokens/s on the GPU
+        // 90 GB/s, integrated GPU: measured 19.8 (Hy-MT3-7B Q4_K_M), 69.3 and 38.7 tokens/s on the GPU
         val here = machine(memory = 62.0, bandwidth = 90e9, gpus = listOf(Gpu("Arc B390", integrated = true, 0, 0)))
-        for ((model, measured) in listOf(KnownModel.HYMT3_7B to 15.7, KnownModel.HYMT3_1_8B to 69.3, KnownModel.TRANSLATEGEMMA_4B to 38.7)) {
+        for ((model, measured) in listOf(KnownModel.HYMT3_7B to 19.8, KnownModel.HYMT3_1_8B to 69.3, KnownModel.TRANSLATEGEMMA_4B to 38.7)) {
             val estimate = verdict(here, model).tokensPerSecond!!
             assertTrue(estimate in measured / 1.3..measured * 1.3, "$model: $estimate tokens/s against $measured measured")
         }
@@ -46,7 +46,7 @@ class SystemCheckTest {
 
         val refused = assertFailsWith<Failure> { SystemCheck.requireUsable(small, KnownModel.HYMT3_7B, "--no-check") }
         assertEquals(1, refused.exitCode)
-        for (part in listOf("hymt3-7b needs 4.8 GiB of memory", "4.0 GiB in all", "-m hymt3-1.8b", "--server http://", "--no-check")) {
+        for (part in listOf("hymt3-7b needs 5.2 GiB of memory", "4.0 GiB in all", "-m hymt3-1.8b", "--server http://", "--no-check")) {
             assertContains(refused.message!!, part)
         }
         assertEquals(Fit.GOOD, SystemCheck.requireUsable(small, KnownModel.HYMT3_1_8B, "--no-check").fit)

@@ -51,9 +51,11 @@ class Verdict(val model: KnownModel, val fit: Fit, val tokensPerSecond: Double?,
  * The speed of a model on the CPU is limited by how fast the memory reads: every token reads all of the
  * model's weights. The check measures that speed and takes the share of it that each model reached on the
  * computer this was calibrated on (an Intel Core Ultra X9 388H, 8 threads: 90 GB/s measured; Hy-MT3-1.8B 52,
- * TranslateGemma-4B 27, Hy-MT3-7B 13 tokens/s; the 7B model's IQ2 weights cost computing as well, so it gets
- * less of it). Its integrated GPU was 1.2 to 1.45 times as fast as the CPU. A discrete GPU with room for the
- * model is fast, and not estimated. The estimates are rough, a factor of 1.5 either way.
+ * TranslateGemma-4B 27 tokens/s). Hy-MT3-7B (Q4_K_M) and TranslateGemma-12B were measured later in one
+ * session with TranslateGemma-4B, whose calibrated share corrected that session's lower speeds (other programs
+ * were busy; the same correction gives Hy-MT3-1.8B its calibrated share again). Its integrated GPU was 1.2 to
+ * 1.45 times as fast as the CPU. A discrete GPU with room for the model is fast, and not estimated. The
+ * estimates are rough, a factor of 1.5 either way.
  */
 object SystemCheck {
     /** Translations below this speed are slow; below [TOO_SLOW] they are not worth the download. */
@@ -62,18 +64,25 @@ object SystemCheck {
 
     private const val GIB = 1L shl 30
 
-    /** Memory a model takes on the CPU or an integrated GPU, with the default context (measured peak RSS). */
+    /**
+     * Memory a model takes on the CPU or an integrated GPU, with the default context: the measured peak RSS for
+     * the first three. For Hy-MT3-7B and TranslateGemma-12B the anonymous memory and the file pages of the
+     * weights llama.cpp does not repack: it keeps a repacked copy of most Q4_K weights, and the kernel can drop
+     * the file's pages of those (their RSS, 8.0 and 13.3 GiB, counts them all).
+     */
     fun memoryNeed(model: KnownModel): Long = when (model) {
-        KnownModel.HYMT3_7B -> (4.8 * GIB).toLong()
+        KnownModel.HYMT3_7B -> (5.2 * GIB).toLong()
         KnownModel.TRANSLATEGEMMA_4B -> (4.5 * GIB).toLong()
         KnownModel.HYMT3_1_8B -> (2.1 * GIB).toLong()
+        KnownModel.TRANSLATEGEMMA_12B -> (7.5 * GIB).toLong()
     }
 
     /** The share of the memory's read speed that the model reached, as tokens times its size. */
     private fun efficiency(model: KnownModel): Double = when (model) {
-        KnownModel.HYMT3_7B -> 0.55
+        KnownModel.HYMT3_7B -> 0.80
         KnownModel.TRANSLATEGEMMA_4B -> 0.73
         KnownModel.HYMT3_1_8B -> 0.78
+        KnownModel.TRANSLATEGEMMA_12B -> 0.78
     }
 
     /** What the system lets the operating system and other programs keep: models get the rest. */

@@ -42,7 +42,7 @@ The app is in `app/`; its commands below run there (`cd app`). The website is `s
 ## Gotchas
 
 - **Give distributions an explicit model path.** A catalog name (`-m hymt3-1.8b`) outside the checkout
-  downloads into the user's models folder (`~/.local/share/lingosmash/models`), 1.3 to 3.9 GB.
+  downloads into the user's models folder (`~/.local/share/lingosmash/models`), 1.3 to 7.3 GB.
 - **Crash probes under `ulimit -c 0`.** systemd-coredump keeps multi-GB root-owned cores of the JVM.
 - **`pgrep -f PATTERN` and `pkill -f` match your own shell** when the pattern is in the command: it has
   killed the shell running the probe. Find processes with `ps -eo pid,args | grep '[x]yz'` or by port

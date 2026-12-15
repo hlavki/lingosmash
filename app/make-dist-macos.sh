@@ -107,11 +107,13 @@ lingosmash on the command line
     ./lingosmash --to German < letter.txt > brief.txt    # blank lines separate paragraphs and are kept
     ./lingosmash --help                                  # all options; --list-languages: the 102 languages
 
-The first translation downloads the model, Tencent Hy-MT3 7B (3.9 GB, Apache-2.0 licence), into
+The first translation downloads the model, Tencent Hy-MT3 7B (5.1 GB, Apache-2.0 licence), into
 ~/Library/Application Support/lingosmash/models (set LINGOSMASH_MODELS to put it elsewhere); every later run
 uses it from there. An interrupted download continues on the next run. --model hymt3-1.8b (1.3 GB, faster,
-weaker) and --model translategemma-4b (2.5 GB, needs --from LANG) are the other models it knows; --model also
-takes the path of a GGUF file.
+weaker), --model translategemma-4b (2.5 GB, needs --from LANG) and --model translategemma-12b (7.3 GB, the
+most natural wording, needs --from LANG and a strong computer) are the other models it knows; --model also
+takes the path of a GGUF file. lingosmash --models lists the downloaded models and the space they take;
+lingosmash --remove-model MODEL removes one.
 
 The window: open LingoSmash.app (it may go to /Applications). The text on the left, its translation on the
 right, translated while you type. Closing it leaves an icon in the menu bar, and the model stays loaded;

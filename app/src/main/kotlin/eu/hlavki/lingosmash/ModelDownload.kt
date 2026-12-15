@@ -33,8 +33,11 @@ object ModelDownload {
     /** Before the second attempt; doubled, tripled... for the next ones. Short in tests. */
     internal var retryPause = 2_000L
 
-    /** The model file, downloaded first if it is not there. [onProgress] is called a few times a second. */
-    fun ensure(model: ModelSource, file: Path, onProgress: (DownloadProgress) -> Unit): Path {
+    /**
+     * The model file, downloaded first if it is not there. [onProgress] is called a few times a second; once the
+     * download is complete, the files it [ModelSource.replaces] in the same folder are removed, each told to [onRemoved].
+     */
+    fun ensure(model: ModelSource, file: Path, onRemoved: (Path) -> Unit = {}, onProgress: (DownloadProgress) -> Unit): Path {
         if (Files.isRegularFile(file)) return file
         val part = file.resolveSibling(file.fileName.toString() + ".part")
         // The lock file stays. Deleted, it would let a process that starts later lock a new file of the same
@@ -49,6 +52,7 @@ object ModelDownload {
                         download(model, part, onProgress)
                         check(model, part, onProgress)
                         Files.move(part, file, StandardCopyOption.ATOMIC_MOVE)
+                        removeReplaced(model, file, onRemoved)
                     }
                 }
             }
@@ -56,6 +60,20 @@ object ModelDownload {
             throw Failure("cannot store ${model.title} in ${file.parent}: ${describe(e)} (\$LINGOSMASH_MODELS names another folder)")
         }
         return file
+    }
+
+    /** The earlier versions of [model] beside [file], and what arrived of them: unused now, and big. */
+    private fun removeReplaced(model: ModelSource, file: Path, onRemoved: (Path) -> Unit) {
+        for (name in model.replaces) {
+            val old = file.resolveSibling(name)
+            if (old == file) continue
+            try {
+                Files.deleteIfExists(old.resolveSibling("$name.part"))
+                if (Files.deleteIfExists(old)) onRemoved(old)
+            } catch (_: IOException) {
+                // left where it is: the new model is there all the same
+            }
+        }
     }
 
     private fun download(model: ModelSource, part: Path, onProgress: (DownloadProgress) -> Unit) {

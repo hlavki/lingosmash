@@ -8,8 +8,11 @@ interface ModelSource {
     val sha256: String
     val licence: String
 
-    /** "3.9 GB" */
+    /** "5.1 GB" */
     val size: String get() = "%.1f GB".format(java.util.Locale.ROOT, bytes / 1e9)
+
+    /** Files of earlier versions of this model, in its folder: its download removes them, they are no longer used. */
+    val replaces: List<String> get() = emptyList()
 }
 
 /**
@@ -28,11 +31,15 @@ enum class KnownModel(
     override val sha256: String,
     override val licence: String,
     val profile: Profile,
+    override val replaces: List<String> = emptyList(),
 ) : ModelSource {
     HYMT3_7B(
-        "hymt3-7b", "Hy-MT3 7B", "Hy-MT3-7B-IQ2.gguf",
-        "https://huggingface.co/tencent/Hy-MT3-7B-GGUF/resolve/4447cb3fa166b0a9b7219fe942a7fa979ac46423/Hy-MT3-7B-IQ2.gguf",
-        3_868_365_664, "78a1aea29301d7aab917ce9fe29ed22f37713ea4c2a61bd0459d307930977e50", "Apache-2.0", Profile.HYMT3_7B,
+        // Q4_K_M: the IQ2 file (3.87 GB) of LingoSmash 0.1 and 0.2 misspelled words and translated worse, and
+        // was slower on a GPU, its 2-bit weights costing computation
+        "hymt3-7b", "Hy-MT3 7B", "Hy-MT3-7B-Q4_K_M.gguf",
+        "https://huggingface.co/tencent/Hy-MT3-7B-GGUF/resolve/4447cb3fa166b0a9b7219fe942a7fa979ac46423/Hy-MT3-7B-Q4_K_M.gguf",
+        5_145_531_232, "e08a5098918c6615e1a84fbe714637237bfdc832e17761bdde4bb65878eb17c9", "Apache-2.0", Profile.HYMT3_7B,
+        replaces = listOf("Hy-MT3-7B-IQ2.gguf"),
     ),
     HYMT3_1_8B(
         "hymt3-1.8b", "Hy-MT3 1.8B", "Hy-MT3-1.8B-Q4_K_M.gguf",
@@ -43,6 +50,11 @@ enum class KnownModel(
         "translategemma-4b", "TranslateGemma 4B", "translategemma-4b-it.Q4_K_M.gguf",
         "https://huggingface.co/mradermacher/translategemma-4b-it-GGUF/resolve/d37868f759d2f817a43d28dd80cf9f982ffa62fd/translategemma-4b-it.Q4_K_M.gguf",
         2_489_909_760, "81200d03e843d2ec1ece6eeafe7d13cb6e5211e1fcd336ade55790b683a08330", "Gemma Terms of Use", Profile.TRANSLATEGEMMA,
+    ),
+    TRANSLATEGEMMA_12B(
+        "translategemma-12b", "TranslateGemma 12B", "translategemma-12b-it.Q4_K_M.gguf",
+        "https://huggingface.co/mradermacher/translategemma-12b-it-GGUF/resolve/41d7c8aa650b26791225ad9d0597e674e680da96/translategemma-12b-it.Q4_K_M.gguf",
+        7_300_794_112, "b7aac4b4be7ab0c49b6556c29c4467e74313df7f1e95d9f9676bb2adf0afa528", "Gemma Terms of Use", Profile.TRANSLATEGEMMA,
     );
 
     companion object {

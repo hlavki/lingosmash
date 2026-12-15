@@ -19,7 +19,8 @@ class GoldenTest {
     private val lenient = System.getProperty("oracle.lenient").toBoolean()
 
     @TestFactory
-    fun `Hy-MT3-7B`() = golden(KnownModel.DEFAULT.file)
+    // the file the oracle was recorded with: the prompt and its tokens do not depend on the quantization
+    fun `Hy-MT3-7B`() = golden("Hy-MT3-7B-IQ2.gguf")
 
     @TestFactory
     fun `Hy-MT3-1_8B`() = golden("Hy-MT3-1.8B-Q4_K_M.gguf")

@@ -34,7 +34,7 @@ Core Ultra X9 388H under openSUSE Tumbleweed.
 ./get-llama.sh     # llama.cpp b12977, CPU and Vulkan backends: 37 MB download, 68 MB in native/lib
 (cd .. && ./mvnw -pl app -am package)   # target/lingosmash.jar, with ../core: 3 min with the tests, 6 s with -DskipTests
 ./lingosmash --to sk "The meeting has been moved to next Tuesday because the conference room is being renovated."
-                   # the first run downloads the model (3.9 GB) into ~/.local/share/lingosmash/models
+                   # the first run downloads the model (5.1 GB) into ~/.local/share/lingosmash/models
 ./lingosmash-ui    # the window with the tray icon; see "Desktop window"
 ./make-dist.sh     # optional: dist/lingosmash-linux-x86_64, everything needed to run it on another computer
 ./make-dist-windows.sh  # optional: the same for Windows, finished by jpackage on Windows; see "Windows"
@@ -59,7 +59,7 @@ download, llama-server, a paragraph too long; the message says which and what to
 |---|---|
 | `-t`, `--to LANG` | Target language: a code (`sk`, `de`, `pt-BR`) or an English name (`Slovak`). Default: the language of the locale when the model supports it, otherwise `en` |
 | `-f`, `--from LANG` | Source language. Only TranslateGemma needs it; Hy-MT3 detects the source itself and ignores it |
-| `-m`, `--model MODEL` | `hymt3-7b` (the default), `hymt3-1.8b` or `translategemma-4b`, downloaded on first use (see "Models"); or a GGUF file. Default: `$LINGOSMASH_MODEL`, else `hymt3-7b` |
+| `-m`, `--model MODEL` | `hymt3-7b` (the default), `hymt3-1.8b`, `translategemma-4b` or `translategemma-12b`, downloaded on first use (see "Models"); or a GGUF file. Default: `$LINGOSMASH_MODEL`, else `hymt3-7b` |
 | `--server URL` | Translate with the model of a llama-server at URL (see "A llama-server"), not here. Default: `$LINGOSMASH_SERVER` when no `--model` is given |
 | `--lib-dir DIR` | Directory with the llama.cpp shared libraries. Default: `$LLAMA_LIB_DIR`, else `native/lib` next to the launcher or the executable |
 | `--profile NAME` | Prompt profile `translategemma`, `hymt3-7b` or `hymt3-1.8b`. Default: detected from the model |
@@ -72,6 +72,8 @@ download, llama-server, a paragraph too long; the message says which and what to
 | `--list-languages` | Print the languages of the selected model's profile and exit |
 | `--info` | Print library version, backends, devices and model details and exit |
 | `--check` | Check whether this computer can run the models (memory, disk, speed), recommend one and exit (see "Will it run here?") |
+| `--models` | List the models, which are downloaded and the space they take, and exit (see "Models") |
+| `--remove-model MODEL` | Remove a downloaded model to free its space (it is downloaded again when used), or `old`: the files of earlier versions; then exit |
 | `--no-check` | Download a model even when the check before the download finds it too big or too slow here |
 | `-h`, `--help`; `-V`, `--version` | Print the help or the version and exit |
 
@@ -98,7 +100,8 @@ I bought the shoes last week, but they're too small for me.
 
 | Model (`--model`): file | File size | Licence | Generation, CPU (paragraph of 436 characters) | Slovak in the few texts tried |
 |---|---|---|---|---|
-| Hy-MT3-7B, IQ2 (`hymt3-7b`, the default): `Hy-MT3-7B-IQ2.gguf` | 3.87 GB | Apache-2.0 | 8.6-9.5 tokens/s | Mostly correct; a Czech-looking word now and then (`Kníhovňa` above) |
+| Hy-MT3-7B, Q4_K_M (`hymt3-7b`, the default): `Hy-MT3-7B-Q4_K_M.gguf` | 5.15 GB | Apache-2.0 | 9.3-10.1 tokens/s (another day, other programs busy) | The best of the four in five news sentences; too literal in the hardest ("trilióny" for trillions, a false friend; "vykopať" for "dig out") |
+| TranslateGemma-12B, Q4_K_M (`translategemma-12b`): `translategemma-12b-it.Q4_K_M.gguf` | 7.30 GB | Gemma Terms of Use | 6.1-6.7 tokens/s (the same day) | The most natural wording ("sú uložené", "s ich ťažbou"), but it leaves things out ("trillions of dollars" became "obrovské množstvá") |
 | TranslateGemma-4B, Q4_K_M (`translategemma-4b`): `translategemma-4b-it.Q4_K_M.gguf` | 2.49 GB | Gemma Terms of Use | 20.9-21.3 tokens/s | Mostly correct; a wrong or invented word now and then (`verejný doprav`, `predstíži`) |
 | Hy-MT3-1.8B, Q4_K_M (`hymt3-1.8b`): `Hy-MT3-1.8B-Q4_K_M.gguf` | 1.35 GB | Apache-2.0 | 38.9-39.1 tokens/s | Weakest: wrong or invented words in most sentences (`nadchádzajúty úterý`) |
 
@@ -107,7 +110,15 @@ A model is downloaded the first time it is used, from Hugging Face, into the use
 `~/Library/Application Support/lingosmash/models` on macOS, or `$LINGOSMASH_MODELS`. Every later run, and every
 copy of the program, uses it from there; the distributions contain no model. `ModelDownload.kt` downloads to
 `<file>.part` and continues it after an interruption (HTTP range requests), checks size and SHA-256 before
-the file gets its name, and lets a second process that wants the same model wait for the first. The command
+the file gets its name, and lets a second process that wants the same model wait for the first. Models that are
+no longer used can go: `lingosmash --models` lists them with their sizes, `--remove-model MODEL` removes one (it is
+downloaded again when it is used), and the window's menu has a Remove button, with a question first, at every
+downloaded model but the one in use. Only the catalog's files in that directory are removed, never a GGUF file
+of one's own there or a checkout's `models/`. Files of an earlier version of a model go by themselves once the
+new one is complete (`KnownModel.replaces`): the IQ2 file of Hy-MT3-7B that LingoSmash 0.1 and 0.2 downloaded
+(3.87 GB) gave way to Q4_K_M in 0.2.1, which spelled better (the IQ2 file wrote "štvrt" and "tvrdoohlavú"),
+translated the hardest of five news sentences better, and ran faster on this computer's GPU (19.8 tokens/s
+against 16.9), the 2-bit weights costing computation; `--remove-model old` removes such files at once. The command
 line shows the progress on standard error, the window a progress bar. In a checkout of the project, a model
 in `models/` is used instead (the tests look there). Hy-MT3 has 102 languages and detects the source itself;
 TranslateGemma (581 language codes; the file is a third-party conversion) needs `--from`. `--model` also
@@ -121,23 +132,26 @@ run on it, and which to use:
 ```console
 $ ./lingosmash --check
 CPU:                Intel(R) Core(TM) Ultra X9 388H, 16 threads, AVX2
-memory:             62.3 GiB, 37.2 GiB free now
-memory speed:       94 GB/s (read, measured)
-GPU:                Intel(R) Arc(tm) B390 (PTL) (integrated, 46.7 GiB shared, 33.5 GiB free)
-disk:               647.0 GB free in /home/USER/.local/share/lingosmash/models
+memory:             62.3 GiB, 46.5 GiB free now
+memory speed:       95 GB/s (read, measured)
+GPU:                Intel(R) Arc(tm) B390 (PTL) (integrated, 46.7 GiB shared, 41.9 GiB free)
+disk:               629.3 GB free in /home/USER/.local/share/lingosmash/models
 
-hymt3-7b:           good: about 17 tokens/s, a sentence in 1.7 s
+hymt3-7b:           good: about 19 tokens/s, a sentence in 1.6 s
                     on the integrated GPU: Intel(R) Arc(tm) B390 (PTL)
-hymt3-1.8b:         good: about 71 tokens/s, a sentence in 0.4 s
+hymt3-1.8b:         good: about 72 tokens/s, a sentence in 0.4 s
                     on the integrated GPU: Intel(R) Arc(tm) B390 (PTL)
 translategemma-4b:  good: about 36 tokens/s, a sentence in 0.8 s
+                    on the integrated GPU: Intel(R) Arc(tm) B390 (PTL)
+translategemma-12b: good: about 13 tokens/s, a sentence in 2.3 s
                     on the integrated GPU: Intel(R) Arc(tm) B390 (PTL)
 
 recommended:        hymt3-7b, the default: it runs well here
 ```
 
 The same check runs before every download, in the command line and in the window: a model that does not fit
-the memory (its measured peak: 4.8, 4.5 and 2.1 GiB, plus 1 GiB for the system) or the disk, or that would
+the memory (5.2, 2.1, 4.5 and 7.5 GiB, plus 1 GiB for the system; how they were measured is in
+`SystemCheck.kt`) or the disk, or that would
 make less than 3 tokens/s, is not downloaded. The message says what would do instead: the small model when
 that one runs, otherwise a llama-server on another computer (see "A llama-server"). Below 8 tokens/s it
 downloads with a warning; `--no-check` skips the check.
@@ -145,10 +159,11 @@ downloads with a warning; `--no-check` skips the check.
 The speed is an estimate, and how it is made is in `SystemCheck.kt`: generating a token reads all of the
 model's weights, so on a CPU the memory's read speed limits it. The check reads 256 MiB (more than any CPU
 cache) with as many threads as a translation uses, for half a second, and takes the share of that speed
-each model reached on this computer (Hy-MT3-1.8B 78 %, TranslateGemma 73 %, Hy-MT3-7B 55 %: its IQ2 weights
-cost computing as well). An integrated GPU counts 1.3 times the CPU, as here; a discrete GPU with room for
+each model reached on this computer (Hy-MT3-1.8B 78 %, TranslateGemma-4B 73 %, Hy-MT3-7B 80 %,
+TranslateGemma-12B 78 %; the last two measured on a busy day and corrected by TranslateGemma-4B's share). An integrated GPU counts 1.3 times the CPU, as here; a discrete GPU with room for
 the model counts as fast and gets no number. A CPU without AVX2 a third. Here the estimates came within 10 %
-of the measured speeds (15.7, 69 and 39 tokens/s on the GPU; 52, 27 and 13 on the CPU with `--cpu`); on
+of the measured speeds (69 and 39 tokens/s on the GPU, 52 and 27 on the CPU with `--cpu`, for Hy-MT3-1.8B and
+TranslateGemma-4B; Hy-MT3-7B 19.8 on the GPU, estimated 19); on
 other computers expect a factor of 1.5 either way. Memory comes from `/proc/meminfo` (`MemAvailable`) on
 Linux, from the JDK elsewhere; GPUs and their memory from llama.cpp (`ggml_backend_dev_memory`).
 
@@ -380,7 +395,7 @@ on the GPU, `Zasadnutie bolo presunuté` on the CPU.
 For a computer too small for the model, the model can run on another one, in llama.cpp's own server:
 
 ```console
-other$ llama-server -m Hy-MT3-7B-IQ2.gguf --host 0.0.0.0 --port 8080 -c 4096
+other$ llama-server -m Hy-MT3-7B-Q4_K_M.gguf --host 0.0.0.0 --port 8080 -c 4096
 here$  ./lingosmash --server http://other:8080 --to sk "Good morning"
 here$  ./lingosmash-ui --server http://other:8080
 ```
@@ -560,9 +575,9 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
 
 ## Things to know
 
-- **The first run needs the network**, once: 3.9 GB from Hugging Face (about a minute at 70 MB/s here), then
-  4 GB of disk in the models directory. `HTTPS_PROXY` is used when it is set.
-- **Memory**: the default model needs 4.8 GiB of RAM on the CPU, more with a larger `--ctx`; on a GPU it is in
+- **The first run needs the network**, once: 5.1 GB from Hugging Face (about 75 s at 70 MB/s here), then
+  5.2 GB of disk in the models directory. `HTTPS_PROXY` is used when it is set.
+- **Memory**: the default model needs about 5.2 GiB of RAM on the CPU, more with a larger `--ctx`; on a GPU it is in
   the GPU's memory. The Java heap plays no role.
 - **Threads** (CPU): 8 by default, but `--threads 16` was faster on these 16 cores (10.9-11.0 tokens/s, same text).
 - **Non-ASCII arguments need a UTF-8 locale.** Under `LC_ALL=C` the JVM turns every byte of such a character into U+FFFD;
@@ -572,7 +587,7 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   of room, the run fails before anything is written: shorten it or raise `--ctx`.
 - **A failed write ends the run quietly with exit code 0**: a closed pipe (`... | head -1`) or a full disk.
 - **Ctrl+C** is not handled: the JVM exits with 130 at once, and the text so far has no final line end.
-- **The window keeps the model loaded** for as long as it or its tray icon is there: 4.8 GiB of RAM on the
+- **The window keeps the model loaded** for as long as it or its tray icon is there: about 5.2 GiB of RAM on the
   CPU, or the GPU's memory. Its clipboard watcher sees every text that is copied; it keeps a hash of the last
   one and uses a text only when it was copied twice. Compose's renderer unpacks itself into `~/.skiko` (19 MB).
 - **Help and info go to standard output**: `--help`, `--version`, `--info` and `--list-languages`.

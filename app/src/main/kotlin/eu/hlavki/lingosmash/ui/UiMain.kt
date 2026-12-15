@@ -88,7 +88,7 @@ class UiOptions {
 
     @Option(
         names = ["-m", "--model"], paramLabel = "MODEL",
-        description = ["hymt3-7b (the default), hymt3-1.8b or translategemma-4b, downloaded on first use; or a GGUF file"],
+        description = ["hymt3-7b (the default), hymt3-1.8b, translategemma-4b or translategemma-12b, downloaded on first use; or a GGUF file"],
     )
     var model: String? = null
 
@@ -220,6 +220,10 @@ fun main(args: Array<String>) {
         null
     }
     remembered?.let { log("the model chosen last: ${it.id}") }
+    // files of earlier versions whose replacement is there are not used any more
+    if (options.smokeTest == null) {
+        eu.hlavki.lingosmash.ModelStore.removeReplaced(Locations.modelsDir()).forEach { log("removed $it, an earlier version, no longer used") }
+    }
     val engine = TranslationEngine(
         Locations.libDir(options.libDir), Locations.model(options.model ?: remembered?.id), options.cpuOnly, options.threads,
         options.contextSize, server, LlamaServer.keyOf(), checkFirst = !options.noCheck,
@@ -311,6 +315,7 @@ fun main(args: Array<String>) {
                 },
                 version = version(),
                 doubleCopyPopup = doubleCopyPopup,
+                removeModel = engine::removeModel,
                 onDoubleCopyPopup = { popup ->
                     log("Ctrl+C+C opens ${if (popup) "the popup" else "the window"}")
                     if (options.smokeTest == null) settings.doubleCopyPopup = popup
@@ -470,6 +475,7 @@ fun main(args: Array<String>) {
                     MenuButton(menu, ready?.known, Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 10.dp))
                     CheckDialog(menu, ready?.known)
                     AboutDialog(menu)
+                    RemoveModelDialog(menu)
                 }
                 }
             }

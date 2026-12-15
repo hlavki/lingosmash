@@ -43,7 +43,7 @@ class Options {
     @Option(
         names = ["-m", "--model"], paramLabel = "MODEL",
         description = [
-            "hymt3-7b (the default), hymt3-1.8b or translategemma-4b, downloaded on first use; or a GGUF file",
+            "hymt3-7b (the default), hymt3-1.8b, translategemma-4b or translategemma-12b, downloaded on first use; or a GGUF file",
             "(default: \$LINGOSMASH_MODEL, else hymt3-7b)",
         ],
     )
@@ -96,6 +96,15 @@ class Options {
 
     @Option(names = ["--info"], description = ["print library version, backends, devices and model details and exit"])
     var info = false
+
+    @Option(names = ["--models"], description = ["list the models: which are downloaded, and the space they take; then exit"])
+    var models = false
+
+    @Option(
+        names = ["--remove-model"], paramLabel = "MODEL",
+        description = ["remove a downloaded model to free its space (it is downloaded again when used), or old: the files of earlier versions; then exit"],
+    )
+    var removeModel: String? = null
 
     @Option(
         names = ["--check"],

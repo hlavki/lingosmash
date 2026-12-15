@@ -126,6 +126,52 @@ class WindowMenuScreenTest {
     }
 
     @Test
+    fun `a downloaded model not in use can be removed, after a yes`() = runComposeUiTest {
+        val removedModels = mutableListOf<KnownModel>()
+        var stored = listOf(
+            ModelOption(verdict(KnownModel.HYMT3_7B, Fit.GOOD), downloaded = true, stored = 5_145_531_232),
+            ModelOption(verdict(KnownModel.TRANSLATEGEMMA_12B, Fit.SLOW), downloaded = true, stored = 7_300_794_112),
+        )
+        val menu = WindowMenu(
+            scope, true, options = { stored }, measure = { error("not measured") }, choose = {}, version = "1",
+            removeModel = { model ->
+                removedModels += model
+                stored = stored.filter { it.verdict.model != model }
+                7_300_794_112
+            },
+        )
+        setContent {
+            TranslatorTheme {
+                MenuButton(menu, current = KnownModel.HYMT3_7B)
+                RemoveModelDialog(menu)
+            }
+        }
+        onNodeWithContentDescription("Menu").performClick()
+        waitForIdle()
+        onNodeWithText("Model · 12.4 GB on this computer").assertExists()
+        // the model in use cannot go; the other one can
+        onNodeWithText("Remove 5.1 GB").assertDoesNotExist()
+        onNodeWithText("Remove 7.3 GB").performClick()
+        waitForIdle()
+        onNodeWithText("Remove TranslateGemma 12B?").assertExists()
+        onNodeWithText("Keep it").performClick()
+        waitForIdle()
+        assertEquals(emptyList(), removedModels)
+
+        onNodeWithContentDescription("Menu").performClick()
+        waitForIdle()
+        onNodeWithText("Remove 7.3 GB").performClick()
+        waitForIdle()
+        onNodeWithText("Remove").performClick()
+        waitForIdle()
+        assertEquals(listOf(KnownModel.TRANSLATEGEMMA_12B), removedModels)
+        onNodeWithContentDescription("Menu").performClick()
+        waitForIdle()
+        onNodeWithText("Removed TranslateGemma 12B: 7.3 GB freed").assertExists()
+        onNodeWithText("Model · 5.1 GB on this computer").assertExists()
+    }
+
+    @Test
     fun `the menu switches what Ctrl+C+C opens`() = runComposeUiTest {
         val chosen = mutableListOf<Boolean>()
         val menu = WindowMenu(
@@ -185,7 +231,7 @@ class WindowMenuScreenTest {
         val note = FitAdvice.statusNote(verdict(KnownModel.HYMT3_7B, Fit.SLOW, 6.0))
         setContent {
             TranslatorTheme {
-                TranslatorScreen(translator(), "Hy-MT3-7B-IQ2.gguf  ·  CPU", copy = {}, paste = { null }, note = note, showNote = menu::showCheck)
+                TranslatorScreen(translator(), "Hy-MT3-7B-Q4_K_M.gguf  ·  CPU", copy = {}, paste = { null }, note = note, showNote = menu::showCheck)
                 CheckDialog(menu, current = KnownModel.HYMT3_7B)
             }
         }

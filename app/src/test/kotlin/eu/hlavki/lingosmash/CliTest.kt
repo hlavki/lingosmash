@@ -166,4 +166,18 @@ class CliTest {
         assertContains(result.out, Regex("""backends: +.*CPU"""))
         assertContains(result.err, "model file not found")
     }
+
+    @Test
+    fun `models can be listed, and an unknown one is not removed`() {
+        val out = java.io.ByteArrayOutputStream()
+        val err = java.io.ByteArrayOutputStream()
+        assertEquals(0, run(arrayOf("--models"), "".byteInputStream(), out, java.io.PrintStream(err, true, Charsets.UTF_8)), err.toString())
+        val report = out.toString(Charsets.UTF_8)
+        assertTrue(report.startsWith("models folder:"), report)
+        KnownModel.entries.forEach { assertTrue("${it.id}:" in report, it.id) }
+
+        val err2 = java.io.ByteArrayOutputStream()
+        assertEquals(2, run(arrayOf("--remove-model", "nonsense"), "".byteInputStream(), java.io.ByteArrayOutputStream(), java.io.PrintStream(err2, true, Charsets.UTF_8)))
+        assertTrue("unknown model \"nonsense\": hymt3-7b, hymt3-1.8b, translategemma-4b, translategemma-12b, or old" in err2.toString(Charsets.UTF_8), err2.toString())
+    }
 }

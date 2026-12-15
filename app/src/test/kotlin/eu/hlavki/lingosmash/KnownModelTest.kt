@@ -19,8 +19,16 @@ class KnownModelTest {
     }
 
     @Test
-    fun `the oracle's model files are the catalog's`() {
-        assertEquals(KnownModel.entries.map { it.file }.toSet(), Oracle.entries.map { it.modelFile }.toSet())
+    fun `the oracle covers the prompt of every model in the catalog`() {
+        // The golden texts prove that the prompt and its tokens are llama.cpp's own: that depends on the model's
+        // prompt and tokenizer, not on how its weights are quantized (the oracle's Hy-MT3-7B is the IQ2 file).
+        assertEquals(KnownModel.entries.map { it.profile }.toSet(), Oracle.entries.map { it.profile }.toSet())
+    }
+
+    @Test
+    fun `the 7B model replaces its IQ2 file of earlier versions`() {
+        assertEquals(listOf("Hy-MT3-7B-IQ2.gguf"), KnownModel.HYMT3_7B.replaces)
+        assertTrue(KnownModel.entries.flatMap { it.replaces }.none { old -> KnownModel.entries.any { it.file == old } })
     }
 
     @Test

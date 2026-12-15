@@ -52,7 +52,7 @@ $ ./lingosmash-ui                           # the window
 ```
 
 On Windows it is `lingosmash` in the unpacked folder and `ui\lingosmash-ui.exe` for the window. The first
-translation downloads the model (1.3 to 3.9 GB) once.
+translation downloads the model (1.3 to 7.3 GB; 5.1 GB the default) once.
 
 ## How it works
 

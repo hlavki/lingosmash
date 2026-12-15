@@ -24,6 +24,7 @@ import eu.hlavki.lingosmash.Machine
 import eu.hlavki.lingosmash.Model
 import eu.hlavki.lingosmash.ModelChoice
 import eu.hlavki.lingosmash.ModelDownload
+import eu.hlavki.lingosmash.ModelStore
 import eu.hlavki.lingosmash.NativeLibs
 import eu.hlavki.lingosmash.Profile
 import eu.hlavki.lingosmash.SystemCheck
@@ -220,7 +221,16 @@ class TranslationEngine(
     /** The known models for the window's menu: how each would run here, from the last measurement (none yet: measured now). */
     suspend fun models(): List<ModelOption> = withContext(dispatcher) {
         val verdicts = machine?.let { machine -> SystemCheck.verdicts(machine, ::downloaded) } ?: check().verdicts
-        verdicts.map { ModelOption(it, downloaded(it.model)) }
+        val stored = ModelStore.stored(Locations.modelsDir()).associateBy { it.model }
+        verdicts.map { ModelOption(it, downloaded(it.model), stored[it.model]?.bytes ?: 0L) }
+    }
+
+    /**
+     * Removes [model] from the models folder (not the one loaded: the menu does not offer it) and returns the
+     * bytes freed. Not on the engine thread: a translation under way need not wait for it.
+     */
+    suspend fun removeModel(model: KnownModel): Long = withContext(kotlinx.coroutines.Dispatchers.IO) {
+        ModelStore.remove(model, Locations.modelsDir())
     }
 
     private fun downloaded(model: KnownModel) = Files.isRegularFile(Locations.model(model.id).file)

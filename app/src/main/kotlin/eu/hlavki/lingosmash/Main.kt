@@ -55,6 +55,8 @@ private fun runCommand(args: Array<String>, stdin: InputStream, rawStdout: Outpu
             }
             options.listLanguages -> listLanguages(options, out)
             options.check -> check(options, out)
+            options.models -> ModelStore.report(out, Locations.modelsDir())
+            options.removeModel != null -> removeModel(options.removeModel!!, out)
             else -> translate(options, stdin, stdout, stderr)
         }
         0
@@ -102,6 +104,8 @@ private fun translate(options: Options, stdin: InputStream, stdout: OutputStream
         throw Failure("cannot read standard input: ${e.message}")
     }
     if (text.isBlank()) throw usageError("nothing to translate: give the text as arguments or on standard input")
+    // files of earlier versions whose replacement is there are not used any more
+    ModelStore.removeReplaced(Locations.modelsDir()).forEach { stderr.println("lingosmash: removed ${it.fileName}, an earlier version, no longer used") }
     // Arguments were decoded by the JVM, with the charset of the locale: under LC_ALL=C every character
     // that is not ASCII arrives as U+FFFD, and the model would translate something else.
     if (options.text?.contains('\uFFFD') == true) {
@@ -187,7 +191,8 @@ private fun ensureModel(choice: ModelChoice, options: Options, stderr: PrintStre
     stderr.println("lingosmash: downloading ${known.title} (${known.size}, ${known.licence}) to ${choice.file.parent}; this happens once")
     val terminal = System.console()?.isTerminal == true
     var lastTenth = -1L
-    ModelDownload.ensure(known, choice.file) { p ->
+    val removed = { old: java.nio.file.Path -> stderr.println("lingosmash: removed ${old.fileName}, the earlier version of ${known.title}") }
+    ModelDownload.ensure(known, choice.file, removed) { p ->
         val percent = p.done * 100 / p.total
         val text = if (p.checking) {
             "checking: $percent %"
@@ -240,6 +245,19 @@ private fun stats(translator: Translator): String {
 }
 
 private fun seconds(nanos: Long): String = "%.2f s".format(Locale.ROOT, nanos / 1e9)
+
+/** `--remove-model MODEL`, or `--remove-model old`: the files of earlier versions. */
+private fun removeModel(id: String, out: PrintStream) {
+    val dir = Locations.modelsDir()
+    if (id == "old") {
+        val freed = ModelStore.removeEarlierVersions(dir)
+        out.println(if (freed > 0) "removed the earlier versions, ${ModelStore.gb(freed)} freed" else "there are no earlier versions in $dir")
+        return
+    }
+    val model = KnownModel.byId(id) ?: throw usageError("unknown model \"$id\": ${KnownModel.ids}, or old")
+    val freed = ModelStore.remove(model, dir)
+    out.println(if (freed > 0) "removed ${model.title} from $dir, ${ModelStore.gb(freed)} freed" else "${model.title} is not downloaded in $dir")
+}
 
 /** From the jar manifest (Implementation-Version); there is none when running from target/classes. */
 internal fun version(): String = Locations::class.java.`package`.implementationVersion ?: "(not packaged)"

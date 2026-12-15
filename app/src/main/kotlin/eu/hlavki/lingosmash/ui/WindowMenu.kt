@@ -47,8 +47,11 @@ import eu.hlavki.lingosmash.KnownModel
 import eu.hlavki.lingosmash.SystemCheck
 import eu.hlavki.lingosmash.Verdict
 
-/** A known model as the menu offers it: how it would run here, and whether it is downloaded already. */
-class ModelOption(val verdict: Verdict, val downloaded: Boolean)
+/**
+ * A known model as the menu offers it: how it would run here, whether it is downloaded already, and the bytes it
+ * takes in the models folder (0: none there; what arrived of a download counts too).
+ */
+class ModelOption(val verdict: Verdict, val downloaded: Boolean, val stored: Long = 0L)
 
 /**
  * The window's menu, behind the button at the top right: the models, with how each would run on this
@@ -65,6 +68,8 @@ class WindowMenu(
     val version: String,
     /** What Ctrl+C+C shows at the start: the popup, or the window. */
     doubleCopyPopup: Boolean = true,
+    /** Removes a model from the models folder; the bytes freed. */
+    private val removeModel: suspend (KnownModel) -> Long = { 0L },
     /** Told when the choice of what Ctrl+C+C shows changes; the window remembers it. */
     private val onDoubleCopyPopup: (Boolean) -> Unit = {},
 ) {
@@ -96,6 +101,38 @@ class WindowMenu(
 
     var aboutShown by mutableStateOf(false)
         private set
+
+    /** The model whose removal waits for the user's yes, else null. */
+    var removing by mutableStateOf<ModelOption?>(null)
+        private set
+
+    /** What the last removal freed, or why it failed: for the menu's next opening. */
+    var removed by mutableStateOf<String?>(null)
+        private set
+
+    fun askRemove(option: ModelOption) {
+        open = false
+        removing = option
+    }
+
+    fun cancelRemove() {
+        removing = null
+    }
+
+    fun confirmRemove() {
+        val option = removing ?: return
+        removing = null
+        scope.launch {
+            removed = try {
+                "Removed ${option.verdict.model.title}: ${gigabytes(removeModel(option.verdict.model))} freed"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e.message ?: "The model could not be removed"
+            }
+            models = attempt { options() } ?: models
+        }
+    }
 
     fun openMenu() {
         open = true
@@ -221,12 +258,16 @@ fun MenuButton(menu: WindowMenu, current: KnownModel?, modifier: Modifier = Modi
         }
     }
     DropdownMenu(expanded = menu.open, onDismissRequest = menu::dismiss, modifier = Modifier.width(340.dp)) {
+        val inAll = menu.models.orEmpty().sumOf { it.stored }
         Text(
-            "Model",
+            if (inAll > 0) "Model · ${gigabytes(inAll)} on this computer" else "Model",
             Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        menu.removed?.let {
+            Text(it, Modifier.padding(horizontal = 16.dp).padding(bottom = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        }
         if (!menu.local) {
             DropdownMenuItem(
                 text = { ItemText("The llama-server's model", "Started with --server: the server chooses it") },
@@ -251,6 +292,12 @@ fun MenuButton(menu: WindowMenu, current: KnownModel?, modifier: Modifier = Modi
                     onClick = { if (model == current) menu.dismiss() else menu.pick(model) },
                     enabled = usable || model == current,
                     leadingIcon = { Box(Modifier.size(18.dp)) { if (model == current) CheckMark() } },
+                    // a model downloaded and not in use can go, to free its space
+                    trailingIcon = if (option.stored > 0 && model != current) {
+                        { TextButton(onClick = { menu.askRemove(option) }) { Text("Remove ${gigabytes(option.stored)}") } }
+                    } else {
+                        null
+                    },
                 )
             }
         }
@@ -340,6 +387,22 @@ private fun verdictLine(verdict: Verdict): String = buildList {
     add(FitAdvice.summary(verdict))
     if (verdict.fit.usable) add("on the ${verdict.device}") else verdict.problem?.let { add(it) }
 }.joinToString(" · ")
+
+/** The question before a model is removed: its space, and that it downloads again. */
+@Composable
+fun RemoveModelDialog(menu: WindowMenu) {
+    val option = menu.removing ?: return
+    val model = option.verdict.model
+    AlertDialog(
+        onDismissRequest = menu::cancelRemove,
+        confirmButton = { TextButton(onClick = menu::confirmRemove) { Text("Remove") } },
+        dismissButton = { TextButton(onClick = menu::cancelRemove) { Text("Keep it") } },
+        title = { Text("Remove ${model.title}?") },
+        text = { Text("It frees ${gigabytes(option.stored)}. When you choose it again, it is downloaded again (${model.size}).") },
+    )
+}
+
+private fun gigabytes(bytes: Long) = "%.1f GB".format(java.util.Locale.ROOT, bytes / 1e9)
 
 /** "About LingoSmash": the version, the licence, where the source is, and what it is built on. */
 @Composable
