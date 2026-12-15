@@ -317,6 +317,22 @@ class WindowSettingsTest {
     }
 
     @Test
+    fun `the popup's size and the files kept are remembered`() {
+        val store = MemoryPreferences()
+        val settings = WindowSettings { store }
+        assertNull(settings.popupSize)
+        settings.popupSize = 700 to 420
+        assertEquals("700x420", store.values["popupSize"])
+        assertEquals(700 to 420, settings.popupSize)
+        store.values["popupSize"] = "3x99999" // no size a window can have: the default instead
+        assertNull(settings.popupSize)
+        assertEquals(emptySet(), settings.keptFiles)
+        settings.keptFiles = setOf("b.gguf", "a.gguf.part")
+        assertEquals("a.gguf.part/b.gguf", store.values["keptFiles"])
+        assertEquals(setOf("a.gguf.part", "b.gguf"), settings.keptFiles)
+    }
+
+    @Test
     fun `preferences that cannot be read are no model`() {
         val settings = WindowSettings { throw IllegalStateException("no preferences here") }
         assertNull(settings.model)

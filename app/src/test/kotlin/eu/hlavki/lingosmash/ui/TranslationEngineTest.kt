@@ -103,3 +103,38 @@ class TranslationEngineTest {
         }
     }
 }
+
+/** The question before a model's first download: nothing is downloaded until the user says yes. */
+class AskDownloadTest {
+    private fun asking(dir: java.nio.file.Path) = TranslationEngine(
+        TestEnv.libDir, ModelChoice(dir.resolve(KnownModel.HYMT3_1_8B.file), KnownModel.HYMT3_1_8B),
+        cpuOnly = true, threads = 2, contextSize = 2048, checkFirst = false, askBeforeDownload = true,
+    )
+
+    @Test
+    fun `it asks, and no downloads nothing`() = runBlocking {
+        TestEnv.requireNativeLibs()
+        val dir = kotlin.io.path.createTempDirectory("lingosmash-ask")
+        asking(dir).use { engine ->
+            val ask = assertIs<EngineState.AskDownload>(withTimeout(30_000) { engine.state.first { it is EngineState.AskDownload } })
+            assertEquals(KnownModel.HYMT3_1_8B, ask.model)
+            assertEquals(dir, ask.folder)
+            engine.answerDownload(false)
+            val declined = assertIs<EngineState.DownloadDeclined>(withTimeout(30_000) { engine.state.first { it is EngineState.DownloadDeclined } })
+            assertEquals(KnownModel.HYMT3_1_8B, declined.model)
+            assertEquals(emptyList(), java.nio.file.Files.list(dir).use { it.toList() }.filter { it.fileName.toString().endsWith(".gguf") || it.fileName.toString().endsWith(".part") })
+        }
+    }
+
+    @Test
+    fun `choosing another model while it asks takes the question back`() = runBlocking {
+        TestEnv.requireNativeLibs()
+        val dir = kotlin.io.path.createTempDirectory("lingosmash-ask")
+        asking(dir).use { engine ->
+            withTimeout(30_000) { engine.state.first { it is EngineState.AskDownload } }
+            engine.use(ModelChoice(dir.resolve("no-such-model.gguf"), null))
+            val failed = assertIs<EngineState.Failed>(withTimeout(30_000) { engine.state.first { it is EngineState.Failed } })
+            assertContains(failed.message, "no-such-model.gguf")
+        }
+    }
+}

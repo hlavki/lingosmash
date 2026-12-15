@@ -13,6 +13,12 @@ import java.util.Locale
 class StoredModel(val model: KnownModel, val file: Path, val bytes: Long, val complete: Boolean)
 
 /**
+ * Something in the models folder that could go to free space ([ModelStore.freeable]): a known [model] that is not
+ * in use, downloaded or begun, or (with no model) a file of an earlier version.
+ */
+class Freeable(val label: String, val file: Path, val bytes: Long, val model: KnownModel?)
+
+/**
  * The models folder ([Locations.modelsDir]): what the catalog's models take there, and freeing it. Only the
  * catalog's files are touched (complete, partly downloaded, or of an earlier version): a GGUF file of one's own
  * that lies there is not, and neither is the `models` folder of a source checkout.
@@ -83,6 +89,42 @@ object ModelStore {
             }
         }
         return removed
+    }
+
+    /**
+     * What could go from [dir] to free space when [inUse] is the model the app uses: files of earlier versions,
+     * and the other known models, downloaded or begun. Largest first.
+     */
+    fun freeable(dir: Path, inUse: KnownModel?): List<Freeable> {
+        val earlier = earlierVersions(dir).map { path ->
+            val owner = KnownModel.entries.first { model -> model.replaces.any { path.fileName.toString().startsWith(it) } }
+            Freeable("${path.fileName}, an earlier version of ${owner.title}", path, sizeOf(path), model = null)
+        }
+        val others = stored(dir).filter { it.model != inUse }.map { stored ->
+            val label = if (stored.complete) stored.model.title else "${stored.model.title}, a download that did not finish"
+            Freeable(label, stored.file, stored.bytes, stored.model)
+        }
+        return (earlier + others).sortedByDescending { it.bytes }
+    }
+
+    /** Removes [items] (see [freeable]) from [dir] and returns the bytes freed; a [Failure] at the first that cannot go. */
+    fun free(items: List<Freeable>, dir: Path): Long = items.sumOf { item ->
+        if (item.model != null) {
+            remove(item.model, dir)
+        } else {
+            try {
+                val size = sizeOf(item.file)
+                if (Files.deleteIfExists(item.file)) size else 0L
+            } catch (e: IOException) {
+                throw Failure("cannot remove ${item.file}: ${describe(e)}")
+            }
+        }
+    }
+
+    private fun sizeOf(path: Path) = try {
+        Files.size(path)
+    } catch (_: IOException) {
+        0L
     }
 
     /** Removes the files of earlier versions in [dir], their replacement there or not, and returns the bytes freed. */

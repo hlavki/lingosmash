@@ -74,6 +74,7 @@ download, llama-server, a paragraph too long; the message says which and what to
 | `--check` | Check whether this computer can run the models (memory, disk, speed), recommend one and exit (see "Will it run here?") |
 | `--models` | List the models, which are downloaded and the space they take, and exit (see "Models") |
 | `--remove-model MODEL` | Remove a downloaded model to free its space (it is downloaded again when used), or `old`: the files of earlier versions; then exit |
+| `-y`, `--yes` | Download a model without asking first (the question comes only in a terminal) |
 | `--no-check` | Download a model even when the check before the download finds it too big or too slow here |
 | `-h`, `--help`; `-V`, `--version` | Print the help or the version and exit |
 
@@ -105,7 +106,9 @@ I bought the shoes last week, but they're too small for me.
 | TranslateGemma-4B, Q4_K_M (`translategemma-4b`): `translategemma-4b-it.Q4_K_M.gguf` | 2.49 GB | Gemma Terms of Use | 20.9-21.3 tokens/s | Mostly correct; a wrong or invented word now and then (`verejný doprav`, `predstíži`) |
 | Hy-MT3-1.8B, Q4_K_M (`hymt3-1.8b`): `Hy-MT3-1.8B-Q4_K_M.gguf` | 1.35 GB | Apache-2.0 | 38.9-39.1 tokens/s | Weakest: wrong or invented words in most sentences (`nadchádzajúty úterý`) |
 
-A model is downloaded the first time it is used, from Hugging Face, into the user's models directory:
+A model is downloaded the first time it is used, after a question (the window shows what it is, its size and
+where it goes, with Download and Quit; the command line asks in a terminal, and `--yes` or a script that cannot
+answer does not), from Hugging Face, into the user's models directory:
 `~/.local/share/lingosmash/models` (`$XDG_DATA_HOME`), `%LOCALAPPDATA%\lingosmash\models` on Windows,
 `~/Library/Application Support/lingosmash/models` on macOS, or `$LINGOSMASH_MODELS`. Every later run, and every
 copy of the program, uses it from there; the distributions contain no model. `ModelDownload.kt` downloads to
@@ -113,7 +116,10 @@ copy of the program, uses it from there; the distributions contain no model. `Mo
 the file gets its name, and lets a second process that wants the same model wait for the first. Models that are
 no longer used can go: `lingosmash --models` lists them with their sizes, `--remove-model MODEL` removes one (it is
 downloaded again when it is used), and the window's menu has a Remove button, with a question first, at every
-downloaded model but the one in use. Only the catalog's files in that directory are removed, never a GGUF file
+downloaded model but the one in use. At its start the window looks for what it could do without (files of
+earlier versions, the other models, downloads that did not finish) and offers to remove it, each with a check
+box; what the user keeps is not offered again until something else could go. Only the catalog's files in that
+directory are removed, never a GGUF file
 of one's own there or a checkout's `models/`. Files of an earlier version of a model go by themselves once the
 new one is complete (`KnownModel.replaces`): the IQ2 file of Hy-MT3-7B that LingoSmash 0.1 and 0.2 downloaded
 (3.87 GB) gave way to Q4_K_M in 0.2.1, which spelled better (the IQ2 file wrote "štvrt" and "tvrdoohlavú"),
@@ -332,7 +338,8 @@ them without a display.
   popup (`TranslationPopup.kt`): borderless, above the other windows, a tool window without a button in the
   taskbar, with the target language, the translation as it comes, **Copy** (copies it and closes the popup) and
   **Open in window** (the window, with the same text and translation: both show one `TranslatorModel`). Esc,
-  its close button, or a click elsewhere closes it. It comes up by the mouse on Windows, macOS and X11 (on the
+  its close button, or a click elsewhere closes it. Its top bar moves it and the grip in its lower right corner
+  resizes it; the size is remembered. It comes up by the mouse on Windows, macOS and X11 (on the
   mouse's other side at a screen's edge); under Wayland a program learns where the mouse is only over its own
   windows, so there it comes up in the upper middle of the screen. Windows 11 rounds its corners
   (`DwmSetWindowAttribute`). The menu's "Ctrl+C+C opens a popup" switches to the whole window instead, and the

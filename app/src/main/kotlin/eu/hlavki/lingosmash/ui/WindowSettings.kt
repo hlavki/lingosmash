@@ -22,6 +22,22 @@ class WindowSettings(private val node: () -> Preferences = { Preferences.userRoo
         get() = read(null) { get(TARGET_LANGUAGE, null) }
         set(value) = write { if (value == null) remove(TARGET_LANGUAGE) else put(TARGET_LANGUAGE, value) }
 
+    /** The popup's size as the user left it, width and height in the window system's units, or null. */
+    var popupSize: Pair<Int, Int>?
+        get() = read(null) {
+            get(POPUP_SIZE, null)?.split('x')?.mapNotNull(String::toIntOrNull)?.takeIf { it.size == 2 && it.all { side -> side in 100..10_000 } }
+                ?.let { (width, height) -> width to height }
+        }
+        set(value) = write { if (value == null) remove(POPUP_SIZE) else put(POPUP_SIZE, "${value.first}x${value.second}") }
+
+    /**
+     * The files the user chose to keep when the window offered to free space: it asks again only when something
+     * else could go.
+     */
+    var keptFiles: Set<String>
+        get() = read(emptySet()) { get(KEPT_FILES, "").split('/').filter(String::isNotEmpty).toSet() }
+        set(value) = write { put(KEPT_FILES, value.sorted().joinToString("/")) }
+
     /** Whether Ctrl+C+C shows the small popup (the default) or the whole window. */
     var doubleCopyPopup: Boolean
         get() = read(true) { getBoolean(DOUBLE_COPY_POPUP, true) }
@@ -52,5 +68,7 @@ class WindowSettings(private val node: () -> Preferences = { Preferences.userRoo
         const val MODEL = "model"
         const val DOUBLE_COPY_POPUP = "doubleCopyPopup"
         const val TARGET_LANGUAGE = "targetLanguage"
+        const val POPUP_SIZE = "popupSize"
+        const val KEPT_FILES = "keptFiles"
     }
 }

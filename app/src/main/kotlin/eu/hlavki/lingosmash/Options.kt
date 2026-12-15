@@ -97,6 +97,9 @@ class Options {
     @Option(names = ["--info"], description = ["print library version, backends, devices and model details and exit"])
     var info = false
 
+    @Option(names = ["-y", "--yes"], description = ["download a model without asking first (asked only in a terminal)"])
+    var yes = false
+
     @Option(names = ["--models"], description = ["list the models: which are downloaded, and the space they take; then exit"])
     var models = false
 

@@ -29,6 +29,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -54,9 +58,22 @@ import java.lang.foreign.ValueLayout.JAVA_INT
  * window shows the same text and translation; null while the model loads.
  */
 @Composable
-fun TranslationPopup(model: TranslatorModel?, copy: (String) -> Unit, openWindow: () -> Unit, close: () -> Unit) {
+fun TranslationPopup(
+    model: TranslatorModel?,
+    copy: (String) -> Unit,
+    openWindow: () -> Unit,
+    close: () -> Unit,
+    /** Dragging the top bar: moves the popup by so many pixels of its canvas. */
+    move: (Float, Float) -> Unit = { _, _ -> },
+    /** Dragging the corner's grip: makes the popup so many pixels larger. */
+    resize: (Float, Float) -> Unit = { _, _ -> },
+) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outline)) {
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 2.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 2.dp, top = 2.dp)
+                .pointerInput(Unit) { detectDragGestures { change, drag -> change.consume(); move(drag.x, drag.y) } },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Symbol(18.dp)
             Spacer(Modifier.width(6.dp))
             if (model != null) {
@@ -126,6 +143,24 @@ fun TranslationPopup(model: TranslatorModel?, copy: (String) -> Unit, openWindow
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            ResizeGrip(
+                Modifier.semantics { contentDescription = "Resize" }
+                    .pointerHoverIcon(PointerIcon(java.awt.Cursor(java.awt.Cursor.SE_RESIZE_CURSOR)))
+                    .pointerInput(Unit) { detectDragGestures { change, drag -> change.consume(); resize(drag.x, drag.y) } },
+            )
+        }
+    }
+}
+
+/** Three short diagonals in the corner, as a window's resize grip has them. */
+@Composable
+private fun ResizeGrip(modifier: Modifier) {
+    val color = MaterialTheme.colorScheme.outline
+    Canvas(modifier.size(16.dp)) {
+        val stroke = 1.4.dp.toPx()
+        for (i in 1..3) {
+            val inset = size.width * i / 4
+            drawLine(color, Offset(size.width, inset), Offset(inset, size.height), stroke, StrokeCap.Round)
         }
     }
 }

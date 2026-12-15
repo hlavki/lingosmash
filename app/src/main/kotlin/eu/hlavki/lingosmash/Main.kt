@@ -188,6 +188,23 @@ private fun ensureModel(choice: ModelChoice, options: Options, stderr: PrintStre
         }
         verdict.notes.forEach { stderr.println("lingosmash: warning: $it") }
     }
+    // In a terminal the first download asks; a script or a pipe could not answer, there it goes ahead. A
+    // download begun before (its part is there) continues without asking: it was agreed to then.
+    val console = System.console()
+    val begun = Files.exists(choice.file.resolveSibling(choice.file.fileName.toString() + ".part"))
+    if (!options.yes && console != null && console.isTerminal && !begun) {
+        val answer = console.readLine(
+            "lingosmash: download %s (%s, %s licence) into %s, once? [Y/n] ",
+            known.title, known.size, known.licence, choice.file.parent,
+        )
+        if (answer == null || answer.trim().lowercase(Locale.ROOT) !in setOf("", "y", "yes")) {
+            val smaller = if (known != KnownModel.HYMT3_1_8B) "--model hymt3-1.8b is the smallest (${KnownModel.HYMT3_1_8B.size}); " else ""
+            throw Failure(
+                "${known.title} was not downloaded. $smaller--server URL translates with the model of another computer; " +
+                    "--yes downloads without asking",
+            )
+        }
+    }
     stderr.println("lingosmash: downloading ${known.title} (${known.size}, ${known.licence}) to ${choice.file.parent}; this happens once")
     val terminal = System.console()?.isTerminal == true
     var lastTenth = -1L

@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -14,6 +15,7 @@ import java.awt.Point
 import java.awt.Rectangle
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** The popup of Ctrl+C+C, clicked without a display. */
 @OptIn(ExperimentalTestApi::class)
@@ -32,6 +34,27 @@ class TranslationPopupTest {
         onNodeWithText("Copy").performClick()
         assertEquals("[sk] Good morning", copied)
         assertEquals(true, closed)
+    }
+
+    @Test
+    fun `the corner's grip resizes it and the top bar moves it`() = runComposeUiTest {
+        val model = model().also { it.replace("Thank you") }
+        var grown = 0f to 0f
+        var moved = 0f to 0f
+        setContent {
+            TranslatorTheme {
+                TranslationPopup(
+                    model, copy = {}, openWindow = {}, close = {},
+                    move = { dx, dy -> moved = moved.first + dx to moved.second + dy },
+                    resize = { dx, dy -> grown = grown.first + dx to grown.second + dy },
+                )
+            }
+        }
+        onNodeWithContentDescription("Resize").performTouchInput { down(center); moveBy(androidx.compose.ui.geometry.Offset(60f, 40f)); up() }
+        assertTrue(grown.first > 30f && grown.second > 20f, "grown by $grown")
+        assertEquals(0f to 0f, moved, "resizing is no move")
+        onNodeWithText("Slovak").performTouchInput { down(center); moveBy(androidx.compose.ui.geometry.Offset(50f, 30f)); up() }
+        assertTrue(moved.first > 20f && moved.second > 10f, "moved by $moved")
     }
 
     @Test

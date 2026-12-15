@@ -402,7 +402,7 @@ fun RemoveModelDialog(menu: WindowMenu) {
     )
 }
 
-private fun gigabytes(bytes: Long) = "%.1f GB".format(java.util.Locale.ROOT, bytes / 1e9)
+internal fun gigabytes(bytes: Long) = "%.1f GB".format(java.util.Locale.ROOT, bytes / 1e9)
 
 /** "About LingoSmash": the version, the licence, where the source is, and what it is built on. */
 @Composable

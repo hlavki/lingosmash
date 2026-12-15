@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -48,6 +49,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import eu.hlavki.lingosmash.Verdict
+import eu.hlavki.lingosmash.KnownModel
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -105,6 +109,64 @@ fun DownloadScreen(progress: DownloadProgress) = Centered {
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+/**
+ * Before the first download of [model]: what it is, its size and licence, where it goes and how it would run
+ * here ([verdict], null when not checked); Download or Quit, or another model in the menu.
+ */
+@Composable
+fun AskDownloadScreen(model: KnownModel, verdict: Verdict?, folder: String, download: () -> Unit, quit: () -> Unit) = Centered {
+    Symbol(64.dp)
+    Spacer(Modifier.height(24.dp))
+    Text("Download ${model.title}?", style = MaterialTheme.typography.titleMedium)
+    Spacer(Modifier.height(12.dp))
+    Text(
+        "LingoSmash translates with a model that runs on this computer. It is downloaded once: ${model.size} from " +
+            "Hugging Face (${model.licence} licence), into $folder. After that, translating needs no internet.",
+        Modifier.widthIn(max = 520.dp),
+        textAlign = TextAlign.Center,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (verdict != null) {
+        Spacer(Modifier.height(8.dp))
+        Text(FitAdvice.summary(verdict), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    }
+    Spacer(Modifier.height(24.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Button(
+            onClick = download,
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary, contentColor = MaterialTheme.colorScheme.onSecondary),
+            shape = RoundedCornerShape(8.dp),
+        ) { Text("Download ${model.size}", fontWeight = FontWeight.SemiBold) }
+        Spacer(Modifier.width(12.dp))
+        TextButton(onClick = quit) { Text("Quit") }
+    }
+    Spacer(Modifier.height(12.dp))
+    Text("Another model: the menu at the top right.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** The user did not want [model] downloaded: nothing was, and another model, the download after all, or Quit. */
+@Composable
+fun DownloadDeclinedScreen(model: KnownModel, download: () -> Unit, quit: () -> Unit) = Centered {
+    Symbol(64.dp)
+    Spacer(Modifier.height(24.dp))
+    Text("Nothing was downloaded", style = MaterialTheme.typography.titleMedium)
+    Spacer(Modifier.height(12.dp))
+    Text(
+        "Choose a model in the menu at the top right" +
+            (if (model != KnownModel.HYMT3_1_8B) " (Hy-MT3 1.8B is the smallest, ${KnownModel.HYMT3_1_8B.size})" else "") +
+            ", download ${model.title} after all, or quit.",
+        Modifier.widthIn(max = 520.dp),
+        textAlign = TextAlign.Center,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(24.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = download) { Text("Download ${model.title} (${model.size})") }
+        Spacer(Modifier.width(12.dp))
+        TextButton(onClick = quit) { Text("Quit") }
+    }
 }
 
 /** The translator could not start: libraries, model, download, the check before it, a llama-server. */

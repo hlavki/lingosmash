@@ -224,9 +224,14 @@ fun main(args: Array<String>) {
     if (options.smokeTest == null) {
         eu.hlavki.lingosmash.ModelStore.removeReplaced(Locations.modelsDir()).forEach { log("removed $it, an earlier version, no longer used") }
     }
+    val startChoice = Locations.model(options.model ?: remembered?.id)
+    // The models folder is looked at once, at the start, for models it could do without: only when the window
+    // uses one of the catalog's own models, not a llama-server's, a file of the user's, or in a smoke test.
+    val inUse = startChoice.known.takeIf { server == null && options.smokeTest == null }
     val engine = TranslationEngine(
-        Locations.libDir(options.libDir), Locations.model(options.model ?: remembered?.id), options.cpuOnly, options.threads,
+        Locations.libDir(options.libDir), startChoice, options.cpuOnly, options.threads,
         options.contextSize, server, LlamaServer.keyOf(), checkFirst = !options.noCheck,
+        askBeforeDownload = options.smokeTest == null,
     )
 
     // The popup of Ctrl+C+C, seen from outside the composition: by the smoke test
@@ -305,6 +310,25 @@ fun main(args: Array<String>) {
         }
         // the model a switch in the menu replaced: the new one takes over its text and languages
         val previous = remember { arrayOfNulls<TranslatorModel>(1) }
+        // the offer to free space, when the models folder has something to free that the user did not keep before
+        var freeSpace by remember { mutableStateOf<FreeSpace?>(null) }
+        LaunchedEffect(Unit) {
+            if (inUse == null) return@LaunchedEffect
+            val dir = Locations.modelsDir()
+            val items = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { eu.hlavki.lingosmash.ModelStore.freeable(dir, inUse) }
+            val kept = settings.keptFiles
+            if (items.any { it.file.fileName.toString() !in kept }) {
+                log("could free: ${items.joinToString { "${it.file.fileName} (${it.bytes} bytes)" }}")
+                freeSpace = FreeSpace(
+                    items, scope,
+                    remove = { chosen ->
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { eu.hlavki.lingosmash.ModelStore.free(chosen, dir) }
+                            .also { log("freed $it bytes: ${chosen.joinToString { item -> item.file.fileName.toString() }}") }
+                    },
+                    keep = { left -> settings.keptFiles = left.map { it.file.fileName.toString() }.toSet() },
+                )
+            }
+        }
         val menu = remember {
             WindowMenu(
                 scope, engine.local, engine::models, engine::check,
@@ -459,6 +483,16 @@ fun main(args: Array<String>) {
                 Box(Modifier.fillMaxSize()) {
                     when {
                         state is EngineState.Failed -> FailedScreen((state as EngineState.Failed).message)
+                        state is EngineState.AskDownload -> (state as EngineState.AskDownload).let { ask ->
+                            AskDownloadScreen(ask.model, ask.verdict, ask.folder.toString(), download = { engine.answerDownload(true) }, quit = ::quit)
+                        }
+                        state is EngineState.DownloadDeclined -> (state as EngineState.DownloadDeclined).let { declined ->
+                            DownloadDeclinedScreen(
+                                declined.model,
+                                download = { engine.use(Locations.model(declined.model.id), approved = true) },
+                                quit = ::quit,
+                            )
+                        }
                         state is EngineState.Downloading -> DownloadScreen((state as EngineState.Downloading).progress)
                         ready == null || model == null -> LoadingScreen()
                         else -> TranslatorScreen(
@@ -476,6 +510,7 @@ fun main(args: Array<String>) {
                     CheckDialog(menu, ready?.known)
                     AboutDialog(menu)
                     RemoveModelDialog(menu)
+                    FreeSpaceDialog(freeSpace)
                 }
                 }
             }
@@ -494,10 +529,14 @@ fun main(args: Array<String>) {
                     type = java.awt.Window.Type.UTILITY
                     isUndecorated = true
                     isAlwaysOnTop = true
-                    isResizable = false
+                    isResizable = true
                     title = "LingoSmash"
                     iconImage = null
-                    size = java.awt.Dimension((440 * scale).toInt(), (270 * scale).toInt())
+                    // as the user left it, else 440 x 270 at the desktop's scale
+                    val (width, height) = (if (options.smokeTest == null) settings.popupSize else null)
+                        ?: ((440 * scale).toInt() to (270 * scale).toInt())
+                    size = java.awt.Dimension(width, height)
+                    minimumSize = java.awt.Dimension((300 * scale).toInt(), (180 * scale).toInt())
                     addWindowFocusListener(object : java.awt.event.WindowAdapter() {
                         override fun windowLostFocus(e: java.awt.event.WindowEvent) {
                             popupVisible = false
@@ -514,8 +553,14 @@ fun main(args: Array<String>) {
                     window.toFront()
                     window.requestFocus()
                     log("popup at ${window.x},${window.y}, ${window.width}x${window.height}")
+                } else if (popupShows.get() > 0 && options.smokeTest == null) {
+                    // its size, for the next time
+                    settings.popupSize = window.width to window.height
                 }
             }
+            // A drag comes in pixels of the canvas; the window is placed in the window system's units, which
+            // on a display that scales (Windows at 150 %) are larger.
+            fun scaleOf(w: java.awt.Window) = w.graphicsConfiguration?.defaultTransform?.scaleX ?: 1.0
             val base = LocalDensity.current
             CompositionLocalProvider(
                 LocalDensity provides Density(base.density * scale, base.fontScale),
@@ -530,6 +575,17 @@ fun main(args: Array<String>) {
                             show()
                         },
                         close = { popupVisible = false },
+                        move = { dx, dy ->
+                            val s = scaleOf(window)
+                            window.setLocation(window.x + (dx / s).toInt(), window.y + (dy / s).toInt())
+                        },
+                        resize = { dx, dy ->
+                            val s = scaleOf(window)
+                            window.setSize(
+                                maxOf(window.minimumSize.width, window.width + (dx / s).toInt()),
+                                maxOf(window.minimumSize.height, window.height + (dy / s).toInt()),
+                            )
+                        },
                     )
                 }
             }

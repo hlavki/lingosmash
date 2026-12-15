@@ -33,6 +33,27 @@ class ModelStoreTest {
     }
 
     @Test
+    fun `what could be freed is earlier versions and the other models, not the one in use or the user's own`() {
+        put(KnownModel.HYMT3_7B.file, 5_000)
+        put("Hy-MT3-7B-IQ2.gguf", 3_900)
+        put(KnownModel.TRANSLATEGEMMA_12B.file, 7_300)
+        put(KnownModel.HYMT3_1_8B.file + ".part", 400)
+        put("my-own-model.gguf", 1_000)
+        val items = ModelStore.freeable(dir, inUse = KnownModel.HYMT3_7B)
+        assertEquals(listOf(7_300L, 3_900L, 400L), items.map { it.bytes }, "largest first")
+        assertEquals(KnownModel.TRANSLATEGEMMA_12B.title, items[0].label)
+        assertEquals("Hy-MT3-7B-IQ2.gguf, an earlier version of Hy-MT3 7B", items[1].label)
+        assertContains(items[2].label, "did not finish")
+        assertTrue(items.none { it.model == KnownModel.HYMT3_7B })
+        assertEquals(11_200, ModelStore.free(items.take(2), dir))
+        assertFalse(Files.exists(dir.resolve(KnownModel.TRANSLATEGEMMA_12B.file)))
+        assertFalse(Files.exists(dir.resolve("Hy-MT3-7B-IQ2.gguf")))
+        assertTrue(Files.exists(dir.resolve(KnownModel.HYMT3_7B.file)))
+        assertTrue(Files.exists(dir.resolve("my-own-model.gguf")))
+        assertEquals(listOf(400L), ModelStore.freeable(dir, inUse = KnownModel.HYMT3_7B).map { it.bytes })
+    }
+
+    @Test
     fun `removing a model frees its file and what arrived of it, and leaves the rest`() {
         put(KnownModel.HYMT3_1_8B.file, 3_000)
         put(KnownModel.HYMT3_1_8B.file + ".part", 200)

@@ -190,4 +190,21 @@ class ScreenshotTest {
         draw("loading-dark", dark = true) { LoadingScreen() }
         draw("failed") { FailedScreen("model file not found: /data/models/my-model.gguf") }
     }
+
+    @Test
+    fun `the question before a download, its no, and the offer to free space`() {
+        val folder = "/home/user/.local/share/lingosmash/models"
+        draw("ask-download") { AskDownloadScreen(KnownModel.HYMT3_7B, null, folder, download = {}, quit = {}) }
+        draw("ask-download-dark", dark = true) { AskDownloadScreen(KnownModel.HYMT3_7B, null, folder, download = {}, quit = {}) }
+        draw("download-declined") { DownloadDeclinedScreen(KnownModel.HYMT3_7B, download = {}, quit = {}) }
+        val dir = Path.of(folder)
+        val items = listOf(
+            eu.hlavki.lingosmash.Freeable(KnownModel.TRANSLATEGEMMA_12B.title, dir.resolve(KnownModel.TRANSLATEGEMMA_12B.file), 7_300_794_112, KnownModel.TRANSLATEGEMMA_12B),
+            eu.hlavki.lingosmash.Freeable("Hy-MT3-7B-IQ2.gguf, an earlier version of Hy-MT3 7B", dir.resolve("Hy-MT3-7B-IQ2.gguf"), 3_870_000_000, null),
+            eu.hlavki.lingosmash.Freeable("${KnownModel.HYMT3_1_8B.title}, a download that did not finish", dir.resolve(KnownModel.HYMT3_1_8B.file + ".part"), 400_000_000, KnownModel.HYMT3_1_8B),
+        )
+        val free = FreeSpace(items, CoroutineScope(Dispatchers.Unconfined), remove = { 0L }, keep = {})
+        free.toggle(items[0])
+        draw("free-space") { FreeSpaceDialog(free) }
+    }
 }
