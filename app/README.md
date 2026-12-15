@@ -286,9 +286,8 @@ them without a display.
   them equal to `../branding/colors.css`), the symbol and the name above the panes, the orange accent once, on
   Copy. Light or dark follows the desktop: Compose cannot tell on Linux, so the window asks the freedesktop
   settings portal (`org.freedesktop.appearance color-scheme`, as KDE Plasma 6 and GNOME answer it); `--theme
-  light|dark` decides by hand. The window's icon is the brand's app tile. The tray's is the symbol in one colour
-  on Linux and macOS, as the guide wants it at small sizes (ink on a light panel, white on a dark one), and in
-  its colours on Windows, whose notification area has coloured icons; `--tray-icon mono|color` decides by hand.
+  light|dark` decides by hand. The window's icon is the brand's app tile, the tray's the symbol in its colours
+  on every system; `--tray-icon mono` puts it in one colour instead (ink on a light panel, white on a dark one).
   The icons are the SVGs of `../branding/`, copied into the jar by the build and drawn by Skia. The one-colour
   symbol is made from `symbol.svg`: both shapes in the one colour, the base cut along the outline of the L by a
   mask, so that a thin gap shows where the colours change in the full symbol (12 of its 320 units: at the 32
