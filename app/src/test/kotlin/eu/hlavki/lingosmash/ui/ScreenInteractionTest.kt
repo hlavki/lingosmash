@@ -1,5 +1,7 @@
 package eu.hlavki.lingosmash.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -17,6 +19,29 @@ class ScreenInteractionTest {
     private fun model() =
         TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
             .also { it.chooseTarget(Languages.HYMT3.resolve("sk")) }
+
+    @Test
+    fun `the question before a download offers the model here and the menu, and no Quit`() = runComposeUiTest {
+        val clicked = mutableListOf<String>()
+        var alternative by androidx.compose.runtime.mutableStateOf<String?>("Hy-MT3 7B")
+        setContent {
+            TranslatorTheme {
+                AskDownloadScreen(
+                    eu.hlavki.lingosmash.KnownModel.TRANSLATEGEMMA_12B, null, "/models", alternative,
+                    download = { clicked.add("download") }, keep = { clicked.add("keep") }, chooseAnother = { clicked.add("menu") },
+                )
+            }
+        }
+        onNodeWithText("Keep using Hy-MT3 7B").performClick()
+        onNodeWithText("Choose another model").performClick()
+        onNodeWithText("Download 7.3 GB").performClick()
+        kotlin.test.assertEquals(listOf("keep", "menu", "download"), clicked)
+        onNodeWithText("Quit").assertDoesNotExist()
+        // nothing downloaded yet: no model to keep, still another to choose
+        alternative = null
+        onNodeWithText("Keep using", substring = true).assertDoesNotExist()
+        onNodeWithText("Choose another model").assertExists()
+    }
 
     @Test
     fun `typing translates`() = runComposeUiTest {

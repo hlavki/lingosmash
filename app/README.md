@@ -108,7 +108,8 @@ I bought the shoes last week, but they're too small for me.
 | Hy-MT3-1.8B, Q4_K_M (`hymt3-1.8b`): `Hy-MT3-1.8B-Q4_K_M.gguf` | 1.35 GB | Apache-2.0 | 38.9-39.1 tokens/s | Weakest: wrong or invented words in most sentences (`nadchádzajúty úterý`) |
 
 A model is downloaded the first time it is used, after a question (the window shows what it is, its size and
-where it goes, with Download and Quit; the command line asks in a terminal, and `--yes` or a script that cannot
+where it goes, with Download, Keep using the model that is already here (the one before, else another downloaded
+one), and Choose another model, which opens the menu; the command line asks in a terminal, and `--yes` or a script that cannot
 answer does not), from Hugging Face, into the user's models directory:
 `~/.local/share/lingosmash/models` (`$XDG_DATA_HOME`), `%LOCALAPPDATA%\lingosmash\models` on Windows,
 `~/Library/Application Support/lingosmash/models` on macOS, or `$LINGOSMASH_MODELS`. Every later run, and every

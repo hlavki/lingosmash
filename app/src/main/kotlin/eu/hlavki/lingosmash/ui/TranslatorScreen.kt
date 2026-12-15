@@ -113,10 +113,20 @@ fun DownloadScreen(progress: DownloadProgress) = Centered {
 
 /**
  * Before the first download of [model]: what it is, its size and licence, where it goes and how it would run
- * here ([verdict], null when not checked); Download or Quit, or another model in the menu.
+ * here ([verdict], null when not checked). Download it, keep the model that is already here ([alternative], its
+ * name; [keep]), or choose another model in the menu ([chooseAnother]). It never quits: the window closes as
+ * any window does.
  */
 @Composable
-fun AskDownloadScreen(model: KnownModel, verdict: Verdict?, folder: String, download: () -> Unit, quit: () -> Unit) = Centered {
+fun AskDownloadScreen(
+    model: KnownModel,
+    verdict: Verdict?,
+    folder: String,
+    alternative: String?,
+    download: () -> Unit,
+    keep: () -> Unit,
+    chooseAnother: () -> Unit,
+) = Centered {
     Symbol(64.dp)
     Spacer(Modifier.height(24.dp))
     Text("Download ${model.title}?", style = MaterialTheme.typography.titleMedium)
@@ -142,37 +152,12 @@ fun AskDownloadScreen(model: KnownModel, verdict: Verdict?, folder: String, down
             ),
             shape = RoundedCornerShape(8.dp),
         ) { Text("Download ${model.size}", fontWeight = FontWeight.SemiBold) }
+        if (alternative != null) {
+            Spacer(Modifier.width(12.dp))
+            TextButton(onClick = keep) { Text("Keep using $alternative") }
+        }
         Spacer(Modifier.width(12.dp))
-        TextButton(onClick = quit) { Text("Quit") }
-    }
-    Spacer(Modifier.height(12.dp))
-    Text(
-        "Another model: the menu at the top right.",
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-}
-
-/** The user did not want [model] downloaded: nothing was, and another model, the download after all, or Quit. */
-@Composable
-fun DownloadDeclinedScreen(model: KnownModel, download: () -> Unit, quit: () -> Unit) = Centered {
-    Symbol(64.dp)
-    Spacer(Modifier.height(24.dp))
-    Text("Nothing was downloaded", style = MaterialTheme.typography.titleMedium)
-    Spacer(Modifier.height(12.dp))
-    Text(
-        "Choose a model in the menu at the top right" +
-                (if (model != KnownModel.HYMT3_1_8B) " (Hy-MT3 1.8B is the smallest, ${KnownModel.HYMT3_1_8B.size})" else "") +
-                ", download ${model.title} after all, or quit.",
-        Modifier.widthIn(max = 520.dp),
-        textAlign = TextAlign.Center,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Spacer(Modifier.height(24.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = download) { Text("Download ${model.title} (${model.size})") }
-        Spacer(Modifier.width(12.dp))
-        TextButton(onClick = quit) { Text("Quit") }
+        TextButton(onClick = chooseAnother) { Text("Choose another model") }
     }
 }
 

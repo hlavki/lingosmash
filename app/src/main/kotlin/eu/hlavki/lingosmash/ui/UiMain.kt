@@ -633,20 +633,21 @@ fun main(args: Array<String>) {
                         when {
                             state is EngineState.Failed -> FailedScreen((state as EngineState.Failed).message)
                             state is EngineState.AskDownload -> (state as EngineState.AskDownload).let { ask ->
+                                val alternative = ask.alternative
                                 AskDownloadScreen(
                                     ask.model,
                                     ask.verdict,
                                     ask.folder.toString(),
-                                    download = { engine.answerDownload(true) },
-                                    quit = ::quit
-                                )
-                            }
-
-                            state is EngineState.DownloadDeclined -> (state as EngineState.DownloadDeclined).let { declined ->
-                                DownloadDeclinedScreen(
-                                    declined.model,
-                                    download = { engine.use(Locations.model(declined.model.id), approved = true) },
-                                    quit = ::quit,
+                                    alternative = alternative?.let { it.known?.title ?: it.file.fileName.toString() },
+                                    download = engine::download,
+                                    keep = {
+                                        if (alternative != null) {
+                                            log("keeps ${alternative.file.fileName} instead of downloading ${ask.model.id}")
+                                            alternative.known?.let { if (options.smokeTest == null) settings.model = it }
+                                            engine.use(alternative)
+                                        }
+                                    },
+                                    chooseAnother = menu::openMenu,
                                 )
                             }
 

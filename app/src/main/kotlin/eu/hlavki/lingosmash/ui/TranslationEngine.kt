@@ -2,6 +2,7 @@ package eu.hlavki.lingosmash.ui
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
@@ -72,12 +73,11 @@ sealed interface EngineState {
 
     /**
      * [model] has to be downloaded first, and the window asks: [verdict] says how it would run here (null when
-     * not checked), [folder] where it goes. The engine waits for [TranslationEngine.answerDownload].
+     * not checked), [folder] where it goes, [alternative] a model that is already here to go back to (the one
+     * loaded before, else another downloaded one), null when there is none. Another model can also be chosen
+     * in the menu; [TranslationEngine.download] says yes.
      */
-    class AskDownload(val model: KnownModel, val verdict: Verdict?, val folder: Path) : EngineState
-
-    /** The user did not want [model] downloaded: another one can be chosen in the menu, or the window quit. */
-    class DownloadDeclined(val model: KnownModel) : EngineState
+    class AskDownload(val model: KnownModel, val verdict: Verdict?, val folder: Path, val alternative: ModelChoice?) : EngineState
 }
 
 /**
@@ -104,13 +104,21 @@ class TranslationEngine(
     /** Whether a model is downloaded only after the user said yes ([EngineState.AskDownload]); not in a smoke test. */
     private val askBeforeDownload: Boolean = false,
 ) : Engine, AutoCloseable {
-    /** The answer the engine waits for while it asks whether to download, else null. */
-    private val downloadAnswer = java.util.concurrent.atomic.AtomicReference<java.util.concurrent.CompletableFuture<Boolean>?>()
+    /**
+     * The model the engine asks about ([EngineState.AskDownload]), else null. The question is a state, not a
+     * wait: the engine's thread stays free for the menu's list of models and for the next choice.
+     */
+    @Volatile
+    private var asking: ModelChoice? = null
 
-    /** The user's answer to [EngineState.AskDownload]. */
-    fun answerDownload(download: Boolean) {
-        downloadAnswer.get()?.complete(download)
+    /** The yes to [EngineState.AskDownload]: the model asked about is downloaded and loaded. */
+    fun download() {
+        asking?.let { use(it, approved = true) }
     }
+
+    /** The model loaded last, to go back to when the user does not want the next one downloaded. */
+    @Volatile
+    private var loaded: ModelChoice? = null
 
     private val executor = Executors.newSingleThreadExecutor { task ->
         Thread(null, task, "llama", 512L shl 20).apply { isDaemon = true }
@@ -132,6 +140,7 @@ class TranslationEngine(
     val local: Boolean get() = server == null
 
     /** The computer as measured last, on the engine thread; measuring takes about half a second. */
+    @Volatile
     private var machine: Machine? = null
     private var librariesLoaded = false
 
@@ -200,8 +209,8 @@ class TranslationEngine(
         if (closing.get()) return
         generator?.abort()
         switches.incrementAndGet()
-        // a question about downloading the model it replaces is answered no
-        downloadAnswer.get()?.complete(false)
+        // a question about downloading the model it replaces is over
+        asking = null
         executor.execute {
             switches.decrementAndGet()
             if (closing.get()) return@execute
@@ -240,10 +249,19 @@ class TranslationEngine(
     }
 
     /** The known models for the window's menu: how each would run here, from the last measurement (none yet: measured now). */
-    suspend fun models(): List<ModelOption> = withContext(dispatcher) {
-        val verdicts = machine?.let { machine -> SystemCheck.verdicts(machine, ::downloaded) } ?: check().verdicts
-        val stored = ModelStore.stored(Locations.modelsDir()).associateBy { it.model }
-        verdicts.map { ModelOption(it, downloaded(it.model), stored[it.model]?.bytes ?: 0L) }
+    suspend fun models(): List<ModelOption> {
+        // Once the computer was measured, the list needs only the files: not the engine's thread, which may be
+        // downloading a model for minutes
+        val measured = machine
+        val verdicts = if (measured != null) {
+            withContext(Dispatchers.IO) { SystemCheck.verdicts(measured, ::downloaded) }
+        } else {
+            check().verdicts
+        }
+        return withContext(Dispatchers.IO) {
+            val stored = ModelStore.stored(Locations.modelsDir()).associateBy { it.model }
+            verdicts.map { ModelOption(it, downloaded(it.model), stored[it.model]?.bytes ?: 0L) }
+        }
     }
 
     /**
@@ -276,25 +294,18 @@ class TranslationEngine(
         val known = choice.known
         var verdict: Verdict? = null
         if (known != null && checkFirst && !Files.isRegularFile(choice.file)) {
-            val machine = SystemCheck.machine(choice.file.parent, threads, cpuOnly, librariesLoaded = true)
+            val machine = SystemCheck.machine(choice.file.parent, threads, cpuOnly, librariesLoaded = true).also { this.machine = it }
             verdict = SystemCheck.requireUsable(machine, known, "lingosmash-ui --no-check")
         }
         // A download asks first, unless one was begun before (its part is there: the user said yes then).
         val partial = choice.file.resolveSibling(choice.file.fileName.toString() + ".part")
         if (known != null && askBeforeDownload && !approved && !Files.isRegularFile(choice.file) && !Files.exists(partial)) {
-            val answer = java.util.concurrent.CompletableFuture<Boolean>()
-            downloadAnswer.set(answer)
-            mutableState.value = EngineState.AskDownload(known, verdict, choice.file.parent)
-            val yes = try {
-                answer.get()
-            } finally {
-                downloadAnswer.set(null)
-            }
-            if (!yes) {
-                // another model chosen meanwhile, or the window closing: that one's start sets the state
-                if (switches.get() > 0 || closing.get()) throw Superseded()
-                return EngineState.DownloadDeclined(known)
-            }
+            // the answer: download() (this model again, approved), or another model (use: the alternative, the menu)
+            if (switches.get() > 0 || closing.get()) throw Superseded()
+            asking = choice
+            val alternative = loaded?.takeIf { it.file != choice.file && Files.isRegularFile(it.file) }
+                ?: KnownModel.entries.map { Locations.model(it.id) }.firstOrNull { it.file != choice.file && Files.isRegularFile(it.file) }
+            return EngineState.AskDownload(known, verdict, choice.file.parent, alternative)
         }
         val modelFile = known?.let {
             ModelDownload.ensure(it, choice.file) { progress ->
@@ -308,6 +319,7 @@ class TranslationEngine(
             ?: throw Failure("unsupported model $modelFile: its chat template is not that of a known profile (${Profile.ids})")
         this.profile = profile
         context = model.newContext(contextSize, threads).also { generator = LocalGenerator(model, it) }
+        loaded = choice
         return EngineState.Ready(profile, modelFile.fileName.toString(), device(cpuOnly), known)
     }
 
@@ -366,7 +378,7 @@ class TranslationEngine(
     /** Frees the model, after the translation under way stops at its next piece. The engine cannot be used afterwards. */
     override fun close() {
         if (!closing.compareAndSet(false, true)) return
-        downloadAnswer.get()?.complete(false)
+        asking = null
         generator?.abort()
         executor.execute {
             context?.close()

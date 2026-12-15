@@ -266,9 +266,36 @@ class ScreenshotTest {
     @Test
     fun `the question before a download, its no, and the offer to free space`() {
         val folder = "/home/user/.local/share/lingosmash/models"
-        draw("ask-download") { AskDownloadScreen(KnownModel.HYMT3_7B, null, folder, download = {}, quit = {}) }
-        draw("ask-download-dark", dark = true) { AskDownloadScreen(KnownModel.HYMT3_7B, null, folder, download = {}, quit = {}) }
-        draw("download-declined") { DownloadDeclinedScreen(KnownModel.HYMT3_7B, download = {}, quit = {}) }
+        draw("ask-download") {
+            AskDownloadScreen(
+                KnownModel.HYMT3_7B,
+                null,
+                folder,
+                alternative = null,
+                download = {},
+                keep = {},
+                chooseAnother = {})
+        }
+        draw("ask-download-dark", dark = true) {
+            AskDownloadScreen(
+                KnownModel.HYMT3_7B,
+                null,
+                folder,
+                alternative = null,
+                download = {},
+                keep = {},
+                chooseAnother = {})
+        }
+        draw("ask-download-switch") {
+            AskDownloadScreen(
+                KnownModel.TRANSLATEGEMMA_12B,
+                null,
+                folder,
+                alternative = KnownModel.HYMT3_7B.title,
+                download = {},
+                keep = {},
+                chooseAnother = {})
+        }
         val dir = Path.of(folder)
         val items = listOf(
             eu.hlavki.lingosmash.Freeable(

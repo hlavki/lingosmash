@@ -128,22 +128,46 @@ class AskDownloadTest {
     )
 
     @Test
-    fun `it asks, and no downloads nothing`() = runBlocking {
+    fun `it asks, downloads nothing meanwhile, and has nothing to go back to at the first start`() = runBlocking {
         TestEnv.requireNativeLibs()
         val dir = kotlin.io.path.createTempDirectory("lingosmash-ask")
         asking(dir).use { engine ->
             val ask = assertIs<EngineState.AskDownload>(withTimeout(30_000) { engine.state.first { it is EngineState.AskDownload } })
             assertEquals(KnownModel.HYMT3_1_8B, ask.model)
             assertEquals(dir, ask.folder)
-            engine.answerDownload(false)
-            val declined =
-                assertIs<EngineState.DownloadDeclined>(withTimeout(30_000) { engine.state.first { it is EngineState.DownloadDeclined } })
-            assertEquals(KnownModel.HYMT3_1_8B, declined.model)
+            kotlinx.coroutines.delay(500)
             assertEquals(
                 emptyList(),
                 java.nio.file.Files.list(dir).use { it.toList() }
                     .filter { it.fileName.toString().endsWith(".gguf") || it.fileName.toString().endsWith(".part") })
         }
+        Unit
+    }
+
+    @Test
+    fun `switching to a model that is not here - the menu still lists the models, and the one before is the way back`() = runBlocking {
+        TestEnv.requireNativeLibs()
+        val dir = kotlin.io.path.createTempDirectory("lingosmash-ask")
+        val downloaded = ModelChoice(TestEnv.requireModel("Hy-MT3-1.8B-Q4_K_M.gguf"), null)
+        TranslationEngine(
+            TestEnv.libDir,
+            downloaded,
+            cpuOnly = true,
+            threads = 2,
+            contextSize = 2048,
+            checkFirst = false,
+            askBeforeDownload = true
+        ).use { engine ->
+            assertIs<EngineState.Ready>(withTimeout(120_000) { engine.state.first { it is EngineState.Ready || it is EngineState.Failed } })
+            engine.use(ModelChoice(dir.resolve(KnownModel.TRANSLATEGEMMA_12B.file), KnownModel.TRANSLATEGEMMA_12B))
+            val ask = assertIs<EngineState.AskDownload>(withTimeout(30_000) { engine.state.first { it is EngineState.AskDownload } })
+            assertEquals(downloaded.file, ask.alternative?.file, "the model loaded before")
+            // the engine's thread is not waiting for the answer: the menu's list comes (it hung in 0.3.0)
+            assertEquals(KnownModel.entries.size, withTimeout(30_000) { engine.models() }.size)
+            engine.use(ask.alternative!!)
+            assertIs<EngineState.Ready>(withTimeout(120_000) { engine.state.first { it is EngineState.Ready || it is EngineState.Failed } })
+        }
+        Unit
     }
 
     @Test
@@ -155,6 +179,11 @@ class AskDownloadTest {
             engine.use(ModelChoice(dir.resolve("no-such-model.gguf"), null))
             val failed = assertIs<EngineState.Failed>(withTimeout(30_000) { engine.state.first { it is EngineState.Failed } })
             assertContains(failed.message, "no-such-model.gguf")
+            // and download() asks about nothing any more
+            engine.download()
+            kotlinx.coroutines.delay(300)
+            assertIs<EngineState.Failed>(engine.state.value)
         }
+        Unit
     }
 }
