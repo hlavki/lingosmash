@@ -159,6 +159,9 @@ const features = [
       <h2>Run your own server</h2>
       <p class="section-lead">One machine with a GPU translates for every computer in your network. It runs llama.cpp's
         <code>llama-server</code> with the model; the apps send it their text, and the text stays in your network.</p>
+      <p class="callout"><strong>Early days.</strong> The server part is new, and its user interface is not ready yet:
+        for now it is set up with the commands below, the app finds the server only when it is started with
+        <code>--server</code>, and the app does not use the translation API of step 3 yet.</p>
       <ol class="server-steps">
         <li>
           <h3>The model server</h3>

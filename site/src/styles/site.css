@@ -123,6 +123,14 @@ nav a:hover { color: var(--ls-text); }
 /* screenshots */
 .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
 
+/* a remark that stands out: the server's early state */
+.callout {
+  max-width: 860px; margin: 28px auto 0; padding: 14px 20px; border-radius: 12px;
+  background: var(--ls-surface); border: 1px solid var(--ls-border); border-left: 4px solid var(--ls-accent);
+  color: var(--ls-text-muted);
+}
+.callout strong { color: var(--ls-text); }
+
 /* Run your own server: three numbered steps, each a card */
 .server-steps { list-style: none; counter-reset: step; margin: 48px auto 0; padding: 0; display: grid; gap: 20px; max-width: 860px; }
 .server-steps > li {
