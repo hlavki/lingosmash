@@ -1,6 +1,8 @@
 # Auto update of the app: design
 
-Status: proposal, for [issue #2](https://github.com/hlavki/lingosmash/issues/2). Nothing of it is built yet.
+Status: for [issue #2](https://github.com/hlavki/lingosmash/issues/2). Steps 1 and 2 of the plan (section 8) are
+built: releases publish a signed `update.json`, and the window and `--check-update` say when there is a newer
+version. Steps 3 to 5 (downloading and installing it) are not.
 
 ## What the user sees
 
@@ -72,10 +74,10 @@ it to the latest release that is no pre-release, which is always an app release 
 those latest; a server release must stay `--latest=false`). No GitHub API, so no rate limit of 60 calls an
 hour.
 
-**The distribution says what it is.** The `make-dist` scripts write `.lingosmash-dist` at the distribution's
-root: its platform key (`linux-x86_64`, …) and the version. The updater runs only where it finds that file
-beside the running code: not in a source checkout, not in a native-image build, and not in a later package of
-a package manager, whose file says `managed=true`.
+**Where it runs.** Only in a distribution: jpackage's launchers set the system property `jpackage.app-path`,
+which a source checkout and a native-image build do not have (`-Dlingosmash.updates.url=URL` turns it on
+against a test's own server). The platform key (`linux-x86_64`, …) comes from `os.name` and `os.arch`. A later
+package of a package manager will need a way to say "managed": a marker file then, when there is one.
 
 ## 2. Finding an update
 
@@ -175,11 +177,14 @@ outside the installation, so nothing moves with them.
 
 ## 8. Plan
 
-1. **Release side:** the signing key (generated once, private part a secret), `update.json` and its signature
-   in `app-release.yml`, `.lingosmash-dist` in the three `make-dist` scripts. Small; can ship before any
-   client code, so that the first release with an updater already has something to find.
-2. **Check and notice:** `UpdateCheck.kt` (fetch, verify, compare, remember), the status line and the menu.
-   The user then downloads by hand from the link.
+1. **Release side** (built): the signing key (Ed25519, generated once; the private half is the secret
+   `UPDATE_SIGNING_KEY` and a copy offline with the owner, the public half in `Updates.KEYS`); `update.json`
+   and `update.json.sig` in `app-release.yml`, which checks the signature against `Updates.KEYS` before it
+   publishes.
+2. **Check and notice** (built): `Updates.kt` (fetch, verify, compare), `ui/UpdateNotice.kt` (the question at
+   the first start, the daily check, the menu's "Check for updates…" and "Look for new versions daily", the
+   notice in the status line, remembered across restarts); `lingosmash --check-update`. The user then
+   downloads by hand from the release's page.
 3. **Download and stage:** the general downloader, the cache, the unpacking.
 4. **Install:** `--install-update` and `--update-done`, the rollback, the platform cases; `--update` on the
    command line.
@@ -187,12 +192,11 @@ outside the installation, so nothing moves with them.
 
 Steps 1 and 2 are a release on their own and already useful; 3 to 5 come together.
 
-## 9. Decisions needed
+## 9. Decisions
 
-1. **Check automatically by default, or ask first?** LingoSmash is offline-first: the check is the only
-   regular request it would make besides a model download. My proposal: ask once, in the window's first
-   start ("Check for new versions once a day? It sends nothing but the request."), default yes, changeable
-   in the menu; the command line never checks by itself.
-2. **The signing key:** who holds it (a repository secret, and a copy offline with you), and whether
-   releases should also be signed for people who verify by hand (the same signature serves both).
-3. **Pre-releases:** offered to anyone who opts in, or not at all for now.
+1. **Check automatically, or ask first?** Decided: the window asks once, at its first start once the
+   translator is ready ("Look for new versions?", Check daily / No), changeable in the menu; the command line
+   never checks by itself.
+2. **The signing key:** decided: generated for the project, the private half only in the repository secret
+   and in an offline copy with the owner. Open: whether to document checking `update.json.sig` by hand.
+3. **Pre-releases:** not offered for now (GitHub's `releases/latest` skips them).

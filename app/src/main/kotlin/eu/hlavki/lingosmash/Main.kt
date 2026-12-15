@@ -56,6 +56,7 @@ private fun runCommand(args: Array<String>, stdin: InputStream, rawStdout: Outpu
             options.listLanguages -> listLanguages(options, out)
             options.check -> check(options, out)
             options.models -> ModelStore.report(out, Locations.modelsDir())
+            options.checkUpdate -> checkUpdate(out)
             options.removeModel != null -> removeModel(options.removeModel!!, out)
             else -> translate(options, stdin, stdout, stderr)
         }
@@ -262,6 +263,24 @@ private fun stats(translator: Translator): String {
 }
 
 private fun seconds(nanos: Long): String = "%.2f s".format(Locale.ROOT, nanos / 1e9)
+
+/** `--check-update`: whether the latest release is newer than this one. */
+private fun checkUpdate(out: PrintStream) {
+    val current = Version.parse(version())
+        ?: throw Failure("this build has no version (it is not packaged), so there is nothing to compare; lingosmash --version")
+    when (val result = Updates.check(current, updateSource())) {
+        is UpdateCheck.Available -> {
+            val build = if (result.asset == null) " (it has no build for this computer)" else ""
+            out.println("LingoSmash ${result.release.version} is available$build; this is $current. ${Updates.notesOf(result.release.version)}")
+        }
+        is UpdateCheck.UpToDate ->
+            out.println(if (result.latest == current) "LingoSmash $current is the latest version" else "LingoSmash $current is newer than the latest release, ${result.latest}")
+        is UpdateCheck.Failed -> throw Failure("cannot check for a new version: ${result.message}")
+    }
+}
+
+/** Where releases are looked for: the latest on GitHub, or `-Dlingosmash.updates.url` (a test's own server). */
+internal fun updateSource(): java.net.URI = System.getProperty("lingosmash.updates.url")?.let { java.net.URI(it.trimEnd('/') + "/") } ?: Updates.LATEST
 
 /** `--remove-model MODEL`, or `--remove-model old`: the files of earlier versions. */
 private fun removeModel(id: String, out: PrintStream) {

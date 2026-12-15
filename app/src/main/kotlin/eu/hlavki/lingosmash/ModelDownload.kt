@@ -166,7 +166,7 @@ object ModelDownload {
     }
 
     /** HTTPS_PROXY / https_proxy, as curl and most command-line programs read it; Java itself does not. */
-    private fun proxy(): ProxySelector {
+    internal fun proxy(): ProxySelector {
         val setting = System.getenv("HTTPS_PROXY") ?: System.getenv("https_proxy")
         if (setting.isNullOrBlank() || System.getProperty("https.proxyHost") != null) return ProxySelector.getDefault()
         val uri = URI.create(if ("://" in setting) setting else "http://$setting")

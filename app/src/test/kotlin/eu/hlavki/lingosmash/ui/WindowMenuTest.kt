@@ -16,7 +16,6 @@ import eu.hlavki.lingosmash.Languages
 import eu.hlavki.lingosmash.Machine
 import eu.hlavki.lingosmash.Verdict
 import java.nio.file.Path
-import java.util.prefs.AbstractPreferences
 import java.util.prefs.Preferences
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -279,19 +278,6 @@ class ModelSwitchTest {
 
 /** The window's remembered model, in preferences of its own (an in-memory store here). */
 class WindowSettingsTest {
-    private class MemoryPreferences : AbstractPreferences(null, "") {
-        val values = mutableMapOf<String, String>()
-        override fun putSpi(key: String, value: String) { values[key] = value }
-        override fun getSpi(key: String): String? = values[key]
-        override fun removeSpi(key: String) { values.remove(key) }
-        override fun removeNodeSpi() {}
-        override fun keysSpi(): Array<String> = values.keys.toTypedArray()
-        override fun childrenNamesSpi(): Array<String> = emptyArray()
-        override fun childSpi(name: String): AbstractPreferences = throw UnsupportedOperationException()
-        override fun syncSpi() {}
-        override fun flushSpi() {}
-    }
-
     @Test
     fun `it remembers the model chosen last, and forgets an unknown one`() {
         val store = MemoryPreferences()

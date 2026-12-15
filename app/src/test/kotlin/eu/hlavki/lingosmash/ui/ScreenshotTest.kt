@@ -192,6 +192,23 @@ class ScreenshotTest {
     }
 
     @Test
+    fun `the question about new versions, and the notice of one`() {
+        val store = MemoryPreferences()
+        val updates = UpdateNotice(
+            CoroutineScope(Dispatchers.Unconfined), eu.hlavki.lingosmash.Version.parse("0.2.1"), WindowSettings { store }, active = true,
+            check = { eu.hlavki.lingosmash.UpdateCheck.UpToDate(eu.hlavki.lingosmash.Version.parse("0.2.1")!!) },
+        )
+        updates.askIfNeeded()
+        draw("update-question") { UpdateDialogs(updates) {} }
+        val model = TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
+        model.chooseTarget(Languages.HYMT3.resolve("sk"))
+        model.replace("Thank you for your understanding.")
+        draw("update-notice") {
+            TranslatorScreen(model, "Hy-MT3-7B-Q4_K_M.gguf  ·  GPU: Intel(R) Arc(tm) B390 (PTL)", copy = {}, paste = { null }, update = "LingoSmash 0.3.0 is available")
+        }
+    }
+
+    @Test
     fun `the question before a download, its no, and the offer to free space`() {
         val folder = "/home/user/.local/share/lingosmash/models"
         draw("ask-download") { AskDownloadScreen(KnownModel.HYMT3_7B, null, folder, download = {}, quit = {}) }

@@ -247,7 +247,7 @@ object FitAdvice {
 
 /** The menu's button, three lines, and the menu that opens under it. */
 @Composable
-fun MenuButton(menu: WindowMenu, current: KnownModel?, modifier: Modifier = Modifier) = Box(modifier) {
+fun MenuButton(menu: WindowMenu, current: KnownModel?, modifier: Modifier = Modifier, updates: UpdateNotice? = null) = Box(modifier) {
     IconButton(onClick = menu::openMenu, modifier = Modifier.semantics { contentDescription = "Menu" }) {
         val color = MaterialTheme.colorScheme.onSurfaceVariant
         Canvas(Modifier.size(20.dp)) {
@@ -308,6 +308,21 @@ fun MenuButton(menu: WindowMenu, current: KnownModel?, modifier: Modifier = Modi
             leadingIcon = { Box(Modifier.size(18.dp)) { if (menu.doubleCopyPopup) CheckMark() } },
         )
         DropdownMenuItem(text = { Text("Check this computer…") }, onClick = menu::showCheck)
+        if (updates != null && updates.active) {
+            DropdownMenuItem(
+                text = { ItemText("Check for updates…", updates.available?.let { "LingoSmash $it is available" }, bold = updates.available != null) },
+                onClick = {
+                    menu.dismiss()
+                    updates.checkNow()
+                },
+                enabled = !updates.checking,
+            )
+            DropdownMenuItem(
+                text = { ItemText("Look for new versions daily", if (updates.daily) "Asks GitHub once a day" else "Only when asked") },
+                onClick = updates::toggleDaily,
+                leadingIcon = { Box(Modifier.size(18.dp)) { if (updates.daily) CheckMark() } },
+            )
+        }
         DropdownMenuItem(text = { Text("About LingoSmash") }, onClick = menu::showAbout)
     }
 }

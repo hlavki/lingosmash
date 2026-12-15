@@ -329,6 +329,29 @@ fun main(args: Array<String>) {
                 )
             }
         }
+        // New versions: only in a distribution (its launcher sets jpackage.app-path) or with a test's own server.
+        val updates = remember {
+            val current = eu.hlavki.lingosmash.Version.parse(version())
+            UpdateNotice(
+                scope, current, settings,
+                active = options.smokeTest == null &&
+                    (System.getProperty("jpackage.app-path") != null || System.getProperty("lingosmash.updates.url") != null),
+                check = {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        eu.hlavki.lingosmash.Updates.check(current!!, eu.hlavki.lingosmash.updateSource())
+                    }
+                },
+                log = ::log,
+            )
+        }
+        LaunchedEffect(Unit) { updates.watch() }
+        // the question whether to look for new versions: once the translator is ready, after the offer to free space
+        LaunchedEffect(Unit) {
+            engine.state.first { it is EngineState.Ready }
+            androidx.compose.runtime.snapshotFlow { freeSpace?.shown == true }.first { !it }
+            delay(1_500)
+            updates.askIfNeeded()
+        }
         val menu = remember {
             WindowMenu(
                 scope, engine.local, engine::models, engine::check,
@@ -502,15 +525,18 @@ fun main(args: Array<String>) {
                             paste = ::clipboardText,
                             note = FitAdvice.statusNote(fit?.takeIf { it.model == ready.known }),
                             showNote = menu::showCheck,
+                            update = updates.available?.let { "LingoSmash $it is available" },
+                            showUpdate = { updates.notes?.let(::openInBrowser) },
                         )
                     }
                     // on every screen, also while a model downloads or when it could not start: another
                     // model can be chosen there
-                    MenuButton(menu, ready?.known, Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 10.dp))
+                    MenuButton(menu, ready?.known, Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 10.dp), updates)
                     CheckDialog(menu, ready?.known)
                     AboutDialog(menu)
                     RemoveModelDialog(menu)
                     FreeSpaceDialog(freeSpace)
+                    UpdateDialogs(updates, ::openInBrowser)
                 }
                 }
             }

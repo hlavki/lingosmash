@@ -38,6 +38,21 @@ class WindowSettings(private val node: () -> Preferences = { Preferences.userRoo
         get() = read(emptySet()) { get(KEPT_FILES, "").split('/').filter(String::isNotEmpty).toSet() }
         set(value) = write { put(KEPT_FILES, value.sorted().joinToString("/")) }
 
+    /** Whether the window looks for a new version once a day: null until the user was asked. */
+    var checkForUpdates: Boolean?
+        get() = read(null) { get(CHECK_FOR_UPDATES, null)?.toBooleanStrictOrNull() }
+        set(value) = write { if (value == null) remove(CHECK_FOR_UPDATES) else put(CHECK_FOR_UPDATES, value.toString()) }
+
+    /** When the window last asked for a new version (milliseconds since 1970), 0 before the first time. */
+    var lastUpdateCheck: Long
+        get() = read(0L) { getLong(LAST_UPDATE_CHECK, 0L) }
+        set(value) = write { putLong(LAST_UPDATE_CHECK, value) }
+
+    /** The latest version that check found (it was verified then), so that a notice outlives a restart; or null. */
+    var latestVersion: String?
+        get() = read(null) { get(LATEST_VERSION, null) }
+        set(value) = write { if (value == null) remove(LATEST_VERSION) else put(LATEST_VERSION, value) }
+
     /** Whether Ctrl+C+C shows the small popup (the default) or the whole window. */
     var doubleCopyPopup: Boolean
         get() = read(true) { getBoolean(DOUBLE_COPY_POPUP, true) }
@@ -70,5 +85,8 @@ class WindowSettings(private val node: () -> Preferences = { Preferences.userRoo
         const val TARGET_LANGUAGE = "targetLanguage"
         const val POPUP_SIZE = "popupSize"
         const val KEPT_FILES = "keptFiles"
+        const val CHECK_FOR_UPDATES = "checkForUpdates"
+        const val LAST_UPDATE_CHECK = "lastUpdateCheck"
+        const val LATEST_VERSION = "latestVersion"
     }
 }

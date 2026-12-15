@@ -199,6 +199,9 @@ fun TranslatorScreen(
     paste: () -> String?,
     note: StatusNote? = null,
     showNote: () -> Unit = {},
+    /** A newer version, said after the status ("LingoSmash 0.3.0 is available"); [showUpdate] opens its page. */
+    update: String? = null,
+    showUpdate: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
         // the guide's desktop application: the symbol and the name above the panes
@@ -241,6 +244,15 @@ fun TranslatorScreen(
                     Modifier.clickable(onClick = showNote),
                     style = MaterialTheme.typography.labelMedium.copy(textDecoration = TextDecoration.Underline),
                     color = if (note.severe) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                )
+            }
+            if (update != null) {
+                Text("  ·  ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    update,
+                    Modifier.clickable(onClick = showUpdate),
+                    style = MaterialTheme.typography.labelMedium.copy(textDecoration = TextDecoration.Underline),
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
         }

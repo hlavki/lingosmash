@@ -1,5 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Michal Hlavac
-// SPDX-License-Identifier: AGPL-3.0-or-later
 package eu.hlavki.lingosmash.ui
 
 import androidx.compose.foundation.layout.Arrangement

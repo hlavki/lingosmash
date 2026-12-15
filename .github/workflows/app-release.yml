@@ -100,6 +100,47 @@ jobs:
       - name: Checksums
         working-directory: assets
         run: sha256sum lingosmash-* > SHA256SUMS && cat SHA256SUMS
+      # update.json: what the app's update check reads (app/.../Updates.kt, docs/design/auto-update.md), and its
+      # Ed25519 signature, made with the secret key whose public half the app carries
+      - name: Update description
+        working-directory: assets
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          python3 - <<'PY'
+          import datetime, hashlib, json, os
+          files = {
+              "linux-x86_64": "lingosmash-linux-x86_64.tar.gz",
+              "windows-x64": "lingosmash-windows-x64.zip",
+              "macos-arm64": "lingosmash-macos-arm64.tar.gz",
+          }
+          def sha256(name):
+              digest = hashlib.sha256()
+              with open(name, "rb") as f:
+                  for block in iter(lambda: f.read(1 << 20), b""):
+                      digest.update(block)
+              return digest.hexdigest()
+          version = os.environ["VERSION"]
+          manifest = {
+              "version": version,
+              "released": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "notes": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/tag/app/v{version}",
+              "assets": {key: {"file": name, "size": os.path.getsize(name), "sha256": sha256(name)} for key, name in files.items()},
+          }
+          with open("update.json", "w") as f:
+              json.dump(manifest, f, indent=2)
+              f.write("\n")
+          PY
+          key="$RUNNER_TEMP/update-key.pem"
+          (umask 077 && printf '%s\n' "$UPDATE_SIGNING_KEY" > "$key")
+          openssl pkeyutl -sign -inkey "$key" -rawin -in update.json -out "$RUNNER_TEMP/update.sig"
+          rm -f "$key"
+          base64 -w0 "$RUNNER_TEMP/update.sig" > update.json.sig
+          # a signature the app trusts: by the first of Updates.KEYS
+          public="$(grep -o 'MCowBQYDK2VwAyEA[A-Za-z0-9+/]*=*' "$GITHUB_WORKSPACE/app/src/main/kotlin/eu/hlavki/lingosmash/Updates.kt" | head -1)"
+          printf -- '-----BEGIN PUBLIC KEY-----\n%s\n-----END PUBLIC KEY-----\n' "$public" > "$RUNNER_TEMP/update-key.pub.pem"
+          openssl pkeyutl -verify -pubin -inkey "$RUNNER_TEMP/update-key.pub.pem" -rawin -in update.json -sigfile "$RUNNER_TEMP/update.sig"
+          cat update.json
       - name: Release
         run: |
           # notes from the previous app release on, whatever the other parts tagged in between
@@ -109,4 +150,4 @@ jobs:
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
               --title "LingoSmash $VERSION" --generate-notes ${previous:+--notes-start-tag "$previous"} "${kind[@]}" \
               assets/lingosmash-linux-x86_64.tar.gz assets/lingosmash-windows-x64.zip \
-              assets/lingosmash-macos-arm64.tar.gz assets/SHA256SUMS
+              assets/lingosmash-macos-arm64.tar.gz assets/SHA256SUMS assets/update.json assets/update.json.sig

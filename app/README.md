@@ -73,6 +73,7 @@ download, llama-server, a paragraph too long; the message says which and what to
 | `--info` | Print library version, backends, devices and model details and exit |
 | `--check` | Check whether this computer can run the models (memory, disk, speed), recommend one and exit (see "Will it run here?") |
 | `--models` | List the models, which are downloaded and the space they take, and exit (see "Models") |
+| `--check-update` | Say whether there is a newer version of LingoSmash (asks GitHub, see "New versions" under the window) and exit |
 | `--remove-model MODEL` | Remove a downloaded model to free its space (it is downloaded again when used), or `old`: the files of earlier versions; then exit |
 | `-y`, `--yes` | Download a model without asking first (the question comes only in a terminal) |
 | `--no-check` | Download a model even when the check before the download finds it too big or too slow here |
@@ -353,6 +354,14 @@ them without a display.
   Windows and macOS: the window's `--smoke-test` with the hidden `--smoke-test-double-copy` copies a text twice,
   300 ms apart, and must see it. On Linux it was tried by setting the clipboard twice with `wl-copy`. Not tried
   anywhere: real key presses in other applications. `--no-double-copy` turns it off.
+- **New versions.** In a distribution, the window asks once, when the translator is first ready, whether to
+  look for new versions; with a yes it asks GitHub once a day (`releases/latest/download/update.json`, with
+  nothing in the request but `lingosmash/VERSION` as its user agent) and says "LingoSmash 0.3.0 is
+  available" in the status line, a link to the release's page; the menu has "Check for updates…" and "Look
+  for new versions daily". The answer counts only with its Ed25519 signature (`update.json.sig`) by a key the
+  app carries (`Updates.KEYS`, checked by the JDK); the release workflow makes it with the secret
+  `UPDATE_SIGNING_KEY`. `lingosmash --check-update` asks the same on the command line, which never asks by
+  itself. Downloading and installing an update is designed (`../docs/design/auto-update.md`), not built.
 - **One window.** A second start hands its request over a Unix socket to the first and exits:
   `./lingosmash-ui --clipboard` translates the clipboard in the running window (a command to bind to a
   keyboard shortcut of the desktop), `--hidden` starts in the tray only, `--quit` ends it, `-v` reports what
@@ -552,8 +561,9 @@ the app is made by `.github/workflows/app-release.yml`, in one of two ways:
 
 The version goes into the jars (`./mvnw -pl app -am package -Drevision=1.2.0`; the pom's own is `0.1.0-SNAPSHOT`) and so
 into `lingosmash --version`; jpackage takes its numbers (`1.3.0` of `1.3.0-rc.1`; on macOS a 0.x version
-stays jpackage's default 1.0 in the bundle). The release carries the three archives (Linux, Windows, macOS)
-and `SHA256SUMS`, and its notes start at the previous `app/v*` tag, whatever other parts tagged in
+stays jpackage's default 1.0 in the bundle). The release carries the three archives (Linux, Windows, macOS),
+`SHA256SUMS`, and `update.json` with `update.json.sig` for the app's update check (signed with the secret
+`UPDATE_SIGNING_KEY`, and checked against `Updates.KEYS` before anything is published), and its notes start at the previous `app/v*` tag, whatever other parts tagged in
 between. Only app releases are the repository's "latest" (pre-releases are not): the website links to
 `releases/latest/download/...`, and GitHub has one latest release per repository.
 

@@ -100,6 +100,9 @@ class Options {
     @Option(names = ["-y", "--yes"], description = ["download a model without asking first (asked only in a terminal)"])
     var yes = false
 
+    @Option(names = ["--check-update"], description = ["say whether there is a newer version of LingoSmash (asks GitHub; it never checks by itself) and exit"])
+    var checkUpdate = false
+
     @Option(names = ["--models"], description = ["list the models: which are downloaded, and the space they take; then exit"])
     var models = false
 
