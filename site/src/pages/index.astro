@@ -5,6 +5,9 @@ import Diagrams from '../components/Diagrams.astro';
 // the screenshots of the repository's README, their only copy (ScreenshotTest draws them)
 import windowLight from '../../../docs/screenshots/window-light.png';
 import windowDark from '../../../docs/screenshots/window-dark.png';
+// the popup of Ctrl+C+C at twice its size (ScreenshotTest draws it too)
+import popupLight from '../../../docs/screenshots/popup-light.png';
+import popupDark from '../../../docs/screenshots/popup-dark.png';
 
 const repo = 'https://github.com/hlavki/lingosmash';
 const releases = `${repo}/releases`;
@@ -13,24 +16,24 @@ const download = (file: string) => `${releases}/latest/download/${file}`;
 
 const features = [
   {
+    icon: 'refresh',
+    title: 'Keeps itself up to date',
+    text: 'Once a day it looks for a new version, if you say so. One click downloads it, verifies it against the signed release, installs it and restarts. If the new version does not start, the old one comes back.',
+  },
+  {
+    icon: 'monitor',
+    title: 'Windows, macOS and Linux',
+    text: 'One app on all three, with an icon in the system tray. A desktop program, not a web page in a window: no browser engine inside. The GPU through Vulkan, or Metal on a Mac.',
+  },
+  {
+    icon: 'context',
+    title: 'Reads in context',
+    text: 'Each paragraph is translated with the text before it, so “the doctor” is a man or a woman as the text says. Formal or informal address, your choice (both with Hy-MT3, the default model). Text already in your language goes into a second one.',
+  },
+  {
     icon: 'window',
     title: 'Translate while you type',
-    text: 'Two panes, over a hundred languages, the translation appearing as you write. The window waits in the tray with the model loaded.',
-  },
-  {
-    icon: 'copy',
-    title: 'Copy twice to translate',
-    text: 'Copy a text twice, <kbd>Ctrl</kbd>+<kbd>C</kbd>+<kbd>C</kbd>, and a small popup shows its translation, by the mouse. On Windows and macOS (<kbd>Cmd</kbd>+<kbd>C</kbd>+<kbd>C</kbd>), and on Linux with Wayland and wl-clipboard.',
-  },
-  {
-    icon: 'terminal',
-    title: 'A command line too',
-    text: '<code>lingosmash --to de "Dobrý deň"</code>, a whole file on standard input, or a script that translates for you.',
-  },
-  {
-    icon: 'gauge',
-    title: 'Knows your computer',
-    text: '<code>lingosmash --check</code> looks at memory, disk and speed before anything is downloaded, and says which model will run well.',
+    text: 'Two panes, over a hundred languages, the translation appearing as you write. Text copied from a PDF has its broken lines joined first.',
   },
   {
     icon: 'lock',
@@ -40,21 +43,23 @@ const features = [
   {
     icon: 'languages',
     title: 'Open models',
-    text: 'Tencent’s Hy-MT3 (7B, or 1.8B for smaller machines) or TranslateGemma, run by llama.cpp on your GPU when there is one.',
+    text: 'Tencent’s Hy-MT3 (7B, or 1.8B for smaller machines) or TranslateGemma, run by llama.cpp. LingoSmash checks your computer first and says which runs well.',
   },
 ];
 ---
 <Base
   title="LingoSmash: desktop translation, without the friction"
-  description="LingoSmash translates on your computer or on your own server, offline: a window with a tray icon and a command line, for Linux, Windows and macOS. No account, no cloud."
+  description="Copy a text twice, Ctrl+C+C, in any app, and its translation appears by your mouse. LingoSmash runs on your own computer, offline, keeps itself up to date, on Windows, macOS and Linux. Free and open source."
+  image={windowLight}
 >
   <section class="hero">
     <div class="wrap hero-grid">
       <div class="hero-text">
-        <p class="eyebrow">Free and open source · Linux · Windows · macOS</p>
+        <p class="eyebrow">Free and open source · Windows · macOS · Linux</p>
         <h1>Smash language barriers.</h1>
-        <p class="lead">Desktop translation, without the friction. LingoSmash translates on your own computer, or on a
-          server of yours, and works without the internet.</p>
+        <p class="lead">Copy a text twice, <kbd>Ctrl</kbd>+<kbd>C</kbd>+<kbd>C</kbd>, in any app, and its translation
+          appears by your mouse. LingoSmash runs on your own computer, keeps itself up to date and works without the
+          internet.</p>
         <p class="actions">
           <a class="button primary" href="#download"><Icon name="download" size={18} /> Download</a>
           <a class="button secondary" href={repo}>Source on GitHub</a>
@@ -70,7 +75,32 @@ const features = [
     </div>
   </section>
 
-  <section id="modes" class="band">
+  <section id="copy" class="band">
+    <div class="wrap copy-grid">
+      <div>
+        <h2>Copy twice. Read.</h2>
+        <ol class="steps">
+          <li><strong>Copy any text twice.</strong> In a browser, a PDF, an email, a chat: press
+            <kbd>Ctrl</kbd>+<kbd>C</kbd> twice (<kbd>Cmd</kbd>+<kbd>C</kbd>+<kbd>C</kbd> on a Mac).</li>
+          <li><strong>Read the translation.</strong> A small popup shows it by your mouse, as it is written, in the
+            language you chose last.</li>
+          <li><strong>Copy it, or keep going.</strong> One click copies it; <em>Open in window</em> takes it further;
+            <kbd>Esc</kbd> or a click elsewhere closes it.</li>
+        </ol>
+        <p class="note">No shortcut to set up, nothing to install in other apps. On Linux it needs a Wayland session
+          and wl-clipboard.</p>
+      </div>
+      <figure class="popup-shot">
+        <picture>
+          <source srcset={popupDark.src} media="(prefers-color-scheme: dark)" />
+          <img src={popupLight.src} width={popupLight.width / 2} height={popupLight.height / 2}
+            alt="The popup of Ctrl+C+C: a Slovak translation, with Copy and Open in window" />
+        </picture>
+      </figure>
+    </div>
+  </section>
+
+  <section id="modes">
     <div class="wrap">
       <h2>Two ways to run it. Both offline.</h2>
       <p class="section-lead">Once the model is downloaded, LingoSmash needs no internet: nothing you translate leaves your
@@ -124,7 +154,7 @@ const features = [
   <section id="download" class="wrap">
     <h2>Download</h2>
     <p class="section-lead">Unpack and run: no installer, no Java to install. The first translation downloads the model
-      (5.1 GB; 1.3 to 7.3 GB for the others) once.</p>
+      (5.1 GB; 1.3 to 7.3 GB for the others) once, after asking. From then on LingoSmash keeps itself up to date.</p>
     <div class="downloads">
       <article class="download">
         <Icon name="monitor" />

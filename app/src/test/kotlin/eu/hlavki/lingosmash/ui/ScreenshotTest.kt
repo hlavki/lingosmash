@@ -117,6 +117,36 @@ class ScreenshotTest {
         draw("readme-dark", dark = true) { WithMenu(menu) { TranslatorScreen(model, status, copy = {}, paste = { null }) } }
     }
 
+    /**
+     * The website's popup of Ctrl+C+C, light and dark, at twice the size (sharp on a screen that scales):
+     * copied to docs/screenshots/popup-light.png and popup-dark.png.
+     */
+    @Test
+    fun `the site's popup, light and dark`() {
+        val translation = "Schôdza bola presunutá na budúci utorok, pretože sa rekonštruuje konferenčná miestnosť."
+        val recorded = object : Engine {
+            override suspend fun translate(text: String, source: Language?, target: Language, onText: (String) -> Unit): Translated {
+                onText(translation)
+                return Translated(translation, complete = true, generatedTokens = 26, seconds = 1.31)
+            }
+        }
+        val model = TranslatorModel(recorded, Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
+        model.chooseTarget(Languages.HYMT3.resolve("sk"))
+        model.replace("The meeting has been moved to next Tuesday because the conference room is being renovated.")
+        for (dark in listOf(false, true)) {
+            val scene = ImageComposeScene(width = 880, height = 540, density = androidx.compose.ui.unit.Density(2f)) {
+                TranslatorTheme(dark) { TranslationPopup(model, copy = {}, openWindow = {}, close = {}) }
+            }
+            try {
+                scene.render(0)
+                val png = scene.render(1_000_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes
+                Files.write(directory.resolve(if (dark) "site-popup-dark.png" else "site-popup-light.png"), png)
+            } finally {
+                scene.close()
+            }
+        }
+    }
+
     /** The window's menu: models as this computer would run them, and the check of the computer. */
     private fun menu() = WindowMenu(
         CoroutineScope(Dispatchers.Unconfined), local = true,

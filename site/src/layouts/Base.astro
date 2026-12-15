@@ -8,8 +8,12 @@ import symbol from '../../../branding/symbol.svg';
 interface Props {
   title: string;
   description: string;
+  /** The picture of a link preview (Product Hunt, chats, social networks): an image imported in the page. */
+  image?: { src: string; width: number; height: number };
 }
-const { title, description } = Astro.props;
+const { title, description, image } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const imageUrl = image ? new URL(image.src, Astro.site).toString() : undefined;
 const home = import.meta.env.BASE_URL;
 const repo = 'https://github.com/hlavki/lingosmash';
 ---
@@ -20,6 +24,19 @@ const repo = 'https://github.com/hlavki/lingosmash';
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="LingoSmash" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    {image && <meta property="og:image" content={imageUrl} />}
+    {image && <meta property="og:image:width" content={String(image.width)} />}
+    {image && <meta property="og:image:height" content={String(image.height)} />}
+    <meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    {image && <meta name="twitter:image" content={imageUrl} />}
     <link rel="icon" href={symbol.src} type="image/svg+xml" />
     <!-- the brand's dark tokens apply under [data-theme="dark"]: follow the system's choice -->
     <script is:inline>
