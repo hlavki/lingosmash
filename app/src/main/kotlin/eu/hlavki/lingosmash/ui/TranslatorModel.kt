@@ -29,12 +29,16 @@ class TranslatorModel(
     private val typingPause: Long = 500,
     /** Told about every finished translation; for --verbose. */
     private val log: (String) -> Unit = {},
+    /** The target language chosen last (its code), kept between starts; null or unknown: the system's language. */
+    remembered: String? = null,
+    /** Told when the user chooses another target language, to remember it. */
+    private val onTargetChosen: (Language) -> Unit = {},
 ) {
     var text by mutableStateOf("")
         private set
     var translation by mutableStateOf("")
         private set
-    var target by mutableStateOf(languages.defaultFor(Locale.getDefault()))
+    var target by mutableStateOf(remembered?.let(languages::find) ?: languages.defaultFor(Locale.getDefault()))
         private set
     var source by mutableStateOf(if (needsSource) languages.defaultFor(Locale.ENGLISH) else null)
         private set
@@ -66,6 +70,7 @@ class TranslatorModel(
 
     fun chooseTarget(language: Language) {
         target = language
+        onTargetChosen(language)
         translate(after = 0)
     }
 

@@ -230,6 +230,8 @@ fun main(args: Array<String>) {
     val popupWindow = java.util.concurrent.atomic.AtomicReference<java.awt.Window?>()
     // what Ctrl+C+C shows, as chosen last in the menu (a smoke test: the popup)
     val doubleCopyPopup = if (options.smokeTest == null) settings.doubleCopyPopup else true
+    // the target language chosen last, for the window and the popup (a smoke test: the system's)
+    val rememberedTarget = if (options.smokeTest == null) settings.targetLanguage else null
 
     // The tray of the system's own, with a menu the system draws (Linux, Windows), else Compose's below. Not in
     // a smoke test unless asked for: the icon would come and go on the desktop of whoever runs it.
@@ -290,7 +292,11 @@ fun main(args: Array<String>) {
         val model = remember(state) {
             (state as? EngineState.Ready)?.let {
                 log("ready: ${it.modelName}, ${it.device}")
-                TranslatorModel(engine, it.profile.languages, it.profile.needsSource, scope, log = ::log)
+                TranslatorModel(
+                    engine, it.profile.languages, it.profile.needsSource, scope, log = ::log,
+                    remembered = rememberedTarget,
+                    onTargetChosen = { language -> if (options.smokeTest == null) settings.targetLanguage = language.code },
+                )
             }
         }
         // the model a switch in the menu replaced: the new one takes over its text and languages

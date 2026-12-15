@@ -101,4 +101,19 @@ class TranslatorModelTest {
         assertEquals("the paragraph is too long for the context", model.note)
         assertEquals("", model.translation)
     }
+
+    @Test
+    fun `the target language chosen last is the target again, and a choice is told to be remembered`() {
+        val chosen = mutableListOf<String>()
+        val model = TranslatorModel(
+            FakeEngine(), Languages.HYMT3, needsSource = false, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
+            typingPause = 0, remembered = "de", onTargetChosen = { chosen += it.code },
+        )
+        kotlin.test.assertEquals("de", model.target.code)
+        model.chooseTarget(Languages.HYMT3.resolve("sk"))
+        kotlin.test.assertEquals(listOf("sk"), chosen)
+        // a code the model's table does not have (one of another model): the system's language
+        val other = TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined), remembered = "xx-no-such")
+        kotlin.test.assertEquals(Languages.HYMT3.defaultFor(java.util.Locale.getDefault()), other.target)
+    }
 }

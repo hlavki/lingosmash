@@ -17,6 +17,11 @@ class WindowSettings(private val node: () -> Preferences = { Preferences.userRoo
         get() = read(null) { get(MODEL, null)?.let(KnownModel::byId) }
         set(value) = write { if (value == null) remove(MODEL) else put(MODEL, value.id) }
 
+    /** The code of the target language chosen last, in the window or the popup, or null. */
+    var targetLanguage: String?
+        get() = read(null) { get(TARGET_LANGUAGE, null) }
+        set(value) = write { if (value == null) remove(TARGET_LANGUAGE) else put(TARGET_LANGUAGE, value) }
+
     /** Whether Ctrl+C+C shows the small popup (the default) or the whole window. */
     var doubleCopyPopup: Boolean
         get() = read(true) { getBoolean(DOUBLE_COPY_POPUP, true) }
@@ -46,5 +51,6 @@ class WindowSettings(private val node: () -> Preferences = { Preferences.userRoo
     private companion object {
         const val MODEL = "model"
         const val DOUBLE_COPY_POPUP = "doubleCopyPopup"
+        const val TARGET_LANGUAGE = "targetLanguage"
     }
 }

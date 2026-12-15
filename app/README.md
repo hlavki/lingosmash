@@ -286,7 +286,8 @@ them without a display.
   click, downloaded first if needed; a download under way for the model it replaces stops (what arrived is
   kept), and the new model takes over the text and the languages. A model that cannot run here is not
   offered. The choice is remembered (Java's preferences: `~/.java/.userPrefs` on Linux, the registry on
-  Windows) and used at the next start, unless `--model`, `$LINGOSMASH_MODEL` or a llama-server decides.
+  Windows) and used at the next start, unless `--model`, `$LINGOSMASH_MODEL` or a llama-server decides. So is
+  the target language chosen last, in the window or the popup; at the first start it is the system's language.
   With `--server` the menu names the server's model and offers none. **Check this computer** shows the
   measurements of `lingosmash --check` and what to do: the best model that runs well here, else a faster
   computer in one's own network running llama-server (see "A llama-server"). **About** shows the version,
@@ -606,8 +607,9 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   another machine or CPU apart from GitHub's runners (CPU only). There is no speed check that would prefer the
   CPU where a GPU is slower; `--check` estimates speeds, it does not measure them.
 - The window: Ctrl+C+C on Linux needs a Wayland session with wl-clipboard; it was not tried with real key presses;
-  whether the window gets the focus when it comes up is the desktop's decision. No swapping of languages, no
-  settings that survive a restart. Its native executable is experimental (see "Distribution"),
+  whether the window gets the focus when it comes up is the desktop's decision. No swapping of languages; a
+  text copied twice that is already in the target language comes back in that language (the model does not
+  tell which language it found). Its native executable is experimental (see "Distribution"),
   and Linux only.
 - Translation quality was not assessed beyond the few texts above.
 - The scripts that made `oracle.json` and `layouts.tsv` belong to the research, not to this project.
