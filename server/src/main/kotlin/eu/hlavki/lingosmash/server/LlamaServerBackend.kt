@@ -54,7 +54,8 @@ class LlamaServerBackend(private val config: ServerConfig) {
 
     /** Whether the llama-server answers /health with 200: it is up and has its model loaded. */
     fun healthy(): Boolean = try {
-        val request = HttpRequest.newBuilder(URI.create(config.llamaServer().url().toString().trimEnd('/') + "/health")).timeout(Duration.ofSeconds(5)).build()
+        val request = HttpRequest.newBuilder(URI.create(config.llamaServer().url().toString().trimEnd('/') + "/health"))
+            .timeout(Duration.ofSeconds(5)).build()
         health.send(request, HttpResponse.BodyHandlers.discarding()).statusCode() == 200
     } catch (_: IOException) {
         false

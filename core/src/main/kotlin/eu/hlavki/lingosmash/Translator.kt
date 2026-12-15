@@ -58,7 +58,7 @@ class Translator(
         if (tokens.size + 16 > contextSize) {
             throw tooLong(
                 "makes a prompt of ${tokens.size} tokens, too long for the context of $contextSize tokens: " +
-                    "shorten it or raise --ctx (of the llama-server: its -c divided by its -np)",
+                        "shorten it or raise --ctx (of the llama-server: its -c divided by its -np)",
             )
         }
         // The limit is there to stop a model that has started to repeat itself. A translation can need

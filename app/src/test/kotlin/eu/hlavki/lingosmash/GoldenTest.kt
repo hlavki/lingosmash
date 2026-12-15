@@ -48,7 +48,11 @@ class GoldenTest {
                 dynamicTest("${entry.id}: translation") {
                     val (output, complete) = capture { translator(entry, context).translate(entry.text, it) }
                     assertTrue(complete, "${entry.id} was stopped by the token limit: $output")
-                    if (lenient) assertTrue(output.isNotBlank(), entry.id) else assertEquals(entry.expectedOutput, output, "${entry.id}. $HINT")
+                    if (lenient) assertTrue(output.isNotBlank(), entry.id) else assertEquals(
+                        entry.expectedOutput,
+                        output,
+                        "${entry.id}. $HINT"
+                    )
                 },
             )
         } + dynamicTest("$modelFile: paragraphs in a used context come out as from a fresh context each") {
@@ -70,6 +74,6 @@ class GoldenTest {
 
     private companion object {
         const val HINT = "The golden texts are exact only on a CPU for which ggml selects the libggml-cpu variant " +
-            "they were recorded with (alderlake; haswell gives the same); on another CPU run with -Doracle.lenient=true"
+                "they were recorded with (alderlake; haswell gives the same); on another CPU run with -Doracle.lenient=true"
     }
 }

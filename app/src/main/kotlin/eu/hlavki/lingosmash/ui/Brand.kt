@@ -115,8 +115,8 @@ object Brand {
         val (base, fold) = shapes
         // white shows, black hides; the stroke lies half outside the L, which is the gap, and half under it
         val mask = """<mask id="ls-fold" maskUnits="userSpaceOnUse" x="-1000" y="-1000" width="3000" height="3000">""" +
-            """<rect x="-1000" y="-1000" width="3000" height="3000" fill="#FFFFFF"/>""" +
-            """<path d="${fold.groupValues[1]}" fill="none" stroke="#000000" stroke-width="${2 * gap}" stroke-linejoin="round"/></mask>"""
+                """<rect x="-1000" y="-1000" width="3000" height="3000" fill="#FFFFFF"/>""" +
+                """<path d="${fold.groupValues[1]}" fill="none" stroke="#000000" stroke-width="${2 * gap}" stroke-linejoin="round"/></mask>"""
         return symbolSvg
             .replace("</defs>", "$mask</defs>")
             .replace(base.value, """<path fill="$colour" mask="url(#ls-fold)" d="${base.groupValues[1]}"/>""")

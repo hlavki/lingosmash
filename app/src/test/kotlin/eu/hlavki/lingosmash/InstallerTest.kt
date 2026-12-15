@@ -45,6 +45,7 @@ class InstallerTest {
             destroyed = true
             alive = false
         }
+
         override fun descendants(): Stream<ProcessHandle> = Stream.empty()
     }
 
@@ -158,7 +159,15 @@ class InstallerTest {
 
             // one that hangs: stopped after the wait
             val hanging = FakeProcess(alive = true)
-            assertEquals(1, Installer.install(setup.staged, setup.launcher, gone(), log = {}, platform = LINUX) { command -> if ("--update-done" in command) hanging else FakeProcess(true) })
+            assertEquals(
+                1,
+                Installer.install(
+                    setup.staged,
+                    setup.launcher,
+                    gone(),
+                    log = {},
+                    platform = LINUX
+                ) { command -> if ("--update-done" in command) hanging else FakeProcess(true) })
             assertTrue(hanging.destroyed)
             assertTrue(Files.exists(setup.root.resolve("lib/app/old.jar")))
         } finally {
@@ -171,7 +180,13 @@ class InstallerTest {
         val setup = Setup()
         Installer.waitForOld = 1
         try {
-            val code = Installer.install(setup.staged, setup.launcher, ProcessHandle.current().parent().get().pid(), log = {}, platform = LINUX) { command ->
+            val code = Installer.install(
+                setup.staged,
+                setup.launcher,
+                ProcessHandle.current().parent().get().pid(),
+                log = {},
+                platform = LINUX
+            ) { command ->
                 setup.started.add(command)
                 FakeProcess(true)
             }
@@ -183,7 +198,15 @@ class InstallerTest {
         }
         val empty = Setup(newVersion = false)
         Installer.deleteTree(empty.staged)
-        assertEquals(1, Installer.install(empty.staged, empty.launcher, gone(), log = {}, platform = LINUX) { command -> empty.started.add(command); FakeProcess(true) })
+        assertEquals(
+            1,
+            Installer.install(
+                empty.staged,
+                empty.launcher,
+                gone(),
+                log = {},
+                platform = LINUX
+            ) { command -> empty.started.add(command); FakeProcess(true) })
         assertEquals("--update-failed", empty.started.single()[1])
         assertTrue(Files.exists(empty.root.resolve("lib/app/old.jar")))
     }
@@ -223,7 +246,15 @@ class InstallerTest {
         server.start()
         val base = URI("http://127.0.0.1:${server.address.port}/download/")
         val sha256 = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-        val install = listOf("lingosmash-linux-x86_64/bin/lingosmash-ui", "--install-update", "{staged}", "--old-app", "{app}", "--wait-for-pid", "{pid}")
+        val install = listOf(
+            "lingosmash-linux-x86_64/bin/lingosmash-ui",
+            "--install-update",
+            "{staged}",
+            "--old-app",
+            "{app}",
+            "--wait-for-pid",
+            "{pid}"
+        )
         val asset = ReleaseAsset("lingosmash-linux-x86_64.tar.gz", bytes.size.toLong(), sha256, install = install)
         val release = Release(Version.parse("0.3.0")!!, "", mapOf("linux-x86_64" to asset))
         val updates = dir.resolve("updates")
@@ -231,7 +262,15 @@ class InstallerTest {
         val command = Installer.stage(release, asset, base, updates, app, 4242)
         val staged = updates.resolve("0.3.0/unpacked")
         assertEquals(
-            listOf(staged.resolve("lingosmash-linux-x86_64/bin/lingosmash-ui").toString(), "--install-update", staged.toString(), "--old-app", app.toString(), "--wait-for-pid", "4242"),
+            listOf(
+                staged.resolve("lingosmash-linux-x86_64/bin/lingosmash-ui").toString(),
+                "--install-update",
+                staged.toString(),
+                "--old-app",
+                app.toString(),
+                "--wait-for-pid",
+                "4242"
+            ),
             command,
         )
         assertEquals("jar", Files.readString(staged.resolve("lingosmash-linux-x86_64/lib/app/new.jar")))
@@ -243,7 +282,16 @@ class InstallerTest {
         assertFalse(Files.exists(updates.resolve("0.3.1/unpacked")))
         // nor one that cannot install itself
         assertContains(
-            assertFailsWith<Failure> { Installer.stage(release, ReleaseAsset("x.tar.gz", 1, "0".repeat(64)), base, updates, app, 1) }.message!!,
+            assertFailsWith<Failure> {
+                Installer.stage(
+                    release,
+                    ReleaseAsset("x.tar.gz", 1, "0".repeat(64)),
+                    base,
+                    updates,
+                    app,
+                    1
+                )
+            }.message!!,
             "cannot install itself",
         )
     }

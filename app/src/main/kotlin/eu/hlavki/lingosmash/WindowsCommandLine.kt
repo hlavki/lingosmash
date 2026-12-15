@@ -94,7 +94,9 @@ object WindowsConsole {
     private fun switchToUtf8(): () -> Unit {
         val linker = Linker.nativeLinker()
         val kernel32 = SymbolLookup.libraryLookup("kernel32", Arena.global())
-        fun call(name: String, descriptor: java.lang.foreign.FunctionDescriptor) = linker.downcallHandle(kernel32.findOrThrow(name), descriptor)
+        fun call(name: String, descriptor: java.lang.foreign.FunctionDescriptor) =
+            linker.downcallHandle(kernel32.findOrThrow(name), descriptor)
+
         val getOutput = call("GetConsoleOutputCP", HandWrittenCalls.GET_CODE_PAGE)
         val getInput = call("GetConsoleCP", HandWrittenCalls.GET_CODE_PAGE)
         val setOutput = call("SetConsoleOutputCP", HandWrittenCalls.SET_CODE_PAGE)

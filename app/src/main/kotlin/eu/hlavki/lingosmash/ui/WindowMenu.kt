@@ -212,6 +212,7 @@ object FitAdvice {
             "Slow on this computer" + (verdict.tokensPerSecond?.let { ", about ${SystemCheck.tokens(it)}" } ?: ""),
             severe = false,
         )
+
         Fit.TOO_SLOW -> StatusNote("Too slow for this computer", severe = true)
         Fit.NO_MEMORY -> StatusNote("Too big for this computer's memory", severe = true)
         Fit.NO_DISK -> null // a loaded model is on the disk already
@@ -229,12 +230,13 @@ object FitAdvice {
         if (!local) {
             val here = listOf(big, small).firstOrNull { it.fit == Fit.GOOD }
             return "The model runs on the llama-server: this computer only sends it the text." +
-                (here?.let { " ${it.model.title} would also run well on this computer." } ?: "")
+                    (here?.let { " ${it.model.title} would also run well on this computer." } ?: "")
         }
         return when {
             big.fit == Fit.GOOD -> "${big.model.title}, the best of the models, runs well here${choose(big.model)}."
             small.fit == Fit.GOOD -> "${small.model.title} runs well here${choose(small.model)}." +
-                if (big.fit == Fit.SLOW) " ${big.model.title} translates better, but slowly on this computer." else ""
+                    if (big.fit == Fit.SLOW) " ${big.model.title} translates better, but slowly on this computer." else ""
+
             big.fit.usable || small.fit.usable -> "The models run slowly here. $ELSEWHERE"
             else -> "This computer is too small for the models. $ELSEWHERE"
         }
@@ -242,7 +244,7 @@ object FitAdvice {
 
     /** Another computer translating for this one, both offline. */
     const val ELSEWHERE = "A faster computer in your network can translate for this one: start llama-server " +
-        "there with the model, and LingoSmash here with --server http://THAT-COMPUTER:8080. The text stays in your network."
+            "there with the model, and LingoSmash here with --server http://THAT-COMPUTER:8080. The text stays in your network."
 }
 
 /** The menu's button, three lines, and the menu that opens under it. */
@@ -253,7 +255,13 @@ fun MenuButton(menu: WindowMenu, current: KnownModel?, modifier: Modifier = Modi
         Canvas(Modifier.size(20.dp)) {
             val stroke = 2.dp.toPx()
             for (y in listOf(0.25f, 0.5f, 0.75f)) {
-                drawLine(color, Offset(size.width * 0.12f, size.height * y), Offset(size.width * 0.88f, size.height * y), stroke, StrokeCap.Round)
+                drawLine(
+                    color,
+                    Offset(size.width * 0.12f, size.height * y),
+                    Offset(size.width * 0.88f, size.height * y),
+                    stroke,
+                    StrokeCap.Round
+                )
             }
         }
     }
@@ -266,7 +274,12 @@ fun MenuButton(menu: WindowMenu, current: KnownModel?, modifier: Modifier = Modi
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         menu.removed?.let {
-            Text(it, Modifier.padding(horizontal = 16.dp).padding(bottom = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Text(
+                it,
+                Modifier.padding(horizontal = 16.dp).padding(bottom = 4.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
         }
         if (!menu.local) {
             DropdownMenuItem(
@@ -303,7 +316,12 @@ fun MenuButton(menu: WindowMenu, current: KnownModel?, modifier: Modifier = Modi
         }
         HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outline)
         DropdownMenuItem(
-            text = { ItemText("Ctrl+C+C opens a popup", if (menu.doubleCopyPopup) "Else it opens this window" else "Now it opens this window") },
+            text = {
+                ItemText(
+                    "Ctrl+C+C opens a popup",
+                    if (menu.doubleCopyPopup) "Else it opens this window" else "Now it opens this window"
+                )
+            },
             onClick = menu::toggleDoubleCopyPopup,
             leadingIcon = { Box(Modifier.size(18.dp)) { if (menu.doubleCopyPopup) CheckMark() } },
         )
@@ -321,7 +339,13 @@ fun MenuButton(menu: WindowMenu, current: KnownModel?, modifier: Modifier = Modi
                 )
             }
             DropdownMenuItem(
-                text = { ItemText("Check for updates…", available?.takeIf { !updates.canInstall }?.let { "LingoSmash $it is available" }, bold = available != null && !updates.canInstall) },
+                text = {
+                    ItemText(
+                        "Check for updates…",
+                        available?.takeIf { !updates.canInstall }?.let { "LingoSmash $it is available" },
+                        bold = available != null && !updates.canInstall
+                    )
+                },
                 onClick = {
                     menu.dismiss()
                     updates.checkNow()
@@ -371,7 +395,10 @@ fun CheckDialog(menu: WindowMenu, current: KnownModel?) {
             val check = menu.check
             when {
                 check != null -> SelectionContainer {
-                    Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(
+                        Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
                         CheckFacts(check)
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             for (verdict in check.verdicts) {
@@ -381,6 +408,7 @@ fun CheckDialog(menu: WindowMenu, current: KnownModel?) {
                         Text(FitAdvice.advice(check.verdicts, current, menu.local), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
+
                 menu.checkFailure != null -> Text(menu.checkFailure.orEmpty(), color = MaterialTheme.colorScheme.error)
                 else -> Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -395,6 +423,7 @@ fun CheckDialog(menu: WindowMenu, current: KnownModel?) {
 @Composable
 private fun CheckFacts(check: CheckResult) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
     val machine = check.machine
+
     @Composable
     fun fact(label: String, value: String) = Row {
         Text(label, Modifier.width(92.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -406,7 +435,10 @@ private fun CheckFacts(check: CheckResult) = Column(verticalArrangement = Arrang
         fact("Graphics", if (check.librariesLoaded) "none that llama.cpp can use" else "not known (llama.cpp is not loaded)")
     }
     for (gpu in machine.gpus) fact("Graphics", "${gpu.name}, ${if (gpu.integrated) "integrated" else "with its own memory"}")
-    fact("Disk", if (machine.freeDisk == Long.MAX_VALUE) "free space unknown" else "${SystemCheck.gb(machine.freeDisk)} free for the models")
+    fact(
+        "Disk",
+        if (machine.freeDisk == Long.MAX_VALUE) "free space unknown" else "${SystemCheck.gb(machine.freeDisk)} free for the models"
+    )
 }
 
 private fun verdictLine(verdict: Verdict): String = buildList {
@@ -447,7 +479,7 @@ fun AboutDialog(menu: WindowMenu) {
                     Spacer(Modifier.height(2.dp))
                     Text(
                         "Built on llama.cpp (MIT). Models: Hy-MT3 by Tencent (Apache-2.0), TranslateGemma by Google " +
-                            "(Gemma Terms of Use).",
+                                "(Gemma Terms of Use).",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

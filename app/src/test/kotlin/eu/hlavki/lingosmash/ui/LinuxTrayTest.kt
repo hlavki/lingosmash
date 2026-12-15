@@ -44,13 +44,16 @@ class LinuxTrayTest {
                 desktop.exportObject("/StatusNotifierWatcher", watcher)
 
                 val done = LinkedBlockingQueue<String>()
-                val actions = TrayActions(open = { done.add("open") }, translateClipboard = { done.add("clipboard") }, quit = { done.add("quit") })
-                val image = { size: Int -> BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, 0x80FF8200.toInt()) } }
+                val actions =
+                    TrayActions(open = { done.add("open") }, translateClipboard = { done.add("clipboard") }, quit = { done.add("quit") })
+                val image =
+                    { size: Int -> BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, 0x80FF8200.toInt()) } }
                 LinuxTray.start(image, actions, address).use { tray ->
                     val name = assertNotNull(watcher.registered.poll(5, TimeUnit.SECONDS), "the item registers with the watcher")
                     assertTrue(name.startsWith("org.kde.StatusNotifierItem-"), name)
 
-                    val properties = desktop.getRemoteObject(name, LinuxTray.ITEM_PATH, Properties::class.java).GetAll("org.kde.StatusNotifierItem")
+                    val properties =
+                        desktop.getRemoteObject(name, LinuxTray.ITEM_PATH, Properties::class.java).GetAll("org.kde.StatusNotifierItem")
                     assertEquals("LingoSmash", properties.getValue("Title").value)
                     assertEquals("Active", properties.getValue("Status").value)
                     assertEquals(LinuxTray.MENU_PATH, (properties.getValue("Menu").value as DBusPath).path)

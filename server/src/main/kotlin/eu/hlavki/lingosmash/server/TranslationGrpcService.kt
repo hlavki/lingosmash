@@ -37,9 +37,11 @@ class TranslationGrpcService(
         }
         val text = request.text.trim()
         if (text.isEmpty()) return Multi.createFrom().failure(invalid("the text is empty"))
-        if (text.length > MAX_TEXT_LENGTH) return Multi.createFrom().failure(invalid("the text has ${text.length} characters, more than $MAX_TEXT_LENGTH"))
+        if (text.length > MAX_TEXT_LENGTH) return Multi.createFrom()
+            .failure(invalid("the text has ${text.length} characters, more than $MAX_TEXT_LENGTH"))
         val target = profile.languages.find(request.targetLanguage)
-            ?: return Multi.createFrom().failure(invalid("unknown target language \"${request.targetLanguage}\" (ListLanguages lists them)"))
+            ?: return Multi.createFrom()
+                .failure(invalid("unknown target language \"${request.targetLanguage}\" (ListLanguages lists them)"))
         val source = if (profile.needsSource) {
             if (request.sourceLanguage.isBlank()) return Multi.createFrom().failure(invalid("the server's model needs source_language"))
             profile.languages.find(request.sourceLanguage)
@@ -54,7 +56,8 @@ class TranslationGrpcService(
                     is Piece.Done -> {
                         registry.counter("lingosmash.generated.tokens").increment(piece.generatedTokens.toDouble())
                         TranslateResponse.newBuilder().setDone(
-                            TranslationDone.newBuilder().setComplete(piece.complete).setGeneratedTokens(piece.generatedTokens).setSeconds(piece.seconds),
+                            TranslationDone.newBuilder().setComplete(piece.complete).setGeneratedTokens(piece.generatedTokens)
+                                .setSeconds(piece.seconds),
                         ).build()
                     }
                 }

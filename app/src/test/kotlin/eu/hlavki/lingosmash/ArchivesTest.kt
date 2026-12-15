@@ -121,7 +121,12 @@ class ArchivesTest {
             "absolute link" to TarWriter().link("lingosmash/etc", "/etc/passwd"),
             "long name out" to TarWriter().longName("../evil").file("x", "x"),
         )) {
-            val failure = assertFailsWith<Failure>(case) { Archives.unpack(archive.gzip(dir.resolve("$case.tar.gz".replace(' ', '-'))), dir.resolve("into-${case.replace(' ', '-')}")) }
+            val failure = assertFailsWith<Failure>(case) {
+                Archives.unpack(
+                    archive.gzip(dir.resolve("$case.tar.gz".replace(' ', '-'))),
+                    dir.resolve("into-${case.replace(' ', '-')}")
+                )
+            }
             assertContains(failure.message!!, "archive", message = case)
         }
         assertFalse(Files.exists(dir.resolve("evil")))

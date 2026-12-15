@@ -48,14 +48,26 @@ class BrandTest {
         assertEquals(1, filled.count { "mask=\"url(#ls-fold)\"" in it }, "the base, and only the base, is cut")
         // the mask cuts along the L's own outline, so the gap is where the colours meet in the full symbol
         val fold = Regex("""d="([^"]+)"""").find(filled.single { "mask=" !in it })!!.groupValues[1]
-        assertTrue(Regex("""<mask id="ls-fold"[^>]*>.*<path d="${Regex.escape(fold)}" fill="none" stroke="#000000" stroke-width="${2 * Brand.FOLD_GAP}"""").containsMatchIn(mono))
-        assertTrue(listOf("url(#ls-blue)", "url(#ls-orange)").none { it in mono.substringAfter("</defs>") }, "no gradient left on the shapes")
+        assertTrue(
+            Regex("""<mask id="ls-fold"[^>]*>.*<path d="${Regex.escape(fold)}" fill="none" stroke="#000000" stroke-width="${2 * Brand.FOLD_GAP}"""").containsMatchIn(
+                mono
+            )
+        )
+        assertTrue(
+            listOf("url(#ls-blue)", "url(#ls-orange)").none { it in mono.substringAfter("</defs>") },
+            "no gradient left on the shapes"
+        )
     }
 
     @Test
     fun `the symbol and the app icon are in the jar and draw`() {
         val density = Density(1f)
-        val painters = listOf(Brand.symbol(density), Brand.appIcon(density), Brand.monochromeSymbol(density, dark = false), Brand.monochromeSymbol(density, dark = true))
+        val painters = listOf(
+            Brand.symbol(density),
+            Brand.appIcon(density),
+            Brand.monochromeSymbol(density, dark = false),
+            Brand.monochromeSymbol(density, dark = true)
+        )
         for (painter in painters) {
             assertTrue(painter.intrinsicSize.width > 0 && painter.intrinsicSize.height > 0)
         }

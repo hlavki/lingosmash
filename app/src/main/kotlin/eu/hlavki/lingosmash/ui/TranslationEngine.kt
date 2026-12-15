@@ -263,7 +263,7 @@ class TranslationEngine(
         val connected = LlamaServer(server, serverKey).also { llamaServer = it }
         profile = connected.profile ?: throw Failure(
             "unsupported model ${connected.modelName} on the llama-server at ${connected.url}: " +
-                "its chat template is not that of a known profile (${Profile.ids})",
+                    "its chat template is not that of a known profile (${Profile.ids})",
         )
         generator = connected
         return EngineState.Ready(profile!!, connected.modelName, "llama-server ${connected.url.authority}")

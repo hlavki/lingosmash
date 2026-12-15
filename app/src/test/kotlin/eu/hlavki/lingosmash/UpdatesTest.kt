@@ -69,7 +69,13 @@ class UpdatesTest {
         val json = manifest("0.3.0").toByteArray()
         val signature = sign(json)
         assertTrue(Updates.verified(json, signature, listOf(publicKey)))
-        assertTrue(Updates.verified(json, "$signature\n", listOf("MCowBQYDK2VwAyEAfDc+uZa31qL3t2/LoBChPEqPFEeiRsGLfh1MClqkUa8=", publicKey)), "any key of the list")
+        assertTrue(
+            Updates.verified(
+                json,
+                "$signature\n",
+                listOf("MCowBQYDK2VwAyEAfDc+uZa31qL3t2/LoBChPEqPFEeiRsGLfh1MClqkUa8=", publicKey)
+            ), "any key of the list"
+        )
         val changed = json.copyOf().also { it[20] = (it[20] + 1).toByte() }
         assertFalse(Updates.verified(changed, signature, listOf(publicKey)))
         assertFalse(Updates.verified(json, signature), "the app's own key did not sign it")

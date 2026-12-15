@@ -27,7 +27,13 @@ class TranslationEngineTest {
 
     private fun engine(modelFile: String = "Hy-MT3-1.8B-Q4_K_M.gguf"): TranslationEngine {
         TestEnv.requireNativeLibs()
-        return TranslationEngine(TestEnv.libDir, ModelChoice(TestEnv.requireModel(modelFile), null), cpuOnly = true, threads = 4, contextSize = 2048)
+        return TranslationEngine(
+            TestEnv.libDir,
+            ModelChoice(TestEnv.requireModel(modelFile), null),
+            cpuOnly = true,
+            threads = 4,
+            contextSize = 2048
+        )
     }
 
     @Test
@@ -44,7 +50,10 @@ class TranslationEngineTest {
             assertContains(first.text, "\n\n", message = "the blank line between the paragraphs is kept")
             assertTrue(first.complete && first.generatedTokens > 3 && first.seconds > 0)
             assertEquals(first.text, partial.last())
-            assertTrue(partial.size > 3 && partial.zipWithNext().all { (earlier, later) -> later.startsWith(earlier.trimEnd()) }, "the text grows")
+            assertTrue(
+                partial.size > 3 && partial.zipWithNext().all { (earlier, later) -> later.startsWith(earlier.trimEnd()) },
+                "the text grows"
+            )
 
             // the model stays loaded: a second text needs no second load
             assertContains(engine.translate("Thank you.", null, german) {}.text, "ank")
@@ -77,7 +86,13 @@ class TranslationEngineTest {
     @Test
     fun `a model that is not there is a state with a message, not an exception`() = runBlocking {
         TestEnv.requireNativeLibs()
-        TranslationEngine(TestEnv.libDir, ModelChoice(Locations.home.resolve("models/no-such-model.gguf"), null), cpuOnly = true, threads = 4, contextSize = 2048).use { engine ->
+        TranslationEngine(
+            TestEnv.libDir,
+            ModelChoice(Locations.home.resolve("models/no-such-model.gguf"), null),
+            cpuOnly = true,
+            threads = 4,
+            contextSize = 2048
+        ).use { engine ->
             val failed = assertIs<EngineState.Failed>(engine.state.first { it != EngineState.Loading })
             assertContains(failed.message, "model file not found")
         }
@@ -92,7 +107,8 @@ class TranslationEngineTest {
             assertEquals(null, engine.fit.value, "a model file of the user's is not judged")
             engine.use(ModelChoice(file, KnownModel.HYMT3_1_8B))
             // the state goes through Loading to a Ready of its own
-            val second = assertIs<EngineState.Ready>(engine.state.first { it is EngineState.Ready && it !== first || it is EngineState.Failed })
+            val second =
+                assertIs<EngineState.Ready>(engine.state.first { it is EngineState.Ready && it !== first || it is EngineState.Failed })
             assertEquals(Profile.HYMT3_1_8B, second.profile)
             assertEquals(KnownModel.HYMT3_1_8B, second.known)
             assertContains(engine.translate("Thank you.", null, german) {}.text, "ank")
@@ -120,9 +136,13 @@ class AskDownloadTest {
             assertEquals(KnownModel.HYMT3_1_8B, ask.model)
             assertEquals(dir, ask.folder)
             engine.answerDownload(false)
-            val declined = assertIs<EngineState.DownloadDeclined>(withTimeout(30_000) { engine.state.first { it is EngineState.DownloadDeclined } })
+            val declined =
+                assertIs<EngineState.DownloadDeclined>(withTimeout(30_000) { engine.state.first { it is EngineState.DownloadDeclined } })
             assertEquals(KnownModel.HYMT3_1_8B, declined.model)
-            assertEquals(emptyList(), java.nio.file.Files.list(dir).use { it.toList() }.filter { it.fileName.toString().endsWith(".gguf") || it.fileName.toString().endsWith(".part") })
+            assertEquals(
+                emptyList(),
+                java.nio.file.Files.list(dir).use { it.toList() }
+                    .filter { it.fileName.toString().endsWith(".gguf") || it.fileName.toString().endsWith(".part") })
         }
     }
 

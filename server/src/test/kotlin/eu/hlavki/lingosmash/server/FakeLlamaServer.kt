@@ -23,8 +23,8 @@ class FakeLlamaServer : QuarkusTestResourceLifecycleManager {
         context("/props") {
             it.reply(
                 """{"model_path":"/models/Hy-MT3-7B-IQ2.gguf",""" +
-                    """"chat_template":${quote("{{ bos_token }}{% for m in messages %}{{ m.content }}<|extra_0|>{% endfor %}")},""" +
-                    """"default_generation_settings":{"n_ctx":4096}}""",
+                        """"chat_template":${quote("{{ bos_token }}{% for m in messages %}{{ m.content }}<|extra_0|>{% endfor %}")},""" +
+                        """"default_generation_settings":{"n_ctx":4096}}""",
             )
         }
         context("/tokenize") { exchange ->
@@ -114,6 +114,7 @@ class FakeLlamaServer : QuarkusTestResourceLifecycleManager {
                             out.append(json.substring(i + 2, i + 6).toInt(16).toChar())
                             i += 4
                         }
+
                         else -> out.append(e)
                     }
                     i += 2

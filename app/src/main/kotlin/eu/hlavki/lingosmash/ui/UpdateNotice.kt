@@ -61,6 +61,7 @@ class UpdateNotice(
 
     /** Whether this copy updates itself (else the notice leads to the download page). */
     val canInstall: Boolean get() = install != null
+
     /** A newer version that a check found, also an earlier one (remembered), or null. */
     var available by mutableStateOf(settings.latestVersion?.let(Version::parse)?.takeIf { current != null && it > current })
         private set
@@ -109,6 +110,7 @@ class UpdateNotice(
                     obstacle != null -> " This copy cannot update itself: $obstacle."
                     else -> ""
                 }
+
                 is UpdateCheck.UpToDate -> "LingoSmash $current is the latest version."
                 is UpdateCheck.Failed -> "Could not check for a new version: ${result.message}."
                 null -> "This build has no version to compare."
@@ -147,11 +149,13 @@ class UpdateNotice(
                     settings.latestVersion = result.release.version.toString()
                     available = result.release.version
                 }
+
                 is UpdateCheck.UpToDate -> {
                     log("up to date: latest ${result.latest}")
                     settings.latestVersion = result.latest.toString()
                     available = null
                 }
+
                 is UpdateCheck.Failed -> log("update check failed: ${result.message}")
             }
             return result
@@ -192,7 +196,8 @@ class UpdateNotice(
                 val version = available.release.version
                 install(available) { step ->
                     val percent = if (step.total > 0) (step.done * 100 / step.total).toInt() else 0
-                    progress = if (step.checking) "Checking LingoSmash $version… $percent %" else "Downloading LingoSmash $version… $percent %"
+                    progress =
+                        if (step.checking) "Checking LingoSmash $version… $percent %" else "Downloading LingoSmash $version… $percent %"
                 }
                 // it hands over and the window ends
                 progress = "Restarting…"
@@ -247,8 +252,8 @@ fun UpdateDialogs(updates: UpdateNotice, open: (String) -> Unit) {
             text = {
                 Text(
                     "Once a day LingoSmash can ask GitHub whether there is a new version, and say so here. The request " +
-                        "carries only the program's name and version; what you translate stays on this computer. You " +
-                        "can change it in the menu.",
+                            "carries only the program's name and version; what you translate stays on this computer. You " +
+                            "can change it in the menu.",
                 )
             },
         )

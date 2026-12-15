@@ -27,7 +27,8 @@ private fun xftDpi(): Float? = try {
         process.destroyForcibly()
         return null
     }
-    process.inputStream.bufferedReader().readText().lineSequence().firstOrNull { it.startsWith("Xft.dpi:") }?.substringAfter(':')?.trim()?.toFloatOrNull()
+    process.inputStream.bufferedReader().readText().lineSequence().firstOrNull { it.startsWith("Xft.dpi:") }?.substringAfter(':')?.trim()
+        ?.toFloatOrNull()
 } catch (_: Exception) {
     null // no xrdb
 }

@@ -127,14 +127,16 @@ object Updates {
     /** `update.json` read; a [Failure] when it is not one. */
     fun parse(json: String): Release = try {
         val root = JSONObject(json)
-        val version = Version.parse(root.getString("version")) ?: throw Failure("update.json names no version: ${root.getString("version")}")
+        val version =
+            Version.parse(root.getString("version")) ?: throw Failure("update.json names no version: ${root.getString("version")}")
         val assets = root.getJSONObject("assets").let { assets ->
             assets.keySet().associateWith { key ->
                 assets.getJSONObject(key).let { asset ->
                     ReleaseAsset(
                         asset.getString("file"), asset.getLong("size"), asset.getString("sha256"),
                         asset.optString("url").takeIf(String::isNotEmpty),
-                        asset.optJSONArray("install")?.let { command -> (0 until command.length()).map(command::getString) }?.takeIf(List<String>::isNotEmpty),
+                        asset.optJSONArray("install")?.let { command -> (0 until command.length()).map(command::getString) }
+                            ?.takeIf(List<String>::isNotEmpty),
                     )
                 }
             }
@@ -146,7 +148,10 @@ object Updates {
 
     /** [release] against the running [current] version, for [platform]. */
     fun compare(current: Version, release: Release, platform: String? = platform()): UpdateCheck =
-        if (release.version > current) UpdateCheck.Available(release, platform?.let(release.assets::get)) else UpdateCheck.UpToDate(release.version)
+        if (release.version > current) UpdateCheck.Available(
+            release,
+            platform?.let(release.assets::get)
+        ) else UpdateCheck.UpToDate(release.version)
 
     /**
      * Asks [base] (the latest release) whether there is a release newer than [current]: its `update.json` and

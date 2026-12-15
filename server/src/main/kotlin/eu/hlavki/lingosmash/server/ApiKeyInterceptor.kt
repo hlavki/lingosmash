@@ -19,7 +19,8 @@ import java.security.MessageDigest
 @ApplicationScoped
 @GlobalInterceptor
 class ApiKeyInterceptor(config: ServerConfig) : ServerInterceptor, Prioritized {
-    private val keys: List<ByteArray> = config.auth().apiKeys().orElse(emptyList()).map { it.trim() }.filter { it.isNotEmpty() }.map(::digest)
+    private val keys: List<ByteArray> =
+        config.auth().apiKeys().orElse(emptyList()).map { it.trim() }.filter { it.isNotEmpty() }.map(::digest)
 
     /** Before the rate limit: a caller is counted by its key only once the key is known to be good. */
     override fun getPriority() = 20
@@ -40,7 +41,8 @@ class ApiKeyInterceptor(config: ServerConfig) : ServerInterceptor, Prioritized {
 
         /** The key of `authorization: Bearer <key>`, or null. */
         fun bearer(headers: Metadata): String? =
-            headers.get(AUTHORIZATION)?.trim()?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }?.substring(7)?.trim()?.ifEmpty { null }
+            headers.get(AUTHORIZATION)?.trim()?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }?.substring(7)?.trim()
+                ?.ifEmpty { null }
 
         fun digest(key: String): ByteArray = MessageDigest.getInstance("SHA-256").digest(key.toByteArray(Charsets.UTF_8))
     }

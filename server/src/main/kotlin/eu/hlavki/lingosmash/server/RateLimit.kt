@@ -62,7 +62,8 @@ class RateLimitInterceptor(config: ServerConfig) : ServerInterceptor, Prioritize
 
     override fun <Q, R> interceptCall(call: ServerCall<Q, R>, headers: Metadata, next: ServerCallHandler<Q, R>): ServerCall.Listener<Q> {
         val caller = ApiKeyInterceptor.bearer(headers)?.let { "key:" + HexFormat.of().formatHex(ApiKeyInterceptor.digest(it)) }
-            ?: "address:" + ((call.attributes.get(Grpc.TRANSPORT_ATTR_REMOTE_ADDR) as? InetSocketAddress)?.address?.hostAddress ?: "unknown")
+            ?: "address:" + ((call.attributes.get(Grpc.TRANSPORT_ATTR_REMOTE_ADDR) as? InetSocketAddress)?.address?.hostAddress
+                ?: "unknown")
         if (!limiter.allow(caller)) {
             call.close(Status.RESOURCE_EXHAUSTED.withDescription("too many requests: try again in a minute"), Metadata())
             return object : ServerCall.Listener<Q>() {}

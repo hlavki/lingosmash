@@ -54,17 +54,36 @@ class ScreenshotTest {
     @Test
     fun `the translator with a text and its translation`() {
         // Unconfined: the fake engine answers inside replace(), so the model is filled when it is drawn
-        val model = TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
+        val model =
+            TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
         model.chooseTarget(Languages.HYMT3.resolve("sk"))
         model.replace("The meeting has been moved to next Tuesday because the conference room is being renovated.\n\nThank you for your understanding.")
-        draw("translator") { TranslatorScreen(model, "Hy-MT3-7B-Q4_K_M.gguf  ·  GPU: Intel(R) Arc(tm) B390 (PTL)", copy = {}, paste = { null }) }
-        draw("translator-dark", dark = true) { TranslatorScreen(model, "Hy-MT3-7B-Q4_K_M.gguf  ·  GPU: Intel(R) Arc(tm) B390 (PTL)", copy = {}, paste = { null }) }
+        draw("translator") {
+            TranslatorScreen(
+                model,
+                "Hy-MT3-7B-Q4_K_M.gguf  ·  GPU: Intel(R) Arc(tm) B390 (PTL)",
+                copy = {},
+                paste = { null })
+        }
+        draw("translator-dark", dark = true) {
+            TranslatorScreen(
+                model,
+                "Hy-MT3-7B-Q4_K_M.gguf  ·  GPU: Intel(R) Arc(tm) B390 (PTL)",
+                copy = {},
+                paste = { null })
+        }
     }
 
     @Test
     fun `the empty translator`() {
         val model = TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined))
-        draw("empty") { TranslatorScreen(model, "Hy-MT3-7B-Q4_K_M.gguf  ·  CPU: Intel(R) Core(TM) Ultra X9 388H", copy = {}, paste = { null }) }
+        draw("empty") {
+            TranslatorScreen(
+                model,
+                "Hy-MT3-7B-Q4_K_M.gguf  ·  CPU: Intel(R) Core(TM) Ultra X9 388H",
+                copy = {},
+                paste = { null })
+        }
     }
 
     @Test
@@ -80,9 +99,9 @@ class ScreenshotTest {
     @Test
     fun `the README's screens, light and dark`() {
         val source = "The meeting has been moved to next Tuesday because the conference room is being renovated.\n\n" +
-            "Thank you for your understanding."
+                "Thank you for your understanding."
         val translation = "Schôdza bola presunutá na budúci utorok, pretože sa rekonštruuje konferenčná miestnosť.\n\n" +
-            "Ďakujem za vaše pochopenie."
+                "Ďakujem za vaše pochopenie."
         val recorded = object : Engine {
             override suspend fun translate(text: String, source: Language?, target: Language, onText: (String) -> Unit): Translated {
                 onText(translation)
@@ -109,8 +128,15 @@ class ScreenshotTest {
 
     private val checkResult = run {
         val machine = Machine(
-            "Intel(R) Core(TM) Ultra X9 388H", 16, "AVX2", 62L shl 30, 41L shl 30, listOf(Gpu("Intel(R) Arc(tm) B390 (PTL)", true, 0, 0)), 90e9,
-            Path.of("/home/user/.local/share/lingosmash/models"), 412_000_000_000,
+            "Intel(R) Core(TM) Ultra X9 388H",
+            16,
+            "AVX2",
+            62L shl 30,
+            41L shl 30,
+            listOf(Gpu("Intel(R) Arc(tm) B390 (PTL)", true, 0, 0)),
+            90e9,
+            Path.of("/home/user/.local/share/lingosmash/models"),
+            412_000_000_000,
         )
         CheckResult(machine, SystemCheck.verdicts(machine) { it != KnownModel.TRANSLATEGEMMA_4B }, librariesLoaded = true)
     }
@@ -126,14 +152,35 @@ class ScreenshotTest {
 
     @Test
     fun `the menu, the check of the computer, about, and the note on a slow model`() {
-        val model = TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
+        val model =
+            TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
         model.replace("The meeting has been moved to next Tuesday.")
         val status = "Hy-MT3-7B-Q4_K_M.gguf  ·  CPU: Intel(R) Core(TM) Ultra X9 388H"
         draw("menu") { WithMenu(menu().also { it.openMenu() }) { TranslatorScreen(model, status, copy = {}, paste = { null }) } }
-        draw("menu-dark", dark = true) { WithMenu(menu().also { it.openMenu() }) { TranslatorScreen(model, status, copy = {}, paste = { null }) } }
+        draw("menu-dark", dark = true) {
+            WithMenu(menu().also { it.openMenu() }) {
+                TranslatorScreen(
+                    model,
+                    status,
+                    copy = {},
+                    paste = { null })
+            }
+        }
         draw("check") { WithMenu(menu().also { it.showCheck() }) { TranslatorScreen(model, status, copy = {}, paste = { null }) } }
         draw("about") { WithMenu(menu().also { it.showAbout() }) { TranslatorScreen(model, status, copy = {}, paste = { null }) } }
-        val slow = SystemCheck.verdict(checkResult.machine.let { Machine(it.cpu, it.cores, it.vectors, it.totalMemory, it.availableMemory, emptyList(), 30e9, it.modelsDir, it.freeDisk) }, KnownModel.HYMT3_7B, downloaded = true)
+        val slow = SystemCheck.verdict(checkResult.machine.let {
+            Machine(
+                it.cpu,
+                it.cores,
+                it.vectors,
+                it.totalMemory,
+                it.availableMemory,
+                emptyList(),
+                30e9,
+                it.modelsDir,
+                it.freeDisk
+            )
+        }, KnownModel.HYMT3_7B, downloaded = true)
         draw("slow-note") {
             WithMenu(menu()) { TranslatorScreen(model, status, copy = {}, paste = { null }, note = FitAdvice.statusNote(slow)) }
         }
@@ -166,7 +213,8 @@ class ScreenshotTest {
 
     @Test
     fun `the popup of Ctrl+C+C`() {
-        val model = TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
+        val model =
+            TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
         model.chooseTarget(Languages.HYMT3.resolve("sk"))
         model.replace("The meeting has been moved to next Tuesday because the conference room is being renovated.")
         drawSized("popup", 440, 270) { TranslationPopup(model, copy = {}, openWindow = {}, close = {}) }
@@ -200,11 +248,18 @@ class ScreenshotTest {
         )
         updates.askIfNeeded()
         draw("update-question") { UpdateDialogs(updates) {} }
-        val model = TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
+        val model =
+            TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
         model.chooseTarget(Languages.HYMT3.resolve("sk"))
         model.replace("Thank you for your understanding.")
         draw("update-notice") {
-            TranslatorScreen(model, "Hy-MT3-7B-Q4_K_M.gguf  ·  GPU: Intel(R) Arc(tm) B390 (PTL)", copy = {}, paste = { null }, update = "LingoSmash 0.3.0 is available")
+            TranslatorScreen(
+                model,
+                "Hy-MT3-7B-Q4_K_M.gguf  ·  GPU: Intel(R) Arc(tm) B390 (PTL)",
+                copy = {},
+                paste = { null },
+                update = "LingoSmash 0.3.0 is available"
+            )
         }
     }
 
@@ -216,9 +271,24 @@ class ScreenshotTest {
         draw("download-declined") { DownloadDeclinedScreen(KnownModel.HYMT3_7B, download = {}, quit = {}) }
         val dir = Path.of(folder)
         val items = listOf(
-            eu.hlavki.lingosmash.Freeable(KnownModel.TRANSLATEGEMMA_12B.title, dir.resolve(KnownModel.TRANSLATEGEMMA_12B.file), 7_300_794_112, KnownModel.TRANSLATEGEMMA_12B),
-            eu.hlavki.lingosmash.Freeable("Hy-MT3-7B-IQ2.gguf, an earlier version of Hy-MT3 7B", dir.resolve("Hy-MT3-7B-IQ2.gguf"), 3_870_000_000, null),
-            eu.hlavki.lingosmash.Freeable("${KnownModel.HYMT3_1_8B.title}, a download that did not finish", dir.resolve(KnownModel.HYMT3_1_8B.file + ".part"), 400_000_000, KnownModel.HYMT3_1_8B),
+            eu.hlavki.lingosmash.Freeable(
+                KnownModel.TRANSLATEGEMMA_12B.title,
+                dir.resolve(KnownModel.TRANSLATEGEMMA_12B.file),
+                7_300_794_112,
+                KnownModel.TRANSLATEGEMMA_12B
+            ),
+            eu.hlavki.lingosmash.Freeable(
+                "Hy-MT3-7B-IQ2.gguf, an earlier version of Hy-MT3 7B",
+                dir.resolve("Hy-MT3-7B-IQ2.gguf"),
+                3_870_000_000,
+                null
+            ),
+            eu.hlavki.lingosmash.Freeable(
+                "${KnownModel.HYMT3_1_8B.title}, a download that did not finish",
+                dir.resolve(KnownModel.HYMT3_1_8B.file + ".part"),
+                400_000_000,
+                KnownModel.HYMT3_1_8B
+            ),
         )
         val free = FreeSpace(items, CoroutineScope(Dispatchers.Unconfined), remove = { 0L }, keep = {})
         free.toggle(items[0])

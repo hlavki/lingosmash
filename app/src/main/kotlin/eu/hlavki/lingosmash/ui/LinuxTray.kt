@@ -88,7 +88,8 @@ class MenuItem(
 class DBusPair<A, B>(@field:Position(0) @JvmField val a: A, @field:Position(1) @JvmField val b: B) : Tuple()
 
 /** `(ia{sv})` */
-class MenuItemProperties(@field:Position(0) @JvmField val id: Int, @field:Position(1) @JvmField val properties: Map<String, Variant<*>>) : Struct()
+class MenuItemProperties(@field:Position(0) @JvmField val id: Int, @field:Position(1) @JvmField val properties: Map<String, Variant<*>>) :
+    Struct()
 
 /** `(isvu)` */
 class MenuEvent(
@@ -162,7 +163,8 @@ class LinuxTray private constructor(private val connection: DBusConnection, priv
     private class Menu(private val actions: TrayActions) : DBusMenu, Properties {
         private fun entry(id: Int): MenuItem {
             val (label, _) = TRAY_MENU[id - 1]
-            val properties = if (label == null) mapOf("type" to Variant("separator")) else mapOf("label" to Variant(label), "enabled" to Variant(true))
+            val properties =
+                if (label == null) mapOf("type" to Variant("separator")) else mapOf("label" to Variant(label), "enabled" to Variant(true))
             return MenuItem(id, properties, emptyList())
         }
 
@@ -229,8 +231,9 @@ class LinuxTray private constructor(private val connection: DBusConnection, priv
          * watcher: the caller falls back to Compose's tray.
          */
         fun start(image: (Int) -> BufferedImage, actions: TrayActions, busAddress: String? = null): LinuxTray {
-            val connection = (if (busAddress != null) DBusConnectionBuilder.forAddress(busAddress) else DBusConnectionBuilder.forSessionBus())
-                .withShared(false).build()
+            val connection =
+                (if (busAddress != null) DBusConnectionBuilder.forAddress(busAddress) else DBusConnectionBuilder.forSessionBus())
+                    .withShared(false).build()
             try {
                 val name = "org.kde.StatusNotifierItem-${ProcessHandle.current().pid()}-1"
                 connection.requestBusName(name)

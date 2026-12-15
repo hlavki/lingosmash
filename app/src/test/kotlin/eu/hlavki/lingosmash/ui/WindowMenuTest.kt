@@ -57,7 +57,10 @@ class FitAdviceTest {
 
     @Test
     fun `the advice proposes the best model that runs well, and says where to choose it`() {
-        assertEquals("Hy-MT3 7B, the best of the models, runs well here.", FitAdvice.advice(verdicts(Fit.GOOD, Fit.GOOD), KnownModel.HYMT3_7B, local = true))
+        assertEquals(
+            "Hy-MT3 7B, the best of the models, runs well here.",
+            FitAdvice.advice(verdicts(Fit.GOOD, Fit.GOOD), KnownModel.HYMT3_7B, local = true)
+        )
         assertEquals(
             "Hy-MT3 7B, the best of the models, runs well here: choose it in the menu.",
             FitAdvice.advice(verdicts(Fit.GOOD, Fit.GOOD), KnownModel.HYMT3_1_8B, local = true),
@@ -81,7 +84,10 @@ class FitAdviceTest {
     @Test
     fun `with a llama-server the advice says where the model runs`() {
         val advice = FitAdvice.advice(verdicts(Fit.SLOW, Fit.GOOD), null, local = false)
-        assertEquals("The model runs on the llama-server: this computer only sends it the text. Hy-MT3 1.8B would also run well on this computer.", advice)
+        assertEquals(
+            "The model runs on the llama-server: this computer only sends it the text. Hy-MT3 1.8B would also run well on this computer.",
+            advice
+        )
     }
 }
 
@@ -230,7 +236,14 @@ class WindowMenuScreenTest {
         val note = FitAdvice.statusNote(verdict(KnownModel.HYMT3_7B, Fit.SLOW, 6.0))
         setContent {
             TranslatorTheme {
-                TranslatorScreen(translator(), "Hy-MT3-7B-Q4_K_M.gguf  ·  CPU", copy = {}, paste = { null }, note = note, showNote = menu::showCheck)
+                TranslatorScreen(
+                    translator(),
+                    "Hy-MT3-7B-Q4_K_M.gguf  ·  CPU",
+                    copy = {},
+                    paste = { null },
+                    note = note,
+                    showNote = menu::showCheck
+                )
                 CheckDialog(menu, current = KnownModel.HYMT3_7B)
             }
         }

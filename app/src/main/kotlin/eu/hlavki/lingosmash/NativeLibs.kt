@@ -54,7 +54,7 @@ object NativeLibs {
         files.firstOrNull { !Files.isRegularFile(it) }?.let {
             throw Failure(
                 "llama.cpp library not found: $it (--lib-dir or \$LLAMA_LIB_DIR names their folder; " +
-                    "in a checkout of the project, ./get-llama.sh fetches them)",
+                        "in a checkout of the project, ./get-llama.sh fetches them)",
             )
         }
         // The backends' own imports (vulkan-1.dll, for one) are searched for by Windows' default order, which

@@ -18,7 +18,8 @@ import java.time.Duration
 
 /** API keys and the rate limit switched on: two keys, two requests a minute. */
 class Guarded : QuarkusTestProfile {
-    override fun getConfigOverrides() = mapOf("lingosmash.auth.api-keys" to "first-key, second-key", "lingosmash.rate-limit.per-minute" to "2")
+    override fun getConfigOverrides() =
+        mapOf("lingosmash.auth.api-keys" to "first-key, second-key", "lingosmash.rate-limit.per-minute" to "2")
 }
 
 @QuarkusTest
@@ -29,9 +30,11 @@ class GuardedServiceTest {
     lateinit var client: TranslationService
 
     private fun info(key: String?): Status.Code {
-        val headers = Metadata().apply { if (key != null) put(Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER), "Bearer $key") }
+        val headers =
+            Metadata().apply { if (key != null) put(Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER), "Bearer $key") }
         return try {
-            GrpcClientUtils.attachHeaders(client, headers).getServerInfo(GetServerInfoRequest.getDefaultInstance()).await().atMost(Duration.ofSeconds(10))
+            GrpcClientUtils.attachHeaders(client, headers).getServerInfo(GetServerInfoRequest.getDefaultInstance()).await()
+                .atMost(Duration.ofSeconds(10))
             Status.Code.OK
         } catch (e: StatusRuntimeException) {
             e.status.code

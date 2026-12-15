@@ -150,7 +150,13 @@ class Context internal constructor(private val handle: MemorySegment) : AutoClos
             }
             // Only the very last token needs its output: that is where sample() reads from.
             if (end == tokens.size) {
-                check(llama_h.llama_batch_ext_set_output_logits(batch, end - start - 1, true)) { "llama_batch_ext_set_output_logits failed" }
+                check(
+                    llama_h.llama_batch_ext_set_output_logits(
+                        batch,
+                        end - start - 1,
+                        true
+                    )
+                ) { "llama_batch_ext_set_output_logits failed" }
             }
             val status = llama_h.llama_process(handle, llama_h.LLAMA_PROCESS_TYPE_DECODE(), batch)
             if (status != 0) throw Failure("llama.cpp could not evaluate the text (status $status; with -v, its messages say why)")

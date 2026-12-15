@@ -43,7 +43,14 @@ enum class Fit(val usable: Boolean) {
  * How [model] would run here. [tokensPerSecond] is an estimate, null on a discrete GPU (fast, but not
  * estimated); [device] is where it would compute; [problem] says what is wrong for a fit that is not usable.
  */
-class Verdict(val model: KnownModel, val fit: Fit, val tokensPerSecond: Double?, val device: String, val notes: List<String>, val problem: String?)
+class Verdict(
+    val model: KnownModel,
+    val fit: Fit,
+    val tokensPerSecond: Double?,
+    val device: String,
+    val notes: List<String>,
+    val problem: String?
+)
 
 /**
  * Whether this computer can run the models, before one is downloaded: memory, disk, and the speed to expect.
@@ -91,25 +98,44 @@ object SystemCheck {
     /** Measures this computer. Uses llama.cpp's devices when [librariesLoaded]. */
     fun machine(modelsDir: Path, threads: Int, cpuOnly: Boolean, librariesLoaded: Boolean): Machine {
         val (total, available) = memory()
-        val devices = if (librariesLoaded) (0 until llama_h.ggml_backend_dev_count()).map { llama_h.ggml_backend_dev_get(it) } else emptyList()
+        val devices =
+            if (librariesLoaded) (0 until llama_h.ggml_backend_dev_count()).map { llama_h.ggml_backend_dev_get(it) } else emptyList()
+
         fun type(device: MemorySegment) = llama_h.ggml_backend_dev_type(device)
+
         // trimmed: Windows pads some CPU names with spaces
         fun description(device: MemorySegment) = llama_h.ggml_backend_dev_description(device).getString(0).trim()
         val cpu = devices.firstOrNull { type(it) == llama_h.GGML_BACKEND_DEVICE_TYPE_CPU() }?.let(::description) ?: cpuName()
         val gpus = if (cpuOnly) {
             emptyList()
         } else {
-            devices.filter { type(it) == llama_h.GGML_BACKEND_DEVICE_TYPE_GPU() || type(it) == llama_h.GGML_BACKEND_DEVICE_TYPE_IGPU() }.map { device ->
-                Arena.ofConfined().use { arena ->
-                    val free = arena.allocate(ValueLayout.JAVA_LONG)
-                    val all = arena.allocate(ValueLayout.JAVA_LONG)
-                    llama_h.ggml_backend_dev_memory(device, free, all)
-                    Gpu(description(device), type(device) == llama_h.GGML_BACKEND_DEVICE_TYPE_IGPU(), free.get(ValueLayout.JAVA_LONG, 0), all.get(ValueLayout.JAVA_LONG, 0))
+            devices.filter { type(it) == llama_h.GGML_BACKEND_DEVICE_TYPE_GPU() || type(it) == llama_h.GGML_BACKEND_DEVICE_TYPE_IGPU() }
+                .map { device ->
+                    Arena.ofConfined().use { arena ->
+                        val free = arena.allocate(ValueLayout.JAVA_LONG)
+                        val all = arena.allocate(ValueLayout.JAVA_LONG)
+                        llama_h.ggml_backend_dev_memory(device, free, all)
+                        Gpu(
+                            description(device),
+                            type(device) == llama_h.GGML_BACKEND_DEVICE_TYPE_IGPU(),
+                            free.get(ValueLayout.JAVA_LONG, 0),
+                            all.get(ValueLayout.JAVA_LONG, 0)
+                        )
+                    }
                 }
-            }
         }
         val vectors = if (librariesLoaded) vectors(llama_h.llama_print_system_info().getString(0)) else null
-        return Machine(cpu, Runtime.getRuntime().availableProcessors(), vectors, total, available, gpus, bandwidth(threads), modelsDir, freeDisk(modelsDir))
+        return Machine(
+            cpu,
+            Runtime.getRuntime().availableProcessors(),
+            vectors,
+            total,
+            available,
+            gpus,
+            bandwidth(threads),
+            modelsDir,
+            freeDisk(modelsDir)
+        )
     }
 
     /** How [model] would run on [machine]; [downloaded] models need no disk space any more. */
@@ -141,17 +167,20 @@ object SystemCheck {
         val fit = when {
             !downloaded && machine.freeDisk < model.bytes + GIB / 2 -> {
                 problem = "${model.id} needs ${model.size} in ${machine.modelsDir}, which has ${gb(machine.freeDisk)} free: " +
-                    "free some space, or set LINGOSMASH_MODELS to a folder on another disk"
+                        "free some space, or set LINGOSMASH_MODELS to a folder on another disk"
                 Fit.NO_DISK
             }
+
             machine.totalMemory < need + SYSTEM_RESERVE -> {
                 problem = "${model.id} needs ${gib(need)} of memory, and this computer has ${gib(machine.totalMemory)} in all"
                 Fit.NO_MEMORY
             }
+
             speed != null && speed < TOO_SLOW -> {
                 problem = "${model.id} would translate at about ${tokens(speed)} here, a sentence in ${sentence(speed)}"
                 Fit.TOO_SLOW
             }
+
             else -> {
                 problem = null
                 if (speed != null && speed < GOOD_SPEED) Fit.SLOW else Fit.GOOD
@@ -177,7 +206,8 @@ object SystemCheck {
         return when {
             big.fit == Fit.GOOD -> "hymt3-7b, the default: it runs well here"
             small.fit == Fit.GOOD -> "hymt3-1.8b (-m hymt3-1.8b, or LINGOSMASH_MODEL=hymt3-1.8b): it runs well here" +
-                if (big.fit == Fit.SLOW) "; hymt3-7b translates better, but slowly here" else ""
+                    if (big.fit == Fit.SLOW) "; hymt3-7b translates better, but slowly here" else ""
+
             big.fit == Fit.SLOW -> "hymt3-7b, slowly; or its model on a faster computer: $SERVER_HINT"
             small.fit == Fit.SLOW -> "hymt3-1.8b (-m hymt3-1.8b), slowly; or a model on a faster computer: $SERVER_HINT"
             else -> "this computer is too small for the models: run one on another computer, $SERVER_HINT"
@@ -196,9 +226,9 @@ object SystemCheck {
         val smaller = KnownModel.HYMT3_1_8B.takeIf { it != model && verdict(machine, it, downloaded = false).fit.usable }
         throw Failure(
             "${verdict.problem}. " +
-                (smaller?.let { "The small model would do: -m ${it.id}. " } ?: "") +
-                "Or the model on another computer: $SERVER_HINT. " +
-                "(lingosmash --check tells more; $option downloads it anyway)",
+                    (smaller?.let { "The small model would do: -m ${it.id}. " } ?: "") +
+                    "Or the model on another computer: $SERVER_HINT. " +
+                    "(lingosmash --check tells more; $option downloads it anyway)",
         )
     }
 
@@ -210,7 +240,8 @@ object SystemCheck {
         line("memory speed", "%.0f GB/s (read, measured)".format(Locale.ROOT, machine.bandwidth / 1e9))
         if (machine.gpus.isEmpty()) line("GPU", librariesNote ?: "none that llama.cpp can use")
         for (gpu in machine.gpus) {
-            val memory = if (gpu.totalMemory > 0) ", ${gib(gpu.totalMemory)}${if (gpu.integrated) " shared" else ""}, ${gib(gpu.freeMemory)} free" else ""
+            val memory =
+                if (gpu.totalMemory > 0) ", ${gib(gpu.totalMemory)}${if (gpu.integrated) " shared" else ""}, ${gib(gpu.freeMemory)} free" else ""
             line("GPU", "${gpu.name} (${if (gpu.integrated) "integrated" else "discrete"}$memory)")
         }
         line("disk", "${if (machine.freeDisk == Long.MAX_VALUE) "unknown space" else gb(machine.freeDisk)} free in ${machine.modelsDir}")

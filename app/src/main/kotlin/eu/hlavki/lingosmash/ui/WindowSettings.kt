@@ -25,7 +25,8 @@ class WindowSettings(private val node: () -> Preferences = { Preferences.userRoo
     /** The popup's size as the user left it, width and height in the window system's units, or null. */
     var popupSize: Pair<Int, Int>?
         get() = read(null) {
-            get(POPUP_SIZE, null)?.split('x')?.mapNotNull(String::toIntOrNull)?.takeIf { it.size == 2 && it.all { side -> side in 100..10_000 } }
+            get(POPUP_SIZE, null)?.split('x')?.mapNotNull(String::toIntOrNull)
+                ?.takeIf { it.size == 2 && it.all { side -> side in 100..10_000 } }
                 ?.let { (width, height) -> width to height }
         }
         set(value) = write { if (value == null) remove(POPUP_SIZE) else put(POPUP_SIZE, "${value.first}x${value.second}") }

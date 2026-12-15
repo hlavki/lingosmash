@@ -47,8 +47,10 @@ object Installer {
         return when (platform) {
             "linux-x86_64" -> dir.parent?.takeIf { dir.fileName?.toString() == "bin" && Files.isDirectory(it.resolve("lib/app")) }
                 ?.let { Installation(it, "lingosmash-linux-x86_64", "bin/lingosmash-ui") }
+
             "windows-x64" -> dir.takeIf { Files.isDirectory(it.resolve("app")) }
                 ?.let { Installation(it, "lingosmash-windows-x64", "lingosmash-ui.exe") }
+
             "macos-arm64" -> {
                 // LingoSmash.app/Contents/MacOS/lingosmash-ui
                 val bundle = dir.parent?.parent ?: return null
@@ -64,6 +66,7 @@ object Installer {
                     Installation(bundle, "lingosmash-macos-arm64/LingoSmash.app", "Contents/MacOS/lingosmash-ui")
                 }
             }
+
             else -> null
         }
     }

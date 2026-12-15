@@ -123,7 +123,7 @@ fun AskDownloadScreen(model: KnownModel, verdict: Verdict?, folder: String, down
     Spacer(Modifier.height(12.dp))
     Text(
         "LingoSmash translates with a model that runs on this computer. It is downloaded once: ${model.size} from " +
-            "Hugging Face (${model.licence} licence), into $folder. After that, translating needs no internet.",
+                "Hugging Face (${model.licence} licence), into $folder. After that, translating needs no internet.",
         Modifier.widthIn(max = 520.dp),
         textAlign = TextAlign.Center,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -136,14 +136,21 @@ fun AskDownloadScreen(model: KnownModel, verdict: Verdict?, folder: String, down
     Row(verticalAlignment = Alignment.CenterVertically) {
         Button(
             onClick = download,
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary, contentColor = MaterialTheme.colorScheme.onSecondary),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.secondary,
+                contentColor = MaterialTheme.colorScheme.onSecondary
+            ),
             shape = RoundedCornerShape(8.dp),
         ) { Text("Download ${model.size}", fontWeight = FontWeight.SemiBold) }
         Spacer(Modifier.width(12.dp))
         TextButton(onClick = quit) { Text("Quit") }
     }
     Spacer(Modifier.height(12.dp))
-    Text("Another model: the menu at the top right.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(
+        "Another model: the menu at the top right.",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 
 /** The user did not want [model] downloaded: nothing was, and another model, the download after all, or Quit. */
@@ -155,8 +162,8 @@ fun DownloadDeclinedScreen(model: KnownModel, download: () -> Unit, quit: () -> 
     Spacer(Modifier.height(12.dp))
     Text(
         "Choose a model in the menu at the top right" +
-            (if (model != KnownModel.HYMT3_1_8B) " (Hy-MT3 1.8B is the smallest, ${KnownModel.HYMT3_1_8B.size})" else "") +
-            ", download ${model.title} after all, or quit.",
+                (if (model != KnownModel.HYMT3_1_8B) " (Hy-MT3 1.8B is the smallest, ${KnownModel.HYMT3_1_8B.size})" else "") +
+                ", download ${model.title} after all, or quit.",
         Modifier.widthIn(max = 520.dp),
         textAlign = TextAlign.Center,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -208,7 +215,11 @@ fun TranslatorScreen(
         Row(Modifier.padding(start = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Symbol(26.dp)
             Spacer(Modifier.width(10.dp))
-            Text("LingoSmash", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onBackground)
+            Text(
+                "LingoSmash",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onBackground
+            )
         }
         Column(
             Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp))
@@ -218,7 +229,12 @@ fun TranslatorScreen(
                 Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                     val source = model.source
                     if (source == null) {
-                        Text("Detect language", Modifier.padding(horizontal = 12.dp), style = LanguageStyle, color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            "Detect language",
+                            Modifier.padding(horizontal = 12.dp),
+                            style = LanguageStyle,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     } else {
                         LanguagePicker(source, model.languages, model::chooseSource)
                     }

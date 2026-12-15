@@ -76,10 +76,21 @@ object Archives {
             val size = number(header, 124, 12)
             when (type) {
                 // what names the next entry
-                'L' -> { longName = String(readData(input, size), Charsets.UTF_8).trimEnd('\u0000'); continue }
-                'K' -> { longLink = String(readData(input, size), Charsets.UTF_8).trimEnd('\u0000'); continue }
-                'x' -> { pax = paxRecords(readData(input, size)); continue }
-                'g' -> { skip(input, padded(size)); continue }
+                'L' -> {
+                    longName = String(readData(input, size), Charsets.UTF_8).trimEnd('\u0000'); continue
+                }
+
+                'K' -> {
+                    longLink = String(readData(input, size), Charsets.UTF_8).trimEnd('\u0000'); continue
+                }
+
+                'x' -> {
+                    pax = paxRecords(readData(input, size)); continue
+                }
+
+                'g' -> {
+                    skip(input, padded(size)); continue
+                }
             }
             val name = longName ?: pax["path"] ?: ustarName(header)
             val link = longLink ?: pax["linkpath"] ?: text(header, 157, 100)
@@ -98,10 +109,12 @@ object Archives {
                     skip(input, padded(size) - size)
                     permissions(target, number(header, 100, 8).toInt())
                 }
+
                 '5' -> {
                     Files.createDirectories(target)
                     skip(input, padded(size))
                 }
+
                 '2' -> {
                     // a link may point only inside the folder, and only relatively
                     if (link.startsWith("/")) throw Failure("an archive link to an absolute path: $name -> $link")
@@ -112,6 +125,7 @@ object Archives {
                     Files.createSymbolicLink(target, target.parent.relativize(resolved))
                     skip(input, padded(size))
                 }
+
                 '1' -> {
                     // a hard link: a copy of an entry before it
                     val source = inside(into, link)
@@ -119,6 +133,7 @@ object Archives {
                     Files.copy(source, target, REPLACE_EXISTING, NOFOLLOW_LINKS)
                     skip(input, padded(size))
                 }
+
                 else -> skip(input, padded(size)) // devices, fifos: not in a release
             }
         }

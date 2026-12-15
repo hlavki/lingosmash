@@ -143,7 +143,7 @@ object ModelDownload {
         }
         throw Failure(
             "cannot download ${model.title} from ${model.url}: ${failure?.let(::describe)} " +
-                "(what has arrived is kept in $part; the next run continues it)",
+                    "(what has arrived is kept in $part; the next run continues it)",
         )
     }
 

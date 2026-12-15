@@ -100,7 +100,9 @@ class SingleInstance(val directory: Path = defaultDirectory()) {
             val deadline = timeouts.schedule({ client.close() }, 2, TimeUnit.SECONDS)
             val buffer = ByteBuffer.allocate(32)
             try {
-                while (buffer.hasRemaining() && client.read(buffer) >= 0 && '\n'.code.toByte() !in buffer.array().copyOf(buffer.position())) {
+                while (buffer.hasRemaining() && client.read(buffer) >= 0 && '\n'.code.toByte() !in buffer.array()
+                        .copyOf(buffer.position())
+                ) {
                     // more bytes of the word
                 }
             } catch (_: IOException) {
@@ -114,7 +116,8 @@ class SingleInstance(val directory: Path = defaultDirectory()) {
     }
 
     companion object {
-        private val timeouts = Executors.newSingleThreadScheduledExecutor { Thread(it, "single-instance-timeout").apply { isDaemon = true } }
+        private val timeouts =
+            Executors.newSingleThreadScheduledExecutor { Thread(it, "single-instance-timeout").apply { isDaemon = true } }
 
         /** `$XDG_RUNTIME_DIR` when it is set to an absolute path, else a private folder in the temporary directory. */
         fun defaultDirectory(env: Map<String, String> = System.getenv()): Path {

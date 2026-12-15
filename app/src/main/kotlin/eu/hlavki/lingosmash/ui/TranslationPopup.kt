@@ -188,10 +188,16 @@ internal fun popupLocation(size: Dimension): Point {
     } else {
         null
     }
-    val config = pointer?.device?.defaultConfiguration ?: GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration
+    val config =
+        pointer?.device?.defaultConfiguration ?: GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration
     val insets = Toolkit.getDefaultToolkit().getScreenInsets(config)
     val bounds = config.bounds
-    val usable = Rectangle(bounds.x + insets.left, bounds.y + insets.top, bounds.width - insets.left - insets.right, bounds.height - insets.top - insets.bottom)
+    val usable = Rectangle(
+        bounds.x + insets.left,
+        bounds.y + insets.top,
+        bounds.width - insets.left - insets.right,
+        bounds.height - insets.top - insets.bottom
+    )
     return placePopup(pointer?.location, usable, size)
 }
 

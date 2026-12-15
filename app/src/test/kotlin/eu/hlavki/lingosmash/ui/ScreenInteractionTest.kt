@@ -14,8 +14,9 @@ import kotlin.test.Test
 /** The screen clicked and typed into, without a display. */
 @OptIn(ExperimentalTestApi::class)
 class ScreenInteractionTest {
-    private fun model() = TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
-        .also { it.chooseTarget(Languages.HYMT3.resolve("sk")) }
+    private fun model() =
+        TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
+            .also { it.chooseTarget(Languages.HYMT3.resolve("sk")) }
 
     @Test
     fun `typing translates`() = runComposeUiTest {
@@ -66,7 +67,10 @@ class ScaledScreenTest {
             setContent {
                 val base = androidx.compose.ui.platform.LocalDensity.current
                 androidx.compose.runtime.CompositionLocalProvider(
-                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density * scale, base.fontScale),
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                        base.density * scale,
+                        base.fontScale
+                    ),
                 ) { TranslatorTheme { TranslatorScreen(model, "status", copy = {}, paste = { null }) } }
             }
             val button = onNodeWithText("Slovak").fetchSemanticsNode().size.height.toFloat()

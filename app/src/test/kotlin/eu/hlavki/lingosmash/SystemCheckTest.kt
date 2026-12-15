@@ -30,7 +30,11 @@ class SystemCheckTest {
     fun `the computer this was calibrated on gets the speeds measured there`() {
         // 90 GB/s, integrated GPU: measured 19.8 (Hy-MT3-7B Q4_K_M), 69.3 and 38.7 tokens/s on the GPU
         val here = machine(memory = 62.0, bandwidth = 90e9, gpus = listOf(Gpu("Arc B390", integrated = true, 0, 0)))
-        for ((model, measured) in listOf(KnownModel.HYMT3_7B to 19.8, KnownModel.HYMT3_1_8B to 69.3, KnownModel.TRANSLATEGEMMA_4B to 38.7)) {
+        for ((model, measured) in listOf(
+            KnownModel.HYMT3_7B to 19.8,
+            KnownModel.HYMT3_1_8B to 69.3,
+            KnownModel.TRANSLATEGEMMA_4B to 38.7
+        )) {
             val estimate = verdict(here, model).tokensPerSecond!!
             assertTrue(estimate in measured / 1.3..measured * 1.3, "$model: $estimate tokens/s against $measured measured")
         }
@@ -148,7 +152,12 @@ class SystemCheckTest {
 
         // with the libraries where the tests find them, else without (the report says so): either way it reports
         val out = ByteArrayOutputStream()
-        val status = run(arrayOf("--check", "--cpu", "--lib-dir", TestEnv.libDir.toString()), "".byteInputStream(), out, PrintStream(ByteArrayOutputStream()))
+        val status = run(
+            arrayOf("--check", "--cpu", "--lib-dir", TestEnv.libDir.toString()),
+            "".byteInputStream(),
+            out,
+            PrintStream(ByteArrayOutputStream())
+        )
         assertEquals(0, status)
         val report = out.toString(Charsets.UTF_8)
         assertContains(report, "memory speed:")

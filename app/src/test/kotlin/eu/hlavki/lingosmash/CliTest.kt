@@ -177,7 +177,19 @@ class CliTest {
         KnownModel.entries.forEach { assertTrue("${it.id}:" in report, it.id) }
 
         val err2 = java.io.ByteArrayOutputStream()
-        assertEquals(2, run(arrayOf("--remove-model", "nonsense"), "".byteInputStream(), java.io.ByteArrayOutputStream(), java.io.PrintStream(err2, true, Charsets.UTF_8)))
-        assertTrue("unknown model \"nonsense\": hymt3-7b, hymt3-1.8b, translategemma-4b, translategemma-12b, or old" in err2.toString(Charsets.UTF_8), err2.toString())
+        assertEquals(
+            2,
+            run(
+                arrayOf("--remove-model", "nonsense"),
+                "".byteInputStream(),
+                java.io.ByteArrayOutputStream(),
+                java.io.PrintStream(err2, true, Charsets.UTF_8)
+            )
+        )
+        assertTrue(
+            "unknown model \"nonsense\": hymt3-7b, hymt3-1.8b, translategemma-4b, translategemma-12b, or old" in err2.toString(
+                Charsets.UTF_8
+            ), err2.toString()
+        )
     }
 }

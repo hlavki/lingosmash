@@ -16,7 +16,14 @@ private val started = System.nanoTime()
 
 fun main(args: Array<String>) {
     // on Windows in a console switched to UTF-8 for the run: what lingosmash.cmd did with chcp before
-    exitProcess(WindowsConsole.inUtf8 { run(WindowsCommandLine.arguments(args), System.`in`, FileOutputStream(FileDescriptor.out), System.err) })
+    exitProcess(WindowsConsole.inUtf8 {
+        run(
+            WindowsCommandLine.arguments(args),
+            System.`in`,
+            FileOutputStream(FileDescriptor.out),
+            System.err
+        )
+    })
 }
 
 /**
@@ -53,6 +60,7 @@ private fun runCommand(args: Array<String>, stdin: InputStream, rawStdout: Outpu
                 null -> printInfo(out, loadLlama(options), Locations.model(options.model), options.cpuOnly)
                 else -> LlamaServer(url, LlamaServer.keyOf()).use { printServerInfo(out, it) }
             }
+
             options.listLanguages -> listLanguages(options, out)
             options.check -> check(options, out)
             options.models -> ModelStore.report(out, Locations.modelsDir())
@@ -106,13 +114,14 @@ private fun translate(options: Options, stdin: InputStream, stdout: OutputStream
     }
     if (text.isBlank()) throw usageError("nothing to translate: give the text as arguments or on standard input")
     // files of earlier versions whose replacement is there are not used any more
-    ModelStore.removeReplaced(Locations.modelsDir()).forEach { stderr.println("lingosmash: removed ${it.fileName}, an earlier version, no longer used") }
+    ModelStore.removeReplaced(Locations.modelsDir())
+        .forEach { stderr.println("lingosmash: removed ${it.fileName}, an earlier version, no longer used") }
     // Arguments were decoded by the JVM, with the charset of the locale: under LC_ALL=C every character
     // that is not ASCII arrives as U+FFFD, and the model would translate something else.
     if (options.text?.contains('\uFFFD') == true) {
         stderr.println(
             "lingosmash: warning: the text has characters that could not be decoded; " +
-                "use a UTF-8 locale or give the text on standard input",
+                    "use a UTF-8 locale or give the text on standard input",
         )
     }
 
@@ -153,7 +162,7 @@ private fun translate(generator: Generator, profile: Profile, text: String, opti
 private fun serverProfile(server: LlamaServer, options: Options): Profile =
     options.profile ?: server.profile ?: throw Failure(
         "unsupported model ${server.modelName} on the llama-server at ${server.url}: its chat template is not that " +
-            "of a known profile (${Profile.ids}; --profile forces the prompt of one of them)",
+                "of a known profile (${Profile.ids}; --profile forces the prompt of one of them)",
     )
 
 private fun listLanguages(options: Options, out: PrintStream) {
@@ -202,14 +211,15 @@ private fun ensureModel(choice: ModelChoice, options: Options, stderr: PrintStre
             val smaller = if (known != KnownModel.HYMT3_1_8B) "--model hymt3-1.8b is the smallest (${KnownModel.HYMT3_1_8B.size}); " else ""
             throw Failure(
                 "${known.title} was not downloaded. $smaller--server URL translates with the model of another computer; " +
-                    "--yes downloads without asking",
+                        "--yes downloads without asking",
             )
         }
     }
     stderr.println("lingosmash: downloading ${known.title} (${known.size}, ${known.licence}) to ${choice.file.parent}; this happens once")
     val terminal = System.console()?.isTerminal == true
     var lastTenth = -1L
-    val removed = { old: java.nio.file.Path -> stderr.println("lingosmash: removed ${old.fileName}, the earlier version of ${known.title}") }
+    val removed =
+        { old: java.nio.file.Path -> stderr.println("lingosmash: removed ${old.fileName}, the earlier version of ${known.title}") }
     ModelDownload.ensure(known, choice.file, removed) { p ->
         val percent = p.done * 100 / p.total
         val text = if (p.checking) {
@@ -250,7 +260,7 @@ private fun loadLlama(options: Options): Path = Locations.libDir(options.libDir)
 private fun profileOf(model: Model, file: Path, options: Options): Profile =
     options.profile ?: Profile.detect(model.chatTemplate) ?: throw Failure(
         "unsupported model $file: its chat template is not that of a known profile " +
-            "(${Profile.ids}; --profile forces the prompt of one of them)",
+                "(${Profile.ids}; --profile forces the prompt of one of them)",
     )
 
 /** Measured with our own clock; the times count from the start of the program. */
@@ -258,8 +268,8 @@ private fun stats(translator: Translator): String {
     val now = System.nanoTime()
     val tokensPerSecond = translator.generatedTokens / (translator.generationNanos / 1e9)
     return "prompt tokens: ${translator.promptTokens}, generated tokens: ${translator.generatedTokens}, " +
-        "first token after: ${seconds((translator.firstTokenAt ?: now) - started)}, " +
-        "generation: ${"%.1f".format(Locale.ROOT, tokensPerSecond)} tokens/s, total: ${seconds(now - started)}"
+            "first token after: ${seconds((translator.firstTokenAt ?: now) - started)}, " +
+            "generation: ${"%.1f".format(Locale.ROOT, tokensPerSecond)} tokens/s, total: ${seconds(now - started)}"
 }
 
 private fun seconds(nanos: Long): String = "%.2f s".format(Locale.ROOT, nanos / 1e9)
@@ -273,8 +283,10 @@ private fun checkUpdate(out: PrintStream) {
             val build = if (result.asset == null) " (it has no build for this computer)" else ""
             out.println("LingoSmash ${result.release.version} is available$build; this is $current. ${Updates.notesOf(result.release.version)}")
         }
+
         is UpdateCheck.UpToDate ->
             out.println(if (result.latest == current) "LingoSmash $current is the latest version" else "LingoSmash $current is newer than the latest release, ${result.latest}")
+
         is UpdateCheck.Failed -> throw Failure("cannot check for a new version: ${result.message}")
     }
 }
@@ -284,10 +296,12 @@ private fun checkUpdate(out: PrintStream) {
  * own server) the test's `-Dlingosmash.updates.key`.
  */
 internal fun updateKeys(): List<String> =
-    System.getProperty("lingosmash.updates.key")?.takeIf { System.getProperty("lingosmash.updates.url") != null }?.let(::listOf) ?: Updates.KEYS
+    System.getProperty("lingosmash.updates.key")?.takeIf { System.getProperty("lingosmash.updates.url") != null }?.let(::listOf)
+        ?: Updates.KEYS
 
 /** Where releases are looked for: the latest on GitHub, or `-Dlingosmash.updates.url` (a test's own server). */
-internal fun updateSource(): java.net.URI = System.getProperty("lingosmash.updates.url")?.let { java.net.URI(it.trimEnd('/') + "/") } ?: Updates.LATEST
+internal fun updateSource(): java.net.URI =
+    System.getProperty("lingosmash.updates.url")?.let { java.net.URI(it.trimEnd('/') + "/") } ?: Updates.LATEST
 
 /** `--remove-model MODEL`, or `--remove-model old`: the files of earlier versions. */
 private fun removeModel(id: String, out: PrintStream) {

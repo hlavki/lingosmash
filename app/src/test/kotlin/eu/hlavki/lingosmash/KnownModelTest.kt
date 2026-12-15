@@ -38,6 +38,9 @@ class KnownModelTest {
         assertEquals(Path.of("/xdg/lingosmash/models"), Locations.modelsDir(mapOf("XDG_DATA_HOME" to "/xdg"), "Linux"))
         assertEquals(home.resolve(".local/share/lingosmash/models"), Locations.modelsDir(emptyMap(), "Linux"))
         assertEquals(home.resolve("Library/Application Support/lingosmash/models"), Locations.modelsDir(emptyMap(), "Mac OS X"))
-        assertEquals(Path.of("/appdata/local/lingosmash/models"), Locations.modelsDir(mapOf("LOCALAPPDATA" to "/appdata/local"), "Windows 11"))
+        assertEquals(
+            Path.of("/appdata/local/lingosmash/models"),
+            Locations.modelsDir(mapOf("LOCALAPPDATA" to "/appdata/local"), "Windows 11")
+        )
     }
 }

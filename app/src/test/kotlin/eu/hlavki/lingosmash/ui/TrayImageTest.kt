@@ -19,6 +19,10 @@ class TrayImageTest {
         assertTrue(shown.size > 150, "${shown.size} pixels of the symbol")
         assertTrue(shown.all { it and 0xFFFFFF == 0xFFFFFF }, "white on a dark panel")
         val color = trayImage(TrayIcon.COLOR, dark = true, size = 32)
-        assertTrue((0 until 32).any { y -> (0 until 32).any { x -> color.getRGB(x, y).let { it ushr 24 > 0x80 && it and 0xFF > 0xC0 && it shr 16 and 0xFF < 0x60 } } }, "a blue pixel")
+        assertTrue((0 until 32).any { y ->
+            (0 until 32).any { x ->
+                color.getRGB(x, y).let { it ushr 24 > 0x80 && it and 0xFF > 0xC0 && it shr 16 and 0xFF < 0x60 }
+            }
+        }, "a blue pixel")
     }
 }

@@ -30,11 +30,11 @@ enum class Profile(
         TRANSLATEGEMMA -> {
             val from = requireNotNull(source) { "the $id prompt needs a source language" }
             "<start_of_turn>user\n" +
-                "You are a professional ${from.name} (${from.code}) to ${target.name} (${target.code}) translator. " +
-                "Your goal is to accurately convey the meaning and nuances of the original ${from.name} text " +
-                "while adhering to ${target.name} grammar, vocabulary, and cultural sensitivities.\n" +
-                "Produce only the ${target.name} translation, without any additional explanations or commentary. " +
-                "Please translate the following ${from.name} text into ${target.name}:\n\n\n"
+                    "You are a professional ${from.name} (${from.code}) to ${target.name} (${target.code}) translator. " +
+                    "Your goal is to accurately convey the meaning and nuances of the original ${from.name} text " +
+                    "while adhering to ${target.name} grammar, vocabulary, and cultural sensitivities.\n" +
+                    "Produce only the ${target.name} translation, without any additional explanations or commentary. " +
+                    "Please translate the following ${from.name} text into ${target.name}:\n\n\n"
         }
     }
 
@@ -48,7 +48,7 @@ enum class Profile(
 
     private fun hymt3Instruction(target: Language) =
         "Translate the following text into ${target.name}. " +
-            "Note that you should only output the translated result without any additional explanation:\n\n"
+                "Note that you should only output the translated result without any additional explanation:\n\n"
 
     companion object {
         /** The names of all profiles, for messages. */

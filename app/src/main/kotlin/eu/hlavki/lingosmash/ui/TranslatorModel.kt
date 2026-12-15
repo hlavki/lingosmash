@@ -109,9 +109,16 @@ class TranslatorModel(
                 val result = engine.translate(request, from, to) { translation = it }
                 translation = result.text
                 failed = false
-                log("translated ${request.length} characters into ${to.name}: ${result.text.length} characters, ${result.generatedTokens} tokens in ${"%.1f".format(Locale.ROOT, result.seconds)} s")
+                log(
+                    "translated ${request.length} characters into ${to.name}: ${result.text.length} characters, ${result.generatedTokens} tokens in ${
+                        "%.1f".format(
+                            Locale.ROOT,
+                            result.seconds
+                        )
+                    } s"
+                )
                 note = "%.1f s, %.1f tokens/s".format(Locale.ROOT, result.seconds, result.generatedTokens / result.seconds) +
-                    if (result.complete) "" else " (cut short at the token limit)"
+                        if (result.complete) "" else " (cut short at the token limit)"
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

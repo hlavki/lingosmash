@@ -158,8 +158,10 @@ object ModelStore {
         line("in all", gb(stored.values.sumOf { it.bytes } + earlier.sumOf { Files.size(it) }))
         if (stored.isNotEmpty() || earlier.isNotEmpty()) {
             out.println()
-            out.println("lingosmash --remove-model MODEL removes one (it downloads again when it is used)" +
-                if (earlier.isNotEmpty()) "; --remove-model old the earlier versions" else "")
+            out.println(
+                "lingosmash --remove-model MODEL removes one (it downloads again when it is used)" +
+                        if (earlier.isNotEmpty()) "; --remove-model old the earlier versions" else ""
+            )
         }
     }
 

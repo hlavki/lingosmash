@@ -20,8 +20,9 @@ import kotlin.test.assertTrue
 /** The popup of Ctrl+C+C, clicked without a display. */
 @OptIn(ExperimentalTestApi::class)
 class TranslationPopupTest {
-    private fun model() = TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
-        .also { it.chooseTarget(Languages.HYMT3.resolve("sk")) }
+    private fun model() =
+        TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
+            .also { it.chooseTarget(Languages.HYMT3.resolve("sk")) }
 
     @Test
     fun `it shows the translation, and Copy copies it and closes`() = runComposeUiTest {
@@ -50,7 +51,14 @@ class TranslationPopupTest {
                 )
             }
         }
-        onNodeWithContentDescription("Resize").performTouchInput { down(center); moveBy(androidx.compose.ui.geometry.Offset(60f, 40f)); up() }
+        onNodeWithContentDescription("Resize").performTouchInput {
+            down(center); moveBy(
+            androidx.compose.ui.geometry.Offset(
+                60f,
+                40f
+            )
+        ); up()
+        }
         assertTrue(grown.first > 30f && grown.second > 20f, "grown by $grown")
         assertEquals(0f to 0f, moved, "resizing is no move")
         onNodeWithText("Slovak").performTouchInput { down(center); moveBy(androidx.compose.ui.geometry.Offset(50f, 30f)); up() }
@@ -78,7 +86,13 @@ class TranslationPopupTest {
 
     @Test
     fun `a failed translation shows why`() = runComposeUiTest {
-        val model = TranslatorModel(FakeEngine(failure = "the llama-server at http://box:8080/ answered 503"), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
+        val model = TranslatorModel(
+            FakeEngine(failure = "the llama-server at http://box:8080/ answered 503"),
+            Languages.HYMT3,
+            needsSource = false,
+            CoroutineScope(Dispatchers.Unconfined),
+            typingPause = 0
+        )
         model.replace("Good morning")
         setContent { TranslatorTheme { TranslationPopup(model, copy = {}, openWindow = {}, close = {}) } }
         onNodeWithText("the llama-server at http://box:8080/ answered 503").assertExists()

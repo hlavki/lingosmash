@@ -132,7 +132,11 @@ class UiOptions {
     @Option(names = ["--no-check"], description = ["download the model even when the check finds it too big or too slow here"])
     var noCheck = false
 
-    @Option(names = ["--lib-dir"], paramLabel = "DIR", description = ["directory with the llama.cpp libraries (default: \$LLAMA_LIB_DIR, else native/lib)"])
+    @Option(
+        names = ["--lib-dir"],
+        paramLabel = "DIR",
+        description = ["directory with the llama.cpp libraries (default: \$LLAMA_LIB_DIR, else native/lib)"]
+    )
     var libDir: String? = null
 
     @Option(names = ["--threads"], paramLabel = "N", description = ["CPU threads (default: min(8, available processors))"])
@@ -242,7 +246,11 @@ fun main(args: Array<String>) {
     val requests = Channel<Request>(Channel.UNLIMITED)
     instance?.run {
         listen { word ->
-            requests.trySend(when (word) { "clipboard" -> Request.Clipboard; "quit" -> Request.Quit; else -> Request.Show })
+            requests.trySend(
+                when (word) {
+                    "clipboard" -> Request.Clipboard; "quit" -> Request.Quit; else -> Request.Show
+                }
+            )
         }
     }
     if (options.clipboard) requests.trySend(Request.Clipboard)
@@ -260,19 +268,21 @@ fun main(args: Array<String>) {
     // The model chosen in the window's menu, the last time: when neither --model nor $LINGOSMASH_MODEL names
     // one and no llama-server is used (a smoke test takes the model it is given, or the default).
     val settings = WindowSettings()
-    val remembered = if (server == null && options.model == null && System.getenv("LINGOSMASH_MODEL").isNullOrEmpty() && options.smokeTest == null) {
-        settings.model
-    } else {
-        null
-    }
+    val remembered =
+        if (server == null && options.model == null && System.getenv("LINGOSMASH_MODEL").isNullOrEmpty() && options.smokeTest == null) {
+            settings.model
+        } else {
+            null
+        }
     remembered?.let { log("the model chosen last: ${it.id}") }
     // files of earlier versions whose replacement is there are not used any more
     if (options.smokeTest == null) {
-        eu.hlavki.lingosmash.ModelStore.removeReplaced(Locations.modelsDir()).forEach { log("removed $it, an earlier version, no longer used") }
+        eu.hlavki.lingosmash.ModelStore.removeReplaced(Locations.modelsDir())
+            .forEach { log("removed $it, an earlier version, no longer used") }
     }
     // updates: only a distribution updates itself, and only where it can write
     val updatesActive = options.smokeTest == null &&
-        (System.getProperty("jpackage.app-path") != null || System.getProperty("lingosmash.updates.url") != null)
+            (System.getProperty("jpackage.app-path") != null || System.getProperty("lingosmash.updates.url") != null)
     val appPath = System.getProperty("jpackage.app-path")?.let { java.nio.file.Path.of(it) }
     val installation = appPath?.let { Installer.locate(it) }
     val updateObstacle = when {
@@ -371,14 +381,20 @@ fun main(args: Array<String>) {
         LaunchedEffect(Unit) {
             if (inUse == null) return@LaunchedEffect
             val dir = Locations.modelsDir()
-            val items = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { eu.hlavki.lingosmash.ModelStore.freeable(dir, inUse) }
+            val items =
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { eu.hlavki.lingosmash.ModelStore.freeable(dir, inUse) }
             val kept = settings.keptFiles
             if (items.any { it.file.fileName.toString() !in kept }) {
                 log("could free: ${items.joinToString { "${it.file.fileName} (${it.bytes} bytes)" }}")
                 freeSpace = FreeSpace(
                     items, scope,
                     remove = { chosen ->
-                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { eu.hlavki.lingosmash.ModelStore.free(chosen, dir) }
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            eu.hlavki.lingosmash.ModelStore.free(
+                                chosen,
+                                dir
+                            )
+                        }
                             .also { log("freed $it bytes: ${chosen.joinToString { item -> item.file.fileName.toString() }}") }
                     },
                     keep = { left -> settings.keptFiles = left.map { it.file.fileName.toString() }.toSet() },
@@ -393,7 +409,11 @@ fun main(args: Array<String>) {
                 active = updatesActive,
                 check = {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        eu.hlavki.lingosmash.Updates.check(current!!, eu.hlavki.lingosmash.updateSource(), eu.hlavki.lingosmash.updateKeys())
+                        eu.hlavki.lingosmash.Updates.check(
+                            current!!,
+                            eu.hlavki.lingosmash.updateSource(),
+                            eu.hlavki.lingosmash.updateKeys()
+                        )
                     }
                 },
                 log = ::log,
@@ -549,7 +569,17 @@ fun main(args: Array<String>) {
             pending = null
         }
         LaunchedEffect(fit) {
-            fit?.let { log("fit of ${it.model.id} here: ${it.fit}${it.tokensPerSecond?.let { speed -> ", about %.0f tokens/s".format(java.util.Locale.ROOT, speed) } ?: ""}") }
+            fit?.let {
+                log(
+                    "fit of ${it.model.id} here: ${it.fit}${
+                        it.tokensPerSecond?.let { speed ->
+                            ", about %.0f tokens/s".format(
+                                java.util.Locale.ROOT,
+                                speed
+                            )
+                        } ?: ""
+                    }")
+            }
         }
 
         // with the system's own tray there is no second one
@@ -596,44 +626,52 @@ fun main(args: Array<String>) {
                 LocalWindowExceptionHandlerFactory provides LoggingExceptionHandlerFactory,
             ) {
                 TranslatorTheme(dark) {
-                // The window is a composition of its own: when the model is ready it can be drawn before
-                // `model` above has been made for the new state. For that frame it shows the loading screen.
-                val ready = state as? EngineState.Ready
-                Box(Modifier.fillMaxSize()) {
-                    when {
-                        state is EngineState.Failed -> FailedScreen((state as EngineState.Failed).message)
-                        state is EngineState.AskDownload -> (state as EngineState.AskDownload).let { ask ->
-                            AskDownloadScreen(ask.model, ask.verdict, ask.folder.toString(), download = { engine.answerDownload(true) }, quit = ::quit)
-                        }
-                        state is EngineState.DownloadDeclined -> (state as EngineState.DownloadDeclined).let { declined ->
-                            DownloadDeclinedScreen(
-                                declined.model,
-                                download = { engine.use(Locations.model(declined.model.id), approved = true) },
-                                quit = ::quit,
+                    // The window is a composition of its own: when the model is ready it can be drawn before
+                    // `model` above has been made for the new state. For that frame it shows the loading screen.
+                    val ready = state as? EngineState.Ready
+                    Box(Modifier.fillMaxSize()) {
+                        when {
+                            state is EngineState.Failed -> FailedScreen((state as EngineState.Failed).message)
+                            state is EngineState.AskDownload -> (state as EngineState.AskDownload).let { ask ->
+                                AskDownloadScreen(
+                                    ask.model,
+                                    ask.verdict,
+                                    ask.folder.toString(),
+                                    download = { engine.answerDownload(true) },
+                                    quit = ::quit
+                                )
+                            }
+
+                            state is EngineState.DownloadDeclined -> (state as EngineState.DownloadDeclined).let { declined ->
+                                DownloadDeclinedScreen(
+                                    declined.model,
+                                    download = { engine.use(Locations.model(declined.model.id), approved = true) },
+                                    quit = ::quit,
+                                )
+                            }
+
+                            state is EngineState.Downloading -> DownloadScreen((state as EngineState.Downloading).progress)
+                            ready == null || model == null -> LoadingScreen()
+                            else -> TranslatorScreen(
+                                model,
+                                status = "${ready.modelName}  ·  ${ready.device}",
+                                copy = ::copyToClipboard,
+                                paste = ::clipboardText,
+                                note = FitAdvice.statusNote(fit?.takeIf { it.model == ready.known }),
+                                showNote = menu::showCheck,
+                                update = updates.status,
+                                showUpdate = updates::statusClicked,
                             )
                         }
-                        state is EngineState.Downloading -> DownloadScreen((state as EngineState.Downloading).progress)
-                        ready == null || model == null -> LoadingScreen()
-                        else -> TranslatorScreen(
-                            model,
-                            status = "${ready.modelName}  ·  ${ready.device}",
-                            copy = ::copyToClipboard,
-                            paste = ::clipboardText,
-                            note = FitAdvice.statusNote(fit?.takeIf { it.model == ready.known }),
-                            showNote = menu::showCheck,
-                            update = updates.status,
-                            showUpdate = updates::statusClicked,
-                        )
+                        // on every screen, also while a model downloads or when it could not start: another
+                        // model can be chosen there
+                        MenuButton(menu, ready?.known, Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 10.dp), updates)
+                        CheckDialog(menu, ready?.known)
+                        AboutDialog(menu)
+                        RemoveModelDialog(menu)
+                        FreeSpaceDialog(freeSpace)
+                        UpdateDialogs(updates, ::openInBrowser)
                     }
-                    // on every screen, also while a model downloads or when it could not start: another
-                    // model can be chosen there
-                    MenuButton(menu, ready?.known, Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 10.dp), updates)
-                    CheckDialog(menu, ready?.known)
-                    AboutDialog(menu)
-                    RemoveModelDialog(menu)
-                    FreeSpaceDialog(freeSpace)
-                    UpdateDialogs(updates, ::openInBrowser)
-                }
                 }
             }
         }
@@ -735,13 +773,15 @@ private fun smokeTest(engine: TranslationEngine, file: java.nio.file.Path, log: 
                 } catch (e: Exception) {
                     "failed: $e"
                 }
+
                 else -> "failed: ${(state as EngineState.Failed).message}"
             }
         }
         Thread.sleep(2_000)
         // The tray's menu is AWT's, drawn with AWT's fonts: they must work too (in a native image they need care).
         val fonts = try {
-            val width = java.awt.Canvas().getFontMetrics(java.awt.Font(java.awt.Font.DIALOG, java.awt.Font.PLAIN, 12)).stringWidth("Translate clipboard")
+            val width = java.awt.Canvas().getFontMetrics(java.awt.Font(java.awt.Font.DIALOG, java.awt.Font.PLAIN, 12))
+                .stringWidth("Translate clipboard")
             if (width > 0) null else "AWT's fonts measure the menu's text as empty"
         } catch (e: Throwable) {
             "AWT's fonts, for the tray's menu: $e"
@@ -832,7 +872,8 @@ enum class Theme { LIGHT, DARK, SYSTEM }
 enum class TrayIcon { MONO, COLOR }
 
 /** With --smoke-test-update the file for its outcome, which the versions of the update hand on to each other. */
-private fun smokeUpdateResult(): java.nio.file.Path? = System.getenv("LINGOSMASH_SMOKE_UPDATE")?.takeIf { it.isNotEmpty() }?.let { java.nio.file.Path.of(it) }
+private fun smokeUpdateResult(): java.nio.file.Path? =
+    System.getenv("LINGOSMASH_SMOKE_UPDATE")?.takeIf { it.isNotEmpty() }?.let { java.nio.file.Path.of(it) }
 
 /**
  * `--smoke-test-update FILE`: hop 1 without a window. Asks -Dlingosmash.updates.url for a newer version, stages
@@ -847,7 +888,8 @@ private fun smokeTestUpdate(result: java.nio.file.Path): Int {
     }
     return try {
         java.nio.file.Files.deleteIfExists(result)
-        val app = System.getProperty("jpackage.app-path")?.let { java.nio.file.Path.of(it) } ?: return fail("not started from a distribution")
+        val app =
+            System.getProperty("jpackage.app-path")?.let { java.nio.file.Path.of(it) } ?: return fail("not started from a distribution")
         val installation = Installer.locate(app) ?: return fail("$app is in no installation")
         Installer.obstacle(installation)?.let { return fail(it) }
         val current = eu.hlavki.lingosmash.Version.parse(version()) ?: return fail("this build has no version")

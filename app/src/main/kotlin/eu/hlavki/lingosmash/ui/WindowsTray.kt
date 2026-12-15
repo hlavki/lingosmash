@@ -62,7 +62,13 @@ class WindowsTray private constructor(private val image: (Int) -> BufferedImage,
             val procedure = Linker.nativeLinker().upcallStub(
                 MethodHandles.lookup().bind(
                     this, "windowProcedure",
-                    MethodType.methodType(Long::class.javaPrimitiveType, MemorySegment::class.java, Int::class.javaPrimitiveType, Long::class.javaPrimitiveType, Long::class.javaPrimitiveType),
+                    MethodType.methodType(
+                        Long::class.javaPrimitiveType,
+                        MemorySegment::class.java,
+                        Int::class.javaPrimitiveType,
+                        Long::class.javaPrimitiveType,
+                        Long::class.javaPrimitiveType
+                    ),
                 ),
                 Win32.WNDPROC, arena,
             )
@@ -149,11 +155,13 @@ class WindowsTray private constructor(private val image: (Int) -> BufferedImage,
                     }
                     return 0
                 }
+
                 WM_CLOSE_TRAY -> {
                     Win32.shellNotifyIcon.invoke(NIM_DELETE, notifyIconData)
                     Win32.destroyWindow.invoke(hwnd)
                     return 0
                 }
+
                 WM_DESTROY -> {
                     Win32.postQuitMessage.invoke(0)
                     return 0
@@ -176,7 +184,13 @@ class WindowsTray private constructor(private val image: (Int) -> BufferedImage,
             // without it, the menu would not close when one clicks elsewhere
             Win32.setForegroundWindow.invoke(hwnd)
             Win32.trackPopupMenu.invoke(
-                menu, TPM_RIGHTBUTTON or TPM_RETURNCMD or TPM_NONOTIFY, point.get(JAVA_INT, 0), point.get(JAVA_INT, 4), 0, hwnd, MemorySegment.NULL,
+                menu,
+                TPM_RIGHTBUTTON or TPM_RETURNCMD or TPM_NONOTIFY,
+                point.get(JAVA_INT, 0),
+                point.get(JAVA_INT, 4),
+                0,
+                hwnd,
+                MemorySegment.NULL,
             ) as Int
         }
         Win32.postMessage.invoke(hwnd, WM_NULL, 0L, 0L)
@@ -195,12 +209,27 @@ class WindowsTray private constructor(private val image: (Int) -> BufferedImage,
         private val shell32 = SymbolLookup.libraryLookup("shell32", Arena.global())
         private val kernel32 = SymbolLookup.libraryLookup("kernel32", Arena.global())
 
-        private fun user32(name: String, descriptor: FunctionDescriptor): MethodHandle = linker.downcallHandle(user32.findOrThrow(name), descriptor)
+        private fun user32(name: String, descriptor: FunctionDescriptor): MethodHandle =
+            linker.downcallHandle(user32.findOrThrow(name), descriptor)
 
         val registerClassEx = user32("RegisterClassExW", FunctionDescriptor.of(JAVA_SHORT, ADDRESS))
         val createWindowEx = user32(
             "CreateWindowExW",
-            FunctionDescriptor.of(ADDRESS, JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS),
+            FunctionDescriptor.of(
+                ADDRESS,
+                JAVA_INT,
+                ADDRESS,
+                ADDRESS,
+                JAVA_INT,
+                JAVA_INT,
+                JAVA_INT,
+                JAVA_INT,
+                JAVA_INT,
+                ADDRESS,
+                ADDRESS,
+                ADDRESS,
+                ADDRESS
+            ),
         )
         val defWindowProc = user32("DefWindowProcW", WNDPROC)
         val getMessage = user32("GetMessageW", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT))
@@ -213,7 +242,8 @@ class WindowsTray private constructor(private val image: (Int) -> BufferedImage,
         val createPopupMenu = user32("CreatePopupMenu", FunctionDescriptor.of(ADDRESS))
         val appendMenu = user32("AppendMenuW", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_LONG, ADDRESS))
         val setMenuDefaultItem = user32("SetMenuDefaultItem", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT))
-        val trackPopupMenu = user32("TrackPopupMenu", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS, ADDRESS))
+        val trackPopupMenu =
+            user32("TrackPopupMenu", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS, ADDRESS))
         val getCursorPos = user32("GetCursorPos", FunctionDescriptor.of(JAVA_INT, ADDRESS))
         val setForegroundWindow = user32("SetForegroundWindow", FunctionDescriptor.of(JAVA_INT, ADDRESS))
         val createIconFromResourceEx = user32(
@@ -223,8 +253,10 @@ class WindowsTray private constructor(private val image: (Int) -> BufferedImage,
         val setThreadDpiAwarenessContext by lazy { user32("SetThreadDpiAwarenessContext", FunctionDescriptor.of(ADDRESS, ADDRESS)) }
         val getDpiForSystem by lazy { user32("GetDpiForSystem", FunctionDescriptor.of(JAVA_INT)) }
         val findWindow = user32("FindWindowW", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS))
-        val shellNotifyIcon: MethodHandle = linker.downcallHandle(shell32.findOrThrow("Shell_NotifyIconW"), FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS))
-        val getModuleHandle: MethodHandle = linker.downcallHandle(kernel32.findOrThrow("GetModuleHandleW"), FunctionDescriptor.of(ADDRESS, ADDRESS))
+        val shellNotifyIcon: MethodHandle =
+            linker.downcallHandle(shell32.findOrThrow("Shell_NotifyIconW"), FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS))
+        val getModuleHandle: MethodHandle =
+            linker.downcallHandle(kernel32.findOrThrow("GetModuleHandleW"), FunctionDescriptor.of(ADDRESS, ADDRESS))
     }
 
     companion object {
@@ -264,7 +296,13 @@ class WindowsTray private constructor(private val image: (Int) -> BufferedImage,
 
         /** Whether the taskbar is dark (Windows 10 and 11 have it so unless one chose light): the icon in one colour is white there. */
         fun taskbarIsDark(): Boolean = try {
-            val process = ProcessBuilder("reg", "query", """HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize""", "/v", "SystemUsesLightTheme")
+            val process = ProcessBuilder(
+                "reg",
+                "query",
+                """HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize""",
+                "/v",
+                "SystemUsesLightTheme"
+            )
                 .redirectErrorStream(true).start()
             val output = process.inputStream.bufferedReader().readText()
             process.waitFor(5, TimeUnit.SECONDS)
