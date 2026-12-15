@@ -126,6 +126,25 @@ class WindowMenuScreenTest {
     }
 
     @Test
+    fun `the menu switches what Ctrl+C+C opens`() = runComposeUiTest {
+        val chosen = mutableListOf<Boolean>()
+        val menu = WindowMenu(
+            scope, true, options = { emptyList() }, measure = { error("not measured") }, choose = {}, version = "1",
+            doubleCopyPopup = true, onDoubleCopyPopup = { chosen += it },
+        )
+        setContent { TranslatorTheme { MenuButton(menu, current = null) } }
+        onNodeWithContentDescription("Menu").performClick()
+        waitForIdle()
+        onNodeWithText("Ctrl+C+C opens a popup").performClick()
+        waitForIdle()
+        assertEquals(listOf(false), chosen)
+        assertFalse(menu.doubleCopyPopup)
+        onNodeWithContentDescription("Menu").performClick()
+        waitForIdle()
+        onNodeWithText("Now it opens this window").assertExists()
+    }
+
+    @Test
     fun `with a llama-server the menu has no models to choose`() = runComposeUiTest {
         val menu = menu(local = false)
         setContent { TranslatorTheme { MenuButton(menu, current = null) } }
@@ -239,6 +258,16 @@ class WindowSettingsTest {
         assertNull(settings.model)
         settings.model = null
         assertNull(store.values["model"])
+    }
+
+    @Test
+    fun `Ctrl+C+C opens the popup unless one chose the window`() {
+        val store = MemoryPreferences()
+        val settings = WindowSettings { store }
+        assertTrue(settings.doubleCopyPopup)
+        settings.doubleCopyPopup = false
+        assertEquals("false", store.values["doubleCopyPopup"])
+        assertFalse(settings.doubleCopyPopup)
     }
 
     @Test

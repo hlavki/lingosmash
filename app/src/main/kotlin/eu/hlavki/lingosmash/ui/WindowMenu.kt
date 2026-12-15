@@ -63,7 +63,21 @@ class WindowMenu(
     private val choose: (KnownModel) -> Unit,
     /** For "About": the program's version. */
     val version: String,
+    /** What Ctrl+C+C shows at the start: the popup, or the window. */
+    doubleCopyPopup: Boolean = true,
+    /** Told when the choice of what Ctrl+C+C shows changes; the window remembers it. */
+    private val onDoubleCopyPopup: (Boolean) -> Unit = {},
 ) {
+    /** Whether Ctrl+C+C shows the popup; else the window. */
+    var doubleCopyPopup by mutableStateOf(doubleCopyPopup)
+        private set
+
+    fun toggleDoubleCopyPopup() {
+        open = false
+        doubleCopyPopup = !doubleCopyPopup
+        onDoubleCopyPopup(doubleCopyPopup)
+    }
+
     var open by mutableStateOf(false)
         private set
 
@@ -241,6 +255,11 @@ fun MenuButton(menu: WindowMenu, current: KnownModel?, modifier: Modifier = Modi
             }
         }
         HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outline)
+        DropdownMenuItem(
+            text = { ItemText("Ctrl+C+C opens a popup", if (menu.doubleCopyPopup) "Else it opens this window" else "Now it opens this window") },
+            onClick = menu::toggleDoubleCopyPopup,
+            leadingIcon = { Box(Modifier.size(18.dp)) { if (menu.doubleCopyPopup) CheckMark() } },
+        )
         DropdownMenuItem(text = { Text("Check this computer…") }, onClick = menu::showCheck)
         DropdownMenuItem(text = { Text("About LingoSmash") }, onClick = menu::showAbout)
     }

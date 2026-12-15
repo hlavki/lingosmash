@@ -107,7 +107,7 @@ path of a GGUF file.
 
 The window: lingosmash-ui.exe. The text on the left, its translation on the right, translated while you type.
 Closing it leaves an icon in the notification area, and the model stays loaded; copying the same text twice
-(Ctrl+C+C) in any program brings it up with the translation.
+(Ctrl+C+C) in any program shows its translation in a small popup.
 
 Run lingosmash from this directory, or add the directory to the PATH. The model runs on this computer; the
 text goes elsewhere only when you name a llama-server with --server (or LINGOSMASH_SERVER), and over plain

@@ -165,6 +165,26 @@ class ScreenshotTest {
     }
 
     @Test
+    fun `the popup of Ctrl+C+C`() {
+        val model = TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
+        model.chooseTarget(Languages.HYMT3.resolve("sk"))
+        model.replace("The meeting has been moved to next Tuesday because the conference room is being renovated.")
+        drawSized("popup", 440, 270) { TranslationPopup(model, copy = {}, openWindow = {}, close = {}) }
+        drawSized("popup-dark", 440, 270, dark = true) { TranslationPopup(model, copy = {}, openWindow = {}, close = {}) }
+        drawSized("popup-loading", 440, 270) { TranslationPopup(null, copy = {}, openWindow = {}, close = {}) }
+    }
+
+    private fun drawSized(name: String, width: Int, height: Int, dark: Boolean = false, content: @Composable () -> Unit) {
+        val scene = ImageComposeScene(width = width, height = height) { TranslatorTheme(dark, content) }
+        try {
+            scene.render(0)
+            Files.write(directory.resolve("$name.png"), scene.render(1_000_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
     fun `loading and failure`() {
         draw("loading") { LoadingScreen() }
         draw("loading-dark", dark = true) { LoadingScreen() }

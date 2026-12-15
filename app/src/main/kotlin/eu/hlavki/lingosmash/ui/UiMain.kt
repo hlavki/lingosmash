@@ -200,8 +200,11 @@ fun main(args: Array<String>) {
         }
     }
     if (options.clipboard) requests.trySend(Request.Clipboard)
-    if (!options.noDoubleCopy && options.smokeTest == null) {
+    // the smoke test watches when asked to: it copies a text twice and wants the popup to come up
+    var doubleCopyWatching = false
+    if (!options.noDoubleCopy && (options.smokeTest == null || options.smokeTestDoubleCopy)) {
         val watching = watchForDoubleCopy { requests.trySend(Request.Translate(it)) }
+        doubleCopyWatching = watching
         log(if (watching) "watching the clipboard for Ctrl+C+C" else "no Ctrl+C+C: on Linux that needs a Wayland session and wl-paste")
     }
 
@@ -221,6 +224,12 @@ fun main(args: Array<String>) {
         Locations.libDir(options.libDir), Locations.model(options.model ?: remembered?.id), options.cpuOnly, options.threads,
         options.contextSize, server, LlamaServer.keyOf(), checkFirst = !options.noCheck,
     )
+
+    // The popup of Ctrl+C+C, seen from outside the composition: by the smoke test
+    val popupShows = java.util.concurrent.atomic.AtomicInteger()
+    val popupWindow = java.util.concurrent.atomic.AtomicReference<java.awt.Window?>()
+    // what Ctrl+C+C shows, as chosen last in the menu (a smoke test: the popup)
+    val doubleCopyPopup = if (options.smokeTest == null) settings.doubleCopyPopup else true
 
     // The tray of the system's own, with a menu the system draws (Linux, Windows), else Compose's below. Not in
     // a smoke test unless asked for: the icon would come and go on the desktop of whoever runs it.
@@ -251,14 +260,7 @@ fun main(args: Array<String>) {
     if (nativeTray != null) log("tray: the system's own")
 
     options.smokeTest?.let { file ->
-        // the smoke test's own watcher, when asked for: it copies a text twice and wants to see it here
-        val doubleCopies = java.util.concurrent.LinkedBlockingQueue<String>()
-        val doubleCopy = if (options.smokeTestDoubleCopy) {
-            val watching = watchForDoubleCopy { doubleCopies.offer(it) }
-            ({ checkDoubleCopy(watching, doubleCopies) })
-        } else {
-            null
-        }
+        val doubleCopy = if (options.smokeTestDoubleCopy) ({ checkDoubleCopy(doubleCopyWatching, popupShows, popupWindow) }) else null
         val tray = if (options.smokeTestTray) ({ checkTray(nativeTray, trayClicks) }) else null
         smokeTest(engine, file, ::log, listOfNotNull(doubleCopy, tray))
     }
@@ -302,6 +304,11 @@ fun main(args: Array<String>) {
                     engine.use(Locations.model(known.id))
                 },
                 version = version(),
+                doubleCopyPopup = doubleCopyPopup,
+                onDoubleCopyPopup = { popup ->
+                    log("Ctrl+C+C opens ${if (popup) "the popup" else "the window"}")
+                    if (options.smokeTest == null) settings.doubleCopyPopup = popup
+                },
             )
         }
 
@@ -323,6 +330,22 @@ fun main(args: Array<String>) {
             val ready = currentModel
             if (ready != null) {
                 pending = null // older than this text: it must not take over when the model's effect runs
+                ready.replace(text)
+            } else {
+                pending = text
+            }
+        }
+
+        // the popup of Ctrl+C+C: the same model, so the window shows the same text when it is opened
+        var popupVisible by remember { mutableStateOf(false) }
+
+        fun translateInPopup(text: String) {
+            popupWindow.get()?.let { it.location = popupLocation(it.size) }
+            popupVisible = true
+            popupShows.incrementAndGet()
+            val ready = currentModel
+            if (ready != null) {
+                pending = null
                 ready.replace(text)
             } else {
                 pending = text
@@ -356,7 +379,7 @@ fun main(args: Array<String>) {
                     Request.Show -> show()
                     Request.Clipboard -> translateClipboard()
                     Request.Quit -> quit()
-                    is Request.Translate -> translate(request.text)
+                    is Request.Translate -> if (menu.doubleCopyPopup) translateInPopup(request.text) else translate(request.text)
                 }
                 log("request: ${request::class.simpleName}")
             }
@@ -445,6 +468,60 @@ fun main(args: Array<String>) {
                 }
             }
         }
+
+        // The popup: borderless, above the other windows, a tool window (no button in the taskbar), made once and
+        // shown when Ctrl+C+C asks. It goes when it loses the focus, with Esc, Copy, or its close button.
+        Window(
+            visible = popupVisible,
+            onPreviewKeyEvent = { false },
+            onKeyEvent = { event ->
+                (event.type == KeyEventType.KeyDown && event.key == Key.Escape).also { if (it) popupVisible = false }
+            },
+            create = {
+                androidx.compose.ui.awt.ComposeWindow().apply {
+                    type = java.awt.Window.Type.UTILITY
+                    isUndecorated = true
+                    isAlwaysOnTop = true
+                    isResizable = false
+                    title = "LingoSmash"
+                    iconImage = null
+                    size = java.awt.Dimension((440 * scale).toInt(), (270 * scale).toInt())
+                    addWindowFocusListener(object : java.awt.event.WindowAdapter() {
+                        override fun windowLostFocus(e: java.awt.event.WindowEvent) {
+                            popupVisible = false
+                        }
+                    })
+                    popupWindow.set(this)
+                }
+            },
+            dispose = { it.dispose() },
+        ) {
+            LaunchedEffect(popupVisible) {
+                if (popupVisible) {
+                    roundWindowsCorners(window.windowHandle)
+                    window.toFront()
+                    window.requestFocus()
+                    log("popup at ${window.x},${window.y}, ${window.width}x${window.height}")
+                }
+            }
+            val base = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(base.density * scale, base.fontScale),
+                LocalWindowExceptionHandlerFactory provides LoggingExceptionHandlerFactory,
+            ) {
+                TranslatorTheme(dark) {
+                    TranslationPopup(
+                        model,
+                        copy = ::copyToClipboard,
+                        openWindow = {
+                            popupVisible = false
+                            show()
+                        },
+                        close = { popupVisible = false },
+                    )
+                }
+            }
+        }
     }
     exitProcess(0)
 }
@@ -496,16 +573,24 @@ private fun smokeTest(engine: TranslationEngine, file: java.nio.file.Path, log: 
 
 /**
  * `--smoke-test-double-copy`: copies a text twice, 300 ms apart, as two presses of Ctrl+C do, and waits for the
- * watcher to report it. Null when it did, else what went wrong.
+ * popup to come up with it. Null when it did, else what went wrong.
  */
-private fun checkDoubleCopy(watching: Boolean, seen: java.util.concurrent.BlockingQueue<String>): String? {
+private fun checkDoubleCopy(
+    watching: Boolean,
+    popupShows: java.util.concurrent.atomic.AtomicInteger,
+    popupWindow: java.util.concurrent.atomic.AtomicReference<java.awt.Window?>,
+): String? {
     if (!watching) return "Ctrl+C+C: the clipboard cannot be watched here"
+    val before = popupShows.get()
     val text = "LingoSmash checks Ctrl+C+C ${System.nanoTime()}"
     copyToClipboard(text)
     Thread.sleep(300)
     copyToClipboard(text)
-    val noticed = seen.poll(5, java.util.concurrent.TimeUnit.SECONDS)
-    return if (noticed == text) null else "Ctrl+C+C: two copies of the same text were not noticed (got: ${noticed?.take(60)})"
+    repeat(50) {
+        if (popupShows.get() > before && popupWindow.get()?.isShowing == true) return null
+        Thread.sleep(100)
+    }
+    return if (popupShows.get() > before) "Ctrl+C+C: the popup did not come up" else "Ctrl+C+C: two copies of the same text were not noticed"
 }
 
 /** `--smoke-test-tray`: the system's own tray is there, and a click on its icon reaches the window. */

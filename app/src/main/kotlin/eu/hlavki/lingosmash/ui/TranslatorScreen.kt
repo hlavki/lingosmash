@@ -65,7 +65,7 @@ fun TranslatorTheme(dark: Boolean = false, content: @Composable () -> Unit) =
 
 /** The folded L, [size] high. */
 @Composable
-private fun Symbol(size: Dp) {
+internal fun Symbol(size: Dp) {
     val density = LocalDensity.current
     val symbol = remember(density) { Brand.symbol(density) }
     Image(symbol, contentDescription = null, modifier = Modifier.size(size))
@@ -253,7 +253,7 @@ private fun TranslationPane(model: TranslatorModel, copy: (String) -> Unit, modi
 
 /** The name of a language; a click opens the list of all of them, with a field to narrow it down. */
 @Composable
-private fun LanguagePicker(chosen: Language, languages: Languages, onChoose: (Language) -> Unit) {
+internal fun LanguagePicker(chosen: Language, languages: Languages, onChoose: (Language) -> Unit) {
     var open by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf("") }
     TextButton(onClick = { open = true; filter = "" }) {

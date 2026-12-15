@@ -313,8 +313,17 @@ them without a display.
   itself, with Java's fonts, on Linux through XEmbed and xembedsniproxy. `LinuxTrayTest` runs the Linux tray
   on a bus of its own with a stand-in watcher; on Plasma here `busctl` read its icon and menu, and its Quit
   ended the window; the build on GitHub starts the Windows tray and clicks its icon (`--smoke-test-tray`).
-- **Ctrl+C+C** (Cmd+C+C on macOS). Copying the same text twice within 0.9 s brings the window up with its
-  translation. A program cannot watch the keyboard of other windows under Wayland, and needs not to elsewhere:
+- **Ctrl+C+C** (Cmd+C+C on macOS). Copying the same text twice within 0.9 s shows its translation in a small
+  popup (`TranslationPopup.kt`): borderless, above the other windows, a tool window without a button in the
+  taskbar, with the target language, the translation as it comes, **Copy** (copies it and closes the popup) and
+  **Open in window** (the window, with the same text and translation: both show one `TranslatorModel`). Esc,
+  its close button, or a click elsewhere closes it. It comes up by the mouse on Windows, macOS and X11 (on the
+  mouse's other side at a screen's edge); under Wayland a program learns where the mouse is only over its own
+  windows, so there it comes up in the upper middle of the screen. Windows 11 rounds its corners
+  (`DwmSetWindowAttribute`). The menu's "Ctrl+C+C opens a popup" switches to the whole window instead, and the
+  choice is remembered. On Plasma here two `wl-copy` of a Slovak sentence brought the popup up, 701 x 430 pixels
+  at a scale of 1.6, with the translation 0.2 s later; the build on GitHub checks on Windows and macOS that
+  two copies bring it up (`--smoke-test-double-copy`). A program cannot watch the keyboard of other windows under Wayland, and needs not to elsewhere:
   `DoubleCopy.kt` watches the clipboard. On Linux with `wl-paste --watch` from wl-clipboard (on Wayland); on
   Windows and macOS through the number the system gives every change of the clipboard
   (`GetClipboardSequenceNumber` of user32, `changeCount` of `NSPasteboard` through the Objective-C runtime,

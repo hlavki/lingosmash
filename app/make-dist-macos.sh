@@ -115,7 +115,7 @@ takes the path of a GGUF file.
 
 The window: open LingoSmash.app (it may go to /Applications). The text on the left, its translation on the
 right, translated while you type. Closing it leaves an icon in the menu bar, and the model stays loaded;
-copying the same text twice (Cmd+C+C) in any program brings it up with the translation.
+copying the same text twice (Cmd+C+C) in any program shows its translation in a small popup.
 
 The model runs on this computer, on the GPU through Metal; the text goes elsewhere only when you name a
 llama-server with --server (or LINGOSMASH_SERVER), and over plain http unencrypted. ./lingosmash --check tells

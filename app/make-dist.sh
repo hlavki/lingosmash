@@ -148,7 +148,7 @@ faster, weaker) and --model translategemma-4b (2.5 GB, needs --from LANG) are th
 
 The window: ./lingosmash-ui. The text on the left, its translation on the right, translated while you type.
 Closing it leaves an icon in the system tray, and the model stays loaded; copying the same text twice
-(Ctrl+C+C, on Wayland with wl-clipboard installed) brings it up with the translation. ./lingosmash-ui --help
+(Ctrl+C+C, on Wayland with wl-clipboard installed) shows its translation in a small popup. ./lingosmash-ui --help
 lists its options.
 
 Both run from any directory and through a symlink: they find the rest of this directory by themselves.
