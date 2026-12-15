@@ -38,23 +38,18 @@ class BrandTest {
     }
 
     @Test
-    fun `the monochrome symbol is one path of one colour, both shapes running the same way round`() {
-        val symbol = Files.readString(Locations.home.resolveSibling("branding").resolve("symbol.svg"))
+    fun `the monochrome symbol is both shapes in one colour, the base cut along the fold`() {
+        val symbol = String(javaClass.getResourceAsStream("/eu/hlavki/lingosmash/ui/brand/symbol.svg")!!.readBytes(), Charsets.UTF_8)
         val mono = Brand.monochromeSvg(symbol, dark = true)
-        val paths = Regex("""<path [^>]*>""").findAll(mono).map { it.value }.toList()
-        assertEquals(1, paths.size, mono)
-        assertTrue("""fill="#FFFFFF"""" in paths.single())
-        assertTrue("url(#" !in paths.single())
-        val shapes = Regex("""M [^Z]+Z""").findAll(paths.single()).map { Brand.SvgPath.parse(it.value) }.toList()
-        assertEquals(2, shapes.size)
-        assertEquals(shapes[0].clockwise, shapes[1].clockwise)
-    }
-
-    @Test
-    fun `a path turned round twice is the same path`() {
-        val path = Brand.SvgPath.parse("M 298,90 C 304,87 310,91 307,100 L 254,296 L 173,332 C 155,340 142,335 145,318 Z")
-        assertEquals(!path.clockwise, path.reversed().clockwise)
-        assertEquals(path.text(), path.reversed().reversed().text())
+        val paths = Regex("""<path ([^>]*)/>""").findAll(mono).map { it.groupValues[1] }.toList()
+        val filled = paths.filter { it.startsWith("fill=") }
+        assertEquals(2, filled.size, mono)
+        assertTrue(filled.all { it.startsWith("fill=\"#FFFFFF\"") }, "white on a dark panel")
+        assertEquals(1, filled.count { "mask=\"url(#ls-fold)\"" in it }, "the base, and only the base, is cut")
+        // the mask cuts along the L's own outline, so the gap is where the colours meet in the full symbol
+        val fold = Regex("""d="([^"]+)"""").find(filled.single { "mask=" !in it })!!.groupValues[1]
+        assertTrue(Regex("""<mask id="ls-fold"[^>]*>.*<path d="${Regex.escape(fold)}" fill="none" stroke="#000000" stroke-width="${2 * Brand.FOLD_GAP}"""").containsMatchIn(mono))
+        assertTrue(listOf("url(#ls-blue)", "url(#ls-orange)").none { it in mono.substringAfter("</defs>") }, "no gradient left on the shapes")
     }
 
     @Test

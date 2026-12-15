@@ -130,9 +130,9 @@ class UiOptions {
 
     @Option(
         names = ["--tray-icon"], paramLabel = "KIND",
-        description = ["mono (the default: the symbol in one colour, as the brand wants it in the tray) or color"],
+        description = ["mono or color: the symbol in one colour, as the brand wants it in a panel (the default on Linux and macOS), or in its colours, as Windows's notification area has its icons (the default there)"],
     )
-    var trayIcon: TrayIcon = TrayIcon.MONO
+    var trayIcon: TrayIcon? = null
 
     @Option(names = ["-v", "--verbose"], description = ["say on standard error what happens, and show llama.cpp's own log"])
     var verbose = false
@@ -229,7 +229,13 @@ fun main(args: Array<String>) {
         val windows = System.getProperty("os.name").startsWith("Windows")
         // AWT first: on Windows it sets how the process scales for the display, which the tray's menu follows
         if (windows) java.awt.Toolkit.getDefaultToolkit()
-        val panelDark = if (windows) WindowsTray.taskbarIsDark() else Brand.prefersDark(fallback = false)
+        val kind = options.trayIcon ?: defaultTrayIcon()
+        // the panel's colour matters only to the icon in one colour
+        val panelDark = when {
+            kind == TrayIcon.COLOR -> false
+            windows -> WindowsTray.taskbarIsDark()
+            else -> Brand.prefersDark(fallback = false)
+        }
         val actions = TrayActions(
             open = {
                 trayClicks.incrementAndGet()
@@ -238,7 +244,7 @@ fun main(args: Array<String>) {
             translateClipboard = { requests.trySend(Request.Clipboard) },
             quit = { requests.trySend(Request.Quit) },
         )
-        startNativeTray(options.trayIcon, panelDark, actions, ::log)
+        startNativeTray(kind, panelDark, actions, ::log)
     } else {
         null
     }
@@ -271,7 +277,7 @@ fun main(args: Array<String>) {
         }
         // the panel follows the desktop's theme, not --theme: white on a dark desktop, ink on a light one
         val trayIcon = remember {
-            when (options.trayIcon) {
+            when (options.trayIcon ?: defaultTrayIcon()) {
                 TrayIcon.MONO -> Brand.monochromeSymbol(density, dark = Brand.prefersDark(fallback = systemDark))
                 TrayIcon.COLOR -> Brand.symbol(density)
             }
@@ -549,3 +555,6 @@ enum class Theme { LIGHT, DARK, SYSTEM }
 
 /** The tray's icon: `--tray-icon`. */
 enum class TrayIcon { MONO, COLOR }
+
+/** In colour on Windows, as icons in its notification area are; in one colour in a panel elsewhere. */
+private fun defaultTrayIcon(): TrayIcon = if (System.getProperty("os.name").startsWith("Windows")) TrayIcon.COLOR else TrayIcon.MONO

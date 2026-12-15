@@ -94,79 +94,35 @@ object Brand {
 
     /**
      * The symbol in one colour, as the guide wants it in the tray ("Use the monochrome tray symbol at small
-     * sizes"): ink on a light desktop, white on a dark one. Made from symbol.svg, both shapes filled alike, which
-     * is how the guide's single-colour versions look.
+     * sizes"): ink on a light desktop, white on a dark one. Made from symbol.svg, see [monochromeSvg].
      */
     fun monochromeSymbol(density: Density, dark: Boolean): Painter =
         loadSvgPainter(monochromeSvg(String(resource("symbol.svg").use { it.readBytes() }, Charsets.UTF_8), dark).byteInputStream(), density)
 
     /**
-     * [symbolSvg] with its two gradient shapes as one path of one colour. Drawn as two shapes, the fold where
-     * they meet would show a seam: anti-aliasing lets the background through along an edge both only half cover.
-     * One path is rasterized as one area. The second shape is turned to run the same way round as the first,
-     * else the thin strip where they overlap would count as outside (nonzero rule).
+     * [symbolSvg] in one colour, with a thin gap where the colours change in the full symbol: the blue L lies on
+     * the orange base, and a mask cuts the base along the L's outline, [gap] units wide (of the symbol's 320;
+     * at a tray's 22 pixels about one). The L stays whole, so the gap shows only along the L's edge over the
+     * base, the fold of the colour symbol.
      */
-    internal fun monochromeSvg(symbolSvg: String, dark: Boolean): String {
+    internal fun monochromeSvg(symbolSvg: String, dark: Boolean, gap: Int = FOLD_GAP): String {
         val colour = if (dark) "#FFFFFF" else "#081128"
         val shapes = Regex("""<path fill="url\(#ls-[a-z]+\)" d="([^"]+)"/>""").findAll(symbolSvg).toList()
         check(shapes.size == 2) { "symbol.svg: expected its two shapes, found ${shapes.size}" }
-        val first = SvgPath.parse(shapes[0].groupValues[1])
-        val second = SvgPath.parse(shapes[1].groupValues[1]).let { if (it.clockwise != first.clockwise) it.reversed() else it }
-        val merged = """<path fill="$colour" d="${first.text()} ${second.text()}"/>"""
-        return symbolSvg.replace(shapes[0].value, merged).replace(shapes[1].value, "")
+        val (base, fold) = shapes
+        // white shows, black hides; the stroke lies half outside the L, which is the gap, and half under it
+        val mask = """<mask id="ls-fold" maskUnits="userSpaceOnUse" x="-1000" y="-1000" width="3000" height="3000">""" +
+            """<rect x="-1000" y="-1000" width="3000" height="3000" fill="#FFFFFF"/>""" +
+            """<path d="${fold.groupValues[1]}" fill="none" stroke="#000000" stroke-width="${2 * gap}" stroke-linejoin="round"/></mask>"""
+        return symbolSvg
+            .replace("</defs>", "$mask</defs>")
+            .replace(base.value, """<path fill="$colour" mask="url(#ls-fold)" d="${base.groupValues[1]}"/>""")
+            .replace(fold.value, """<path fill="$colour" d="${fold.groupValues[1]}"/>""")
     }
 
-    /** One closed shape of absolute M, L, C and Z commands, the only ones the brand's artwork uses. */
-    internal class SvgPath(private val start: Pair<Double, Double>, private val segments: List<List<Pair<Double, Double>>>) {
-        /** In the SVG's y-down coordinates, by the signed area of the points it passes. */
-        val clockwise: Boolean
-            get() {
-                val points = listOf(start) + segments.map { it.last() }
-                return points.zip(points.drop(1) + points.take(1)).sumOf { (a, b) -> a.first * b.second - b.first * a.second } > 0
-            }
+    /** The gap of the one-colour symbol, in the symbol's units (it is 320 wide). */
+    const val FOLD_GAP = 12
 
-        /** The same shape, the other way round: each segment from its end to its start, curves with their controls swapped. */
-        fun reversed(): SvgPath {
-            val ends = listOf(start) + segments.map { it.last() }
-            val back = segments.indices.reversed().map { i ->
-                val segment = segments[i]
-                if (segment.size == 3) listOf(segment[1], segment[0], ends[i]) else listOf(ends[i])
-            }
-            return SvgPath(ends.last(), back)
-        }
-
-        fun text(): String = buildString {
-            fun point(p: Pair<Double, Double>) = "${number(p.first)},${number(p.second)}"
-            append("M ").append(point(start))
-            for (segment in segments) append(if (segment.size == 3) " C " else " L ").append(segment.joinToString(" ") { point(it) })
-            append(" Z")
-        }
-
-        private fun number(value: Double) = if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
-
-        companion object {
-            fun parse(d: String): SvgPath {
-                val tokens = Regex("""[MLCZ]|-?\d+(?:\.\d+)?""").findAll(d).map { it.value }.toList()
-                var i = 0
-                fun point() = tokens[i++].toDouble() to tokens[i++].toDouble()
-                require(tokens.firstOrNull() == "M") { "a path that does not start with M: $d" }
-                i++
-                val start = point()
-                val segments = mutableListOf<List<Pair<Double, Double>>>()
-                while (i < tokens.size) {
-                    when (val command = tokens[i++]) {
-                        "L" -> segments += listOf(point())
-                        "C" -> segments += listOf(point(), point(), point())
-                        "Z" -> break
-                        else -> error("unexpected $command in $d")
-                    }
-                }
-                return SvgPath(start, segments)
-            }
-        }
-    }
-
-    /** The symbol on its white tile: the window's icon, as the guide has it for launchers. */
     fun appIcon(density: Density): Painter = svg("app-icon.svg", density)
 
     private fun svg(name: String, density: Density): Painter = resource(name).use { loadSvgPainter(it, density) }

@@ -271,10 +271,13 @@ them without a display.
   them equal to `../branding/colors.css`), the symbol and the name above the panes, the orange accent once, on
   Copy. Light or dark follows the desktop: Compose cannot tell on Linux, so the window asks the freedesktop
   settings portal (`org.freedesktop.appearance color-scheme`, as KDE Plasma 6 and GNOME answer it); `--theme
-  light|dark` decides by hand. The window's icon is the brand's app tile, the tray's the symbol in one colour as
-  the guide wants it at small sizes (ink on a light desktop, white on a dark one; `--tray-icon color` for the
-  coloured one). The icons are the SVGs of `../branding/`, copied into the jar by the build and drawn by Skia; the
-  one-colour symbol is made from `symbol.svg`, its two shapes merged into one path so that the fold shows no seam.
+  light|dark` decides by hand. The window's icon is the brand's app tile. The tray's is the symbol in one colour
+  on Linux and macOS, as the guide wants it at small sizes (ink on a light panel, white on a dark one), and in
+  its colours on Windows, whose notification area has coloured icons; `--tray-icon mono|color` decides by hand.
+  The icons are the SVGs of `../branding/`, copied into the jar by the build and drawn by Skia. The one-colour
+  symbol is made from `symbol.svg`: both shapes in the one colour, the base cut along the outline of the L by a
+  mask, so that a thin gap shows where the colours change in the full symbol (12 of its 320 units: at the 32
+  pixels Plasma draws a tray icon with at a scale of 1.6, a little over one).
 
 - **Menu.** The button at the top right, on every screen (also during a download, and when the model could
   not start), lists the three models with how each would run on this computer ("Runs well here, about 17
