@@ -193,7 +193,7 @@ conventions.
 
 ## Support
 
-LingoSmash is free. If it saves you time, you can [buy me a coffee](https://buymeacoffee.com/hlavki).
+LingoSmash is free. Questions, ideas, a bug: write to miso@hlavki.eu, or open an issue.
 
 ## License
 

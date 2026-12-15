@@ -11,7 +11,8 @@ import popupDark from '../../../docs/screenshots/popup-dark.png';
 
 const repo = 'https://github.com/hlavki/lingosmash';
 const releases = `${repo}/releases`;
-const coffee = 'https://buymeacoffee.com/hlavki';
+const email = 'miso@hlavki.eu';
+const serverImage = 'ghcr.io/hlavki/lingosmash-server';
 const download = (file: string) => `${releases}/latest/download/${file}`;
 
 const features = [
@@ -127,20 +128,22 @@ const features = [
     </div>
   </section>
 
-  <section id="features" class="wrap">
-    <h2>Made to stay out of your way</h2>
-    <div class="features">
-      {features.map((feature) => (
-        <article class="feature">
-          <span class="feature-icon"><Icon name={feature.icon as any} /></span>
-          <h3>{feature.title}</h3>
-          <p set:html={feature.text} />
-        </article>
-      ))}
-    </div>
+  <section id="features" class="band">
+    <div class="wrap">
+      <h2>Made to stay out of your way</h2>
+      <div class="features">
+        {features.map((feature) => (
+          <article class="feature">
+            <span class="feature-icon"><Icon name={feature.icon as any} /></span>
+            <h3>{feature.title}</h3>
+            <p set:html={feature.text} />
+          </article>
+        ))}
+      </div>
+  </div>
   </section>
 
-  <section class="band">
+  <section>
     <div class="wrap">
       <h2>At home in light and dark</h2>
       <p class="section-lead">The window follows your desktop's theme.</p>
@@ -148,6 +151,46 @@ const features = [
         <img src={windowLight.src} width={windowLight.width} height={windowLight.height} alt="The window in the light theme" />
         <img src={windowDark.src} width={windowDark.width} height={windowDark.height} alt="The window in the dark theme" />
       </div>
+    </div>
+  </section>
+
+  <section id="server" class="band">
+    <div class="wrap">
+      <h2>Run your own server</h2>
+      <p class="section-lead">One machine with a GPU translates for every computer in your network. It runs llama.cpp's
+        <code>llama-server</code> with the model; the apps send it their text, and the text stays in your network.</p>
+      <ol class="server-steps">
+        <li>
+          <h3>The model server</h3>
+          <p>Run LingoSmash once on that machine: it downloads the model into <code>~/.local/share/lingosmash/models</code>
+            (<code>lingosmash --models</code> lists them). Then start llama.cpp's own container with it:</p>
+          <pre><code>docker run -d --name llama-server -p 8080:8080 \
+  -v ~/.local/share/lingosmash/models:/models:ro \
+  ghcr.io/ggml-org/llama.cpp:server \
+  -m /models/Hy-MT3-7B-Q4_K_M.gguf --host 0.0.0.0 --port 8080 -c 8192 -np 4</code></pre>
+          <p class="note"><code>-np 4</code>: four translations at the same time. On a GPU: the image
+            <code>:server-vulkan</code> with <code>--device /dev/dri</code> (Intel, AMD) or <code>:server-cuda</code> with
+            <code>--gpus all</code> (NVIDIA), and <code>-ngl 99</code>. Its <code>--api-key</code> asks for a key.</p>
+        </li>
+        <li>
+          <h3>The apps</h3>
+          <p>Point the window or the command line at it, on every computer:</p>
+          <pre><code>lingosmash-ui --server http://your-server:8080
+lingosmash --server http://your-server:8080 --to de "Dobrý deň"</code></pre>
+          <p class="note">With a key: <code>LINGOSMASH_SERVER_KEY=...</code> in the environment. The same model gives
+            the same translations as on the computer itself.</p>
+        </li>
+        <li>
+          <h3>A translation API, if you need one</h3>
+          <p>For your own programs, the LingoSmash server streams translations over gRPC, with API keys, a rate limit,
+            health checks and metrics; several llama-servers behind it share the work.</p>
+          <pre><code>docker run -d -p 8070:8070 \
+  -e LINGOSMASH_LLAMA_SERVER_URL=http://your-server:8080 \
+  {serverImage}</code></pre>
+          <p class="note">Setup, configuration and a compose file:
+            <a href={`${repo}/blob/main/server/README.md`}>server/README.md</a>.</p>
+        </li>
+      </ol>
     </div>
   </section>
 
@@ -195,13 +238,17 @@ Guten Tag, wie geht es Ihnen?
     </div>
   </section>
 
-  <section id="support" class="wrap">
+  <section id="contact" class="wrap">
     <div class="support">
       <div>
-        <h2>Free, and staying free</h2>
-        <p>LingoSmash is free software under the GNU AGPL. If it saves you time, you can buy me a coffee.</p>
+        <h2>Questions, ideas, a bug?</h2>
+        <p>Write to me at <a href={`mailto:${email}`}>{email}</a>, or open an issue on GitHub. LingoSmash is free
+          software under the GNU AGPL.</p>
       </div>
-      <a class="button accent" href={coffee}>Buy me a coffee</a>
+      <p class="actions">
+        <a class="button primary" href={`mailto:${email}`}>Write an email</a>
+        <a class="button secondary" href={`${repo}/issues`}>Open an issue</a>
+      </p>
     </div>
   </section>
 </Base>

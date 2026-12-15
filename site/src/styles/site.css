@@ -123,6 +123,21 @@ nav a:hover { color: var(--ls-text); }
 /* screenshots */
 .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
 
+/* Run your own server: three numbered steps, each a card */
+.server-steps { list-style: none; counter-reset: step; margin: 48px auto 0; padding: 0; display: grid; gap: 20px; max-width: 860px; }
+.server-steps > li {
+  counter-increment: step; background: var(--ls-surface); border: 1px solid var(--ls-border); border-radius: 16px;
+  padding: 24px; display: flex; flex-direction: column; min-width: 0;
+}
+.server-steps > li::before {
+  content: counter(step); display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+  background: var(--ls-primary); color: var(--ls-on-primary); font-weight: 700; margin-bottom: 12px;
+}
+.server-steps h3 { margin: 0 0 8px; }
+.server-steps p { margin: 0 0 12px; color: var(--ls-text-muted); }
+.server-steps pre { margin: 0 0 12px; overflow-x: auto; font-size: 0.85rem; }
+.server-steps .note { margin: 0; }
+
 /* Copy twice: the steps beside the popup */
 .copy-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
 .copy-grid h2 { text-align: left; }
