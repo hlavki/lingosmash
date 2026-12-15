@@ -2,9 +2,9 @@
 import { defineConfig } from 'astro/config';
 
 export default defineConfig({
-  // a project site: https://hlavki.github.io/lingosmash/; with a custom domain, set site to it and drop base
-  site: 'https://hlavki.github.io',
-  base: '/lingosmash',
+  // the custom domain of the GitHub Pages site (Settings > Pages): served at its root, so no base; the
+  // project address https://hlavki.github.io/lingosmash/ redirects here
+  site: 'https://lingosmash.app',
   // the brand assets are imported from ../branding, their only copy, also by the dev server
   vite: { server: { fs: { allow: ['..'] } } },
 });

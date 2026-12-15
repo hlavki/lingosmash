@@ -1,12 +1,12 @@
 # The LingoSmash website
 
-An [Astro](https://astro.build) site, published on GitHub Pages at https://hlavki.github.io/lingosmash/ by
-`.github/workflows/pages.yml` (once the repository is public and Settings > Pages > Source is
-"GitHub Actions").
+An [Astro](https://astro.build) site, published on GitHub Pages at https://lingosmash.app/ by
+`.github/workflows/pages.yml` (Settings > Pages: Source "GitHub Actions", custom domain `lingosmash.app`;
+https://hlavki.github.io/lingosmash/ redirects there).
 
 ```console
 npm ci            # once
-npm run dev       # http://localhost:4321/lingosmash/ while editing
+npm run dev       # http://localhost:4321/ while editing
 npm run build     # dist/
 ```
 
@@ -19,4 +19,7 @@ The logo, symbol and colours are imported from `../branding` (see its README), t
 wordmark is inlined so that it takes the theme's colour, ink on light and white on dark. The copy follows
 the brand's voice: brief, plain-spoken, nothing claimed that the program does not do.
 
-A custom domain: set `site` in `astro.config.mjs` to it, remove `base`, and add it in Settings > Pages.
+The domain's DNS: A records `185.199.108.153` to `.111.153` and AAAA `2606:50c0:8000::153` to `8003::153` for
+`lingosmash.app` (GitHub Pages), `www` a CNAME of it; `.app` is HTTPS only (HSTS preloaded), so the site loads
+once GitHub's certificate for the domain is there. Another domain: set `site` in `astro.config.mjs` to it and
+change it in Settings > Pages.
