@@ -82,6 +82,10 @@ class UiOptions {
     @Option(names = ["--smoke-test-double-copy"], hidden = true)
     var smokeTestDoubleCopy = false
 
+    /** For the builds: the smoke test also starts the system's own tray and clicks its icon. */
+    @Option(names = ["--smoke-test-tray"], hidden = true)
+    var smokeTestTray = false
+
     @Option(
         names = ["-m", "--model"], paramLabel = "MODEL",
         description = ["hymt3-7b (the default), hymt3-1.8b or translategemma-4b, downloaded on first use; or a GGUF file"],
@@ -218,6 +222,28 @@ fun main(args: Array<String>) {
         options.contextSize, server, LlamaServer.keyOf(), checkFirst = !options.noCheck,
     )
 
+    // The tray of the system's own, with a menu the system draws (Linux, Windows), else Compose's below. Not in
+    // a smoke test unless asked for: the icon would come and go on the desktop of whoever runs it.
+    val trayClicks = java.util.concurrent.atomic.AtomicInteger()
+    val nativeTray = if (options.smokeTest == null || options.smokeTestTray) {
+        val windows = System.getProperty("os.name").startsWith("Windows")
+        // AWT first: on Windows it sets how the process scales for the display, which the tray's menu follows
+        if (windows) java.awt.Toolkit.getDefaultToolkit()
+        val panelDark = if (windows) WindowsTray.taskbarIsDark() else Brand.prefersDark(fallback = false)
+        val actions = TrayActions(
+            open = {
+                trayClicks.incrementAndGet()
+                requests.trySend(Request.Show)
+            },
+            translateClipboard = { requests.trySend(Request.Clipboard) },
+            quit = { requests.trySend(Request.Quit) },
+        )
+        startNativeTray(options.trayIcon, panelDark, actions, ::log)
+    } else {
+        null
+    }
+    if (nativeTray != null) log("tray: the system's own")
+
     options.smokeTest?.let { file ->
         // the smoke test's own watcher, when asked for: it copies a text twice and wants to see it here
         val doubleCopies = java.util.concurrent.LinkedBlockingQueue<String>()
@@ -227,7 +253,8 @@ fun main(args: Array<String>) {
         } else {
             null
         }
-        smokeTest(engine, file, ::log, doubleCopy)
+        val tray = if (options.smokeTestTray) ({ checkTray(nativeTray, trayClicks) }) else null
+        smokeTest(engine, file, ::log, listOfNotNull(doubleCopy, tray))
     }
 
     application {
@@ -308,6 +335,8 @@ fun main(args: Array<String>) {
         }
 
         fun quit() {
+            // the icon goes first: on Windows one left behind stays until the mouse passes over it
+            nativeTray?.close()
             engine.close()
             // the libraries are unloaded at exit: not while the engine thread is still inside them
             engine.awaitClosed(5)
@@ -340,7 +369,9 @@ fun main(args: Array<String>) {
             fit?.let { log("fit of ${it.model.id} here: ${it.fit}${it.tokensPerSecond?.let { speed -> ", about %.0f tokens/s".format(java.util.Locale.ROOT, speed) } ?: ""}") }
         }
 
-        if (isTraySupported) {
+        // with the system's own tray there is no second one
+        val trayShown = nativeTray != null || isTraySupported
+        if (nativeTray == null && isTraySupported) {
             Tray(
                 icon = trayIcon,
                 tooltip = "LingoSmash",
@@ -356,13 +387,13 @@ fun main(args: Array<String>) {
 
         Window(
             // with a tray icon the window only hides: the model stays loaded
-            onCloseRequest = { if (isTraySupported) visible = false else quit() },
+            onCloseRequest = { if (trayShown) visible = false else quit() },
             visible = visible,
             title = "LingoSmash",
             icon = windowIcon,
             state = rememberWindowState(size = DpSize(980.dp * scale, 560.dp * scale)),
             onKeyEvent = { event ->
-                (isTraySupported && event.type == KeyEventType.KeyDown && event.key == Key.Escape).also { if (it) visible = false }
+                (trayShown && event.type == KeyEventType.KeyDown && event.key == Key.Escape).also { if (it) visible = false }
             },
         ) {
             LaunchedEffect(raised) {
@@ -420,7 +451,7 @@ private val windowErrors = java.util.concurrent.atomic.AtomicInteger()
  * two seconds, writes "ok: <translation>" or "failed: <why>" to [file] and ends the program (0 or 1). It runs
  * on a thread of its own, beside the window: the window must come up and draw without errors as well.
  */
-private fun smokeTest(engine: TranslationEngine, file: java.nio.file.Path, log: (String) -> Unit, doubleCopy: (() -> String?)?) =
+private fun smokeTest(engine: TranslationEngine, file: java.nio.file.Path, log: (String) -> Unit, checks: List<() -> String?>) =
     kotlin.concurrent.thread(isDaemon = true, name = "smoke-test") {
         val outcome = kotlinx.coroutines.runBlocking {
             when (val state = engine.state.first { it is EngineState.Ready || it is EngineState.Failed }) {
@@ -442,15 +473,16 @@ private fun smokeTest(engine: TranslationEngine, file: java.nio.file.Path, log: 
         } catch (e: Throwable) {
             "AWT's fonts, for the tray's menu: $e"
         }
-        val doubleCopyFailure = if (outcome.startsWith("ok: ")) doubleCopy?.invoke() else null
+        // what the build asked for besides: Ctrl+C+C, the tray
+        val checkFailure = if (outcome.startsWith("ok: ")) checks.firstNotNullOfOrNull { it() } else null
         val result = when {
             !outcome.startsWith("ok: ") -> outcome
             windowErrors.get() > 0 -> "failed: the window reported an error"
             fonts != null -> "failed: $fonts"
-            doubleCopyFailure != null -> "failed: $doubleCopyFailure"
+            checkFailure != null -> "failed: $checkFailure"
             else -> outcome
         }
-        if (doubleCopy != null && doubleCopyFailure == null) log("smoke test: Ctrl+C+C noticed two copies")
+        if (checks.isNotEmpty() && checkFailure == null) log("smoke test: ${checks.size} further check(s) passed")
         java.nio.file.Files.writeString(file, result + "\n")
         log("smoke test: $result")
         exitProcess(if (result.startsWith("ok: ")) 0 else 1)
@@ -468,6 +500,18 @@ private fun checkDoubleCopy(watching: Boolean, seen: java.util.concurrent.Blocki
     copyToClipboard(text)
     val noticed = seen.poll(5, java.util.concurrent.TimeUnit.SECONDS)
     return if (noticed == text) null else "Ctrl+C+C: two copies of the same text were not noticed (got: ${noticed?.take(60)})"
+}
+
+/** `--smoke-test-tray`: the system's own tray is there, and a click on its icon reaches the window. */
+private fun checkTray(tray: NativeTray?, clicks: java.util.concurrent.atomic.AtomicInteger): String? {
+    tray ?: return "the tray: there is no tray of the system's own"
+    val before = clicks.get()
+    tray.simulateClick()
+    repeat(50) {
+        if (clicks.get() > before) return null
+        Thread.sleep(100)
+    }
+    return "the tray: a click on the icon did not reach the window"
 }
 
 /** Compose shows an error in the window in a dialog; this prints it on standard error first. */

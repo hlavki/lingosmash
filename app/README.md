@@ -298,7 +298,18 @@ them without a display.
   content that much larger (1.6 here, from 153 dpi); `--scale` sets the factor by hand.
 - **Errors** in the window appear in Compose's error dialog and on standard error.
 - **Tray icon.** Closing the window or Esc hides it; the icon in the system tray brings it back and has a
-  menu (open, translate the clipboard, quit). Without a system tray, closing ends the program.
+  menu (open, translate the clipboard, quit). Without a system tray, closing ends the program. The icon and
+  its menu are the system's own where it has a way for that, as JetBrains Toolbox does it (its jars show it:
+  dbus-java on Linux, its own Win32 tray on Windows): on Linux a StatusNotifierItem with a `com.canonical.dbusmenu`
+  menu on the session bus (`LinuxTray.kt`, dbus-java, pure Java over the JDK's Unix sockets), which Plasma
+  (or GNOME's AppIndicator extension) draws in its own style and scale; the middle button translates the
+  clipboard. On Windows an icon in the notification area with a Win32 menu (`WindowsTray.kt`:
+  Shell_NotifyIconW, TrackPopupMenu, a hidden window whose window procedure is an FFM upcall), which Windows
+  draws. Compose's tray, AWT's, is what remains on macOS (a native menu there) and wherever the system's own
+  cannot start (no StatusNotifierWatcher on the bus; the experimental native window): AWT draws its menu
+  itself, with Java's fonts, on Linux through XEmbed and xembedsniproxy. `LinuxTrayTest` runs the Linux tray
+  on a bus of its own with a stand-in watcher; on Plasma here `busctl` read its icon and menu, and its Quit
+  ended the window; the build on GitHub starts the Windows tray and clicks its icon (`--smoke-test-tray`).
 - **Ctrl+C+C** (Cmd+C+C on macOS). Copying the same text twice within 0.9 s brings the window up with its
   translation. A program cannot watch the keyboard of other windows under Wayland, and needs not to elsewhere:
   `DoubleCopy.kt` watches the clipboard. On Linux with `wl-paste --watch` from wl-clipboard (on Wayland); on

@@ -120,6 +120,19 @@
             <version>${kotlin.version}</version>
             <scope>test</scope>
         </dependency>
+        <!-- The window's tray on Linux: a StatusNotifierItem with its menu over D-Bus, which the desktop draws
+             itself (AWT's tray is an XEmbed icon with a menu AWT draws). Pure Java: the JDK's Unix sockets. -->
+        <dependency>
+            <groupId>com.github.hypfvieh</groupId>
+            <artifactId>dbus-java-transport-native-unixsocket</artifactId>
+            <version>5.2.2</version>
+        </dependency>
+        <!-- dbus-java logs through SLF4J: without a provider it would warn about that at every start -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-nop</artifactId>
+            <version>2.0.17</version>
+        </dependency>
         <!-- ../core: the prompts, the languages, the translator, the llama-server client (with org.json);
              its tests' fake llama-server and recorded prompts for the tests here -->
         <dependency>

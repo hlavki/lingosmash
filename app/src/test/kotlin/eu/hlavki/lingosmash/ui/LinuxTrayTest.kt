@@ -1,0 +1,99 @@
+package eu.hlavki.lingosmash.ui
+
+import org.freedesktop.dbus.DBusPath
+import org.freedesktop.dbus.bin.EmbeddedDBusDaemon
+import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
+import org.freedesktop.dbus.interfaces.Properties
+import org.freedesktop.dbus.types.UInt32
+import org.freedesktop.dbus.types.Variant
+import java.awt.image.BufferedImage
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlin.io.path.createTempDirectory
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+/**
+ * The Linux tray on a bus of its own (dbus-java's embedded daemon), with a stand-in for the desktop's
+ * StatusNotifierWatcher: what Plasma reads from it, and what its clicks do.
+ */
+class LinuxTrayTest {
+    private class Watcher : StatusNotifierWatcher {
+        val registered = LinkedBlockingQueue<String>()
+
+        override fun RegisterStatusNotifierItem(service: String) {
+            registered.add(service)
+        }
+
+        override fun getObjectPath() = "/StatusNotifierWatcher"
+    }
+
+    @Test
+    fun `the desktop finds the item, its icon and its menu, and the clicks reach the window`() {
+        if (!System.getProperty("os.name").startsWith("Linux")) return
+        val address = "unix:path=${createTempDirectory("lingosmash-bus")}/bus"
+        // the daemon listens where the connections connect to
+        EmbeddedDBusDaemon("$address,listen=true").use { daemon ->
+            daemon.startInBackgroundAndWait(10_000)
+            DBusConnectionBuilder.forAddress(address).withShared(false).build().use { desktop ->
+                val watcher = Watcher()
+                desktop.requestBusName("org.kde.StatusNotifierWatcher")
+                desktop.exportObject("/StatusNotifierWatcher", watcher)
+
+                val done = LinkedBlockingQueue<String>()
+                val actions = TrayActions(open = { done.add("open") }, translateClipboard = { done.add("clipboard") }, quit = { done.add("quit") })
+                val image = { size: Int -> BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, 0x80FF8200.toInt()) } }
+                LinuxTray.start(image, actions, address).use { tray ->
+                    val name = assertNotNull(watcher.registered.poll(5, TimeUnit.SECONDS), "the item registers with the watcher")
+                    assertTrue(name.startsWith("org.kde.StatusNotifierItem-"), name)
+
+                    val properties = desktop.getRemoteObject(name, LinuxTray.ITEM_PATH, Properties::class.java).GetAll("org.kde.StatusNotifierItem")
+                    assertEquals("LingoSmash", properties.getValue("Title").value)
+                    assertEquals("Active", properties.getValue("Status").value)
+                    assertEquals(LinuxTray.MENU_PATH, (properties.getValue("Menu").value as DBusPath).path)
+                    assertEquals("a(iiay)", properties.getValue("IconPixmap").sig)
+                    val icons = properties.getValue("IconPixmap").value as List<*>
+                    assertEquals(6, icons.size, "the icon in six sizes")
+
+                    val menu = desktop.getRemoteObject(name, LinuxTray.MENU_PATH, DBusMenu::class.java)
+                    val layout = menu.GetLayout(0, -1, emptyList()).b
+                    assertEquals(0, layout.id)
+                    val labels = layout.children.map { child -> labelOf(child) }
+                    assertContentEquals(listOf("Open translator", "Translate clipboard", "-", "Quit"), labels)
+
+                    menu.Event(4, "clicked", Variant(""), UInt32(0))
+                    assertEquals("quit", done.poll(5, TimeUnit.SECONDS))
+                    menu.Event(2, "clicked", Variant(""), UInt32(0))
+                    assertEquals("clipboard", done.poll(5, TimeUnit.SECONDS))
+                    tray.simulateClick()
+                    assertEquals("open", done.poll(5, TimeUnit.SECONDS))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the icon's pixels go out as ARGB in network byte order`() {
+        val image = BufferedImage(2, 1, BufferedImage.TYPE_INT_ARGB)
+        image.setRGB(0, 0, 0x11223344)
+        image.setRGB(1, 0, 0xFF0057D9.toInt())
+        val pixmap = LinuxTray.pixmap(image)
+        assertEquals(2, pixmap.width)
+        assertContentEquals(byteArrayOf(0x11, 0x22, 0x33, 0x44, 0xFF.toByte(), 0x00, 0x57, 0xD9.toByte()), pixmap.data)
+    }
+
+    /** The label of a child of the layout, "-" for a separator, whichever form the client's library gives it in. */
+    private fun labelOf(child: Variant<*>): String {
+        val item = child.value
+        val properties = when (item) {
+            is MenuItem -> item.properties
+            is Array<*> -> item[1] as Map<*, *>
+            else -> error("a child of the menu as ${item?.javaClass}")
+        }
+        if ((properties["type"] as? Variant<*>)?.value == "separator") return "-"
+        return (properties["label"] as Variant<*>).value as String
+    }
+}
