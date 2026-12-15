@@ -42,10 +42,17 @@ fun startNativeTray(icon: TrayIcon, dark: Boolean, actions: TrayActions, log: (S
             else -> null
         }
     } catch (e: Exception) {
-        log("no tray of the system's own (${e.message ?: e.javaClass.simpleName}): Compose's tray")
+        // ExecutionException of the tray thread: its cause is what went wrong
+        val cause = (e as? java.util.concurrent.ExecutionException)?.cause ?: e
+        nativeTrayFailure = cause.message ?: cause.javaClass.simpleName
+        log("no tray of the system's own ($nativeTrayFailure): Compose's tray")
         null
     }
 }
+
+/** Why the system's own tray did not start, for the smoke test (the Windows window has no console to log to). */
+@Volatile
+internal var nativeTrayFailure: String? = null
 
 /** The tray's symbol as a picture of [size] pixels: the brand's, in one colour for a [dark] panel or a light one, or in its colours. */
 internal fun trayImage(icon: TrayIcon, dark: Boolean, size: Int): BufferedImage {

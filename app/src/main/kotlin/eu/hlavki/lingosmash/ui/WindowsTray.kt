@@ -100,8 +100,13 @@ class WindowsTray private constructor(private val image: (Int) -> BufferedImage,
             notifyIconData.set(ADDRESS, 32, icon())
             val tip = "LingoSmash".toByteArray(Charsets.UTF_16LE)
             MemorySegment.copy(tip, 0, notifyIconData, JAVA_BYTE, 40, tip.size)
-            check(Win32.shellNotifyIcon.invoke(NIM_ADD, notifyIconData) as Int != 0) { "Shell_NotifyIconW failed" }
             taskbarCreated = Win32.registerWindowMessage.invoke(utf16("TaskbarCreated")) as Int
+            if (Win32.shellNotifyIcon.invoke(NIM_ADD, notifyIconData) as Int == 0) {
+                // Without a taskbar yet (started before Explorer, at login; a machine without one) the icon comes
+                // with the taskbar's "TaskbarCreated"; with one, Windows refused it.
+                val taskbar = Win32.findWindow.invoke(utf16("Shell_TrayWnd"), MemorySegment.NULL) as MemorySegment
+                check(taskbar == MemorySegment.NULL) { "Shell_NotifyIconW refused the icon" }
+            }
             // an icon left behind by a program that ended stays there until the mouse passes over it
             Runtime.getRuntime().addShutdownHook(Thread { if (!closed) Win32.shellNotifyIcon.invoke(NIM_DELETE, notifyIconData) })
             started.complete(Unit)
@@ -217,6 +222,7 @@ class WindowsTray private constructor(private val image: (Int) -> BufferedImage,
         )
         val setThreadDpiAwarenessContext by lazy { user32("SetThreadDpiAwarenessContext", FunctionDescriptor.of(ADDRESS, ADDRESS)) }
         val getDpiForSystem by lazy { user32("GetDpiForSystem", FunctionDescriptor.of(JAVA_INT)) }
+        val findWindow = user32("FindWindowW", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS))
         val shellNotifyIcon: MethodHandle = linker.downcallHandle(shell32.findOrThrow("Shell_NotifyIconW"), FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS))
         val getModuleHandle: MethodHandle = linker.downcallHandle(kernel32.findOrThrow("GetModuleHandleW"), FunctionDescriptor.of(ADDRESS, ADDRESS))
     }

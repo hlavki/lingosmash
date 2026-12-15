@@ -510,7 +510,7 @@ private fun checkDoubleCopy(watching: Boolean, seen: java.util.concurrent.Blocki
 
 /** `--smoke-test-tray`: the system's own tray is there, and a click on its icon reaches the window. */
 private fun checkTray(tray: NativeTray?, clicks: java.util.concurrent.atomic.AtomicInteger): String? {
-    tray ?: return "the tray: there is no tray of the system's own"
+    tray ?: return "the tray: there is no tray of the system's own (${nativeTrayFailure ?: "not started"})"
     val before = clicks.get()
     tray.simulateClick()
     repeat(50) {
