@@ -87,8 +87,8 @@ A release: Actions > release server > Run workflow with the version (`1.3.0-rc.1
 `git tag server/v1.2.0 && git push origin server/v1.2.0`. It runs all of `server.yml` with that version,
 including a translation through the jar and through the image against a real llama-server, then pushes the
 image and makes the tag and a GitHub release that is never the repository's "latest" (that is the app's,
-which the app's update check and the website read). The package is private at first on GitHub: make it public
-once in its settings (Package settings > Change visibility).
+which the app's update check and the website read). The package takes the repository's visibility: public,
+pulled without logging in.
 
 ## Configuration
 
