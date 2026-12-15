@@ -343,18 +343,18 @@ jobs:
         shell: pwsh
         run: |
           & .\lingosmash-windows-x64\lingosmash.exe --version
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ($LASTEXITCODE -ne 0) { throw ("exit code {0} (0x{0:X8})" -f $LASTEXITCODE) }
           & .\lingosmash-windows-x64\lingosmash.exe -m $env:SMOKE_MODEL --info
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ($LASTEXITCODE -ne 0) { throw ("exit code {0} (0x{0:X8})" -f $LASTEXITCODE) }
           & .\lingosmash-windows-x64\lingosmash.exe --check
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ($LASTEXITCODE -ne 0) { throw ("exit code {0} (0x{0:X8})" -f $LASTEXITCODE) }
       # Slovak letters in the argument: they reach the program through GetCommandLineW, whatever the code page.
       - name: Translate (downloads the model on a cache miss)
         shell: pwsh
         run: |
           [Console]::OutputEncoding = [Text.Encoding]::UTF8   # lingosmash writes UTF-8
           $out = (& .\lingosmash-windows-x64\lingosmash.exe -m $env:SMOKE_MODEL --stats --to de "Dobrý deň, ako sa máte?") -join "`n"
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ($LASTEXITCODE -ne 0) { throw ("exit code {0} (0x{0:X8})" -f $LASTEXITCODE) }
           "translation: $out"
           if ($out -notmatch 'tag|morgen') { throw "unexpected translation: $out" }
       # The console as people have it, with its own code page (437): lingosmash switches it to UTF-8 for its
@@ -402,14 +402,14 @@ jobs:
         run: |
           $revision = @($env:REVISION | Where-Object { $_ })   # nothing at all when it is empty
           .\mvnw.cmd -B -ntp -s "$env:GITHUB_WORKSPACE\.github\maven-settings.xml" -pl app -am package -DskipTests @revision
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ($LASTEXITCODE -ne 0) { throw ("exit code {0} (0x{0:X8})" -f $LASTEXITCODE) }
       - name: Native executable
         shell: pwsh
         working-directory: app
         run: |
           native-image --no-fallback --enable-native-access=ALL-UNNAMED -march=compatibility `
               -jar target\lingosmash.jar -o target\lingosmash
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ($LASTEXITCODE -ne 0) { throw ("exit code {0} (0x{0:X8})" -f $LASTEXITCODE) }
       - uses: actions/download-artifact@v8
         with:
           name: lingosmash-windows-x64-build
@@ -438,11 +438,11 @@ jobs:
           [Console]::OutputEncoding = [Text.Encoding]::UTF8
           $exe = '.\dist\lingosmash-windows-x64-native\lingosmash.exe'
           & $exe --version
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ($LASTEXITCODE -ne 0) { throw ("exit code {0} (0x{0:X8})" -f $LASTEXITCODE) }
           & $exe -m $env:SMOKE_MODEL --info
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ($LASTEXITCODE -ne 0) { throw ("exit code {0} (0x{0:X8})" -f $LASTEXITCODE) }
           $out = (& $exe -m $env:SMOKE_MODEL --stats --to de "Dobrý deň, ako sa máte?") -join "`n"
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ($LASTEXITCODE -ne 0) { throw ("exit code {0} (0x{0:X8})" -f $LASTEXITCODE) }
           "translation: $out"
           if ($out -notmatch 'tag|morgen') { throw "unexpected translation: $out" }
       - name: Zip
