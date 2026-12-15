@@ -1,4 +1,4 @@
-# What editors write; .gitattributes makes git keep it.
+# What editors write (indentation, line ends); .gitattributes makes git keep the line ends.
 root = true
 
 [*]
