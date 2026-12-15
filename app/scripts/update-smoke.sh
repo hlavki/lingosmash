@@ -139,5 +139,10 @@ sleep 2
 ls -A "$work/install" | grep -q 'lingosmash-old' && { show; die "the old version was not removed"; }
 find "$updates" -mindepth 1 -maxdepth 1 -type d | grep -q . && { show; die "the download was not removed"; }
 show
-rm -rf "$work"
+# the web server first: Windows does not delete the folder a program runs in
+cleanup
+server=""
+xvfb=""
+sleep 1
+rm -rf "$work" 2> /dev/null || echo "update-smoke.sh: $work stays (still in use)"
 echo "update-smoke.sh: ok"
