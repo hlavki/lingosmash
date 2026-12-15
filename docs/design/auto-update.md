@@ -1,8 +1,11 @@
 # Auto update of the app: design
 
-Status: for [issue #2](https://github.com/hlavki/lingosmash/issues/2). Steps 1 and 2 of the plan (section 8) are
-built: releases publish a signed `update.json`, and the window and `--check-update` say when there is a newer
-version. Steps 3 to 5 (downloading and installing it) are not.
+Status: for [issue #2](https://github.com/hlavki/lingosmash/issues/2). Built, all five steps of the plan
+(section 8): releases publish a signed `update.json`; the window and `--check-update` say when there is a
+newer version; the window downloads, checks and installs it in two hops and restarts, and puts the old
+version back when the new one does not come up; every build tries it on Linux, Windows and macOS
+(`app/scripts/update-smoke.sh`). Where the build differs from the first draft, the sections below say so.
+Not built: `lingosmash --update` on the command line.
 
 ## What the user sees
 
@@ -92,35 +95,52 @@ package of a package manager will need a way to say "managed": a marker file the
 
 ## 3. Download and verification
 
-- **Where:** a cache of the app (`~/.cache/lingosmash/updates`, `%LOCALAPPDATA%\lingosmash\updates`,
+- **Where:** a cache of the app (`~/.cache/lingosmash/updates/<version>`, `%LOCALAPPDATA%\lingosmash\updates`,
   `~/Library/Caches/lingosmash/updates`), into `<file>.part`, continued after an interruption. The code is
-  `ModelDownload.kt`'s, made general (it already resumes with ranges, checks the size and the SHA-256,
-  retries, and uses `HTTPS_PROXY`).
+  `ModelDownload.kt`'s (an update archive is a `ModelSource`: it resumes with ranges, checks the size and the
+  SHA-256, retries, and uses `HTTPS_PROXY`). The URL is the one `update.json` names for that version
+  (`releases/download/app/vX.Y.Z/...`), not `releases/latest`, which may have moved on meanwhile.
 - **Order of checks:** the signature of `update.json` first (nothing is downloaded on an unsigned answer),
   then the archive's size and SHA-256 from the signed `update.json`.
-- **Unpacking:** into a staging folder **beside the installation** (`.lingosmash-update-0.3.0` in the same
-  parent folder), so that installing is a rename on one file system, not a copy. Where that parent cannot be
-  written (Windows `Program Files`, a read-only `/opt`), the updater offers only the download: it opens the
-  folder with the archive, and says why.
-- The archive's paths are checked while unpacking (no `..`, no absolute paths, no links out of the folder).
+- **Unpacking** (`Archives.kt`: tar.gz with GNU long names, pax headers, links and modes; zip): into
+  `unpacked/` beside the archive in the cache. The first draft unpacked beside the installation so that
+  installing could be a rename; but on Windows hop 2 runs from the unpacked folder, and a folder whose
+  program runs cannot be renamed. So hop 2 copies (a few seconds for the 300 MB), and the cache is the place.
+  Where the installation's folder cannot be written (Windows `Program Files`, a read-only `/opt`), the
+  window offers only the download page, and says why (`Installer.obstacle`).
+- The archive's paths are checked while unpacking (no `..`, no absolute paths, no links out of the folder,
+  none to an absolute path); macOS's AppleDouble files (`._*`) are left out.
 
 ## 4. Installing: two hops
 
-**Hop 1, the old version** (on "Restart to update", when no translation runs): starts the staged launcher
-(`lingosmash-ui`, `lingosmash-ui.exe`, or `LingoSmash.app/Contents/MacOS/lingosmash-ui`) with
-`--install-update <installation> --wait-for-pid <its pid>`, closes its tray icon and the model, and exits.
+The old version does as little as it can, because what it does can no longer be changed once it is
+released: it downloads, checks and unpacks, and starts the command that the signed `update.json` names for
+its platform (`install`: the new version's window program inside the unpacked archive, and its arguments,
+with `{staged}`, `{app}` and `{pid}` filled in). Everything after that is the new version's own code
+(`Installer.kt`), so a release can change how it installs itself.
+
+**Hop 1, the old version** (on "Update to LingoSmash X", in the status line, the menu, or the dialog of
+"Check for updates…"): stages the update (`Installer.stage`), starts
+`<new>/lingosmash-ui --install-update <unpacked> --old-app <its launcher> --wait-for-pid <its pid>`, closes
+its tray icon and the model, and exits. Found in the build: jpackage's launcher sets `_JPACKAGE_LAUNCHER`
+for what it starts, and a launcher that finds it set acts as plain `java` and took `--install-update` for an
+option of the JVM; the updater removes it from the new process's environment.
 
 **Hop 2, the new version, from the staging folder:**
 
-1. Waits up to 60 s for the old process to end (`ProcessHandle.of(pid).onExit()`).
-2. Renames the installation to `.lingosmash-old-0.2.1`, then the staging folder to the installation's name.
-   Two renames; if the second fails, the first is undone.
-3. Starts the installed copy with `--update-done --wait-for-pid <its pid>` and exits.
+1. Waits up to 60 s for the old process to end (`ProcessHandle.of(pid).onExit()`); if it still runs, it
+   changes nothing and starts nothing.
+2. Finds the installation from the old launcher's path (with its own, new knowledge of the layouts), renames
+   it to `.<name>.lingosmash-old` beside it (tried again for 20 s: Windows holds a folder a moment after its
+   program ended), and copies the new version in under the old name.
+3. Starts the installed copy with `--update-done <the update's folder> --update-installer <its pid>` and waits
+   up to 120 s for it to write `started` there. Its output goes to `install.log` in the cache.
 
-**Hop 3, the new version, installed:** waits for hop 2's process, starts as usual, and once its window is up
-deletes `.lingosmash-old-*` and says "Updated to 0.3.0" with a link to the release notes. If it does not come
-up within 60 s (hop 2 watches it), hop 2 renames the old version back, starts it, and the old version says
-that the update failed and keeps the staged version for a later try only if the user asks.
+**Hop 3, the new version, installed:** starts as usual, writes `started` once it runs, waits for hop 2 to
+end, deletes the old version and the update's folder, and says "Updated to LingoSmash 0.3.0 · What's new" in
+the status line. If it ends early or does not write `started` within 120 s, hop 2 stops it, deletes the new
+version, renames the old one back and starts it with `--update-failed <why>`, and the old version says so.
+At a usual start the window removes what an interrupted update left (`Installer.sweep`).
 
 The models (in the user's data folder), the settings (Java preferences) and the single-instance socket are
 outside the installation, so nothing moves with them.
@@ -134,8 +154,9 @@ outside the installation, so nothing moves with them.
   hop 2 runs from the staging folder, whose files nobody else holds. A shortcut to `lingosmash-ui.exe` keeps
   working (same path). SmartScreen does not look at files the app writes itself (no Mark of the Web), so the
   new version starts without the warning a browser download gets.
-- **macOS:** the installation is `LingoSmash.app` (wherever the user put it, in the unpacked folder or in
-  `/Applications`), replaced as a whole. A file the app downloads itself carries no quarantine attribute, so
+- **macOS:** the installation is the unpacked folder when `LingoSmash.app` is still in it (beside
+  `lingosmash` and `README.txt`), else `LingoSmash.app` alone (moved to `/Applications`, say), replaced as a
+  whole. A copy that macOS runs from a read-only place (App Translocation) offers only the download page. A file the app downloads itself carries no quarantine attribute, so
   Gatekeeper does not stop the new bundle; the bundle stays ad-hoc signed. The `lingosmash` script beside the
   bundle, when it is there, is replaced with the folder it lives in only if the whole folder is the
   installation; otherwise it keeps pointing at the bundle, which keeps its name.

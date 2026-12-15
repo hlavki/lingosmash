@@ -37,7 +37,14 @@ object ModelDownload {
      * The model file, downloaded first if it is not there. [onProgress] is called a few times a second; once the
      * download is complete, the files it [ModelSource.replaces] in the same folder are removed, each told to [onRemoved].
      */
-    fun ensure(model: ModelSource, file: Path, onRemoved: (Path) -> Unit = {}, onProgress: (DownloadProgress) -> Unit): Path {
+    fun ensure(
+        model: ModelSource,
+        file: Path,
+        onRemoved: (Path) -> Unit = {},
+        /** What a failure to write the folder adds: where else it could go. */
+        elsewhere: String = "\$LINGOSMASH_MODELS names another folder",
+        onProgress: (DownloadProgress) -> Unit,
+    ): Path {
         if (Files.isRegularFile(file)) return file
         val part = file.resolveSibling(file.fileName.toString() + ".part")
         // The lock file stays. Deleted, it would let a process that starts later lock a new file of the same
@@ -57,7 +64,7 @@ object ModelDownload {
                 }
             }
         } catch (e: IOException) {
-            throw Failure("cannot store ${model.title} in ${file.parent}: ${describe(e)} (\$LINGOSMASH_MODELS names another folder)")
+            throw Failure("cannot store ${model.title} in ${file.parent}: ${describe(e)} ($elsewhere)")
         }
         return file
     }

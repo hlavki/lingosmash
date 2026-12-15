@@ -361,7 +361,18 @@ them without a display.
   for new versions daily". The answer counts only with its Ed25519 signature (`update.json.sig`) by a key the
   app carries (`Updates.KEYS`, checked by the JDK); the release workflow makes it with the secret
   `UPDATE_SIGNING_KEY`. `lingosmash --check-update` asks the same on the command line, which never asks by
-  itself. Downloading and installing an update is designed (`../docs/design/auto-update.md`), not built.
+  itself. **Update to LingoSmash X** (the status line, the menu, or the dialog of "Check for updates…")
+  downloads the release's archive for this computer into the cache (`~/.cache/lingosmash/updates`,
+  `%LOCALAPPDATA%\lingosmash\updates`, `~/Library/Caches/lingosmash/updates`), checks its size and SHA-256
+  against the signed `update.json`, unpacks it there and starts the new version's own installer, the command
+  `update.json` names, and the window ends. The new version waits for it to end, moves the installation aside,
+  copies itself in, starts from there, and removes the old version and the download once it runs; if it does
+  not come up within two minutes the old version is put back and started, and says why
+  (`Installer.kt`, `Archives.kt`, `../docs/design/auto-update.md`). Models and settings are outside the
+  installation and stay. A copy in a folder it cannot write, or one macOS runs from a read-only place, offers
+  the download page instead. Every build tries it on Linux, Windows and macOS: `scripts/update-smoke.sh`
+  installs the build over an unpacked copy of itself, offered as 99.0.0 with a test key; here 0.0.1 updated
+  itself to 0.0.2 that way.
 - **One window.** A second start hands its request over a Unix socket to the first and exits:
   `./lingosmash-ui --clipboard` translates the clipboard in the running window (a command to bind to a
   keyboard shortcut of the desktop), `--hidden` starts in the tray only, `--quit` ends it, `-v` reports what

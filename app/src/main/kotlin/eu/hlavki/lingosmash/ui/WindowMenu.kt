@@ -309,8 +309,19 @@ fun MenuButton(menu: WindowMenu, current: KnownModel?, modifier: Modifier = Modi
         )
         DropdownMenuItem(text = { Text("Check this computer…") }, onClick = menu::showCheck)
         if (updates != null && updates.active) {
+            val available = updates.available
+            if (available != null && updates.canInstall) {
+                DropdownMenuItem(
+                    text = { ItemText("Update to LingoSmash $available", updates.progress ?: "Downloads it and restarts", bold = true) },
+                    onClick = {
+                        menu.dismiss()
+                        updates.update()
+                    },
+                    enabled = updates.progress == null,
+                )
+            }
             DropdownMenuItem(
-                text = { ItemText("Check for updates…", updates.available?.let { "LingoSmash $it is available" }, bold = updates.available != null) },
+                text = { ItemText("Check for updates…", available?.takeIf { !updates.canInstall }?.let { "LingoSmash $it is available" }, bold = available != null && !updates.canInstall) },
                 onClick = {
                     menu.dismiss()
                     updates.checkNow()

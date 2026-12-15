@@ -268,7 +268,7 @@ private fun seconds(nanos: Long): String = "%.2f s".format(Locale.ROOT, nanos / 
 private fun checkUpdate(out: PrintStream) {
     val current = Version.parse(version())
         ?: throw Failure("this build has no version (it is not packaged), so there is nothing to compare; lingosmash --version")
-    when (val result = Updates.check(current, updateSource())) {
+    when (val result = Updates.check(current, updateSource(), updateKeys())) {
         is UpdateCheck.Available -> {
             val build = if (result.asset == null) " (it has no build for this computer)" else ""
             out.println("LingoSmash ${result.release.version} is available$build; this is $current. ${Updates.notesOf(result.release.version)}")
@@ -278,6 +278,13 @@ private fun checkUpdate(out: PrintStream) {
         is UpdateCheck.Failed -> throw Failure("cannot check for a new version: ${result.message}")
     }
 }
+
+/**
+ * The keys a release's signature may be made with: the app's own, or with `-Dlingosmash.updates.url` (a test's
+ * own server) the test's `-Dlingosmash.updates.key`.
+ */
+internal fun updateKeys(): List<String> =
+    System.getProperty("lingosmash.updates.key")?.takeIf { System.getProperty("lingosmash.updates.url") != null }?.let(::listOf) ?: Updates.KEYS
 
 /** Where releases are looked for: the latest on GitHub, or `-Dlingosmash.updates.url` (a test's own server). */
 internal fun updateSource(): java.net.URI = System.getProperty("lingosmash.updates.url")?.let { java.net.URI(it.trimEnd('/') + "/") } ?: Updates.LATEST

@@ -107,30 +107,9 @@ jobs:
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
-          python3 - <<'PY'
-          import datetime, hashlib, json, os
-          files = {
-              "linux-x86_64": "lingosmash-linux-x86_64.tar.gz",
-              "windows-x64": "lingosmash-windows-x64.zip",
-              "macos-arm64": "lingosmash-macos-arm64.tar.gz",
-          }
-          def sha256(name):
-              digest = hashlib.sha256()
-              with open(name, "rb") as f:
-                  for block in iter(lambda: f.read(1 << 20), b""):
-                      digest.update(block)
-              return digest.hexdigest()
-          version = os.environ["VERSION"]
-          manifest = {
-              "version": version,
-              "released": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-              "notes": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/tag/app/v{version}",
-              "assets": {key: {"file": name, "size": os.path.getsize(name), "sha256": sha256(name)} for key, name in files.items()},
-          }
-          with open("update.json", "w") as f:
-              json.dump(manifest, f, indent=2)
-              f.write("\n")
-          PY
+          python3 "$GITHUB_WORKSPACE/app/scripts/update-json.py" --version "$VERSION" --require-all \
+              --url-base "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG" \
+              --notes "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" .
           key="$RUNNER_TEMP/update-key.pem"
           (umask 077 && printf '%s\n' "$UPDATE_SIGNING_KEY" > "$key")
           openssl pkeyutl -sign -inkey "$key" -rawin -in update.json -out "$RUNNER_TEMP/update.sig"

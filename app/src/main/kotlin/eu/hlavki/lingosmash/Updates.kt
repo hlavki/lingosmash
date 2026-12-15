@@ -53,8 +53,13 @@ data class Version(val major: Int, val minor: Int, val patch: Int, val pre: List
     }
 }
 
-/** A file of a release, as its `update.json` names it: name, size in bytes and SHA-256 in hex. */
-class ReleaseAsset(val file: String, val size: Long, val sha256: String)
+/**
+ * A file of a release, as its `update.json` names it: name, size in bytes, SHA-256 in hex, where it is ([url],
+ * else beside `update.json`), and [install], the command that installs it: its program inside the unpacked
+ * archive, then its arguments, with `{staged}` (the unpacked folder), `{app}` (the running version's launcher)
+ * and `{pid}` (its process). Without [install] the release can only be downloaded by hand.
+ */
+class ReleaseAsset(val file: String, val size: Long, val sha256: String, val url: String? = null, val install: List<String>? = null)
 
 /** A release, as its `update.json` describes it (see `docs/design/auto-update.md`). */
 class Release(val version: Version, val notes: String, val assets: Map<String, ReleaseAsset>)
@@ -125,7 +130,13 @@ object Updates {
         val version = Version.parse(root.getString("version")) ?: throw Failure("update.json names no version: ${root.getString("version")}")
         val assets = root.getJSONObject("assets").let { assets ->
             assets.keySet().associateWith { key ->
-                assets.getJSONObject(key).let { ReleaseAsset(it.getString("file"), it.getLong("size"), it.getString("sha256")) }
+                assets.getJSONObject(key).let { asset ->
+                    ReleaseAsset(
+                        asset.getString("file"), asset.getLong("size"), asset.getString("sha256"),
+                        asset.optString("url").takeIf(String::isNotEmpty),
+                        asset.optJSONArray("install")?.let { command -> (0 until command.length()).map(command::getString) }?.takeIf(List<String>::isNotEmpty),
+                    )
+                }
             }
         }
         Release(version, root.optString("notes", notesOf(version)), assets)

@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import eu.hlavki.lingosmash.DownloadProgress
 import eu.hlavki.lingosmash.UpdateCheck
 import eu.hlavki.lingosmash.Updates
 import eu.hlavki.lingosmash.Version
@@ -29,7 +30,37 @@ class UpdateNotice(
     private val check: suspend () -> UpdateCheck,
     private val now: () -> Long = System::currentTimeMillis,
     private val log: (String) -> Unit = {},
+    /** Opens a web page: a release's notes and downloads. */
+    private val open: (String) -> Unit = {},
+    /**
+     * Downloads, checks and unpacks a release and hands over to it, which ends this process; it returns only
+     * with a failure ([eu.hlavki.lingosmash.Failure]). Null when this copy cannot update itself ([obstacle] says why).
+     */
+    private val install: (suspend (UpdateCheck.Available, (DownloadProgress) -> Unit) -> Unit)? = null,
+    /** Why this copy cannot update itself, or null. */
+    val obstacle: String? = null,
+    /** At the start after an update: the version it updated to. */
+    updatedTo: Version? = null,
+    /** At the start after a failed update: why it failed. */
+    failedBefore: String? = null,
 ) {
+    /** The last check's find, with what an update needs; null before a check found one. */
+    private var found: UpdateCheck.Available? = null
+
+    /** What the update is doing ("Downloading LingoSmash 0.3.0… 42 %"), or null. */
+    var progress by mutableStateOf<String?>(null)
+        private set
+
+    /** Why the last update failed, or null. */
+    var failure by mutableStateOf(failedBefore?.let { "The update failed: $it" })
+        private set
+
+    /** The version this start was updated to, until its notice is clicked. */
+    var updated by mutableStateOf(updatedTo)
+        private set
+
+    /** Whether this copy updates itself (else the notice leads to the download page). */
+    val canInstall: Boolean get() = install != null
     /** A newer version that a check found, also an earlier one (remembered), or null. */
     var available by mutableStateOf(settings.latestVersion?.let(Version::parse)?.takeIf { current != null && it > current })
         private set
@@ -43,7 +74,7 @@ class UpdateNotice(
         private set
 
     /** The outcome of "Check for updates…", for its dialog; null when the dialog is closed. */
-    var outcome by mutableStateOf<String?>(null)
+    var outcome by mutableStateOf<String?>(failedBefore?.let { "The update failed: $it. This is still LingoSmash $current." })
         private set
 
     var checking by mutableStateOf(false)
@@ -73,8 +104,11 @@ class UpdateNotice(
         if (checking) return
         scope.launch {
             outcome = when (val result = run()) {
-                is UpdateCheck.Available -> "LingoSmash ${result.release.version} is available; this is $current." +
-                    if (result.asset == null) " It has no build for this computer." else ""
+                is UpdateCheck.Available -> "LingoSmash ${result.release.version} is available; this is $current." + when {
+                    result.asset == null -> " It has no build for this computer."
+                    obstacle != null -> " This copy cannot update itself: $obstacle."
+                    else -> ""
+                }
                 is UpdateCheck.UpToDate -> "LingoSmash $current is the latest version."
                 is UpdateCheck.Failed -> "Could not check for a new version: ${result.message}."
                 null -> "This build has no version to compare."
@@ -109,6 +143,7 @@ class UpdateNotice(
             when (result) {
                 is UpdateCheck.Available -> {
                     log("a newer version: ${result.release.version}")
+                    found = result
                     settings.latestVersion = result.release.version.toString()
                     available = result.release.version
                 }
@@ -127,6 +162,73 @@ class UpdateNotice(
 
     /** The page of [available], with its notes and downloads. */
     val notes: String? get() = available?.let(Updates::notesOf)
+
+    /** Whether the outcome's dialog offers to update now. */
+    val offersUpdate: Boolean get() = canInstall && available != null && found?.asset?.install != null
+
+    /**
+     * Updates to [available]: downloads, checks and unpacks it, then hands over and the window ends; the new
+     * version starts in its place. Progress and failure show in [progress] and [failure].
+     */
+    fun update() {
+        val install = install ?: return
+        if (progress != null) return
+        outcome = null
+        failure = null
+        scope.launch {
+            try {
+                progress = "Looking for the update…"
+                val available = found ?: (run() as? UpdateCheck.Available)
+                if (available == null) {
+                    failure = "No update was found"
+                    progress = null
+                    return@launch
+                }
+                if (available.asset?.install == null) {
+                    failure = "LingoSmash ${available.release.version} cannot install itself here: download it from its page"
+                    progress = null
+                    return@launch
+                }
+                val version = available.release.version
+                install(available) { step ->
+                    val percent = if (step.total > 0) (step.done * 100 / step.total).toInt() else 0
+                    progress = if (step.checking) "Checking LingoSmash $version… $percent %" else "Downloading LingoSmash $version… $percent %"
+                }
+                // it hands over and the window ends
+                progress = "Restarting…"
+            } catch (e: eu.hlavki.lingosmash.Failure) {
+                log("update failed: ${e.message}")
+                failure = "The update failed: ${e.message}"
+                progress = null
+            }
+        }
+    }
+
+    /** The line in the status bar: what an update is doing, or what there is to do; null when nothing. */
+    val status: String?
+        get() = when {
+            progress != null -> progress
+            failure != null -> "$failure (details)"
+            available != null && canInstall -> "Update to LingoSmash $available"
+            available != null -> "LingoSmash $available is available"
+            updated != null -> "Updated to LingoSmash $updated · What's new"
+            else -> null
+        }
+
+    /** A click on [status]. */
+    fun statusClicked() {
+        val updated = updated
+        when {
+            progress != null -> {}
+            failure != null -> outcome = "$failure." + (available?.let { " LingoSmash $it can also be downloaded from its page." } ?: "")
+            available != null && canInstall -> update()
+            available != null -> notes?.let(open)
+            updated != null -> {
+                open(Updates.notesOf(updated))
+                this.updated = null
+            }
+        }
+    }
 
     private companion object {
         const val DAY = 24L * 3_600_000
@@ -152,17 +254,17 @@ fun UpdateDialogs(updates: UpdateNotice, open: (String) -> Unit) {
         )
     }
     updates.outcome?.let { outcome ->
+        val notes = updates.notes
         AlertDialog(
             onDismissRequest = updates::closeOutcome,
             confirmButton = {
-                val notes = updates.notes
-                if (notes != null && outcome.contains("is available")) {
-                    TextButton(onClick = { open(notes); updates.closeOutcome() }) { Text("Open the download page") }
-                } else {
-                    TextButton(onClick = updates::closeOutcome) { Text("Close") }
+                when {
+                    updates.offersUpdate -> TextButton(onClick = updates::update) { Text("Update and restart") }
+                    notes != null -> TextButton(onClick = { open(notes); updates.closeOutcome() }) { Text("Open the download page") }
+                    else -> TextButton(onClick = updates::closeOutcome) { Text("Close") }
                 }
             },
-            dismissButton = if (updates.notes != null && outcome.contains("is available")) {
+            dismissButton = if (notes != null) {
                 { TextButton(onClick = updates::closeOutcome) { Text("Not now") } }
             } else {
                 null

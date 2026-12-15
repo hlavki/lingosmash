@@ -92,6 +92,81 @@ class UpdateNoticeTest {
         assertContains(updates.outcome!!, "Could not check")
     }
 
+    private val installable = UpdateCheck.Available(
+        Release(Version.parse("0.3.0")!!, "", emptyMap()),
+        eu.hlavki.lingosmash.ReleaseAsset("lingosmash-linux-x86_64.tar.gz", 100, "0".repeat(64), install = listOf("x", "--install-update")),
+    )
+
+    private fun installing(
+        opened: MutableList<String> = mutableListOf(),
+        updatedTo: String? = null,
+        failedBefore: String? = null,
+        install: suspend (UpdateCheck.Available, (eu.hlavki.lingosmash.DownloadProgress) -> Unit) -> Unit,
+    ) = UpdateNotice(
+        CoroutineScope(Dispatchers.Unconfined), Version.parse("0.2.1"), settings, true,
+        check = { checks++; answer }, now = { clock }, open = { opened.add(it) }, install = install,
+        updatedTo = updatedTo?.let(Version::parse), failedBefore = failedBefore,
+    )
+
+    @Test
+    fun `Update downloads with its progress shown and hands over`() {
+        answer = installable
+        val seen = mutableListOf<String?>()
+        var handedOver: UpdateCheck.Available? = null
+        lateinit var updates: UpdateNotice
+        updates = installing { available, progress ->
+            val source = object : eu.hlavki.lingosmash.ModelSource {
+                override val title = "LingoSmash 0.3.0"
+                override val url = ""
+                override val bytes = 100L
+                override val sha256 = ""
+                override val licence = ""
+            }
+            progress(eu.hlavki.lingosmash.DownloadProgress(source, 42, 100, checking = false, 0.0))
+            seen.add(updates.progress)
+            progress(eu.hlavki.lingosmash.DownloadProgress(source, 100, 100, checking = true, 0.0))
+            seen.add(updates.progress)
+            handedOver = available
+        }
+        updates.checkNow()
+        assertTrue(updates.offersUpdate)
+        assertEquals("Update to LingoSmash 0.3.0", updates.status)
+        updates.statusClicked()
+        assertEquals(listOf<String?>("Downloading LingoSmash 0.3.0… 42 %", "Checking LingoSmash 0.3.0… 100 %"), seen)
+        assertEquals(Version.parse("0.3.0"), handedOver?.release?.version)
+        assertEquals("Restarting…", updates.status)
+        assertNull(updates.outcome, "the dialog closes")
+    }
+
+    @Test
+    fun `a failed update says why, and leads to the download page`() {
+        answer = installable
+        val opened = mutableListOf<String>()
+        val updates = installing(opened) { _, _ -> throw eu.hlavki.lingosmash.Failure("cannot download LingoSmash 0.3.0: timeout") }
+        updates.update()
+        assertEquals("The update failed: cannot download LingoSmash 0.3.0: timeout (details)", updates.status)
+        assertNull(updates.progress)
+        updates.statusClicked()
+        assertContains(updates.outcome!!, "can also be downloaded from its page")
+        // without the command to install, only the page
+        answer = UpdateCheck.Available(Release(Version.parse("0.3.0")!!, "", emptyMap()), null)
+        val pageOnly = notice()
+        pageOnly.checkNow()
+        assertFalse(pageOnly.offersUpdate)
+    }
+
+    @Test
+    fun `after an update, and after a failed one`() {
+        val opened = mutableListOf<String>()
+        val updated = installing(opened, updatedTo = "0.2.1") { _, _ -> }
+        assertEquals("Updated to LingoSmash 0.2.1 · What's new", updated.status)
+        updated.statusClicked()
+        assertEquals(listOf("https://github.com/hlavki/lingosmash/releases/tag/app/v0.2.1"), opened)
+        assertNull(updated.status)
+        val failed = installing(failedBefore = "the new version did not start") { _, _ -> }
+        assertEquals("The update failed: the new version did not start. This is still LingoSmash 0.2.1.", failed.outcome)
+    }
+
     @Test
     fun `the dialogs answer the question and open the download page`() = runComposeUiTest {
         val updates = notice()

@@ -60,6 +60,21 @@ object Locations {
         return data.resolve("lingosmash").resolve("models").toAbsolutePath().normalize()
     }
 
+    /**
+     * Where an update of the program is downloaded and unpacked before it is installed: the user's cache,
+     * `%LOCALAPPDATA%\lingosmash\updates` on Windows, `~/Library/Caches/lingosmash/updates` on macOS,
+     * `$XDG_CACHE_HOME/lingosmash/updates` (`~/.cache/...`) elsewhere.
+     */
+    fun updatesDir(env: Map<String, String> = System.getenv(), os: String = System.getProperty("os.name")): Path {
+        val userHome = Path.of(System.getProperty("user.home"))
+        val cache = when {
+            os.startsWith("Windows") -> env.nonEmpty("LOCALAPPDATA")?.let(Path::of) ?: userHome.resolve("AppData/Local")
+            os.startsWith("Mac") -> userHome.resolve("Library/Caches")
+            else -> env.nonEmpty("XDG_CACHE_HOME")?.let(Path::of) ?: userHome.resolve(".cache")
+        }
+        return cache.resolve("lingosmash").resolve("updates").toAbsolutePath().normalize()
+    }
+
     private fun Map<String, String>.nonEmpty(name: String): String? = this[name]?.takeIf { it.isNotEmpty() }
 
     private fun absolute(path: String): Path = Path.of(path).toAbsolutePath().normalize()

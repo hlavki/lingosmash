@@ -266,6 +266,11 @@ jobs:
               echo "server: $there"
               [ "$here" = "$there" ]
           done
+      # the update, end to end: this build, offered as 99.0.0 by a web server on localhost with a signed
+      # update.json, installs itself over an unpacked copy of itself and runs (app/scripts/update-smoke.sh)
+      - name: Update
+        timeout-minutes: 10
+        run: bash src/app/scripts/update-smoke.sh lingosmash-linux-x86_64.tar.gz
 
   windows:
     needs: test
@@ -379,6 +384,15 @@ jobs:
               -ArgumentList '--smoke-test', "`"$result`"", '--smoke-test-double-copy', '--smoke-test-tray', '-m', $env:SMOKE_MODEL
           Get-Content $result
           if ($p.ExitCode -ne 0) { throw "the window's smoke test failed ($($p.ExitCode))" }
+      - uses: actions/checkout@v7
+        with:
+          path: src
+      # the update, end to end: this build, offered as 99.0.0 by a web server on localhost with a signed
+      # update.json, installs itself over an unpacked copy of itself and runs (app/scripts/update-smoke.sh)
+      - name: Update
+        timeout-minutes: 10
+        shell: bash
+        run: bash src/app/scripts/update-smoke.sh lingosmash-windows-x64.zip
 
   # The command line as a GraalVM native executable for Windows, on demand (see the top of this file):
   # lingosmash.exe beside the llama.cpp DLLs of the Linux-built distribution, tried, and zipped.
@@ -518,3 +532,11 @@ jobs:
           SKIKO_RENDER_API=SOFTWARE lingosmash-macos-arm64/LingoSmash.app/Contents/MacOS/lingosmash-ui \
               --smoke-test "$PWD/window.txt" --smoke-test-double-copy -m "$SMOKE_MODEL" -v || { cat window.txt; exit 1; }
           cat window.txt
+      - uses: actions/checkout@v7
+        with:
+          path: src
+      # the update, end to end: this build, offered as 99.0.0 by a web server on localhost with a signed
+      # update.json, installs itself over an unpacked copy of itself and runs (app/scripts/update-smoke.sh)
+      - name: Update
+        timeout-minutes: 10
+        run: bash src/app/scripts/update-smoke.sh lingosmash-macos-arm64.tar.gz
