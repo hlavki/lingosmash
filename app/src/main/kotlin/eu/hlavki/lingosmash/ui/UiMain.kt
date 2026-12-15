@@ -78,6 +78,10 @@ class UiOptions {
     @Option(names = ["--no-double-copy"], description = ["do not watch the clipboard for Ctrl+C+C (the same text copied twice)"])
     var noDoubleCopy = false
 
+    /** For the builds: the smoke test also copies a text twice and wants Ctrl+C+C to notice it. */
+    @Option(names = ["--smoke-test-double-copy"], hidden = true)
+    var smokeTestDoubleCopy = false
+
     @Option(
         names = ["-m", "--model"], paramLabel = "MODEL",
         description = ["hymt3-7b (the default), hymt3-1.8b or translategemma-4b, downloaded on first use; or a GGUF file"],
@@ -194,7 +198,7 @@ fun main(args: Array<String>) {
     if (options.clipboard) requests.trySend(Request.Clipboard)
     if (!options.noDoubleCopy && options.smokeTest == null) {
         val watching = watchForDoubleCopy { requests.trySend(Request.Translate(it)) }
-        log(if (watching) "watching the clipboard for Ctrl+C+C" else "no Ctrl+C+C: that needs a Wayland session and wl-paste")
+        log(if (watching) "watching the clipboard for Ctrl+C+C" else "no Ctrl+C+C: on Linux that needs a Wayland session and wl-paste")
     }
 
     val scale = options.scale ?: desktopScale()
@@ -214,7 +218,17 @@ fun main(args: Array<String>) {
         options.contextSize, server, LlamaServer.keyOf(), checkFirst = !options.noCheck,
     )
 
-    options.smokeTest?.let { smokeTest(engine, it, ::log) }
+    options.smokeTest?.let { file ->
+        // the smoke test's own watcher, when asked for: it copies a text twice and wants to see it here
+        val doubleCopies = java.util.concurrent.LinkedBlockingQueue<String>()
+        val doubleCopy = if (options.smokeTestDoubleCopy) {
+            val watching = watchForDoubleCopy { doubleCopies.offer(it) }
+            ({ checkDoubleCopy(watching, doubleCopies) })
+        } else {
+            null
+        }
+        smokeTest(engine, file, ::log, doubleCopy)
+    }
 
     application {
         // the brand's app tile for the window and the task bar, the transparent symbol for the tray
@@ -406,7 +420,7 @@ private val windowErrors = java.util.concurrent.atomic.AtomicInteger()
  * two seconds, writes "ok: <translation>" or "failed: <why>" to [file] and ends the program (0 or 1). It runs
  * on a thread of its own, beside the window: the window must come up and draw without errors as well.
  */
-private fun smokeTest(engine: TranslationEngine, file: java.nio.file.Path, log: (String) -> Unit) =
+private fun smokeTest(engine: TranslationEngine, file: java.nio.file.Path, log: (String) -> Unit, doubleCopy: (() -> String?)?) =
     kotlin.concurrent.thread(isDaemon = true, name = "smoke-test") {
         val outcome = kotlinx.coroutines.runBlocking {
             when (val state = engine.state.first { it is EngineState.Ready || it is EngineState.Failed }) {
@@ -428,16 +442,33 @@ private fun smokeTest(engine: TranslationEngine, file: java.nio.file.Path, log: 
         } catch (e: Throwable) {
             "AWT's fonts, for the tray's menu: $e"
         }
+        val doubleCopyFailure = if (outcome.startsWith("ok: ")) doubleCopy?.invoke() else null
         val result = when {
             !outcome.startsWith("ok: ") -> outcome
             windowErrors.get() > 0 -> "failed: the window reported an error"
             fonts != null -> "failed: $fonts"
+            doubleCopyFailure != null -> "failed: $doubleCopyFailure"
             else -> outcome
         }
+        if (doubleCopy != null && doubleCopyFailure == null) log("smoke test: Ctrl+C+C noticed two copies")
         java.nio.file.Files.writeString(file, result + "\n")
         log("smoke test: $result")
         exitProcess(if (result.startsWith("ok: ")) 0 else 1)
     }
+
+/**
+ * `--smoke-test-double-copy`: copies a text twice, 300 ms apart, as two presses of Ctrl+C do, and waits for the
+ * watcher to report it. Null when it did, else what went wrong.
+ */
+private fun checkDoubleCopy(watching: Boolean, seen: java.util.concurrent.BlockingQueue<String>): String? {
+    if (!watching) return "Ctrl+C+C: the clipboard cannot be watched here"
+    val text = "LingoSmash checks Ctrl+C+C ${System.nanoTime()}"
+    copyToClipboard(text)
+    Thread.sleep(300)
+    copyToClipboard(text)
+    val noticed = seen.poll(5, java.util.concurrent.TimeUnit.SECONDS)
+    return if (noticed == text) null else "Ctrl+C+C: two copies of the same text were not noticed (got: ${noticed?.take(60)})"
+}
 
 /** Compose shows an error in the window in a dialog; this prints it on standard error first. */
 @OptIn(ExperimentalComposeUiApi::class)

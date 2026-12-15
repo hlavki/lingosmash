@@ -364,7 +364,7 @@ jobs:
           type out.txt
           findstr /c:"Bratislava" out.txt > nul || exit /b 1
           if defined CONSOLE (chcp | findstr /c:"437" > nul || (echo the console's code page was not set back & exit /b 1))
-      # drawn by Skia in software: the runner has no graphics card
+      # drawn by Skia in software: the runner has no graphics card; and Ctrl+C+C: the test copies a text twice
       - name: Window
         timeout-minutes: 10
         shell: pwsh
@@ -372,7 +372,7 @@ jobs:
           $env:SKIKO_RENDER_API = 'SOFTWARE'
           $result = Join-Path $PWD 'window.txt'
           $p = Start-Process -FilePath .\lingosmash-windows-x64\lingosmash-ui.exe -PassThru -Wait `
-              -ArgumentList '--smoke-test', "`"$result`"", '-m', $env:SMOKE_MODEL
+              -ArgumentList '--smoke-test', "`"$result`"", '--smoke-test-double-copy', '-m', $env:SMOKE_MODEL
           Get-Content $result
           if ($p.ExitCode -ne 0) { throw "the window's smoke test failed ($($p.ExitCode))" }
 
@@ -507,10 +507,10 @@ jobs:
           out="$(lingosmash-macos-arm64/lingosmash -m "$SMOKE_MODEL" --stats --to de "Dobrý deň, ako sa máte?")"
           echo "translation: $out"
           grep -q -i 'tag\|morgen' <<< "$out"
-      # the bundle's window launcher, drawn by Skia in software
+      # the bundle's window launcher, drawn by Skia in software; and Cmd+C+C: the test copies a text twice
       - name: Window
         timeout-minutes: 10
         run: |
           SKIKO_RENDER_API=SOFTWARE lingosmash-macos-arm64/LingoSmash.app/Contents/MacOS/lingosmash-ui \
-              --smoke-test "$PWD/window.txt" -m "$SMOKE_MODEL" -v || { cat window.txt; exit 1; }
+              --smoke-test "$PWD/window.txt" --smoke-test-double-copy -m "$SMOKE_MODEL" -v || { cat window.txt; exit 1; }
           cat window.txt

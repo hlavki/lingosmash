@@ -299,10 +299,15 @@ them without a display.
 - **Errors** in the window appear in Compose's error dialog and on standard error.
 - **Tray icon.** Closing the window or Esc hides it; the icon in the system tray brings it back and has a
   menu (open, translate the clipboard, quit). Without a system tray, closing ends the program.
-- **Ctrl+C+C.** Copying the same text twice within 0.9 s brings the window up with its translation. A program
-  cannot watch the keyboard of other windows under Wayland, so `DoubleCopy.kt` watches the clipboard, with
-  `wl-paste --watch` from wl-clipboard. It was tried here by setting the clipboard twice with `wl-copy`, not
-  with key presses in real applications. `--no-double-copy` turns it off.
+- **Ctrl+C+C** (Cmd+C+C on macOS). Copying the same text twice within 0.9 s brings the window up with its
+  translation. A program cannot watch the keyboard of other windows under Wayland, and needs not to elsewhere:
+  `DoubleCopy.kt` watches the clipboard. On Linux with `wl-paste --watch` from wl-clipboard (on Wayland); on
+  Windows and macOS through the number the system gives every change of the clipboard
+  (`GetClipboardSequenceNumber` of user32, `changeCount` of `NSPasteboard` through the Objective-C runtime,
+  both by FFM), looked at 25 times a second, the text read when it changed. The build on GitHub checks it on
+  Windows and macOS: the window's `--smoke-test` with the hidden `--smoke-test-double-copy` copies a text twice,
+  300 ms apart, and must see it. On Linux it was tried by setting the clipboard twice with `wl-copy`. Not tried
+  anywhere: real key presses in other applications. `--no-double-copy` turns it off.
 - **One window.** A second start hands its request over a Unix socket to the first and exits:
   `./lingosmash-ui --clipboard` translates the clipboard in the running window (a command to bind to a
   keyboard shortcut of the desktop), `--hidden` starts in the tray only, `--quit` ends it, `-v` reports what
@@ -566,8 +571,8 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
 
 ## Not done
 
-- Linux x86_64 and Windows x64 (Windows only on GitHub's Windows Server 2025 runner and under Wine). The
-  libraries and the model sit next to the program, not inside it. Ctrl+C+C is Linux (Wayland) only.
+- Linux x86_64, Windows x64 and macOS arm64 (Windows and macOS only on GitHub's runners, Windows also under Wine). The
+  libraries and the model sit next to the program, not inside it. Ctrl+C+C on Linux needs Wayland.
 - The native executables are built by scripts, not by Maven (no `native-maven-plugin` profile), only with
   Oracle GraalVM 25 (in a container here, directly on GitHub), and are tried only by the smoke tests of the
   build on GitHub. It was not run on a CPU without
@@ -577,7 +582,7 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
 - The GPU path ran on one integrated Intel GPU; no discrete, AMD or NVIDIA GPU was tried, and nothing ran on
   another machine or CPU apart from GitHub's runners (CPU only). There is no speed check that would prefer the
   CPU where a GPU is slower; `--check` estimates speeds, it does not measure them.
-- The window: Ctrl+C+C needs a Wayland session with wl-clipboard and was not tried with real key presses;
+- The window: Ctrl+C+C on Linux needs a Wayland session with wl-clipboard; it was not tried with real key presses;
   whether the window gets the focus when it comes up is the desktop's decision. No swapping of languages, no
   settings that survive a restart. Its native executable is experimental (see "Distribution"),
   and Linux only.

@@ -27,6 +27,7 @@
       {"returnType": "jint", "parameterTypes": ["void*", "void*", "jlong"]},
       {"returnType": "jint", "parameterTypes": ["void*"]},
       {"returnType": "jint", "parameterTypes": []},
+      {"returnType": "jlong", "parameterTypes": ["void*", "void*"]},
       {"returnType": "jlong", "parameterTypes": ["void*"]},
       {"returnType": "jlong", "parameterTypes": []},
       {"returnType": "struct(jboolean)", "parameterTypes": []},
