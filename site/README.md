@@ -23,3 +23,7 @@ The domain's DNS: A records `185.199.108.153` to `.111.153` and AAAA `2606:50c0:
 `lingosmash.app` (GitHub Pages), `www` a CNAME of it; `.app` is HTTPS only (HSTS preloaded), so the site loads
 once GitHub's certificate for the domain is there. Another domain: set `site` in `astro.config.mjs` to it and
 change it in Settings > Pages.
+
+Google Search Console owns the site through the `google-site-verification` meta tag in `Base.astro`: without
+it, the site is no longer verified there. Visits are counted by Umami at https://umami.fadebox.io, whose script
+`Base.astro` loads.
