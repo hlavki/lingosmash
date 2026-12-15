@@ -63,7 +63,7 @@ jobs:
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
           echo "release app/v$version (pre-release: $prerelease) of $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
-  # the whole build of app.yml with the version: tests, distributions, smoke tests on Linux and Windows
+  # the whole build of app.yml with the version: tests, distributions, smoke tests on Linux, Windows and macOS
   build:
     needs: version
     uses: ./.github/workflows/app.yml
