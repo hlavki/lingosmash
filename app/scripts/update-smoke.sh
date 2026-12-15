@@ -10,6 +10,7 @@
 set -euo pipefail
 
 die() { echo "update-smoke.sh: $*" >&2; exit 1; }
+trap 'echo "update-smoke.sh: failed at line $LINENO" >&2' ERR
 [ $# -ge 1 ] || die "usage: update-smoke.sh ARCHIVE [NEW_ARCHIVE [NEW_VERSION]]"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 absolute() { echo "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; }
@@ -19,10 +20,22 @@ new_version="${3:-99.0.0}"
 # a path for the programs, which on Windows want C:/... and not Git Bash's /c/...
 native() { if command -v cygpath > /dev/null; then cygpath -m "$1"; else echo "$1"; fi; }
 python="$(command -v python3 || command -v python)" || die "no Python"
-# Java (to sign): the runner's own; on Windows its JAVA_HOME has backslashes, which Git Bash cannot run
+# Java 15 or later (Ed25519) to sign: the newest a build server offers (JAVA_HOME_21_X64, ...; its JAVA_HOME
+# may be Java 8), else JAVA_HOME, else java; on Windows the paths have backslashes, which Git Bash cannot run
+home=""
+best=0
+for var in $(env | sed -n 's/^\(JAVA_HOME_[0-9][0-9]*_[A-Za-z0-9]*\)=.*/\1/p'); do
+    n="${var#JAVA_HOME_}"
+    n="${n%%_*}"
+    if [ "$n" -gt "$best" ]; then
+        best="$n"
+        home="${!var}"
+    fi
+done
+home="${home:-${JAVA_HOME:-}}"
 java=java
-if [ -n "${JAVA_HOME:-}" ]; then
-    java="$(if command -v cygpath > /dev/null; then cygpath -u "$JAVA_HOME"; else echo "$JAVA_HOME"; fi)/bin/java"
+if [ -n "$home" ]; then
+    java="$(if command -v cygpath > /dev/null; then cygpath -u "$home"; else echo "$home"; fi)/bin/java"
 fi
 
 name="$(basename "$archive")"
@@ -43,7 +56,6 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir -p "$work/install" "$work/serve" "$work/prefs" "$work/models" "$work/local" "$work/cache"
-mkdir -m 700 "$work/run"
 
 # the installed old version, with a file of its own that the update must take away
 case "$name" in
@@ -89,6 +101,7 @@ case "$(uname -s)" in
             export DISPLAY=:77
             sleep 1
         fi
+        mkdir -m 700 "$work/run"
         export SKIKO_RENDER_API=SOFTWARE XDG_CACHE_HOME="$work/cache" XDG_RUNTIME_DIR="$work/run"
         unset WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS
         updates="$work/cache/lingosmash/updates"
