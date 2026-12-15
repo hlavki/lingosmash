@@ -100,6 +100,15 @@ class Options {
     @Option(names = ["-y", "--yes"], description = ["download a model without asking first (asked only in a terminal)"])
     var yes = false
 
+    @Option(names = ["--formal"], description = ["address the reader formally (Slovak \"vy\", German \"Sie\"); Hy-MT3 only"])
+    var formal = false
+
+    @Option(names = ["--informal"], description = ["address the reader informally (Slovak \"ty\", German \"du\"); Hy-MT3 only"])
+    var informal = false
+
+    @Option(names = ["--no-context"], description = ["translate every paragraph on its own, without the one before as context (Hy-MT3)"])
+    var noContext = false
+
     @Option(
         names = ["--check-update"],
         description = ["say whether there is a newer version of LingoSmash (asks GitHub; it never checks by itself) and exit"]

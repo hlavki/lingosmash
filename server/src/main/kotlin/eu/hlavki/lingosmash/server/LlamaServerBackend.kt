@@ -73,7 +73,7 @@ class LlamaServerBackend(private val config: ServerConfig) {
         try {
             connect().use { server ->
                 emitter.onTermination { server.abort() }
-                val translator = Translator(server, server.translationProfile(), source, target)
+                val translator = Translator(server, server.translationProfile(), source, target, context = true)
                 val decoder = Utf8Decoder()
                 // Line breaks wait for the text after them: the translator ends its output with one (for a
                 // terminal), which a client does not want; the blank lines between paragraphs go out with

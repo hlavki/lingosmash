@@ -54,6 +54,16 @@ class WindowSettings(private val node: () -> Preferences = { Preferences.userRoo
         get() = read(null) { get(LATEST_VERSION, null) }
         set(value) = write { if (value == null) remove(LATEST_VERSION) else put(LATEST_VERSION, value) }
 
+    /** The code of the second language chosen last (for text that already is in the target), or null. */
+    var secondLanguage: String?
+        get() = read(null) { get(SECOND_LANGUAGE, null) }
+        set(value) = write { if (value == null) remove(SECOND_LANGUAGE) else put(SECOND_LANGUAGE, value) }
+
+    /** How translations address the reader, or null: as the model chooses. */
+    var formality: eu.hlavki.lingosmash.Formality?
+        get() = read(null) { get(FORMALITY, null)?.let(eu.hlavki.lingosmash.Formality::byId) }
+        set(value) = write { if (value == null) remove(FORMALITY) else put(FORMALITY, value.id) }
+
     /** Whether Ctrl+C+C shows the small popup (the default) or the whole window. */
     var doubleCopyPopup: Boolean
         get() = read(true) { getBoolean(DOUBLE_COPY_POPUP, true) }
@@ -86,6 +96,8 @@ class WindowSettings(private val node: () -> Preferences = { Preferences.userRoo
         const val TARGET_LANGUAGE = "targetLanguage"
         const val POPUP_SIZE = "popupSize"
         const val KEPT_FILES = "keptFiles"
+        const val SECOND_LANGUAGE = "secondLanguage"
+        const val FORMALITY = "formality"
         const val CHECK_FOR_UPDATES = "checkForUpdates"
         const val LAST_UPDATE_CHECK = "lastUpdateCheck"
         const val LATEST_VERSION = "latestVersion"

@@ -47,6 +47,54 @@ class TranslatorModelTest {
     }
 
     @Test
+    fun `text already in the target goes into the second language, and the copy is stopped early`() {
+        val engine = FakeEngine(pausePerWord = 30, already = setOf("sk"))
+        val model = model(engine)
+        val text = "Schôdza bola presunutá na budúci utorok, pretože sa rekonštruuje konferenčná miestnosť a nová sála ešte nie je hotová."
+        model.replace(text)
+        await("the English translation") { model.translation == "[en] $text" && !model.busy }
+        assertEquals(listOf("sk:$text", "en:$text"), engine.requests)
+        assertEquals("en", model.redirected?.code)
+        assertContains(model.note, "Already Slovak, so English")
+        // the copy never showed: what was shown came from the English translation only
+        assertEquals(slovak, model.target, "the chosen target stays")
+        // a text in another language goes into the target as usual
+        val other = FakeEngine(already = setOf("de"))
+        val plain = model(other)
+        plain.replace("Good morning, how are you today?")
+        await("the Slovak translation") { plain.translation == "[sk] Good morning, how are you today?" }
+        assertEquals(null, plain.redirected)
+    }
+
+    @Test
+    fun `a short text decides when it ends, and another second language translates again`() {
+        val engine = FakeEngine(already = setOf("sk"))
+        val model = model(engine)
+        model.replace("Ďakujem.")
+        await("the English translation") { model.translation == "[en] Ďakujem." }
+        model.chooseSecond(german)
+        await("the German translation") { model.translation == "[de] Ďakujem." }
+        assertEquals("de", model.second?.code)
+        // the second language of a target of English is not English
+        model.chooseTarget(languages.resolve("en"))
+        assertEquals("de", model.secondFor(languages.resolve("en"))?.code)
+        assertEquals("en", TranslatorModel(engine, languages, needsSource = false, scope).secondFor(slovak)?.code)
+    }
+
+    @Test
+    fun `with a model that is told the source, source = target goes into the second language at once`() {
+        val engine = FakeEngine()
+        val gemma = Languages.TRANSLATEGEMMA
+        val model = TranslatorModel(engine, gemma, needsSource = true, scope, 0).also {
+            it.chooseTarget(gemma.resolve("sk"))
+            it.chooseSource(gemma.resolve("sk"))
+        }
+        model.replace("Dobrý deň")
+        await("the English translation") { model.translation == "[en] Dobrý deň" }
+        assertTrue(engine.requests.none { it.startsWith("sk:") })
+    }
+
+    @Test
     fun `a pasted text is translated at once`() {
         val engine = FakeEngine()
         val model = model(engine, typingPause = 60_000)

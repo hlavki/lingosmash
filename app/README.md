@@ -66,6 +66,8 @@ download, llama-server, a paragraph too long; the message says which and what to
 | `--threads N` | CPU threads. Default: min(8, available processors) |
 | `--ctx N` | Context size in tokens. Default: 4096 |
 | `--max-tokens N` | Upper limit of generated tokens per paragraph. Default: 8 times the tokens of the text, at least 128 |
+| `--formal`, `--informal` | Address the reader formally (Slovak *vy*, German *Sie*) or informally (*ty*, *du*); default: as the model chooses. Hy-MT3 only |
+| `--no-context` | Translate every paragraph on its own; by default Hy-MT3 gets the paragraph before as background |
 | `--cpu` | Use the CPU even when a GPU backend is installed |
 | `--stats` | Print timing to standard error |
 | `-v`, `--verbose` | Show llama.cpp's own log, INFO and above. Default: errors only |
@@ -280,6 +282,30 @@ when the file lists other ones, printing the lines it should have. `native-image
 the libc headers and zlib, so on a host without them the script runs it in a container with GraalVM mounted.
 `System.load()`, `SymbolLookup.loaderLookup()` and the code-source location of `Locations.kt` work unchanged.
 It is built with `-march=compatibility`, for any x86-64 CPU; the default would require AVX2.
+
+## How translations are made
+
+Besides the plain prompt, Hy-MT3 was trained for templates its model card names; LingoSmash uses two of them,
+chosen after reading what NextAI Translator, Pot and Easydict do around their models and trying it out
+(`../docs/research/desktop-translators.md`). TranslateGemma has one prompt format and translates as before.
+
+- **Context.** Every paragraph after the first is translated with the text before it as "background
+  information" (back to some 1,000 characters), so that it is read in context: after "Dr. Anna Novak has been
+  our family doctor for ten years.", "Yesterday the doctor called and said the results were fine." became
+  *Včera zavolala doktorka a povedala...* (alone: *zavolal lekár*, a man). A background that would not fit the
+  context is left out; `--no-context` leaves it out always.
+- **Form of address.** `--formal` and `--informal`, and the window's menu, use the style template: "Can you
+  send me the report by tomorrow?" is *Môžete mi správu zaslať do zajtra?* formally, *Môžeš mi ten report
+  poslať do zajtra?* informally, and *Môžeš mi tú správu poslať...* when the model chooses.
+- **Text already in the target language** goes into a second language (as in Easydict and Pot): English, or
+  for a target of English the system's language, chosen in the window's menu. The models give such text back
+  word for word, so the window watches the first words of the stream (`SameLanguage.kt`), stops the copy and
+  translates into the second language; the status says "Already Slovak, so English". With TranslateGemma the
+  source is given, and a source equal to the target goes into the second language at once. Window only.
+- **Copied text** (Ctrl+C+C, `--clipboard`, Paste) has its lines joined where a PDF or a terminal wrapped
+  prose (`WrappedLines.kt`, as Pot's option does): paragraphs of several long lines without list markers become
+  one line each, and a word hyphenated at a line end is put together. Short lines, lists and indented code
+  stay as they are; text typed into the window is left alone.
 
 ## Desktop window
 

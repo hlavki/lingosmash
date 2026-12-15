@@ -6,11 +6,16 @@ import eu.hlavki.lingosmash.Language
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** An engine that "translates" by putting the text in brackets of the target language, word by word. */
-class FakeEngine(private val pausePerWord: Long = 0, private val failure: String? = null) : Engine {
+class FakeEngine(
+    private val pausePerWord: Long = 0,
+    private val failure: String? = null,
+    /** Target languages (codes) the texts already are in: the answer is the text itself, as the models give it. */
+    private val already: Set<String> = emptySet(),
+) : Engine {
     /** Every text that was asked for, with its target. */
     val requests = CopyOnWriteArrayList<String>()
 
-    fun answerFor(text: String, target: Language) = "[${target.code}] $text"
+    fun answerFor(text: String, target: Language) = if (target.code in already) text else "[${target.code}] $text"
 
     override suspend fun translate(text: String, source: Language?, target: Language, onText: (String) -> Unit): Translated {
         requests += "${target.code}:$text"

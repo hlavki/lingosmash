@@ -22,6 +22,46 @@ enum class Profile(
     // \u2581 is LOWER ONE EIGHTH BLOCK.
     HYMT3_1_8B("hymt3-1.8b", "<\uFF5Chy_User\uFF5C>", Languages.HYMT3, needsSource = false);
 
+    /**
+     * Whether the model was trained for Hy-MT3's prompt templates beyond the plain one: background information
+     * (the text before, as context) and a style (formal, informal). See docs/research/desktop-translators.md.
+     */
+    val takesHints: Boolean get() = this != TRANSLATEGEMMA
+
+    /**
+     * The prompt before the text, in pieces: each with whether it is the program's own (its markers are
+     * control tokens) or text of the user's ([background], tokenized as plain text, so that a marker typed in it
+     * stays characters). Without [background] and [formality], or for a model that does not take them, it is
+     * [prefix].
+     */
+    fun prefixParts(source: Language?, target: Language, background: String?, formality: Formality?): List<PromptPart> {
+        if (!takesHints || (background == null && formality == null)) return listOf(PromptPart(prefix(source, target), own = true))
+        val style = formality?.let { " Note that the translation style must strictly conform to [${it.style}]" }.orEmpty()
+        if (background == null) {
+            // Hy-MT3's "Style" template
+            return listOf(PromptPart(opening + "Please translate the following text into ${target.name}.$style:\n\n", own = true))
+        }
+        val styleSentence = if (style.isEmpty()) "" else "$style."
+        // Hy-MT3's "Background Information" template, with the style's sentence when there is one
+        return listOf(
+            PromptPart(opening + "[Background Information]\n", own = true),
+            PromptPart(background.trim(), own = false),
+            PromptPart(
+                "\n\nPlease translate the following text into ${target.name}, taking the provided background information " +
+                        "into consideration.$styleSentence\n\n[Source Text]\n",
+                own = true,
+            ),
+        )
+    }
+
+    /** The markers that start Hy-MT3's prompt, before the instruction. */
+    private val opening: String
+        get() = when (this) {
+            HYMT3_7B -> "<|startoftext|>"
+            HYMT3_1_8B -> "<\uFF5Chy_begin\u2581of\u2581sentence\uFF5C><\uFF5Chy_User\uFF5C>"
+            TRANSLATEGEMMA -> ""
+        }
+
     /** Everything before the text to translate. [source] is only used when [needsSource]. */
     fun prefix(source: Language?, target: Language): String = when (this) {
         HYMT3_7B -> "<|startoftext|>" + hymt3Instruction(target)
@@ -59,5 +99,19 @@ enum class Profile(
         /** The profile of the model whose GGUF file carries [chatTemplate], or null for any other model. */
         fun detect(chatTemplate: String?): Profile? =
             if (chatTemplate == null) null else entries.firstOrNull { it.templateMarker in chatTemplate }
+    }
+}
+
+/** A piece of a prompt: the program's own text ([own]: its markers are control tokens), or the user's. */
+data class PromptPart(val text: String, val own: Boolean)
+
+/** How the translation addresses the reader, for languages that tell (Slovak "vy" and "ty", German "Sie" and "du"). */
+enum class Formality(val id: String, val style: String) {
+    FORMAL("formal", "formal"),
+    INFORMAL("informal", "informal"),
+    ;
+
+    companion object {
+        fun byId(id: String): Formality? = entries.firstOrNull { it.id == id }
     }
 }

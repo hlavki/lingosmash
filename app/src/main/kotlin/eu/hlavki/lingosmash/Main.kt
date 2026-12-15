@@ -152,7 +152,13 @@ private fun translate(generator: Generator, profile: Profile, text: String, opti
     } else {
         null
     }
-    val translator = Translator(generator, profile, source, target, options.maxTokens)
+    if (options.formal && options.informal) throw usageError("--formal or --informal, not both")
+    val formality = when {
+        options.formal -> Formality.FORMAL
+        options.informal -> Formality.INFORMAL
+        else -> null
+    }
+    val translator = Translator(generator, profile, source, target, options.maxTokens, formality, context = !options.noContext)
     if (!translator.translateParagraphs(text, stdout)) {
         stderr.println("lingosmash: warning: the token limit cut the translation short (raise --max-tokens or --ctx)")
     }

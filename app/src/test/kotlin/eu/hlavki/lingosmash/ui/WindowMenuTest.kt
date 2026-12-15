@@ -332,6 +332,21 @@ class WindowSettingsTest {
     }
 
     @Test
+    fun `the second language and the form of address are remembered`() {
+        val store = MemoryPreferences()
+        val settings = WindowSettings { store }
+        assertNull(settings.secondLanguage)
+        assertNull(settings.formality)
+        settings.secondLanguage = "de"
+        settings.formality = eu.hlavki.lingosmash.Formality.FORMAL
+        assertEquals("de", store.values["secondLanguage"])
+        assertEquals("formal", store.values["formality"])
+        assertEquals(eu.hlavki.lingosmash.Formality.FORMAL, WindowSettings { store }.formality)
+        settings.formality = null
+        assertNull(store.values["formality"])
+    }
+
+    @Test
     fun `preferences that cannot be read are no model`() {
         val settings = WindowSettings { throw IllegalStateException("no preferences here") }
         assertNull(settings.model)

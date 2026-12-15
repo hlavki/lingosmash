@@ -38,8 +38,12 @@ class FakeLlamaServer : QuarkusTestResourceLifecycleManager {
             val prompt = Regex("\"prompt\"\\s*:\\s*\\[([^\\]]*)]").find(request)!!.groupValues[1]
                 .split(',').filter { it.isNotBlank() }.map { it.trim().toInt() }
             val special = String(prompt.filter { it < 0 }.map { -it }.toIntArray(), 0, prompt.count { it < 0 })
-            val text = String(prompt.filter { it > 0 }.toIntArray(), 0, prompt.count { it > 0 })
-            val language = Regex("into (.+?)\\. ").find(special)?.groupValues?.get(1) ?: "?"
+            // the text is the last run of the user's tokens: a background (the paragraph before) comes earlier
+            val runs = mutableListOf(mutableListOf<Int>())
+            for (id in prompt) if (id > 0) runs.last().add(id) else if (runs.last().isNotEmpty()) runs.add(mutableListOf())
+            val last = runs.lastOrNull { it.isNotEmpty() }.orEmpty().toIntArray()
+            val text = String(last, 0, last.size)
+            val language = Regex("into ([A-Za-z ]+?)[.,] ").find(special)?.groupValues?.get(1) ?: "?"
             val words = "[$language] $text".split(" ")
             exchange.responseHeaders.add("Content-Type", "text/event-stream")
             exchange.sendResponseHeaders(200, 0)

@@ -15,6 +15,7 @@ import kotlinx.coroutines.withContext
 import eu.hlavki.lingosmash.Context
 import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.Generator
+import eu.hlavki.lingosmash.Formality
 import eu.hlavki.lingosmash.KnownModel
 import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.DownloadProgress
@@ -115,6 +116,10 @@ class TranslationEngine(
     fun download() {
         asking?.let { use(it, approved = true) }
     }
+
+    /** How translations address the reader (the menu's choice); null: as the model chooses. */
+    @Volatile
+    var formality: Formality? = null
 
     /** The model loaded last, to go back to when the user does not want the next one downloaded. */
     @Volatile
@@ -353,7 +358,7 @@ class TranslationEngine(
             val generator = generator ?: throw Failure("the model is not loaded")
             val job = coroutineContext.job
             val started = System.nanoTime()
-            val translator = Translator(generator, profile!!, source, target)
+            val translator = Translator(generator, profile!!, source, target, formality = formality, context = true)
             // The translator writes the answer token by token, each time whole characters.
             val answer = object : OutputStream() {
                 val bytes = ByteArrayOutputStream()

@@ -44,6 +44,7 @@ import kotlinx.coroutines.launch
 import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.Fit
 import eu.hlavki.lingosmash.KnownModel
+import eu.hlavki.lingosmash.Formality
 import eu.hlavki.lingosmash.SystemCheck
 import eu.hlavki.lingosmash.Verdict
 
@@ -72,7 +73,35 @@ class WindowMenu(
     private val removeModel: suspend (KnownModel) -> Long = { 0L },
     /** Told when the choice of what Ctrl+C+C shows changes; the window remembers it. */
     private val onDoubleCopyPopup: (Boolean) -> Unit = {},
+    /** How translations address the reader at the start; null: as the model chooses. */
+    formality: Formality? = null,
+    /** Told when the form of address changes; the window remembers it and translates again. */
+    private val onFormality: (Formality?) -> Unit = {},
 ) {
+    /** How translations address the reader (Hy-MT3's style); null: as the model chooses. */
+    var formality by mutableStateOf(formality)
+        private set
+
+    fun chooseFormality(choice: Formality?) {
+        open = false
+        if (choice == formality) return
+        formality = choice
+        onFormality(choice)
+    }
+
+    /** Whether the dialog that chooses the second language is shown. */
+    var secondShown by mutableStateOf(false)
+        private set
+
+    fun showSecond() {
+        open = false
+        secondShown = true
+    }
+
+    fun closeSecond() {
+        secondShown = false
+    }
+
     /** Whether Ctrl+C+C shows the popup; else the window. */
     var doubleCopyPopup by mutableStateOf(doubleCopyPopup)
         private set
@@ -249,7 +278,16 @@ object FitAdvice {
 
 /** The menu's button, three lines, and the menu that opens under it. */
 @Composable
-fun MenuButton(menu: WindowMenu, current: KnownModel?, modifier: Modifier = Modifier, updates: UpdateNotice? = null) = Box(modifier) {
+fun MenuButton(
+    menu: WindowMenu,
+    current: KnownModel?,
+    modifier: Modifier = Modifier,
+    updates: UpdateNotice? = null,
+    /** The translator of the loaded model, for the second language; null while none is loaded. */
+    translator: TranslatorModel? = null,
+    /** Whether the loaded model takes a form of address (Hy-MT3). */
+    formality: Boolean = false,
+) = Box(modifier) {
     IconButton(onClick = menu::openMenu, modifier = Modifier.semantics { contentDescription = "Menu" }) {
         val color = MaterialTheme.colorScheme.onSurfaceVariant
         Canvas(Modifier.size(20.dp)) {
@@ -325,6 +363,32 @@ fun MenuButton(menu: WindowMenu, current: KnownModel?, modifier: Modifier = Modi
             onClick = menu::toggleDoubleCopyPopup,
             leadingIcon = { Box(Modifier.size(18.dp)) { if (menu.doubleCopyPopup) CheckMark() } },
         )
+        if (translator != null) {
+            val target = translator.target
+            DropdownMenuItem(
+                text = {
+                    ItemText(
+                        "Text already in ${target.name}",
+                        "is translated into ${translator.secondFor(target)?.name ?: "nothing else"}"
+                    )
+                },
+                onClick = menu::showSecond,
+            )
+        }
+        if (formality) {
+            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outline)
+            for ((choice, title, details) in listOf(
+                Triple(null, "Address as the model chooses", null),
+                Triple(Formality.FORMAL, "Address formally", "Slovak vy, German Sie, French vous"),
+                Triple(Formality.INFORMAL, "Address informally", "Slovak ty, German du, French tu"),
+            )) {
+                DropdownMenuItem(
+                    text = { ItemText(title, details) },
+                    onClick = { menu.chooseFormality(choice) },
+                    leadingIcon = { Box(Modifier.size(18.dp)) { if (menu.formality == choice) CheckMark() } },
+                )
+            }
+        }
         DropdownMenuItem(text = { Text("Check this computer…") }, onClick = menu::showCheck)
         if (updates != null && updates.active) {
             val available = updates.available
@@ -483,6 +547,30 @@ fun AboutDialog(menu: WindowMenu) {
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+        },
+    )
+}
+
+/** The second language: where text goes that already is in the target language. */
+@Composable
+fun SecondLanguageDialog(menu: WindowMenu, translator: TranslatorModel?) {
+    if (!menu.secondShown || translator == null) return
+    val target = translator.target
+    AlertDialog(
+        onDismissRequest = menu::closeSecond,
+        confirmButton = { TextButton(onClick = menu::closeSecond) { Text("Close") } },
+        title = { Text("Text already in ${target.name}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "A text that already is in ${target.name} is translated into this language instead. The model gives " +
+                            "such text back unchanged, which LingoSmash sees after its first words.",
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Into ")
+                    translator.secondFor(target)?.let { LanguagePicker(it, translator.languages, translator::chooseSecond) }
                 }
             }
         },

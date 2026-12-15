@@ -11,6 +11,9 @@ import java.io.OutputStream
  */
 private const val MAX_PARAGRAPH_LENGTH = 1_000_000
 
+/** How much of the text before a paragraph is its background, in characters: the paragraph before, or more. */
+private const val BACKGROUND = 1_000
+
 /**
  * Translates with a model, loaded here or in a llama-server ([generator]): builds the prompt, lets the model
  * continue it token by token and writes the answer while it is being generated.
@@ -22,12 +25,29 @@ class Translator(
     target: Language,
     /** The most tokens an answer may have; null derives the limit from the length of the text. */
     private val maxTokens: Int? = null,
+    /** How the translation addresses the reader; null: as the model chooses. Hy-MT3 only ([Profile.takesHints]). */
+    private val formality: Formality? = null,
+    /**
+     * Whether a paragraph is translated with the one before as background information, so that it is read in
+     * context ("the doctor" after "Dr. Anna Novak..." is a woman). Hy-MT3 only.
+     */
+    private val context: Boolean = false,
 ) {
-    // The prompt is tokenized in three parts and the ids are joined. Marker strings ("<|extra_0|>",
-    // "<end_of_turn>") become control tokens in the prefix and the suffix only; in the text between them
-    // they stay ordinary characters, whatever the user typed. Only the prefix may get a begin-of-text token.
-    private val prefix = generator.tokenize(profile.prefix(source, target), addSpecial = true, parseSpecial = true)
+    private val profile = profile
+    private val source = source
+    private val target = target
+
+    // The prompt is tokenized in parts and the ids are joined. Marker strings ("<|extra_0|>", "<end_of_turn>")
+    // become control tokens in the program's own parts only; in the user's text (the text to translate, the
+    // background) they stay ordinary characters, whatever the user typed. Only the first part may get a
+    // begin-of-text token.
+    private val prefix = prefixTokens(background = null)
     private val suffix = generator.tokenize(profile.suffix, addSpecial = false, parseSpecial = true)
+
+    private fun prefixTokens(background: String?): IntArray =
+        profile.prefixParts(source, target, background, formality).withIndex().fold(IntArray(0)) { tokens, (i, part) ->
+            tokens + generator.tokenize(part.text, addSpecial = i == 0, parseSpecial = part.own)
+        }
 
     // Totals for --stats.
     var promptTokens = 0
@@ -43,8 +63,11 @@ class Translator(
 
     class Prompt(val tokens: IntArray, val maxNewTokens: Int)
 
-    /** The whole prompt for [text] as tokens. Fails when the text is too long or leaves no room for an answer. */
-    fun prompt(text: String): Prompt {
+    /**
+     * The whole prompt for [text] as tokens, with [background] (the text before it) when there is one and it
+     * fits. Fails when the text is too long or leaves no room for an answer.
+     */
+    fun prompt(text: String, background: String? = null): Prompt {
         val trimmed = text.trim()
         fun tooLong(why: String) = Failure("the paragraph starting with \"${trimmed.lineSequence().first().take(40)}\" $why")
 
@@ -52,8 +75,12 @@ class Translator(
             throw tooLong("has ${trimmed.length} characters, more than the limit of $MAX_PARAGRAPH_LENGTH: shorten it")
         }
         val textTokens = generator.tokenize(trimmed, addSpecial = false, parseSpecial = false)
-        val tokens = prefix + textTokens + suffix
         val contextSize = generator.contextSize
+        // the background when it leaves room for the paragraph and its answer, else the plain prompt
+        val withBackground = background?.takeIf { context && profile.takesHints && it.isNotBlank() }
+            ?.let { prefixTokens(it) + textTokens + suffix }
+            ?.takeIf { it.size + 2 * textTokens.size + 16 <= contextSize }
+        val tokens = withBackground ?: (prefix + textTokens + suffix)
         // Checked here, not left to llama.cpp: the context must have room for the prompt and some answer.
         if (tokens.size + 16 > contextSize) {
             throw tooLong(
@@ -81,8 +108,9 @@ class Translator(
      */
     fun translateParagraphs(input: String, out: OutputStream): Boolean {
         val paragraphs = splitParagraphs(input)
-        // All prompts first: a paragraph that does not fit is reported before anything is written.
-        val prompts = paragraphs.texts.map(::prompt)
+        // All prompts first: a paragraph that does not fit is reported before anything is written. Each has
+        // the paragraph before as background (with context).
+        val prompts = paragraphs.texts.mapIndexed { i, text -> prompt(text, background(paragraphs.texts, i)) }
         var complete = true
         for ((i, prompt) in prompts.withIndex()) {
             if (i > 0) out.write(paragraphs.separators[i - 1].toByteArray())
@@ -90,6 +118,23 @@ class Translator(
         }
         out.write('\n'.code)
         return complete
+    }
+
+    /**
+     * The background of paragraph [i]: the paragraphs before it, back to some 1,000 characters, at least the
+     * one just before (shortened from its start when it alone is longer); null for the first.
+     */
+    private fun background(texts: List<String>, i: Int): String? {
+        if (!context || i == 0) return null
+        val before = mutableListOf<String>()
+        var length = 0
+        for (j in i - 1 downTo 0) {
+            val paragraph = texts[j].trim()
+            if (before.isNotEmpty() && length + paragraph.length > BACKGROUND) break
+            before.add(0, paragraph)
+            length += paragraph.length
+        }
+        return before.joinToString("\n\n").takeLast(BACKGROUND * 2)
     }
 
     private fun generate(prompt: Prompt, out: OutputStream): Boolean {

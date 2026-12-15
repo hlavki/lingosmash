@@ -299,6 +299,8 @@ fun main(args: Array<String>) {
         options.contextSize, server, LlamaServer.keyOf(), checkFirst = !options.noCheck,
         askBeforeDownload = options.smokeTest == null,
     )
+    // the form of address chosen last in the menu
+    if (options.smokeTest == null) engine.formality = settings.formality
 
     // The popup of Ctrl+C+C, seen from outside the composition: by the smoke test
     val popupShows = java.util.concurrent.atomic.AtomicInteger()
@@ -371,6 +373,8 @@ fun main(args: Array<String>) {
                     engine, it.profile.languages, it.profile.needsSource, scope, log = ::log,
                     remembered = rememberedTarget,
                     onTargetChosen = { language -> if (options.smokeTest == null) settings.targetLanguage = language.code },
+                    rememberedSecond = if (options.smokeTest == null) settings.secondLanguage else null,
+                    onSecondChosen = { language -> if (options.smokeTest == null) settings.secondLanguage = language.code },
                 )
             }
         }
@@ -468,6 +472,8 @@ fun main(args: Array<String>) {
             delay(1_500)
             updates.askIfNeeded()
         }
+        // for the menu's callbacks, which are made once: the model of the latest composition
+        val modelNow by rememberUpdatedState(model)
         val menu = remember {
             WindowMenu(
                 scope, engine.local, engine::models, engine::check,
@@ -479,6 +485,13 @@ fun main(args: Array<String>) {
                 version = version(),
                 doubleCopyPopup = doubleCopyPopup,
                 removeModel = engine::removeModel,
+                formality = engine.formality,
+                onFormality = { choice ->
+                    log("addresses the reader: ${choice?.id ?: "as the model chooses"}")
+                    engine.formality = choice
+                    if (options.smokeTest == null) settings.formality = choice
+                    modelNow?.retranslate()
+                },
                 onDoubleCopyPopup = { popup ->
                     log("Ctrl+C+C opens ${if (popup) "the popup" else "the window"}")
                     if (options.smokeTest == null) settings.doubleCopyPopup = popup
@@ -499,8 +512,10 @@ fun main(args: Array<String>) {
         val currentModel by rememberUpdatedState(model)
         var pending by remember { mutableStateOf<String?>(null) }
 
-        fun translate(text: String) {
+        fun translate(copied: String) {
             show()
+            // copied text: its lines wrapped by a PDF or a terminal joined (as Pot does it)
+            val text = eu.hlavki.lingosmash.WrappedLines.join(copied)
             val ready = currentModel
             if (ready != null) {
                 pending = null // older than this text: it must not take over when the model's effect runs
@@ -513,7 +528,8 @@ fun main(args: Array<String>) {
         // the popup of Ctrl+C+C: the same model, so the window shows the same text when it is opened
         var popupVisible by remember { mutableStateOf(false) }
 
-        fun translateInPopup(text: String) {
+        fun translateInPopup(copied: String) {
+            val text = eu.hlavki.lingosmash.WrappedLines.join(copied)
             popupWindow.get()?.let { it.location = popupLocation(it.size) }
             popupVisible = true
             popupShows.incrementAndGet()
@@ -657,7 +673,7 @@ fun main(args: Array<String>) {
                                 model,
                                 status = "${ready.modelName}  ·  ${ready.device}",
                                 copy = ::copyToClipboard,
-                                paste = ::clipboardText,
+                                paste = { clipboardText()?.let(eu.hlavki.lingosmash.WrappedLines::join) },
                                 note = FitAdvice.statusNote(fit?.takeIf { it.model == ready.known }),
                                 showNote = menu::showCheck,
                                 update = updates.status,
@@ -666,10 +682,14 @@ fun main(args: Array<String>) {
                         }
                         // on every screen, also while a model downloads or when it could not start: another
                         // model can be chosen there
-                        MenuButton(menu, ready?.known, Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 10.dp), updates)
+                        MenuButton(
+                            menu, ready?.known, Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 10.dp), updates,
+                            translator = model, formality = ready?.profile?.takesHints == true,
+                        )
                         CheckDialog(menu, ready?.known)
                         AboutDialog(menu)
                         RemoveModelDialog(menu)
+                        SecondLanguageDialog(menu, model)
                         FreeSpaceDialog(freeSpace)
                         UpdateDialogs(updates, ::openInBrowser)
                     }
