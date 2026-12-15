@@ -1,6 +1,7 @@
 # The server: tests lingosmash-server (Quarkus 4, Kotlin, gRPC) against a fake llama-server, packages it, and
 # then translates through it for real: a llama-server of llama.cpp's release with the small model, the
-# packaged server in front of it, and a gRPC call as a client makes it.
+# packaged server in front of it (the jar, then its container image), and a gRPC call as a client makes it.
+# server-release.yml calls it with a version.
 name: server
 
 # The server's part of the repository: server/, the contract in proto/, core/ (the library it shares with the
@@ -26,12 +27,18 @@ on:
       - 'mvnw'
       - '.github/workflows/server.yml'
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: the version to build, e.g. 1.2.0; empty for the pom's own
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: server-${{ github.ref }}
+  group: server-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -42,6 +49,8 @@ env:
   SMOKE_MODEL_FILE: Hy-MT3-1.8B-Q4_K_M.gguf
   SMOKE_MODEL_URL: https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/02969629feae5b30a9c084179517a5de188f8862/Hy-MT3-1.8B-Q4_K_M.gguf
   SMOKE_MODEL_SHA256: bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942
+  # the version of a release (server-release.yml), else the pom's own
+  REVISION: ${{ inputs.version && format('-Drevision={0}', inputs.version) || '' }}
 
 jobs:
   test:
@@ -55,7 +64,7 @@ jobs:
           cache: maven
       # the server's tests and core's
       - name: Tests and package
-        run: ./mvnw -B -ntp -s "$GITHUB_WORKSPACE/.github/maven-settings.xml" -pl server -am verify
+        run: ./mvnw -B -ntp -s "$GITHUB_WORKSPACE/.github/maven-settings.xml" -pl server -am verify $REVISION
       - name: Test reports
         if: failure()
         uses: actions/upload-artifact@v7
@@ -104,30 +113,23 @@ jobs:
           tar -xzf llama/.dl/llama-*-bin-ubuntu-x64.tar.gz -C llama
           server="$(echo llama/llama-*/llama-server)"
           LD_LIBRARY_PATH="$(dirname "$server")" "$server" -m "models/$SMOKE_MODEL_FILE" \
-              --host 127.0.0.1 --port 8080 -c 4096 -np 1 -t 4 > llama-server.log 2>&1 &
+              --host 127.0.0.1 --port 8080 -c 4096 -np 2 -t 4 > llama-server.log 2>&1 &
           for i in $(seq 120); do curl -fs http://127.0.0.1:8080/health > /dev/null && break; sleep 1; done
           curl -fs http://127.0.0.1:8080/health
-      - name: LingoSmash server
+      # two slots, and the two paragraphs of the test on both at the same time
+      - name: Translate through the server
+        env:
+          LINGOSMASH_LLAMA_SERVER_PARALLEL_PARAGRAPHS: 2
+        run: server/scripts/end-to-end.sh jar lingosmash-server
+      # the container image of server-release.yml, from the same application: it must run the same
+      - name: Container image
         run: |
-          java -jar lingosmash-server/quarkus-run.jar > server.log 2>&1 &
-          for i in $(seq 60); do curl -fs http://127.0.0.1:8070/q/health/ready > /dev/null && break; sleep 1; done
-          curl -fs http://127.0.0.1:8070/q/health/ready
-      - name: Translate over gRPC
-        run: |
-          grpcurl() {
-            docker run --rm --network host -v "$PWD/proto:/proto:ro" fullstorydev/grpcurl:latest \
-                -plaintext -import-path /proto -proto lingosmash/v1/translator.proto "$@"
-          }
-          grpcurl 127.0.0.1:8070 lingosmash.v1.TranslationService/GetServerInfo
-          grpcurl -d '{"text":"Dobrý deň, ako sa máte?","target_language":"de"}' \
-              127.0.0.1:8070 lingosmash.v1.TranslationService/Translate > answer.json
-          translation="$(jq -rs 'map(.text // "") | join("")' answer.json)"
-          echo "translation: $translation"
-          jq -e -s 'last | .done.complete' answer.json > /dev/null
-          grep -q -i 'tag\|morgen' <<< "$translation"
-          curl -fs http://127.0.0.1:8070/q/metrics | grep '^lingosmash_translations_total'
+          mkdir -p server/target && cp -r lingosmash-server server/target/quarkus-app
+          docker build -f server/src/main/docker/Dockerfile.jvm -t lingosmash-server:test server
+      - name: Translate through the container image
+        env:
+          LINGOSMASH_LLAMA_SERVER_PARALLEL_PARAGRAPHS: 2
+        run: server/scripts/end-to-end.sh image lingosmash-server:test
       - name: Logs
-        if: always()
-        run: |
-          tail -n 40 server.log || true
-          tail -n 20 llama-server.log || true
+        if: failure()
+        run: tail -n 20 llama-server.log || true

@@ -1,0 +1,22 @@
+# The LingoSmash server on a JVM: the Quarkus application that `./mvnw -pl server -am package` makes in
+# server/target/quarkus-app (build it first; the context is server/). It translates with a llama-server,
+# which runs beside it (LINGOSMASH_LLAMA_SERVER_URL, comma-separated for several): see server/README.md.
+#
+#   docker build -f server/src/main/docker/Dockerfile.jvm -t lingosmash-server server
+#   docker run -p 8070:8070 -e LINGOSMASH_LLAMA_SERVER_URL=http://llama-server:8080 lingosmash-server
+FROM eclipse-temurin:25-jre
+
+RUN groupadd --system lingosmash && useradd --system --gid lingosmash --home-dir /app --no-create-home lingosmash
+WORKDIR /app
+# in the order of how often they change: the libraries least, the application's own code most
+COPY --chown=lingosmash:lingosmash target/quarkus-app/lib/ /app/lib/
+COPY --chown=lingosmash:lingosmash target/quarkus-app/quarkus/ /app/quarkus/
+COPY --chown=lingosmash:lingosmash target/quarkus-app/app/ /app/app/
+COPY --chown=lingosmash:lingosmash target/quarkus-app/*.jar /app/
+USER lingosmash
+
+# gRPC and HTTP (health, metrics) on one port
+EXPOSE 8070
+ENV LINGOSMASH_LLAMA_SERVER_URL=http://llama-server:8080 \
+    QUARKUS_HTTP_HOST=0.0.0.0
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "/app/quarkus-run.jar"]

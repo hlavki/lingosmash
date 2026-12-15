@@ -1,0 +1,150 @@
+# A release of the server: tag server/vX.Y.Z, its container image on GitHub's registry
+# (ghcr.io/<owner>/lingosmash-server, linux/amd64 and linux/arm64), and a GitHub release that says how to run it.
+#
+# Two ways to start one, as for the app (app-release.yml):
+#   - Actions > release server > Run workflow, with the version (1.2.0, or 1.3.0-rc.1 for a pre-release):
+#     builds the chosen branch's head and creates the tag there once everything passed.
+#   - git tag server/v1.2.0 && git push origin server/v1.2.0: builds that commit.
+# The image gets the version, and "latest" unless it is a pre-release. The GitHub release is never the
+# repository's "latest": that one is the app's, whose update check and website download from it.
+name: release server
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version without the "v", e.g. 1.2.0 or 1.3.0-rc.1'
+        required: true
+        type: string
+  push:
+    tags: ['server/v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-server
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: version
+        env:
+          INPUT: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            version="${GITHUB_REF_NAME#server/v}"
+          else
+            version="${INPUT#v}"
+            if git rev-parse -q --verify "refs/tags/server/v$version" > /dev/null; then
+              echo "::error::server/v$version exists already"; exit 1
+            fi
+          fi
+          if ! [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::not a version: $version (wanted e.g. 1.2.0 or 1.3.0-rc.1)"; exit 1
+          fi
+          prerelease=false
+          [[ "$version" == *-* ]] && prerelease=true
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=server/v$version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          echo "release server/v$version (pre-release: $prerelease) of $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+  # all of server.yml with the version: tests, the package, a translation through the jar and the image
+  build:
+    needs: version
+    uses: ./.github/workflows/server.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  image:
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.name.outputs.image }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: lingosmash-server
+          path: server/target/quarkus-app
+      - id: name
+        # the registry wants the owner in lower case
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/lingosmash-server" >> "$GITHUB_OUTPUT"
+      - uses: docker/metadata-action@v6
+        id: meta
+        with:
+          images: ${{ steps.name.outputs.image }}
+          tags: |
+            type=raw,value=${{ needs.version.outputs.version }}
+            type=raw,value=latest,enable=${{ needs.version.outputs.prerelease == 'false' }}
+          labels: |
+            org.opencontainers.image.title=LingoSmash server
+            org.opencontainers.image.description=Translation over gRPC with a llama-server of llama.cpp (Hy-MT3, TranslateGemma)
+            org.opencontainers.image.licenses=AGPL-3.0-or-later
+            org.opencontainers.image.version=${{ needs.version.outputs.version }}
+      # arm64 by emulation: the image only copies the application onto a JRE, nothing is compiled in it
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: server
+          file: server/src/main/docker/Dockerfile.jvm
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+      - name: Summary
+        run: echo "pushed ${{ steps.meta.outputs.tags }}" | tr '\n' ' ' >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: [version, image]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.version }}
+      TAG: ${{ needs.version.outputs.tag }}
+      PRERELEASE: ${{ needs.version.outputs.prerelease }}
+      IMAGE: ${{ needs.image.outputs.image }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Release
+        run: |
+          previous="$(git tag --list 'server/v*' --sort=-v:refname | grep -vxF "$TAG" | head -1 || true)"
+          kind=(--latest=false)
+          [ "$PRERELEASE" = true ] && kind+=(--prerelease)
+          cat > notes.md <<NOTES
+          The LingoSmash server as a container image, for linux/amd64 and linux/arm64:
+
+          \`\`\`
+          docker pull $IMAGE:$VERSION
+          docker run -p 8070:8070 -e LINGOSMASH_LLAMA_SERVER_URL=http://llama-server:8080 $IMAGE:$VERSION
+          \`\`\`
+
+          It translates with a llama-server of llama.cpp running a Hy-MT3 or TranslateGemma model; see
+          [server/README.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/server/README.md) for the setup and the configuration.
+          NOTES
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "LingoSmash server $VERSION" --notes-file notes.md --generate-notes \
+              ${previous:+--notes-start-tag "$previous"} "${kind[@]}"

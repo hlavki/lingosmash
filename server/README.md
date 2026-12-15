@@ -57,6 +57,39 @@ $ grpcurl -plaintext -import-path ../proto -proto lingosmash/v1/translator.proto
 { "done": { "complete": true, "generatedTokens": 12, "seconds": 0.61 } }
 ```
 
+## Container image
+
+Every server release (`.github/workflows/server-release.yml`) publishes `ghcr.io/hlavki/lingosmash-server`, for
+linux/amd64 and linux/arm64: the version (`:0.1.0`), and `:latest` unless it is a pre-release. It is the
+packaged server on a Java 25 JRE (`src/main/docker/Dockerfile.jvm`), run as a user of its own, on port 8070
+(gRPC, health, metrics). It needs a llama-server beside it; llama.cpp publishes one
+(`ghcr.io/ggml-org/llama.cpp:server`, or `:server-vulkan` and others for GPUs):
+
+```yaml
+# compose.yaml: docker compose up
+services:
+  llama-server:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    command: -m /models/Hy-MT3-7B-Q4_K_M.gguf --host 0.0.0.0 --port 8080 -c 8192 -np 4
+    volumes: ["./models:/models:ro"]
+  lingosmash:
+    image: ghcr.io/hlavki/lingosmash-server:latest
+    ports: ["8070:8070"]
+    environment:
+      LINGOSMASH_LLAMA_SERVER_URL: http://llama-server:8080
+      LINGOSMASH_AUTH_API_KEYS: change-me
+    depends_on: [llama-server]
+```
+
+The model files are those of the app (its `--models` lists them, `~/.local/share/lingosmash/models` on Linux).
+
+A release: Actions > release server > Run workflow with the version (`1.3.0-rc.1` makes a pre-release), or
+`git tag server/v1.2.0 && git push origin server/v1.2.0`. It runs all of `server.yml` with that version,
+including a translation through the jar and through the image against a real llama-server, then pushes the
+image and makes the tag and a GitHub release that is never the repository's "latest" (that is the app's,
+which the app's update check and the website read). The package is private at first on GitHub: make it public
+once in its settings (Package settings > Change visibility).
+
 ## Configuration
 
 `src/main/resources/application.properties`; every key also as an environment variable.
@@ -129,11 +162,11 @@ fake llama-servers with several slots and words that take their time: paragraphs
 limit and in order, half the slots by default, two llama-servers sharing the work and one that is down left
 out, a caller that goes away closing every answer.
 `.github/workflows/server.yml` runs them on every change of `server/`, `core/` or `proto/`, and then
-translates through the packaged server for real: a llama-server of the app's llama.cpp release with the
-small model, and grpcurl.
+translates through the packaged server for real (`scripts/end-to-end.sh`): a llama-server of the app's
+llama.cpp release with the small model and two slots, the server as a jar and as its container image, two
+paragraphs on both slots at once, and grpcurl.
 
 ## Not done yet
 
 - **The app as a client of this server** (it speaks to a llama-server directly today).
-- **Releases**: tags `server/vX.Y.Z`, like the app's `app/vX.Y.Z`, with a container image.
 - Accounts instead of fixed keys, a limit shared by several servers, TLS of its own.
