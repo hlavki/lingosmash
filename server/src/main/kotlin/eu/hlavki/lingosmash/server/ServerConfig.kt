@@ -15,8 +15,18 @@ interface ServerConfig {
     fun rateLimit(): RateLimit
 
     interface LlamaServer {
-        /** The llama-server that translates, e.g. http://localhost:8080. */
-        fun url(): URI
+        /**
+         * The llama-servers that translate, comma-separated, e.g. http://localhost:8080: a request goes to the
+         * least busy one (its requests under way per slot, `-np`). They must run the same model.
+         */
+        fun url(): List<URI>
+
+        /**
+         * How many paragraphs of one text are translated at the same time, on as many slots; 0: half the slots
+         * of the llama-servers that are up, at least 1.
+         */
+        @WithDefault("0")
+        fun parallelParagraphs(): Int
 
         /** Its `--api-key`, sent as a bearer token. */
         fun apiKey(): Optional<String>

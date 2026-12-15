@@ -49,7 +49,7 @@ class TranslationGrpcService(
         } else {
             null
         }
-        return backend.translate(text, source, target)
+        return backend.translate(text, source, target, profile)
             .map { piece ->
                 when (piece) {
                     is Piece.Text -> TranslateResponse.newBuilder().setText(piece.text).build()

@@ -121,20 +121,33 @@ class Translator(
     }
 
     /**
-     * The background of paragraph [i]: the paragraphs before it, back to some 1,000 characters, at least the
-     * one just before (shortened from its start when it alone is longer); null for the first.
+     * Translates paragraph [i] of [texts] on its own, with the paragraphs before it as background when this
+     * translator has context: what [translateParagraphs] does for each, for a caller that translates several
+     * paragraphs of a text at the same time (the server, on several slots). Writes as [translate] does.
      */
-    private fun background(texts: List<String>, i: Int): String? {
-        if (!context || i == 0) return null
-        val before = mutableListOf<String>()
-        var length = 0
-        for (j in i - 1 downTo 0) {
-            val paragraph = texts[j].trim()
-            if (before.isNotEmpty() && length + paragraph.length > BACKGROUND) break
-            before.add(0, paragraph)
-            length += paragraph.length
+    fun translateParagraph(texts: List<String>, i: Int, out: OutputStream): Boolean =
+        generate(prompt(texts[i], background(texts, i)), out)
+
+    private fun background(texts: List<String>, i: Int): String? = if (context) backgroundOf(texts, i) else null
+
+    companion object {
+        /**
+         * The background of paragraph [i]: the paragraphs before it, back to some 1,000 characters, at least the
+         * one just before (shortened from its start when it alone is longer); null for the first. The source
+         * text, not its translation: so paragraphs can be translated at the same time.
+         */
+        fun backgroundOf(texts: List<String>, i: Int): String? {
+            if (i == 0) return null
+            val before = mutableListOf<String>()
+            var length = 0
+            for (j in i - 1 downTo 0) {
+                val paragraph = texts[j].trim()
+                if (before.isNotEmpty() && length + paragraph.length > BACKGROUND) break
+                before.add(0, paragraph)
+                length += paragraph.length
+            }
+            return before.joinToString("\n\n").takeLast(BACKGROUND * 2)
         }
-        return before.joinToString("\n\n").takeLast(BACKGROUND * 2)
     }
 
     private fun generate(prompt: Prompt, out: OutputStream): Boolean {

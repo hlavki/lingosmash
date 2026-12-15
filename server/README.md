@@ -63,7 +63,8 @@ $ grpcurl -plaintext -import-path ../proto -proto lingosmash/v1/translator.proto
 
 | Key | Environment | Default |
 |---|---|---|
-| `lingosmash.llama-server.url` | `LINGOSMASH_LLAMA_SERVER_URL` | `http://localhost:8080` |
+| `lingosmash.llama-server.url` | `LINGOSMASH_LLAMA_SERVER_URL` | `http://localhost:8080`; several, comma-separated (see "Scaling") |
+| `lingosmash.llama-server.parallel-paragraphs` | `LINGOSMASH_LLAMA_SERVER_PARALLEL_PARAGRAPHS` | 0: half the slots of the llama-servers that are up, at least 1 |
 | `lingosmash.llama-server.api-key` | `LINGOSMASH_LLAMA_SERVER_API_KEY` | none (the llama-server's `--api-key`) |
 | `lingosmash.auth.api-keys` | `LINGOSMASH_AUTH_API_KEYS` | none: no check |
 | `lingosmash.rate-limit.per-minute` | `LINGOSMASH_RATE_LIMIT_PER_MINUTE` | 60; 0 turns it off |
@@ -87,11 +88,46 @@ llama-server's chat template (`/props`); its languages are core's tables. Every 
 llama-server restarted with another model is noticed. Run against a real llama-server with Hy-MT3 1.8B, the
 server gave the same German as `lingosmash --server`.
 
+## Scaling
+
+The server schedules no inference of its own: llama-server does, with llama.cpp's continuous batching. Its
+`-np N` slots share one context (`-c` is divided among them) and one model; every step computes the next
+token of every slot under way in one batch, and a request beyond the slots waits in its queue. On this
+computer (Hy-MT3 7B Q4_K_M, Intel Arc B390 iGPU, Vulkan, 96 tokens per request):
+
+| llama-server | Requests at once | Tokens/s in all | Tokens/s per request |
+|---|---|---|---|
+| `-np 1` | 4 (one after another) | 16.2 | 16.7 |
+| `-np 4` | 1 | 15.6 | 16.0 |
+| `-np 4` | 4 (in one batch) | 43.3 | 11.7 |
+
+Four slots made 2.7 times the tokens of one; each request lost a third of its speed. A context pool (a
+context per request on one model) would have neither: each context its own KV cache and buffers, and the GPU
+computes them one after another.
+
+On top of that the server:
+
+- **translates a text's paragraphs at the same time** (`LlamaServerBackend`): each over a connection of its
+  own, up to `parallel-paragraphs` of them, by default half the slots, so that one long text leaves room for
+  other callers. Each paragraph gets the source of the ones before as its context, not their translation, so
+  none waits for another. The caller gets them in order: the first as it is written, the next ones when their
+  turn comes. A caller that goes away closes all of them, and the llama-servers stop.
+- **spreads the work over several llama-servers** (`Backends`): `lingosmash.llama-server.url` takes a list.
+  A request, or a paragraph, goes to the least busy one, its requests under way per slot (each tells its
+  slots in `/props`); one that cannot be reached is left out for 10 s, one that runs another model is skipped.
+  They must run the same model.
+
+So: more slots on one llama-server (`-np`, with `-c` grown to match: each slot needs the context of a
+paragraph and its answer, 2048 tokens are plenty) until its GPU is busy, then more llama-servers.
+
 ## Tests
 
 `./mvnw -pl server -am verify` (in the repository root): core's tests, then the service over gRPC against a
 fake llama-server (`FakeLlamaServer`, whose answer shows which part of the prompt came as special tokens),
-paragraphs, the API keys and the rate limit switched on, the rate limiter's arithmetic.
+paragraphs, the API keys and the rate limit switched on, the rate limiter's arithmetic; `ScalingTest` runs
+fake llama-servers with several slots and words that take their time: paragraphs at the same time up to the
+limit and in order, half the slots by default, two llama-servers sharing the work and one that is down left
+out, a caller that goes away closing every answer.
 `.github/workflows/server.yml` runs them on every change of `server/`, `core/` or `proto/`, and then
 translates through the packaged server for real: a llama-server of the app's llama.cpp release with the
 small model, and grpcurl.

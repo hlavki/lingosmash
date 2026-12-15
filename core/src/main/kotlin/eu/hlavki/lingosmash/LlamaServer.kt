@@ -53,6 +53,9 @@ class LlamaServer(url: String, private val apiKey: String? = null) : Generator, 
     /** The prompt profile of the server's model, or null when it is not a supported model. */
     val profile: Profile? = Profile.detect(chatTemplate)
 
+    /** The server's slots (`-np`): how many answers it computes at the same time, in one batch. */
+    val slots: Int = props.optInt("total_slots", 1).coerceAtLeast(1)
+
     /** The context of one request: the server's -c divided among its slots (-np). */
     override val contextSize: Int = props.optJSONObject("default_generation_settings")?.optInt("n_ctx", 0)
         ?.takeIf { it > 0 } ?: throw Failure("the llama-server at $url does not tell its context size (/props has no n_ctx)")

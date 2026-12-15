@@ -14,17 +14,32 @@ import java.net.InetSocketAddress
  *
  * Its JSON is its own few lines: it runs beside Quarkus, where Vert.x's JSON cannot load.
  */
-class FakeLlamaServer : QuarkusTestResourceLifecycleManager {
+class FakeLlamaServer(
+    /** Its slots, as its /props tells them. */
+    private val slots: Int = 1,
+    /** A pause before each word of an answer, so that answers overlap. */
+    private val pausePerWord: Long = 0,
+) : QuarkusTestResourceLifecycleManager {
     private lateinit var server: HttpServer
+
+    /** Answers being written now, the most there were at once, and all there were. */
+    val active = java.util.concurrent.atomic.AtomicInteger()
+    val mostActive = java.util.concurrent.atomic.AtomicInteger()
+    val answers = java.util.concurrent.atomic.AtomicInteger()
+
+    /** Where it listens, once started. */
+    val url: String get() = "http://127.0.0.1:${server.address.port}"
 
     override fun start(): Map<String, String> {
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        // answers at the same time, as llama-server's slots do
+        server.executor = java.util.concurrent.Executors.newCachedThreadPool()
         context("/health") { it.reply("""{"status":"ok"}""") }
         context("/props") {
             it.reply(
                 """{"model_path":"/models/Hy-MT3-7B-IQ2.gguf",""" +
                         """"chat_template":${quote("{{ bos_token }}{% for m in messages %}{{ m.content }}<|extra_0|>{% endfor %}")},""" +
-                        """"default_generation_settings":{"n_ctx":4096}}""",
+                        """"total_slots":$slots,"default_generation_settings":{"n_ctx":4096}}""",
             )
         }
         context("/tokenize") { exchange ->
@@ -47,16 +62,25 @@ class FakeLlamaServer : QuarkusTestResourceLifecycleManager {
             val words = "[$language] $text".split(" ")
             exchange.responseHeaders.add("Content-Type", "text/event-stream")
             exchange.sendResponseHeaders(200, 0)
-            exchange.responseBody.bufferedWriter().use { out ->
-                words.forEachIndexed { i, word ->
-                    if (i == 2 && "fail" in text) {
-                        out.write("error: {\"code\":500,\"message\":\"the model fell over\"}\n\n")
-                        return@use
+            answers.incrementAndGet()
+            mostActive.accumulateAndGet(active.incrementAndGet(), ::maxOf)
+            try {
+                exchange.responseBody.bufferedWriter().use { out ->
+                    words.forEachIndexed { i, word ->
+                        if (pausePerWord > 0) Thread.sleep(pausePerWord)
+                        if (i == 2 && "fail" in text) {
+                            out.write("error: {\"code\":500,\"message\":\"the model fell over\"}\n\n")
+                            return@use
+                        }
+                        out.write("data: {\"content\":${quote(if (i == 0) word else " $word")},\"stop\":false}\n\n")
+                        out.flush()
                     }
-                    out.write("data: {\"content\":${quote(if (i == 0) word else " $word")},\"stop\":false}\n\n")
-                    out.flush()
+                    out.write("data: {\"content\":\"\",\"stop\":true,\"stop_type\":\"eos\",\"tokens_predicted\":${words.size}}\n\n")
                 }
-                out.write("data: {\"content\":\"\",\"stop\":true,\"stop_type\":\"eos\",\"tokens_predicted\":${words.size}}\n\n")
+            } catch (_: java.io.IOException) {
+                // the client went away: as llama-server, stop the answer
+            } finally {
+                active.decrementAndGet()
             }
         }
         server.start()
