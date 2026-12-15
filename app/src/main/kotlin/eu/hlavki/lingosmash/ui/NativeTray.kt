@@ -1,10 +1,12 @@
 package eu.hlavki.lingosmash.ui
 
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.toAwtImage
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
+import org.jetbrains.skia.Data
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Surface
+import org.jetbrains.skia.svg.SVGDOM
 import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
+import javax.imageio.ImageIO
 
 /** What the tray's menu offers, and a click on the icon. */
 class TrayActions(val open: () -> Unit, val translateClipboard: () -> Unit, val quit: () -> Unit)
@@ -54,20 +56,24 @@ fun startNativeTray(icon: TrayIcon, dark: Boolean, actions: TrayActions, log: (S
 @Volatile
 internal var nativeTrayFailure: String? = null
 
-/** The tray's symbol as a picture of [size] pixels: the brand's, in one colour for a [dark] panel or a light one, or in its colours. */
+/**
+ * The tray's symbol as a picture of [size] pixels: the brand's, in one colour for a [dark] panel or a light one,
+ * or in its colours. Drawn by Skia directly, not through a Compose painter: the tray starts before Compose's
+ * application, and Compose's drawing is not there yet ("No Compose UI graphics implementation is registered").
+ */
 internal fun trayImage(icon: TrayIcon, dark: Boolean, size: Int): BufferedImage {
-    val density = Density(1f)
-    val painter = when (icon) {
-        TrayIcon.MONO -> Brand.monochromeSymbol(density, dark)
-        TrayIcon.COLOR -> Brand.symbol(density)
+    val symbol = Brand.symbolSvg()
+    val svg = when (icon) {
+        TrayIcon.MONO -> Brand.monochromeSvg(symbol, dark)
+        TrayIcon.COLOR -> symbol
     }
-    val drawn = painter.toAwtImage(density, LayoutDirection.Ltr, Size(size.toFloat(), size.toFloat()))
-    return BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB).also { image ->
-        val graphics = image.createGraphics()
-        try {
-            graphics.drawImage(drawn, 0, 0, size, size, null)
-        } finally {
-            graphics.dispose()
-        }
+    val dom = SVGDOM(Data.makeFromBytes(svg.toByteArray(Charsets.UTF_8)))
+    val side = dom.root?.width?.value ?: 320f
+    val png = Surface.makeRasterN32Premul(size, size).use { surface ->
+        surface.canvas.scale(size / side, size / side)
+        dom.setContainerSize(side, side)
+        dom.render(surface.canvas)
+        surface.makeImageSnapshot().use { image -> image.encodeToData(EncodedImageFormat.PNG)!!.bytes }
     }
+    return ImageIO.read(ByteArrayInputStream(png))
 }

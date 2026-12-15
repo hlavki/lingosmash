@@ -97,7 +97,10 @@ object Brand {
      * sizes"): ink on a light desktop, white on a dark one. Made from symbol.svg, see [monochromeSvg].
      */
     fun monochromeSymbol(density: Density, dark: Boolean): Painter =
-        loadSvgPainter(monochromeSvg(String(resource("symbol.svg").use { it.readBytes() }, Charsets.UTF_8), dark).byteInputStream(), density)
+        loadSvgPainter(monochromeSvg(symbolSvg(), dark).byteInputStream(), density)
+
+    /** symbol.svg as text. */
+    internal fun symbolSvg(): String = String(resource("symbol.svg").use { it.readBytes() }, Charsets.UTF_8)
 
     /**
      * [symbolSvg] in one colour, with a thin gap where the colours change in the full symbol: the blue L lies on
