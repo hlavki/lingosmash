@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -30,10 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -54,9 +52,13 @@ import eu.hlavki.lingosmash.Verdict
  */
 class ModelOption(val verdict: Verdict, val downloaded: Boolean, val stored: Long = 0L)
 
+/** The pages of the settings, as their tabs name them. */
+enum class SettingsPage(val title: String) { GENERAL("General"), MODELS("Models") }
+
 /**
- * The window's menu, behind the button at the top right: the models, with how each would run on this
- * computer, "Check this computer" and "About". It is state and actions only; [MenuButton] draws it.
+ * The window's menu, behind the button at the top right, and what it leads to: the settings (how translations
+ * are made, what Ctrl+C+C opens, and the models with how each would run on this computer), "Check this
+ * computer" and "About". It is state and actions only; [MenuButton] and [SettingsDialog] draw it.
  */
 class WindowMenu(
     private val scope: CoroutineScope,
@@ -83,37 +85,44 @@ class WindowMenu(
         private set
 
     fun chooseFormality(choice: Formality?) {
-        open = false
         if (choice == formality) return
         formality = choice
         onFormality(choice)
-    }
-
-    /** Whether the dialog that chooses the second language is shown. */
-    var secondShown by mutableStateOf(false)
-        private set
-
-    fun showSecond() {
-        open = false
-        secondShown = true
-    }
-
-    fun closeSecond() {
-        secondShown = false
     }
 
     /** Whether Ctrl+C+C shows the popup; else the window. */
     var doubleCopyPopup by mutableStateOf(doubleCopyPopup)
         private set
 
-    fun toggleDoubleCopyPopup() {
-        open = false
-        doubleCopyPopup = !doubleCopyPopup
-        onDoubleCopyPopup(doubleCopyPopup)
+    fun chooseDoubleCopyPopup(popup: Boolean) {
+        if (popup == doubleCopyPopup) return
+        doubleCopyPopup = popup
+        onDoubleCopyPopup(popup)
     }
 
     var open by mutableStateOf(false)
         private set
+
+    /** The page of the settings that is shown; null while they are closed. */
+    var settings by mutableStateOf<SettingsPage?>(null)
+        private set
+
+    /** Opens the settings at [page], with the models judged anew for their list. */
+    fun showSettings(page: SettingsPage = SettingsPage.GENERAL) {
+        open = false
+        removed = null
+        settings = page
+        scope.launch { models = attempt { options() } ?: models }
+    }
+
+    /** Another tab of the open settings. */
+    fun showPage(page: SettingsPage) {
+        if (settings != null) settings = page
+    }
+
+    fun closeSettings() {
+        settings = null
+    }
 
     /** The models with their verdicts, null while they are being judged. */
     var models by mutableStateOf<List<ModelOption>?>(null)
@@ -135,12 +144,11 @@ class WindowMenu(
     var removing by mutableStateOf<ModelOption?>(null)
         private set
 
-    /** What the last removal freed, or why it failed: for the menu's next opening. */
+    /** What the last removal freed, or why it failed: under the models, until the settings are opened again. */
     var removed by mutableStateOf<String?>(null)
         private set
 
     fun askRemove(option: ModelOption) {
-        open = false
         removing = option
     }
 
@@ -165,15 +173,15 @@ class WindowMenu(
 
     fun openMenu() {
         open = true
-        scope.launch { models = attempt { options() } ?: models }
     }
 
     fun dismiss() {
         open = false
     }
 
+    /** Loads [model] in place of the current one; the settings close, and the window shows the loading. */
     fun pick(model: KnownModel) {
-        open = false
+        settings = null
         choose(model)
     }
 
@@ -255,7 +263,7 @@ object FitAdvice {
     fun advice(verdicts: List<Verdict>, current: KnownModel?, local: Boolean): String {
         val big = verdicts.first { it.model == KnownModel.HYMT3_7B }
         val small = verdicts.first { it.model == KnownModel.HYMT3_1_8B }
-        fun choose(model: KnownModel) = if (current == model) "" else ": choose it in the menu"
+        fun choose(model: KnownModel) = if (current == model) "" else ": choose it in the settings"
         if (!local) {
             val here = listOf(big, small).firstOrNull { it.fit == Fit.GOOD }
             return "The model runs on the llama-server: this computer only sends it the text." +
@@ -276,18 +284,12 @@ object FitAdvice {
             "there with the model, and LingoSmash here with --server http://THAT-COMPUTER:8080. The text stays in your network."
 }
 
-/** The menu's button, three lines, and the menu that opens under it. */
+/**
+ * The menu's button, three lines, and the menu that opens under it: what can be done, one line each. What can
+ * be chosen is in the settings.
+ */
 @Composable
-fun MenuButton(
-    menu: WindowMenu,
-    current: KnownModel?,
-    modifier: Modifier = Modifier,
-    updates: UpdateNotice? = null,
-    /** The translator of the loaded model, for the second language; null while none is loaded. */
-    translator: TranslatorModel? = null,
-    /** Whether the loaded model takes a form of address (Hy-MT3). */
-    formality: Boolean = false,
-) = Box(modifier) {
+fun MenuButton(menu: WindowMenu, modifier: Modifier = Modifier, updates: UpdateNotice? = null) = Box(modifier) {
     IconButton(onClick = menu::openMenu, modifier = Modifier.semantics { contentDescription = "Menu" }) {
         val color = MaterialTheme.colorScheme.onSurfaceVariant
         Canvas(Modifier.size(20.dp)) {
@@ -303,123 +305,35 @@ fun MenuButton(
             }
         }
     }
-    DropdownMenu(expanded = menu.open, onDismissRequest = menu::dismiss, modifier = Modifier.width(340.dp)) {
-        val inAll = menu.models.orEmpty().sumOf { it.stored }
-        Text(
-            if (inAll > 0) "Model · ${gigabytes(inAll)} on this computer" else "Model",
-            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        menu.removed?.let {
-            Text(
-                it,
-                Modifier.padding(horizontal = 16.dp).padding(bottom = 4.dp),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-        if (!menu.local) {
-            DropdownMenuItem(
-                text = { ItemText("The llama-server's model", "Started with --server: the server chooses it") },
-                onClick = {},
-                enabled = false,
-            )
-        } else {
-            val models = menu.models
-            if (models == null) {
-                DropdownMenuItem(text = { ItemText("Checking this computer…", null) }, onClick = {}, enabled = false)
-            }
-            for (option in models.orEmpty()) {
-                val model = option.verdict.model
-                val usable = option.verdict.fit.usable
-                val details = buildList {
-                    add(FitAdvice.summary(option.verdict))
-                    if (!option.downloaded && usable) add("${model.size} download")
-                    if (model.profile.needsSource) add("asks for the source language")
-                }.joinToString(" · ")
-                DropdownMenuItem(
-                    text = { ItemText(model.title, details, bold = model == current) },
-                    onClick = { if (model == current) menu.dismiss() else menu.pick(model) },
-                    enabled = usable || model == current,
-                    leadingIcon = { Box(Modifier.size(18.dp)) { if (model == current) CheckMark() } },
-                    // a model downloaded and not in use can go, to free its space
-                    trailingIcon = if (option.stored > 0 && model != current) {
-                        { TextButton(onClick = { menu.askRemove(option) }) { Text("Remove ${gigabytes(option.stored)}") } }
-                    } else {
-                        null
-                    },
-                )
-            }
-        }
-        HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outline)
-        DropdownMenuItem(
-            text = {
-                ItemText(
-                    "Ctrl+C+C opens a popup",
-                    if (menu.doubleCopyPopup) "Else it opens this window" else "Now it opens this window"
-                )
-            },
-            onClick = menu::toggleDoubleCopyPopup,
-            leadingIcon = { Box(Modifier.size(18.dp)) { if (menu.doubleCopyPopup) CheckMark() } },
-        )
-        if (translator != null) {
-            val target = translator.target
+    DropdownMenu(expanded = menu.open, onDismissRequest = menu::dismiss, modifier = Modifier.widthIn(min = 220.dp)) {
+        val available = updates?.available?.takeIf { updates.active }
+        if (updates != null && available != null) {
+            // a newer version leads: installed from here, or found on its page through the check's dialog
             DropdownMenuItem(
                 text = {
                     ItemText(
-                        "Text already in ${target.name}",
-                        "is translated into ${translator.secondFor(target)?.name ?: "nothing else"}"
+                        if (updates.canInstall) "Update to LingoSmash $available" else "LingoSmash $available is available",
+                        updates.progress,
+                        bold = true,
                     )
                 },
-                onClick = menu::showSecond,
+                onClick = {
+                    menu.dismiss()
+                    if (updates.canInstall) updates.update() else updates.checkNow()
+                },
+                enabled = updates.progress == null && !updates.checking,
             )
-        }
-        if (formality) {
             HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outline)
-            for ((choice, title, details) in listOf(
-                Triple(null, "Address as the model chooses", null),
-                Triple(Formality.FORMAL, "Address formally", "Slovak vy, German Sie, French vous"),
-                Triple(Formality.INFORMAL, "Address informally", "Slovak ty, German du, French tu"),
-            )) {
-                DropdownMenuItem(
-                    text = { ItemText(title, details) },
-                    onClick = { menu.chooseFormality(choice) },
-                    leadingIcon = { Box(Modifier.size(18.dp)) { if (menu.formality == choice) CheckMark() } },
-                )
-            }
         }
-        DropdownMenuItem(text = { Text("Check this computer…") }, onClick = menu::showCheck)
+        DropdownMenuItem(text = { Text("Settings…") }, onClick = { menu.showSettings() })
         if (updates != null && updates.active) {
-            val available = updates.available
-            if (available != null && updates.canInstall) {
-                DropdownMenuItem(
-                    text = { ItemText("Update to LingoSmash $available", updates.progress ?: "Downloads it and restarts", bold = true) },
-                    onClick = {
-                        menu.dismiss()
-                        updates.update()
-                    },
-                    enabled = updates.progress == null,
-                )
-            }
             DropdownMenuItem(
-                text = {
-                    ItemText(
-                        "Check for updates…",
-                        available?.takeIf { !updates.canInstall }?.let { "LingoSmash $it is available" },
-                        bold = available != null && !updates.canInstall
-                    )
-                },
+                text = { Text("Check for updates…") },
                 onClick = {
                     menu.dismiss()
                     updates.checkNow()
                 },
                 enabled = !updates.checking,
-            )
-            DropdownMenuItem(
-                text = { ItemText("Look for new versions daily", if (updates.daily) "Asks GitHub once a day" else "Only when asked") },
-                onClick = updates::toggleDaily,
-                leadingIcon = { Box(Modifier.size(18.dp)) { if (updates.daily) CheckMark() } },
             )
         }
         DropdownMenuItem(text = { Text("About LingoSmash") }, onClick = menu::showAbout)
@@ -427,23 +341,10 @@ fun MenuButton(
 }
 
 @Composable
-private fun ItemText(title: String, details: String?, bold: Boolean = false) = Column(Modifier.padding(vertical = 4.dp)) {
+internal fun ItemText(title: String, details: String?, bold: Boolean = false) = Column(Modifier.padding(vertical = 4.dp)) {
     Text(title, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal)
     if (details != null) {
         Text(details, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun CheckMark() {
-    val color = MaterialTheme.colorScheme.primary
-    Canvas(Modifier.size(18.dp)) {
-        val path = Path().apply {
-            moveTo(size.width * 0.18f, size.height * 0.52f)
-            lineTo(size.width * 0.42f, size.height * 0.75f)
-            lineTo(size.width * 0.84f, size.height * 0.28f)
-        }
-        drawPath(path, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
 
@@ -547,30 +448,6 @@ fun AboutDialog(menu: WindowMenu) {
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-            }
-        },
-    )
-}
-
-/** The second language: where text goes that already is in the target language. */
-@Composable
-fun SecondLanguageDialog(menu: WindowMenu, translator: TranslatorModel?) {
-    if (!menu.secondShown || translator == null) return
-    val target = translator.target
-    AlertDialog(
-        onDismissRequest = menu::closeSecond,
-        confirmButton = { TextButton(onClick = menu::closeSecond) { Text("Close") } },
-        title = { Text("Text already in ${target.name}") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    "A text that already is in ${target.name} is translated into this language instead. The model gives " +
-                            "such text back unchanged, which LingoSmash sees after its first words.",
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Into ")
-                    translator.secondFor(target)?.let { LanguagePicker(it, translator.languages, translator::chooseSecond) }
                 }
             }
         },

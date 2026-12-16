@@ -5,9 +5,9 @@ import java.util.prefs.BackingStoreException
 import java.util.prefs.Preferences
 
 /**
- * What the window remembers between starts: the model chosen in its menu. Kept with Java's preferences
- * (`~/.java/.userPrefs` on Linux, the registry under HKCU on Windows, `~/Library/Preferences` on macOS).
- * A failure to read or write them is not an error: the window then starts with the default model.
+ * What the window remembers between starts: what was chosen in its settings and its panes. Kept with Java's
+ * preferences (`~/.java/.userPrefs` on Linux, the registry under HKCU on Windows, `~/Library/Preferences` on
+ * macOS). A failure to read or write them is not an error: the window then starts with the default model.
  * A smoke test does not read them.
  */
 class WindowSettings(private val node: () -> Preferences = { Preferences.userRoot().node("eu/hlavki/lingosmash") }) {

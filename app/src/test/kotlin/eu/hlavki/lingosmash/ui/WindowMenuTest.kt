@@ -1,20 +1,27 @@
 package eu.hlavki.lingosmash.ui
 
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import eu.hlavki.lingosmash.Fit
+import eu.hlavki.lingosmash.Formality
 import eu.hlavki.lingosmash.Gpu
 import eu.hlavki.lingosmash.KnownModel
 import eu.hlavki.lingosmash.Languages
 import eu.hlavki.lingosmash.Machine
+import eu.hlavki.lingosmash.Release
+import eu.hlavki.lingosmash.UpdateCheck
 import eu.hlavki.lingosmash.Verdict
+import eu.hlavki.lingosmash.Version
 import java.nio.file.Path
 import java.util.prefs.Preferences
 import kotlin.test.Test
@@ -62,11 +69,11 @@ class FitAdviceTest {
             FitAdvice.advice(verdicts(Fit.GOOD, Fit.GOOD), KnownModel.HYMT3_7B, local = true)
         )
         assertEquals(
-            "Hy-MT3 7B, the best of the models, runs well here: choose it in the menu.",
+            "Hy-MT3 7B, the best of the models, runs well here: choose it in the settings.",
             FitAdvice.advice(verdicts(Fit.GOOD, Fit.GOOD), KnownModel.HYMT3_1_8B, local = true),
         )
         assertEquals(
-            "Hy-MT3 1.8B runs well here: choose it in the menu. Hy-MT3 7B translates better, but slowly on this computer.",
+            "Hy-MT3 1.8B runs well here: choose it in the settings. Hy-MT3 7B translates better, but slowly on this computer.",
             FitAdvice.advice(verdicts(Fit.SLOW, Fit.GOOD), KnownModel.HYMT3_7B, local = true),
         )
     }
@@ -91,7 +98,7 @@ class FitAdviceTest {
     }
 }
 
-/** The window's menu, its dialogs and the status note, clicked without a display. */
+/** The window's menu, the settings, their dialogs and the status note, clicked without a display. */
 @OptIn(ExperimentalTestApi::class)
 class WindowMenuScreenTest {
     private val scope = CoroutineScope(Dispatchers.Unconfined)
@@ -112,14 +119,79 @@ class WindowMenuScreenTest {
 
     private fun translator() = TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, scope, typingPause = 0)
 
-    @Test
-    fun `the menu lists the models with how they run here, and switches to one`() = runComposeUiTest {
-        val chosen = mutableListOf<KnownModel>()
-        val menu = menu(chosen)
-        setContent { TranslatorTheme { MenuButton(menu, current = KnownModel.HYMT3_7B) } }
+    /** A distribution's updates; [found] is what a check finds, and what was found before this start. */
+    private fun updates(found: String? = null, store: MemoryPreferences = MemoryPreferences()): UpdateNotice {
+        found?.let { store.values["latestVersion"] = it }
+        val current = Version.parse("0.4.1")!!
+        return UpdateNotice(
+            scope, current, WindowSettings { store }, active = true,
+            check = {
+                found?.let { UpdateCheck.Available(Release(Version.parse(it)!!, "", emptyMap()), null) } ?: UpdateCheck.UpToDate(current)
+            },
+        )
+    }
+
+    /** Opens the settings through the menu, at the page of that name when one is given. */
+    private fun ComposeUiTest.openSettings(page: String? = null) {
         onNodeWithContentDescription("Menu").performClick()
         waitForIdle()
-        onNodeWithText("Slow here, about 6 tokens/s").assertExists()
+        onNodeWithText("Settings…").performClick()
+        waitForIdle()
+        if (page != null) {
+            onNodeWithText(page).performClick()
+            waitForIdle()
+        }
+    }
+
+    @Test
+    fun `the menu is what can be done, one line each, and nothing to choose`() = runComposeUiTest {
+        val menu = menu()
+        setContent { TranslatorTheme { MenuButton(menu) } }
+        onNodeWithContentDescription("Menu").performClick()
+        waitForIdle()
+        onNodeWithText("Settings…").assertExists()
+        onNodeWithText("About LingoSmash").assertExists()
+        // a checkout's build has no versions to look for
+        onNodeWithText("Check for updates…").assertDoesNotExist()
+        onNodeWithText("Hy-MT3 7B").assertDoesNotExist()
+        onNodeWithText("Settings…").performClick()
+        waitForIdle()
+        assertFalse(menu.open)
+        assertEquals(SettingsPage.GENERAL, menu.settings)
+    }
+
+    @Test
+    fun `in a distribution the menu checks for updates, and a newer version leads it`() = runComposeUiTest {
+        val menu = menu()
+        val updates = updates(found = "0.5.0")
+        setContent {
+            TranslatorTheme {
+                MenuButton(menu, updates = updates)
+                UpdateDialogs(updates) {}
+            }
+        }
+        onNodeWithContentDescription("Menu").performClick()
+        waitForIdle()
+        // this copy cannot install it: the entry leads to what the check says, with the way to its page
+        onNodeWithText("LingoSmash 0.5.0 is available").assertExists()
+        onNodeWithText("Check for updates…").performClick()
+        waitForIdle()
+        assertFalse(menu.open)
+        onNodeWithText("LingoSmash 0.5.0 is available; this is 0.4.1. It has no build for this computer.").assertExists()
+    }
+
+    @Test
+    fun `the settings list the models with how they run here, and switch to one`() = runComposeUiTest {
+        val chosen = mutableListOf<KnownModel>()
+        val menu = menu(chosen)
+        setContent {
+            TranslatorTheme {
+                MenuButton(menu)
+                SettingsDialog(menu, current = KnownModel.HYMT3_7B)
+            }
+        }
+        openSettings("Models")
+        onNode(hasText("Slow here, about 6 tokens/s")).assertIsSelected()
         onNodeWithText("Runs well here, about 25 tokens/s · 1.3 GB download").assertExists()
         // a model that cannot run here is not offered, and says why
         onNode(hasText("Needs more memory than this computer has · asks for the source language")).assertExists()
@@ -127,7 +199,7 @@ class WindowMenuScreenTest {
         onNodeWithText("Hy-MT3 1.8B").performClick()
         waitForIdle()
         assertEquals(listOf(KnownModel.HYMT3_1_8B), chosen)
-        assertFalse(menu.open)
+        assertNull(menu.settings, "the settings close: the window shows the model loading")
     }
 
     @Test
@@ -147,13 +219,13 @@ class WindowMenuScreenTest {
         )
         setContent {
             TranslatorTheme {
-                MenuButton(menu, current = KnownModel.HYMT3_7B)
+                MenuButton(menu)
+                SettingsDialog(menu, current = KnownModel.HYMT3_7B)
                 RemoveModelDialog(menu)
             }
         }
-        onNodeWithContentDescription("Menu").performClick()
-        waitForIdle()
-        onNodeWithText("Model · 12.4 GB on this computer").assertExists()
+        openSettings("Models")
+        onNodeWithText("12.4 GB on this computer").assertExists()
         // the model in use cannot go; the other one can
         onNodeWithText("Remove 5.1 GB").assertDoesNotExist()
         onNodeWithText("Remove 7.3 GB").performClick()
@@ -163,59 +235,125 @@ class WindowMenuScreenTest {
         waitForIdle()
         assertEquals(emptyList(), removedModels)
 
-        onNodeWithContentDescription("Menu").performClick()
-        waitForIdle()
+        // the settings stayed open under the question
         onNodeWithText("Remove 7.3 GB").performClick()
         waitForIdle()
         onNodeWithText("Remove").performClick()
         waitForIdle()
         assertEquals(listOf(KnownModel.TRANSLATEGEMMA_12B), removedModels)
-        onNodeWithContentDescription("Menu").performClick()
-        waitForIdle()
         onNodeWithText("Removed TranslateGemma 12B: 7.3 GB freed").assertExists()
-        onNodeWithText("Model · 5.1 GB on this computer").assertExists()
+        onNodeWithText("5.1 GB on this computer").assertExists()
+        onNodeWithText("TranslateGemma 12B").assertDoesNotExist()
     }
 
     @Test
-    fun `the menu switches what Ctrl+C+C opens`() = runComposeUiTest {
+    fun `the settings choose what Ctrl+C+C opens`() = runComposeUiTest {
         val chosen = mutableListOf<Boolean>()
         val menu = WindowMenu(
             scope, true, options = { emptyList() }, measure = { error("not measured") }, choose = {}, version = "1",
             doubleCopyPopup = true, onDoubleCopyPopup = { chosen += it },
         )
-        setContent { TranslatorTheme { MenuButton(menu, current = null) } }
-        onNodeWithContentDescription("Menu").performClick()
-        waitForIdle()
-        onNodeWithText("Ctrl+C+C opens a popup").performClick()
+        setContent {
+            TranslatorTheme {
+                MenuButton(menu)
+                SettingsDialog(menu, current = null)
+            }
+        }
+        openSettings()
+        onNodeWithText("A popup").assertIsSelected()
+        onNodeWithText("This window").performClick()
         waitForIdle()
         assertEquals(listOf(false), chosen)
         assertFalse(menu.doubleCopyPopup)
-        onNodeWithContentDescription("Menu").performClick()
+        onNodeWithText("This window").assertIsSelected()
+        // what is chosen already is not told again
+        onNodeWithText("This window").performClick()
         waitForIdle()
-        onNodeWithText("Now it opens this window").assertExists()
+        assertEquals(listOf(false), chosen)
+        assertEquals(SettingsPage.GENERAL, menu.settings, "a choice leaves the settings open")
     }
 
     @Test
-    fun `with a llama-server the menu has no models to choose`() = runComposeUiTest {
-        val menu = menu(local = false)
-        setContent { TranslatorTheme { MenuButton(menu, current = null) } }
-        onNodeWithContentDescription("Menu").performClick()
+    fun `the settings choose the form of address, the second language and the daily look for versions`() = runComposeUiTest {
+        val addressed = mutableListOf<Formality?>()
+        val menu = WindowMenu(
+            scope, true, options = { emptyList() }, measure = { error("not measured") }, choose = {}, version = "1",
+            onFormality = { addressed += it },
+        )
+        val translator = translator().also { it.chooseTarget(Languages.HYMT3.resolve("sk")) }
+        val store = MemoryPreferences()
+        val updates = updates(store = store)
+        setContent {
+            TranslatorTheme {
+                MenuButton(menu, updates = updates)
+                SettingsDialog(menu, current = null, updates, translator, formality = true)
+            }
+        }
+        openSettings()
+        onNodeWithText("Model's choice").assertIsSelected()
+        onNodeWithText("Formal").performClick()
         waitForIdle()
-        onNodeWithText("The llama-server's model").assertIsNotEnabled()
+        assertEquals(listOf<Formality?>(Formality.FORMAL), addressed)
+        onNodeWithText("Formal").assertIsSelected()
+
+        // text already in Slovak goes into English, until another language is chosen
+        onNodeWithText("Text already in Slovak").assertExists()
+        onNodeWithText("English").performClick()
+        waitForIdle()
+        onNodeWithText("Search").performTextInput("germ")
+        waitForIdle()
+        onNodeWithText("German").performClick()
+        waitForIdle()
+        assertEquals("de", translator.second?.code)
+        onNodeWithText("German").assertExists()
+
+        assertFalse(updates.daily)
+        onNodeWithText("Look for new versions daily").performClick()
+        waitForIdle()
+        assertTrue(updates.daily)
+        assertEquals("true", store.values["checkForUpdates"])
+    }
+
+    @Test
+    fun `a model without a form of address, and a build without updates, have no such settings`() = runComposeUiTest {
+        val menu = menu()
+        setContent {
+            TranslatorTheme {
+                MenuButton(menu)
+                SettingsDialog(menu, current = null)
+            }
+        }
+        openSettings()
+        onNodeWithText("Form of address").assertDoesNotExist()
+        onNodeWithText("Look for new versions daily").assertDoesNotExist()
+        onNodeWithText("Ctrl+C+C opens").assertExists()
+    }
+
+    @Test
+    fun `with a llama-server the settings have no models to choose`() = runComposeUiTest {
+        val menu = menu(local = false)
+        setContent {
+            TranslatorTheme {
+                MenuButton(menu)
+                SettingsDialog(menu, current = null)
+            }
+        }
+        openSettings("Models")
+        onNodeWithText("The llama-server's model").assertExists()
         onNodeWithText("Hy-MT3 7B").assertDoesNotExist()
     }
 
     @Test
-    fun `the check shows the computer, each model and the advice`() = runComposeUiTest {
+    fun `the check shows the computer, each model and the advice, over the settings it was asked from`() = runComposeUiTest {
         val menu = menu()
         setContent {
             TranslatorTheme {
-                MenuButton(menu, current = KnownModel.HYMT3_7B)
+                MenuButton(menu)
+                SettingsDialog(menu, current = KnownModel.HYMT3_7B)
                 CheckDialog(menu, current = KnownModel.HYMT3_7B)
             }
         }
-        onNodeWithContentDescription("Menu").performClick()
-        waitForIdle()
+        openSettings("Models")
         onNodeWithText("Check this computer…").performClick()
         waitForIdle()
         onNodeWithText("This computer").assertExists()
@@ -223,11 +361,10 @@ class WindowMenuScreenTest {
         onNodeWithText("Test iGPU, integrated").assertExists()
         onNodeWithText("Runs well here, about 25 tokens/s · on the CPU: Test CPU").assertExists()
         onNodeWithText(
-            "Hy-MT3 1.8B runs well here: choose it in the menu. Hy-MT3 7B translates better, but slowly on this computer.",
+            "Hy-MT3 1.8B runs well here: choose it in the settings. Hy-MT3 7B translates better, but slowly on this computer.",
         ).assertExists()
-        onNodeWithText("Close").performClick()
-        waitForIdle()
-        assertFalse(menu.checkShown)
+        assertTrue(menu.checkShown)
+        assertEquals(SettingsPage.MODELS, menu.settings, "closing the check leads back to the models")
     }
 
     @Test
@@ -258,7 +395,7 @@ class WindowMenuScreenTest {
         val menu = menu()
         setContent {
             TranslatorTheme {
-                MenuButton(menu, current = null)
+                MenuButton(menu)
                 AboutDialog(menu)
             }
         }

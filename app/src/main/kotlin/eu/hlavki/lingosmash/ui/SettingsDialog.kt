@@ -1,0 +1,276 @@
+package eu.hlavki.lingosmash.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import eu.hlavki.lingosmash.Formality
+import eu.hlavki.lingosmash.KnownModel
+
+/**
+ * As high as the longer page, so that the dialog keeps its size from tab to tab; a page that needs more (a small
+ * window) scrolls.
+ */
+private val PAGE_HEIGHT = 300.dp
+
+/**
+ * The settings, in two pages ([SettingsPage]): how translations are made, what Ctrl+C+C opens and whether new
+ * versions are looked for; and the models, with how each would run on this computer. A choice counts at once:
+ * there is nothing to save, only Close.
+ */
+@Composable
+fun SettingsDialog(
+    menu: WindowMenu,
+    /** The model loaded; null while none is, and for one that is not of the catalog. */
+    current: KnownModel?,
+    updates: UpdateNotice? = null,
+    /** The translator of the loaded model, for the second language; null while none is loaded. */
+    translator: TranslatorModel? = null,
+    /** Whether the loaded model takes a form of address (Hy-MT3). */
+    formality: Boolean = false,
+) {
+    val page = menu.settings ?: return
+    AlertDialog(
+        onDismissRequest = menu::closeSettings,
+        confirmButton = { TextButton(onClick = menu::closeSettings) { Text("Close") } },
+        title = { Text("Settings") },
+        text = {
+            Column {
+                PageTabs(page, menu::showPage)
+                Column(Modifier.fillMaxWidth().height(PAGE_HEIGHT).verticalScroll(rememberScrollState())) {
+                    when (page) {
+                        SettingsPage.GENERAL -> GeneralPage(menu, updates, translator, formality)
+                        SettingsPage.MODELS -> ModelsPage(menu, current)
+                    }
+                }
+            }
+        },
+    )
+}
+
+/** The pages' names in a row, the one shown underlined in the interaction colour, over a line across the dialog. */
+@Composable
+private fun PageTabs(shown: SettingsPage, show: (SettingsPage) -> Unit) = Column {
+    Row(Modifier.selectableGroup()) {
+        for (page in SettingsPage.entries) {
+            val selected = page == shown
+            val colors = MaterialTheme.colorScheme
+            Column(
+                Modifier.width(IntrinsicSize.Max).selectable(selected, role = Role.Tab) { show(page) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    page.title,
+                    Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (selected) colors.primary else colors.onSurfaceVariant,
+                )
+                Box(Modifier.fillMaxWidth().height(2.dp).background(if (selected) colors.primary else Color.Transparent))
+            }
+        }
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+}
+
+/**
+ * One row per setting, with a line between them. A setting the loaded model or this build does not have is
+ * left out: the form of address (Hy-MT3 only), the second language (no model loaded), the look for new
+ * versions (not a distribution).
+ */
+@Composable
+private fun GeneralPage(menu: WindowMenu, updates: UpdateNotice?, translator: TranslatorModel?, formality: Boolean) {
+    val settings = buildList<@Composable () -> Unit> {
+        if (formality) add {
+            Setting("Form of address", "Slovak vy or ty, German Sie or du") {
+                Segments(
+                    menu.formality,
+                    listOf(null to "Model's choice", Formality.FORMAL to "Formal", Formality.INFORMAL to "Informal"),
+                    menu::chooseFormality,
+                )
+            }
+        }
+        if (translator != null) {
+            val target = translator.target
+            translator.secondFor(target)?.let { second ->
+                add {
+                    Setting("Text already in ${target.name}", "Goes into this language instead") {
+                        LanguagePicker(second, translator.languages, translator::chooseSecond)
+                    }
+                }
+            }
+        }
+        add {
+            Setting("Ctrl+C+C opens", "Copy a text twice to translate it") {
+                Segments(menu.doubleCopyPopup, listOf(true to "A popup", false to "This window"), menu::chooseDoubleCopyPopup)
+            }
+        }
+        if (updates != null && updates.active) add {
+            // the row is the switch: a click anywhere on it turns it
+            Setting(
+                "Look for new versions daily", "Asks GitHub once a day",
+                Modifier.toggleable(updates.daily, role = Role.Switch) { updates.toggleDaily() },
+            ) {
+                Switch(
+                    checked = updates.daily,
+                    onCheckedChange = null,
+                    colors = SwitchDefaults.colors(
+                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+                        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+                )
+            }
+        }
+    }
+    settings.forEachIndexed { i, setting ->
+        if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+        setting()
+    }
+}
+
+@Composable
+private fun ModelsPage(menu: WindowMenu, current: KnownModel?) {
+    if (!menu.local) {
+        Setting("The llama-server's model", "Started with --server: the server chooses it") {}
+        return
+    }
+    val models = menu.models
+    if (models == null) {
+        Row(Modifier.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(12.dp))
+            Text("Checking this computer…")
+        }
+    }
+    Column(Modifier.selectableGroup().padding(top = 6.dp)) {
+        for (option in models.orEmpty()) ModelRow(menu, option, current)
+    }
+    menu.removed?.let {
+        Text(
+            it, Modifier.padding(top = 6.dp),
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+        )
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        val inAll = models.orEmpty().sumOf { it.stored }
+        Text(
+            if (inAll > 0) "${gigabytes(inAll)} on this computer" else "",
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = menu::showCheck) { Text("Check this computer…") }
+    }
+}
+
+/**
+ * A model to choose: how it would run here, what it still has to download, and Remove for one that is here and
+ * not in use, to free its space. One that cannot run here says why and cannot be chosen.
+ */
+@Composable
+private fun ModelRow(menu: WindowMenu, option: ModelOption, current: KnownModel?) {
+    val model = option.verdict.model
+    val loaded = model == current
+    val usable = option.verdict.fit.usable || loaded
+    val details = buildList {
+        add(FitAdvice.summary(option.verdict))
+        if (!option.downloaded && option.verdict.fit.usable) add("${model.size} download")
+        if (model.profile.needsSource) add("asks for the source language")
+    }.joinToString(" · ")
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp)
+            .selectable(loaded, enabled = usable, role = Role.RadioButton) { if (!loaded) menu.pick(model) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = loaded, onClick = null, enabled = usable, modifier = Modifier.padding(horizontal = 8.dp))
+        val dimmed = if (usable) 1f else 0.5f
+        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+            Text(
+                model.title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (loaded) FontWeight.SemiBold else FontWeight.Normal,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = dimmed),
+            )
+            Text(
+                details,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = dimmed),
+            )
+        }
+        if (option.stored > 0 && !loaded) {
+            TextButton(onClick = { menu.askRemove(option) }) { Text("Remove ${gigabytes(option.stored)}") }
+        }
+    }
+}
+
+/** One setting: what it is on the left, with a line that explains it, and its control on the right. */
+@Composable
+private fun Setting(title: String, details: String?, modifier: Modifier = Modifier, control: @Composable () -> Unit) = Row(
+    modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f).padding(end = 16.dp)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+        if (details != null) {
+            Text(details, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    control()
+}
+
+/** A choice of a few, all in view side by side: the one chosen is filled, as a segmented button shows it. */
+@Composable
+private fun <T> Segments(chosen: T, options: List<Pair<T, String>>, choose: (T) -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    Row(
+        Modifier.selectableGroup().height(IntrinsicSize.Min).clip(shape).border(1.dp, MaterialTheme.colorScheme.outline, shape),
+    ) {
+        options.forEachIndexed { i, (value, label) ->
+            if (i > 0) VerticalDivider(color = MaterialTheme.colorScheme.outline)
+            val selected = value == chosen
+            Text(
+                label,
+                Modifier.selectable(selected, role = Role.RadioButton) { choose(value) }
+                    .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}

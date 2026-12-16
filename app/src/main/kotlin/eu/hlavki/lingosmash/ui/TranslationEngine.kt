@@ -76,7 +76,7 @@ sealed interface EngineState {
      * [model] has to be downloaded first, and the window asks: [verdict] says how it would run here (null when
      * not checked), [folder] where it goes, [alternative] a model that is already here to go back to (the one
      * loaded before, else another downloaded one), null when there is none. Another model can also be chosen
-     * in the menu; [TranslationEngine.download] says yes.
+     * in the settings; [TranslationEngine.download] says yes.
      */
     class AskDownload(val model: KnownModel, val verdict: Verdict?, val folder: Path, val alternative: ModelChoice?) : EngineState
 }

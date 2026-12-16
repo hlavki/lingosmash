@@ -131,7 +131,7 @@ fun DownloadScreen(progress: DownloadProgress) = Centered {
 /**
  * Before the first download of [model]: what it is, its size and licence, where it goes and how it would run
  * here ([verdict], null when not checked). Download it, keep the model that is already here ([alternative], its
- * name; [keep]), or choose another model in the menu ([chooseAnother]). It never quits: the window closes as
+ * name; [keep]), or choose another model in the settings ([chooseAnother]). It never quits: the window closes as
  * any window does.
  */
 @Composable

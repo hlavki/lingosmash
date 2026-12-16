@@ -159,10 +159,12 @@ class LinuxTray private constructor(private val connection: DBusConnection, priv
         override fun <A : Any?> Set(interfaceName: String, propertyName: String, value: A) {}
     }
 
-    /** The menu: the entries of [TRAY_MENU] under a root, which the desktop shows as its submenu. */
-    private class Menu(private val actions: TrayActions) : DBusMenu, Properties {
+    /** The menu: the entries of [trayMenu] under a root, which the desktop shows as its submenu. */
+    private class Menu(actions: TrayActions) : DBusMenu, Properties {
+        private val entries = trayMenu(actions)
+
         private fun entry(id: Int): MenuItem {
-            val (label, _) = TRAY_MENU[id - 1]
+            val (label, _) = entries[id - 1]
             val properties =
                 if (label == null) mapOf("type" to Variant("separator")) else mapOf("label" to Variant(label), "enabled" to Variant(true))
             return MenuItem(id, properties, emptyList())
@@ -171,10 +173,10 @@ class LinuxTray private constructor(private val connection: DBusConnection, priv
         private fun root(depth: Int) = MenuItem(
             0,
             mapOf("children-display" to Variant("submenu")),
-            if (depth == 0) emptyList() else TRAY_MENU.indices.map { Variant(entry(it + 1)) },
+            if (depth == 0) emptyList() else entries.indices.map { Variant(entry(it + 1)) },
         )
 
-        private fun known(id: Int) = id in 0..TRAY_MENU.size
+        private fun known(id: Int) = id in 0..entries.size
 
         override fun getObjectPath() = MENU_PATH
 
@@ -188,7 +190,7 @@ class LinuxTray private constructor(private val connection: DBusConnection, priv
             (if (id == 0) root(0).properties else entry(id).properties)[name] ?: Variant("")
 
         override fun Event(id: Int, eventId: String, data: Variant<*>, timestamp: UInt32) {
-            if (eventId == "clicked" && id in 1..TRAY_MENU.size) TRAY_MENU[id - 1].second(actions)
+            if (eventId == "clicked" && id in 1..entries.size) entries[id - 1].second()
         }
 
         override fun EventGroup(events: List<MenuEvent>): List<Int> {

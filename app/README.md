@@ -111,7 +111,7 @@ I bought the shoes last week, but they're too small for me.
 
 A model is downloaded the first time it is used, after a question (the window shows what it is, its size and
 where it goes, with Download, Keep using the model that is already here (the one before, else another downloaded
-one), and Choose another model, which opens the menu; the command line asks in a terminal, and `--yes` or a script that cannot
+one), and Choose another model, which opens the settings at their models; the command line asks in a terminal, and `--yes` or a script that cannot
 answer does not), from Hugging Face, into the user's models directory:
 `~/.local/share/lingosmash/models` (`$XDG_DATA_HOME`), `%LOCALAPPDATA%\lingosmash\models` on Windows,
 `~/Library/Application Support/lingosmash/models` on macOS, or `$LINGOSMASH_MODELS`. Every later run, and every
@@ -119,7 +119,7 @@ copy of the program, uses it from there; the distributions contain no model. `Mo
 `<file>.part` and continues it after an interruption (HTTP range requests), checks size and SHA-256 before
 the file gets its name, and lets a second process that wants the same model wait for the first. Models that are
 no longer used can go: `lingosmash --models` lists them with their sizes, `--remove-model MODEL` removes one (it is
-downloaded again when it is used), and the window's menu has a Remove button, with a question first, at every
+downloaded again when it is used), and the window's settings have a Remove button, with a question first, at every
 downloaded model but the one in use. At its start the window looks for what it could do without (files of
 earlier versions, the other models, downloads that did not finish) and offers to remove it, each with a check
 box; what the user keeps is not offered again until something else could go. Only the catalog's files in that
@@ -294,11 +294,11 @@ chosen after reading what NextAI Translator, Pot and Easydict do around their mo
   our family doctor for ten years.", "Yesterday the doctor called and said the results were fine." became
   *Včera zavolala doktorka a povedala...* (alone: *zavolal lekár*, a man). A background that would not fit the
   context is left out; `--no-context` leaves it out always.
-- **Form of address.** `--formal` and `--informal`, and the window's menu, use the style template: "Can you
+- **Form of address.** `--formal` and `--informal`, and the window's settings, use the style template: "Can you
   send me the report by tomorrow?" is *Môžete mi správu zaslať do zajtra?* formally, *Môžeš mi ten report
   poslať do zajtra?* informally, and *Môžeš mi tú správu poslať...* when the model chooses.
 - **Text already in the target language** goes into a second language (as in Easydict and Pot): English, or
-  for a target of English the system's language, chosen in the window's menu. The models give such text back
+  for a target of English the system's language, chosen in the window's settings. The models give such text back
   word for word, so the window watches the first words of the stream (`SameLanguage.kt`), stops the copy and
   translates into the second language; the status says "Already Slovak, so English". With TranslateGemma the
   source is given, and a source equal to the target goes into the second language at once. Window only.
@@ -337,18 +337,24 @@ them without a display.
   pixels Plasma draws a tray icon with at a scale of 1.6, a little over one).
 
 - **Menu.** The button at the top right, on every screen (also during a download, and when the model could
-  not start), lists the three models with how each would run on this computer ("Runs well here, about 17
-  tokens/s", "Slow here", "Needs more memory than this computer has"), whether it still has to be
-  downloaded, and a check mark at the one loaded. Another model is loaded in place of the current one at a
-  click, downloaded first if needed; a download under way for the model it replaces stops (what arrived is
-  kept), and the new model takes over the text and the languages. A model that cannot run here is not
-  offered. The choice is remembered (Java's preferences: `~/.java/.userPrefs` on Linux, the registry on
-  Windows) and used at the next start, unless `--model`, `$LINGOSMASH_MODEL` or a llama-server decides. So is
-  the target language chosen last, in the window or the popup; at the first start it is the system's language.
-  With `--server` the menu names the server's model and offers none. **Check this computer** shows the
-  measurements of `lingosmash --check` and what to do: the best model that runs well here, else a faster
-  computer in one's own network running llama-server (see "A llama-server"). **About** shows the version,
-  the licence and the source.
+  not start), opens what can be done, one line each: **Settings…**, **Check for updates…** (in a distribution)
+  and **About LingoSmash**, which shows the version, the licence and the source; a newer version leads the list
+  ("Update to LingoSmash X"). What can be chosen is in the settings, not in the menu.
+- **Settings.** A dialog of two pages (`SettingsDialog.kt`); a choice counts at once and is remembered (Java's
+  preferences: `~/.java/.userPrefs` on Linux, the registry on Windows), and there is nothing to save. *General*
+  has one row per setting: the form of address (Hy-MT3 only), the language for text that already is in the
+  target, what Ctrl+C+C opens (a popup or the window), and whether to look for new versions daily (in a
+  distribution). *Models* lists the models with how each would run on this computer ("Runs well here, about 17
+  tokens/s", "Slow here", "Needs more memory than this computer has"), whether it still has to be downloaded,
+  and Remove with the space it frees at every downloaded one but the one loaded. Another model is loaded in
+  place of the current one at a click, downloaded first if needed; a download under way for the model it
+  replaces stops (what arrived is kept), and the new model takes over the text and the languages. A model that
+  cannot run here cannot be chosen. The model chosen is used at the next start, unless `--model`,
+  `$LINGOSMASH_MODEL` or a llama-server decides; so is the target language chosen last, in the window or the
+  popup (at the first start it is the system's language). With `--server` the page names the server's model
+  and offers none. **Check this computer**, under the models, shows the measurements of `lingosmash --check`
+  and what to do: the best model that runs well here, else a faster computer in one's own network running
+  llama-server (see "A llama-server").
 - **Fit note.** After a known model is loaded, the engine measures the computer once (half a second, on its
   own thread) and judges the model as `--check` does. When it is slow here, too slow or too big for the
   memory, the status line under the panes says so, with a link to the check; a model that runs well gets no
@@ -359,7 +365,7 @@ them without a display.
   content that much larger (1.6 here, from 153 dpi); `--scale` sets the factor by hand.
 - **Errors** in the window appear in Compose's error dialog and on standard error.
 - **Tray icon.** Closing the window or Esc hides it; the icon in the system tray brings it back and has a
-  menu (open, translate the clipboard, quit). Without a system tray, closing ends the program. The icon and
+  menu (open, translate the clipboard, in a distribution check for updates, quit). Without a system tray, closing ends the program. The icon and
   its menu are the system's own where it has a way for that, as JetBrains Toolbox does it (its jars show it:
   dbus-java on Linux, its own Win32 tray on Windows): on Linux a StatusNotifierItem with a `com.canonical.dbusmenu`
   menu on the session bus (`LinuxTray.kt`, dbus-java, pure Java over the JDK's Unix sockets), which Plasma
@@ -380,7 +386,7 @@ them without a display.
   resizes it; the size is remembered. It comes up by the mouse on Windows, macOS and X11 (on the
   mouse's other side at a screen's edge); under Wayland a program learns where the mouse is only over its own
   windows, so there it comes up in the upper middle of the screen. Windows 11 rounds its corners
-  (`DwmSetWindowAttribute`). The menu's "Ctrl+C+C opens a popup" switches to the whole window instead, and the
+  (`DwmSetWindowAttribute`). The settings' "Ctrl+C+C opens" switches to the whole window instead, and the
   choice is remembered. On Plasma here two `wl-copy` of a Slovak sentence brought the popup up, 701 x 430 pixels
   at a scale of 1.6, with the translation 0.2 s later; the build on GitHub checks on Windows and macOS that
   two copies bring it up (`--smoke-test-double-copy`). A program cannot watch the keyboard of other windows under Wayland, and needs not to elsewhere:
@@ -394,8 +400,8 @@ them without a display.
 - **New versions.** In a distribution, the window asks once, when the translator is first ready, whether to
   look for new versions; with a yes it asks GitHub once a day (`releases/latest/download/update.json`, with
   nothing in the request but `lingosmash/VERSION` as its user agent) and says "LingoSmash 0.3.0 is
-  available" in the status line, a link to the release's page; the menu has "Check for updates…" and "Look
-  for new versions daily". The answer counts only with its Ed25519 signature (`update.json.sig`) by a key the
+  available" in the status line, a link to the release's page; the menu and the tray's menu have "Check for
+  updates…" (the tray's brings the window up to say what it found), the settings "Look for new versions daily". The answer counts only with its Ed25519 signature (`update.json.sig`) by a key the
   app carries (`Updates.KEYS`, checked by the JDK); the release workflow makes it with the secret
   `UPDATE_SIGNING_KEY`. `lingosmash --check-update` asks the same on the command line, which never asks by
   itself. **Update to LingoSmash X** (the status line, the menu, or the dialog of "Check for updates…")
@@ -423,8 +429,8 @@ them without a display.
 The sources are in `src/main/kotlin/eu/hlavki/lingosmash/ui`: `TranslationEngine.kt` (the loaded model on its own
 thread, a translation as a cancellable coroutine), `TranslatorModel.kt` (what the window shows, without
 drawing; `TranslatorModelTest` drives it with a fake engine), `TranslatorScreen.kt` (the Compose screen),
-`WindowMenu.kt` (the menu, the check and about dialogs, and the advice they give), `WindowSettings.kt` (the
-remembered model), `UiMain.kt` (options, tray, window), `Brand.kt`, `SingleInstance.kt`, `DoubleCopy.kt`,
+`WindowMenu.kt` (the menu, the check and about dialogs, and the advice they give), `SettingsDialog.kt` (the
+settings), `WindowSettings.kt` (what is remembered), `UiMain.kt` (options, tray, window), `Brand.kt`, `SingleInstance.kt`, `DoubleCopy.kt`,
 `DesktopScale.kt`.
 
 Compose is built with Maven here, which its makers do not support; what it took is in `pom.xml`: Google's
@@ -617,9 +623,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 321 tests: 54 in `../core` (languages, prompts,
+`./mvnw -pl app -am verify` (in the repository root) runs 327 tests: 54 in `../core` (languages, prompts,
 paragraph splitting, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 267 in 37 classes here. Of those, most need nothing either (options, log filter,
+which need nothing, and 273 in 38 classes here. Of those, most need nothing either (options, log filter,
 struct layouts, the window's behaviour, menu and screens, the command line against core's fake llama-server,
 the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need

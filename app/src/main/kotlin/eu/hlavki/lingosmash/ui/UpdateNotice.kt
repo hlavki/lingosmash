@@ -17,8 +17,9 @@ import kotlinx.coroutines.launch
 
 /**
  * The window's side of new versions: the question whether to look for them (once, at the first start), the
- * check once a day when the user said yes, "Check for updates…" in the menu, and the notice of a newer version
- * in the status line. Only in a distribution ([active]): a checkout's build has no version to compare.
+ * check once a day when the user said yes, "Check for updates…" in the menu and the tray's, and the notice of a
+ * newer version in the status line. Only in a distribution ([active]): a checkout's build has no version to
+ * compare.
  */
 class UpdateNotice(
     private val scope: CoroutineScope,
@@ -253,7 +254,7 @@ fun UpdateDialogs(updates: UpdateNotice, open: (String) -> Unit) {
                 Text(
                     "Once a day LingoSmash can ask GitHub whether there is a new version, and say so here. The request " +
                             "carries only the program's name and version; what you translate stays on this computer. You " +
-                            "can change it in the menu.",
+                            "can change it in the settings.",
                 )
             },
         )

@@ -8,16 +8,28 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import javax.imageio.ImageIO
 
-/** What the tray's menu offers, and a click on the icon. */
-class TrayActions(val open: () -> Unit, val translateClipboard: () -> Unit, val quit: () -> Unit)
-
-/** The menu's entries, the same everywhere; a null label is a separator. */
-internal val TRAY_MENU: List<Pair<String?, (TrayActions) -> Unit>> = listOf(
-    "Open translator" to { it.open() },
-    "Translate clipboard" to { it.translateClipboard() },
-    null to {},
-    "Quit" to { it.quit() },
+/**
+ * What the tray's menu offers, and a click on the icon. [checkForUpdates] is null in a build that has no
+ * versions to look for (a checkout's; see [UpdateNotice]): the menu then has no such entry.
+ */
+class TrayActions(
+    val open: () -> Unit,
+    val translateClipboard: () -> Unit,
+    val quit: () -> Unit,
+    val checkForUpdates: (() -> Unit)? = null,
 )
+
+/** The menu's entries for [actions], the same on every system; a null label is a separator. */
+internal fun trayMenu(actions: TrayActions): List<Pair<String?, () -> Unit>> = buildList {
+    add("Open translator" to actions.open)
+    add("Translate clipboard" to actions.translateClipboard)
+    actions.checkForUpdates?.let {
+        add(null to {})
+        add("Check for updates…" to it)
+    }
+    add(null to {})
+    add("Quit" to actions.quit)
+}
 
 /**
  * A tray icon of the system's own, with a menu the system draws, as JetBrains Toolbox has: on Linux a

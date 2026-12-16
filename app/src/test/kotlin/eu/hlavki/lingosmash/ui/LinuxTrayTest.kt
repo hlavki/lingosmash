@@ -44,8 +44,10 @@ class LinuxTrayTest {
                 desktop.exportObject("/StatusNotifierWatcher", watcher)
 
                 val done = LinkedBlockingQueue<String>()
-                val actions =
-                    TrayActions(open = { done.add("open") }, translateClipboard = { done.add("clipboard") }, quit = { done.add("quit") })
+                val actions = TrayActions(
+                    open = { done.add("open") }, translateClipboard = { done.add("clipboard") }, quit = { done.add("quit") },
+                    checkForUpdates = { done.add("updates") },
+                )
                 val image =
                     { size: Int -> BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, 0x80FF8200.toInt()) } }
                 LinuxTray.start(image, actions, address).use { tray ->
@@ -65,12 +67,19 @@ class LinuxTrayTest {
                     val layout = menu.GetLayout(0, -1, emptyList()).b
                     assertEquals(0, layout.id)
                     val labels = layout.children.map { child -> labelOf(child) }
-                    assertContentEquals(listOf("Open translator", "Translate clipboard", "-", "Quit"), labels)
+                    assertContentEquals(
+                        listOf("Open translator", "Translate clipboard", "-", "Check for updates…", "-", "Quit"), labels,
+                    )
 
-                    menu.Event(4, "clicked", Variant(""), UInt32(0))
+                    menu.Event(6, "clicked", Variant(""), UInt32(0))
                     assertEquals("quit", done.poll(5, TimeUnit.SECONDS))
                     menu.Event(2, "clicked", Variant(""), UInt32(0))
                     assertEquals("clipboard", done.poll(5, TimeUnit.SECONDS))
+                    menu.Event(4, "clicked", Variant(""), UInt32(0))
+                    assertEquals("updates", done.poll(5, TimeUnit.SECONDS))
+                    // a separator is no entry to click
+                    menu.Event(3, "clicked", Variant(""), UInt32(0))
+                    assertEquals(null, done.poll(200, TimeUnit.MILLISECONDS))
                     tray.simulateClick()
                     assertEquals("open", done.poll(5, TimeUnit.SECONDS))
                 }
@@ -98,5 +107,23 @@ class LinuxTrayTest {
         }
         if ((properties["type"] as? Variant<*>)?.value == "separator") return "-"
         return (properties["label"] as Variant<*>).value as String
+    }
+}
+
+/** The tray's menu, as every system's tray gets it. */
+class TrayMenuTest {
+    @Test
+    fun `it checks for updates only in a build that has versions to look for`() {
+        val checkout = TrayActions(open = {}, translateClipboard = {}, quit = {})
+        assertEquals(listOf("Open translator", "Translate clipboard", null, "Quit"), trayMenu(checkout).map { it.first })
+        var checked = 0
+        val distribution = TrayActions(open = {}, translateClipboard = {}, quit = {}, checkForUpdates = { checked++ })
+        val menu = trayMenu(distribution)
+        assertEquals(
+            listOf("Open translator", "Translate clipboard", null, "Check for updates…", null, "Quit"),
+            menu.map { it.first },
+        )
+        menu.single { it.first == "Check for updates…" }.second()
+        assertEquals(1, checked)
     }
 }

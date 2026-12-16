@@ -299,13 +299,13 @@ fun main(args: Array<String>) {
         options.contextSize, server, LlamaServer.keyOf(), checkFirst = !options.noCheck,
         askBeforeDownload = options.smokeTest == null,
     )
-    // the form of address chosen last in the menu
+    // the form of address chosen last in the settings
     if (options.smokeTest == null) engine.formality = settings.formality
 
     // The popup of Ctrl+C+C, seen from outside the composition: by the smoke test
     val popupShows = java.util.concurrent.atomic.AtomicInteger()
     val popupWindow = java.util.concurrent.atomic.AtomicReference<java.awt.Window?>()
-    // what Ctrl+C+C shows, as chosen last in the menu (a smoke test: the popup)
+    // what Ctrl+C+C shows, as chosen last in the settings (a smoke test: the popup)
     val doubleCopyPopup = if (options.smokeTest == null) settings.doubleCopyPopup else true
     // the target language chosen last, for the window and the popup (a smoke test: the system's)
     val rememberedTarget = if (options.smokeTest == null) settings.targetLanguage else null
@@ -313,6 +313,15 @@ fun main(args: Array<String>) {
     // The tray of the system's own, with a menu the system draws (Linux, Windows), else Compose's below. Not in
     // a smoke test unless asked for: the icon would come and go on the desktop of whoever runs it.
     val trayClicks = java.util.concurrent.atomic.AtomicInteger()
+    val trayActions = TrayActions(
+        open = {
+            trayClicks.incrementAndGet()
+            requests.trySend(Request.Show)
+        },
+        translateClipboard = { requests.trySend(Request.Clipboard) },
+        quit = { requests.trySend(Request.Quit) },
+        checkForUpdates = if (updatesActive) ({ requests.trySend(Request.CheckForUpdates) }) else null,
+    )
     val nativeTray = if (options.smokeTest == null || options.smokeTestTray) {
         val windows = System.getProperty("os.name").startsWith("Windows")
         // AWT first: on Windows it sets how the process scales for the display, which the tray's menu follows
@@ -324,15 +333,7 @@ fun main(args: Array<String>) {
             windows -> WindowsTray.taskbarIsDark()
             else -> Brand.prefersDark(fallback = false)
         }
-        val actions = TrayActions(
-            open = {
-                trayClicks.incrementAndGet()
-                requests.trySend(Request.Show)
-            },
-            translateClipboard = { requests.trySend(Request.Clipboard) },
-            quit = { requests.trySend(Request.Quit) },
-        )
-        startNativeTray(kind, panelDark, actions, ::log)
+        startNativeTray(kind, panelDark, trayActions, ::log)
     } else {
         null
     }
@@ -378,7 +379,7 @@ fun main(args: Array<String>) {
                 )
             }
         }
-        // the model a switch in the menu replaced: the new one takes over its text and languages
+        // the model a switch in the settings replaced: the new one takes over its text and languages
         val previous = remember { arrayOfNulls<TranslatorModel>(1) }
         // the offer to free space, when the models folder has something to free that the user did not keep before
         var freeSpace by remember { mutableStateOf<FreeSpace?>(null) }
@@ -472,13 +473,13 @@ fun main(args: Array<String>) {
             delay(1_500)
             updates.askIfNeeded()
         }
-        // for the menu's callbacks, which are made once: the model of the latest composition
+        // for the settings' callbacks, which are made once: the model of the latest composition
         val modelNow by rememberUpdatedState(model)
         val menu = remember {
             WindowMenu(
                 scope, engine.local, engine::models, engine::check,
                 choose = { known ->
-                    log("model chosen in the menu: ${known.id}")
+                    log("model chosen in the settings: ${known.id}")
                     settings.model = known
                     engine.use(Locations.model(known.id))
                 },
@@ -568,6 +569,12 @@ fun main(args: Array<String>) {
                 when (request) {
                     Request.Show -> show()
                     Request.Clipboard -> translateClipboard()
+                    Request.CheckForUpdates -> {
+                        // what the check found is said in the window
+                        show()
+                        updates.checkNow()
+                    }
+
                     Request.Quit -> quit()
                     is Request.Translate -> if (menu.doubleCopyPopup) translateInPopup(request.text) else translate(request.text)
                 }
@@ -606,10 +613,9 @@ fun main(args: Array<String>) {
                 tooltip = "LingoSmash",
                 onAction = ::show,
                 menu = {
-                    Item("Open translator", onClick = ::show)
-                    Item("Translate clipboard", onClick = ::translateClipboard)
-                    Separator()
-                    Item("Quit", onClick = ::quit)
+                    for ((label, action) in trayMenu(trayActions)) {
+                        if (label == null) Separator() else Item(label, onClick = action)
+                    }
                 },
             )
         }
@@ -663,7 +669,7 @@ fun main(args: Array<String>) {
                                             engine.use(alternative)
                                         }
                                     },
-                                    chooseAnother = menu::openMenu,
+                                    chooseAnother = { menu.showSettings(SettingsPage.MODELS) },
                                 )
                             }
 
@@ -682,14 +688,15 @@ fun main(args: Array<String>) {
                         }
                         // on every screen, also while a model downloads or when it could not start: another
                         // model can be chosen there
-                        MenuButton(
-                            menu, ready?.known, Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 10.dp), updates,
+                        MenuButton(menu, Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 10.dp), updates)
+                        // the dialogs the settings lead to come after them, and so lie over them
+                        SettingsDialog(
+                            menu, ready?.known, updates,
                             translator = model, formality = ready?.profile?.takesHints == true,
                         )
                         CheckDialog(menu, ready?.known)
                         AboutDialog(menu)
                         RemoveModelDialog(menu)
-                        SecondLanguageDialog(menu, model)
                         FreeSpaceDialog(freeSpace)
                         UpdateDialogs(updates, ::openInBrowser)
                     }
@@ -871,6 +878,9 @@ private sealed interface Request {
     data object Show : Request
     data object Clipboard : Request
     data object Quit : Request
+
+    /** The tray's "Check for updates…". */
+    data object CheckForUpdates : Request
 
     /** A text copied twice in a row. */
     class Translate(val text: String) : Request

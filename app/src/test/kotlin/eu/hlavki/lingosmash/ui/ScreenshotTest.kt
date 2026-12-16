@@ -162,14 +162,34 @@ class ScreenshotTest {
         }
     }
 
-    /** The window's menu: models as this computer would run them, and the check of the computer. */
+    /** The window's menu: models as this computer would run them (all but one downloaded), and the check of the computer. */
     private fun menu() = WindowMenu(
         CoroutineScope(Dispatchers.Unconfined), local = true,
-        options = { checkResult.verdicts.mapIndexed { i, verdict -> ModelOption(verdict, downloaded = i != 2) } },
+        options = {
+            checkResult.verdicts.map { verdict ->
+                val here = verdict.model != KnownModel.TRANSLATEGEMMA_4B
+                ModelOption(verdict, downloaded = here, stored = if (here) storedBytes.getValue(verdict.model) else 0L)
+            }
+        },
         measure = { checkResult },
         choose = {},
         version = "0.1.0",
     )
+
+    private val storedBytes = mapOf(
+        KnownModel.HYMT3_7B to 5_145_531_232,
+        KnownModel.HYMT3_1_8B to 1_348_432_160,
+        KnownModel.TRANSLATEGEMMA_12B to 7_300_794_112,
+    )
+
+    /** A distribution that looks for new versions daily and has found none. */
+    private fun updates(): UpdateNotice {
+        val store = MemoryPreferences().also { it.values["checkForUpdates"] = "true" }
+        return UpdateNotice(
+            CoroutineScope(Dispatchers.Unconfined), eu.hlavki.lingosmash.Version.parse("0.4.1"), WindowSettings { store }, active = true,
+            check = { eu.hlavki.lingosmash.UpdateCheck.UpToDate(eu.hlavki.lingosmash.Version.parse("0.4.1")!!) },
+        )
+    }
 
     private val checkResult = run {
         val machine = Machine(
@@ -187,29 +207,53 @@ class ScreenshotTest {
     }
 
     @Composable
-    private fun WithMenu(menu: WindowMenu, current: KnownModel? = KnownModel.HYMT3_7B, content: @Composable () -> Unit) =
-        Box(Modifier.fillMaxSize()) {
-            content()
-            MenuButton(menu, current, Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 10.dp))
-            CheckDialog(menu, current)
-            AboutDialog(menu)
-        }
+    private fun WithMenu(
+        menu: WindowMenu,
+        current: KnownModel? = KnownModel.HYMT3_7B,
+        updates: UpdateNotice? = null,
+        translator: TranslatorModel? = null,
+        content: @Composable () -> Unit,
+    ) = Box(Modifier.fillMaxSize()) {
+        content()
+        MenuButton(menu, Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 10.dp), updates)
+        SettingsDialog(menu, current, updates, translator, formality = translator != null)
+        CheckDialog(menu, current)
+        AboutDialog(menu)
+        RemoveModelDialog(menu)
+    }
 
     @Test
-    fun `the menu, the check of the computer, about, and the note on a slow model`() {
+    fun `the menu, the settings, the check of the computer, about, and the note on a slow model`() {
         val model =
             TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
+        // not the language of whoever draws them: the screens are the same everywhere
+        model.chooseTarget(Languages.HYMT3.resolve("sk"))
         model.replace("The meeting has been moved to next Tuesday.")
         val status = "Hy-MT3-7B-Q4_K_M.gguf  ·  CPU: Intel(R) Core(TM) Ultra X9 388H"
-        draw("menu") { WithMenu(menu().also { it.openMenu() }) { TranslatorScreen(model, status, copy = {}, paste = { null }) } }
-        draw("menu-dark", dark = true) {
-            WithMenu(menu().also { it.openMenu() }) {
-                TranslatorScreen(
-                    model,
-                    status,
-                    copy = {},
-                    paste = { null })
+        val updates = updates()
+        for (dark in listOf(false, true)) {
+            val suffix = if (dark) "-dark" else ""
+            draw("menu$suffix", dark) {
+                WithMenu(menu().also { it.openMenu() }, updates = updates) { TranslatorScreen(model, status, copy = {}, paste = { null }) }
             }
+            draw("settings$suffix", dark) {
+                WithMenu(menu().also { it.showSettings() }, updates = updates, translator = model) {
+                    TranslatorScreen(model, status, copy = {}, paste = { null })
+                }
+            }
+            draw("settings-models$suffix", dark) {
+                WithMenu(menu().also { it.showSettings(SettingsPage.MODELS) }, updates = updates, translator = model) {
+                    TranslatorScreen(model, status, copy = {}, paste = { null })
+                }
+            }
+        }
+        // the question before a removal, over the settings it was asked from
+        draw("settings-remove") {
+            val menu = menu().also {
+                it.showSettings(SettingsPage.MODELS)
+                it.askRemove(it.models!!.first { option -> option.verdict.model == KnownModel.TRANSLATEGEMMA_12B })
+            }
+            WithMenu(menu, updates = updates, translator = model) { TranslatorScreen(model, status, copy = {}, paste = { null }) }
         }
         draw("check") { WithMenu(menu().also { it.showCheck() }) { TranslatorScreen(model, status, copy = {}, paste = { null }) } }
         draw("about") { WithMenu(menu().also { it.showAbout() }) { TranslatorScreen(model, status, copy = {}, paste = { null }) } }

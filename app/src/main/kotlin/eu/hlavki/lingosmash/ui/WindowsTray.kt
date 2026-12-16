@@ -30,6 +30,7 @@ import kotlin.concurrent.thread
  * native-image metadata.
  */
 class WindowsTray private constructor(private val image: (Int) -> BufferedImage, private val actions: TrayActions) : NativeTray {
+    private val entries = trayMenu(actions)
     private val arena = Arena.global()
     private val notifyIconData: MemorySegment = arena.allocate(NOTIFYICONDATA_SIZE)
     private var window: MemorySegment = MemorySegment.NULL
@@ -87,7 +88,7 @@ class WindowsTray private constructor(private val image: (Int) -> BufferedImage,
             check(window != MemorySegment.NULL) { "CreateWindowExW failed" }
 
             menu = Win32.createPopupMenu.invoke() as MemorySegment
-            TRAY_MENU.forEachIndexed { i, (label, _) ->
+            entries.forEachIndexed { i, (label, _) ->
                 val ok = if (label == null) {
                     Win32.appendMenu.invoke(menu, MF_SEPARATOR, 0L, MemorySegment.NULL)
                 } else {
@@ -194,7 +195,7 @@ class WindowsTray private constructor(private val image: (Int) -> BufferedImage,
             ) as Int
         }
         Win32.postMessage.invoke(hwnd, WM_NULL, 0L, 0L)
-        if (command in 1..TRAY_MENU.size) TRAY_MENU[command - 1].second(actions)
+        if (command in 1..entries.size) entries[command - 1].second()
     }
 
     private fun utf16(text: String): MemorySegment = arena.allocateFrom(text, Charsets.UTF_16LE)
