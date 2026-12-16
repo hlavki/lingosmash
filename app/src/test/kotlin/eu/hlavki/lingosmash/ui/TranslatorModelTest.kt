@@ -92,6 +92,20 @@ class TranslatorModelTest {
     }
 
     @Test
+    fun `another second language chosen while the text is still being translated counts for it`() {
+        val engine = FakeEngine(pausePerWord = 40, already = setOf("sk"))
+        val model = model(engine)
+        val text = "Schôdza bola presunutá na budúci utorok, pretože sa rekonštruuje konferenčná miestnosť."
+        model.replace(text)
+        await("the first English words") { model.translation.startsWith("[en] Schôdza") }
+        assertTrue(model.busy)
+        model.chooseSecond(german)
+        await("the German translation") { model.translation == "[de] $text" && !model.busy }
+        assertEquals("de", model.redirected?.code)
+        assertContains(model.note, "Already Slovak, so German")
+    }
+
+    @Test
     fun `with a model that is told the source, source = target goes into the second language at once`() {
         val engine = FakeEngine()
         val gemma = Languages.TRANSLATEGEMMA

@@ -73,10 +73,14 @@ class TranslatorModel(
         listOfNotNull(second, languages.find("en"), languages.defaultFor(Locale.getDefault()), languages.find("de"))
             .firstOrNull { it.code != target.code }
 
+    /**
+     * Another second language. The text is translated again when it went there, and also while it is still
+     * being translated: whether it goes there is known only once that translation has finished.
+     */
     fun chooseSecond(language: Language) {
         second = language
         onSecondChosen(language)
-        if (redirected != null) translate(after = 0)
+        if (redirected != null || !finished) retranslate()
     }
 
     /**
