@@ -1,9 +1,15 @@
 package eu.hlavki.lingosmash.ui
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.Languages
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -58,6 +64,10 @@ class TranslatorModelTest {
         assertContains(model.note, "Already Slovak, so English")
         // the copy never showed: what was shown came from the English translation only
         assertEquals(slovak, model.target, "the chosen target stays")
+        // the next text starts from nothing: where this one went says nothing about it
+        model.replace("Dobrý deň, ako sa máte?")
+        assertEquals(null, model.redirected)
+        assertEquals("", model.note)
         // a text in another language goes into the target as usual
         val other = FakeEngine(already = setOf("de"))
         val plain = model(other)
@@ -114,6 +124,53 @@ class TranslatorModelTest {
         assertEquals(listOf("sk:one two three four five six seven eight nine ten", "sk:Hello"), engine.requests)
         Thread.sleep(200) // the first one must not come back
         assertEquals("[sk] Hello", model.translation)
+    }
+
+    @Test
+    fun `another text or language empties what is shown at once, typing keeps it until new words come`() {
+        val engine = FakeEngine(pausePerWord = 100)
+        val model = model(engine)
+        model.replace("Good morning")
+        await("the first translation") { model.translation == "[sk] Good morning" && !model.busy }
+        assertContains(model.note, "tokens/s")
+
+        model.replace("Thank you")
+        assertEquals("", model.translation, "the translation of the text before is not this text's")
+        assertEquals("", model.note)
+        await("the second translation") { model.translation == "[sk] Thank you" && !model.busy }
+
+        model.chooseTarget(german)
+        assertEquals("", model.translation, "the Slovak translation is not what is asked for now")
+        assertEquals("", model.note)
+        await("the German translation") { model.translation == "[de] Thank you" && !model.busy }
+
+        model.edit("Thank you very much")
+        assertEquals("[de] Thank you", model.translation, "the pane does not empty at every key")
+        await("the translation of the longer text") { model.translation == "[de] Thank you very much" && !model.busy }
+    }
+
+    @Test
+    fun `the last words of a translation that was given up do not come back`() {
+        // the engine's thread can be between its check for a cancellation and its write when the next request comes
+        val givenUp = CompletableDeferred<Unit>()
+        val wroteLate = CompletableDeferred<Unit>()
+        val engine = object : Engine {
+            override suspend fun translate(text: String, source: Language?, target: Language, onText: (String) -> Unit): Translated {
+                onText("[sk] Good")
+                withContext(NonCancellable) { givenUp.await() }
+                onText("[sk] Good morning")
+                wroteLate.complete(Unit)
+                awaitCancellation()
+            }
+        }
+        val model = model(engine)
+        model.replace("Good morning")
+        await("the first word") { model.translation == "[sk] Good" }
+        model.replace("")
+        assertEquals("", model.translation)
+        givenUp.complete(Unit)
+        runBlocking { wroteLate.await() }
+        assertEquals("", model.translation, "nothing to translate, and nothing shown")
     }
 
     @Test

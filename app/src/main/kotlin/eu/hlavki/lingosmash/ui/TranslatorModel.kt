@@ -23,6 +23,11 @@ import java.util.Locale
  * What the window shows and what the user can do with it, without any drawing. The text is translated while
  * it is typed: [typingPause] milliseconds after the last change, and a translation that is under way for an
  * older text is given up.
+ *
+ * Every translation starts from nothing: another text (pasted, copied twice, swapped) or another language
+ * empties what the one before left, its translation, its note and its failure, at once and not when the first
+ * new words come, which takes a second or more. Only typing keeps the translation shown until then, so that
+ * the pane does not empty at every key.
  */
 class TranslatorModel(
     private val engine: Engine,
@@ -126,11 +131,21 @@ class TranslatorModel(
 
     private var running: Job? = null
 
+    /**
+     * Held where a request replaces the one before and where a translation writes what is shown: the engine's
+     * thread may be between its check for a cancellation and its write when the next request empties the pane,
+     * and the words of the text before would then stand there as the translation of the new one.
+     */
+    private val handover = Any()
+
+    /** Runs [change] unless a newer request has replaced this one: what is shown is no longer its to write. */
+    private inline fun Job.whileCurrent(change: () -> Unit) = synchronized(handover) { if (running === this) change() }
+
     /** The user typed. */
     fun edit(newText: String) {
         if (newText == text) return
         text = newText
-        translate(after = typingPause)
+        translate(after = typingPause, keepShown = true)
     }
 
     /** A whole text at once (pasted, or from the clipboard): no need to wait for more. */
@@ -160,81 +175,94 @@ class TranslatorModel(
         if (old.text.isNotEmpty()) replace(old.text)
     }
 
-    private fun translate(after: Long) {
-        running?.cancel()
-        finished = false
-        if (text.isBlank()) {
-            running = null
-            translation = ""
-            redirected = null
-            note = ""
-            busy = false
-            failed = false
-            return
-        }
+    /**
+     * Translates [text] as it is, [after] milliseconds from now, in place of the translation under way.
+     * [keepShown] leaves what is shown until the first new words replace it (typing); else it goes at once.
+     */
+    private fun translate(after: Long, keepShown: Boolean = false) {
         val request = text
         val from = source
         val to = target
-        val job = scope.launch(start = CoroutineStart.LAZY) {
-            delay(after)
-            busy = true
-            try {
-                val second = secondFor(to)
-                var into = to
-                var result = if (from != null && from.code == to.code && second != null) {
-                    // TranslateGemma is told the source: the same language as the target goes to the second at once
-                    into = second
-                    engine.translate(request, from, second) { translation = it }
-                } else {
-                    translateNoticingCopies(request, from, to, watch = second != null)
-                }
-                if (result == null && second != null) {
-                    // the model copied the text back: it already is in the target language
-                    into = second
-                    result = engine.translate(request, from, second) { translation = it }
-                }
-                result!!
+        val job = if (request.isBlank()) null else scope.launch(start = CoroutineStart.LAZY) {
+            perform(request, from, to, after)
+        }
+        synchronized(handover) {
+            running?.cancel()
+            running = job
+            finished = false
+            // with a request the indicator stays as it is: the new one takes it over after its pause
+            if (job == null) busy = false
+            if (job == null || !keepShown) {
+                translation = ""
+                redirected = null
+                note = ""
+                failed = false
+            }
+        }
+        job?.start()
+    }
+
+    /** The work of one request, in its job: [request] from [from] into [to], [after] milliseconds from now. */
+    private suspend fun perform(request: String, from: Language?, to: Language, after: Long) {
+        val job = currentCoroutineContext().job
+        val show = { partial: String -> job.whileCurrent { translation = partial } }
+        delay(after)
+        job.whileCurrent { busy = true }
+        try {
+            val second = secondFor(to)
+            var into = to
+            var result = if (from != null && from.code == to.code && second != null) {
+                // TranslateGemma is told the source: the same language as the target goes to the second at once
+                into = second
+                engine.translate(request, from, second, show)
+            } else {
+                translateNoticingCopies(request, from, to, watch = second != null, show)
+            }
+            if (result == null && second != null) {
+                // the model copied the text back: it already is in the target language
+                into = second
+                result = engine.translate(request, from, second, show)
+            }
+            result!!
+            val speed = "%.1f s, %.1f tokens/s".format(Locale.ROOT, result.seconds, result.generatedTokens / result.seconds)
+            job.whileCurrent {
                 redirected = into.takeIf { it != to }
                 translation = result.text
                 failed = false
-                log(
-                    "translated ${request.length} characters into ${to.name}: ${result.text.length} characters, ${result.generatedTokens} tokens in ${
-                        "%.1f".format(
-                            Locale.ROOT,
-                            result.seconds
-                        )
-                    } s"
-                )
-                note = (redirected?.let { "Already ${to.name}, so ${it.name} · " } ?: "") +
-                        "%.1f s, %.1f tokens/s".format(Locale.ROOT, result.seconds, result.generatedTokens / result.seconds) +
+                note = (redirected?.let { "Already ${to.name}, so ${it.name} · " } ?: "") + speed +
                         if (result.complete) "" else " (cut short at the token limit)"
-                // a newer request may have begun since: its text is not this one
-                if (running === coroutineContext[Job]) finished = true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // The error of a translation nobody waits for any more (an exception wins over its cancellation)
-                // is not shown: the window has moved on.
-                ensureActive()
-                failed = true
-                note = if (e is Failure) e.message.orEmpty() else "unexpected error: ${e.message ?: e.javaClass.simpleName}"
-                log("failed: $note")
-            } finally {
-                // a newer request has taken over the indicator
-                if (running === coroutineContext[Job]) busy = false
+                finished = true
             }
+            log(
+                "translated ${request.length} characters into ${to.name}: ${result.text.length} characters, " +
+                        "${result.generatedTokens} tokens in ${"%.1f".format(Locale.ROOT, result.seconds)} s"
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The error of a translation nobody waits for any more (an exception wins over its cancellation)
+            // is not shown: the window has moved on.
+            currentCoroutineContext().ensureActive()
+            val why = if (e is Failure) e.message.orEmpty() else "unexpected error: ${e.message ?: e.javaClass.simpleName}"
+            job.whileCurrent {
+                failed = true
+                note = why
+            }
+            log("failed: $why")
+        } finally {
+            job.whileCurrent { busy = false }
         }
-        running = job
-        job.start()
     }
 
     /**
-     * Translates [request] into [to], showing the translation as it comes; with [watch] the stream is watched
-     * for a copy of the text, and on one the translation stops and null is returned. Until the first words
-     * tell, nothing new is shown.
+     * Translates [request] into [to] and gives [show] the translation as it comes; with [watch] the stream is
+     * watched for a copy of the text, and on one the translation stops and null is returned. Until the first
+     * words tell, nothing new is shown.
      */
-    private suspend fun translateNoticingCopies(request: String, from: Language?, to: Language, watch: Boolean): Translated? {
-        if (!watch) return engine.translate(request, from, to) { translation = it }
+    private suspend fun translateNoticingCopies(
+        request: String, from: Language?, to: Language, watch: Boolean, show: (String) -> Unit,
+    ): Translated? {
+        if (!watch) return engine.translate(request, from, to, show)
         var copying = false
         return try {
             coroutineScope {
@@ -246,7 +274,7 @@ class TranslatorModel(
                             attempt.cancel()
                         }
 
-                        false -> translation = partial
+                        false -> show(partial)
                         null -> {} // too early to tell
                     }
                 }

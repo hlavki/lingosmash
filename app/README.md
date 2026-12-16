@@ -313,7 +313,9 @@ chosen after reading what NextAI Translator, Pot and Easydict do around their mo
 the target language above it (a list of the model's 102 languages under a search field, which has the focus
 as the list opens: typing narrows it, Enter takes the first language left). The text is
 translated while it is typed, half a second after the last key; a translation that is under way for an older
-text is given up at its next token. The model is loaded once and stays loaded, on the GPU if there is one, so
+text is given up at its next token. Another text (pasted, copied twice, swapped) or another language empties
+the translation and its note at once, not when the first new words come a second later; typing keeps what is
+shown until then. The model is loaded once and stays loaded, on the GPU if there is one, so
 a sentence is there in about a second. `target/ui-screens/*.png` shows the screens: `ScreenshotTest` draws
 them without a display.
 
@@ -371,7 +373,8 @@ them without a display.
   ended the window; the build on GitHub starts the Windows tray and clicks its icon (`--smoke-test-tray`).
 - **Ctrl+C+C** (Cmd+C+C on macOS). Copying the same text twice within 0.9 s shows its translation in a small
   popup (`TranslationPopup.kt`): borderless, above the other windows, a tool window without a button in the
-  taskbar, with the target language, the translation as it comes, **Copy** (copies it and closes the popup) and
+  taskbar, with the target language, the translation as it comes ("Translating…" until its first words, never
+  the translation of the text before), **Copy** (copies it and closes the popup) and
   **Open in window** (the window, with the same text and translation: both show one `TranslatorModel`). Esc,
   its close button, or a click elsewhere closes it. Its top bar moves it and the grip in its lower right corner
   resizes it; the size is remembered. It comes up by the mouse on Windows, macOS and X11 (on the
@@ -614,9 +617,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 318 tests: 54 in `../core` (languages, prompts,
+`./mvnw -pl app -am verify` (in the repository root) runs 321 tests: 54 in `../core` (languages, prompts,
 paragraph splitting, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 264 in 37 classes here. Of those, most need nothing either (options, log filter,
+which need nothing, and 267 in 37 classes here. Of those, most need nothing either (options, log filter,
 struct layouts, the window's behaviour, menu and screens, the command line against core's fake llama-server,
 the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need

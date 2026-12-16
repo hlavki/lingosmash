@@ -7,8 +7,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.Languages
 import java.awt.Dimension
 import java.awt.Point
@@ -35,6 +37,29 @@ class TranslationPopupTest {
         onNodeWithText("Copy").performClick()
         assertEquals("[sk] Good morning", copied)
         assertEquals(true, closed)
+    }
+
+    @Test
+    fun `the text copied next starts with Translating, not with the translation before`() = runComposeUiTest {
+        val held = CompletableDeferred<Unit>()
+        val fake = FakeEngine()
+        val engine = object : Engine {
+            override suspend fun translate(text: String, source: Language?, target: Language, onText: (String) -> Unit): Translated {
+                if (text == "Thank you") held.await()
+                return fake.translate(text, source, target, onText)
+            }
+        }
+        val model = TranslatorModel(engine, Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
+            .also { it.chooseTarget(Languages.HYMT3.resolve("sk")) }
+        model.replace("Good morning")
+        setContent { TranslatorTheme { TranslationPopup(model, copy = {}, openWindow = {}, close = {}) } }
+        onNodeWithText("[sk] Good morning").assertExists()
+        runOnIdle { model.replace("Thank you") }
+        onNodeWithText("Translating…").assertExists()
+        onNodeWithText("[sk] Good morning").assertDoesNotExist()
+        onNodeWithText("Copy").assertIsNotEnabled()
+        runOnIdle { held.complete(Unit) }
+        onNodeWithText("[sk] Thank you").assertExists()
     }
 
     @Test
