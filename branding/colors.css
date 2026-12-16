@@ -24,7 +24,7 @@
   --ls-danger: #B42332;
   --ls-blue-gradient: linear-gradient(35deg, #0048F5, #12AEF7);
   --ls-orange-gradient: linear-gradient(35deg, #FF6500, #FFB800);
-  --ls-font: Inter, system-ui, sans-serif;
+  --ls-font: "Google Sans Flex Variable", "Google Sans Flex", system-ui, sans-serif;
   --ls-radius: 8px;
 }
 [data-theme="dark"] {

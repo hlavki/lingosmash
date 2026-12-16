@@ -7,6 +7,8 @@ html { color-scheme: light dark; scroll-behavior: smooth; scroll-padding-top: 80
 body {
   margin: 0;
   font-family: var(--ls-font);
+  /* Google Sans Flex with rounded terminals, which echo the soft corners of the folded L */
+  font-variation-settings: "ROND" 100;
   font-size: 1.0625rem;
   line-height: 1.6;
   color: var(--ls-text);
@@ -20,10 +22,13 @@ a { color: var(--ls-primary); }
 a:hover { color: var(--ls-primary-hover); }
 a:focus-visible, .button:focus-visible { outline: 2px solid var(--ls-focus); outline-offset: 3px; border-radius: 6px; }
 
-h1, h2, h3 { line-height: 1.15; letter-spacing: -0.02em; margin: 0; }
-h1 { font-size: clamp(2.6rem, 5.5vw, 4rem); margin-bottom: 20px; }
+h1, h2, h3 { line-height: 1.15; margin: 0; text-wrap: balance; }
+/* large headings in a medium weight, set tight; the small ones a little heavier, which they need to hold up at
+   their size, and still lighter than bold so that they do not outweigh the headings above them */
+h1, h2 { font-weight: 500; letter-spacing: -0.035em; }
+h1 { font-size: clamp(2.6rem, 5.5vw, 4rem); line-height: 1.06; margin-bottom: 20px; }
 h2 { font-size: clamp(1.8rem, 3vw, 2.3rem); margin-bottom: 12px; }
-h3 { font-size: 1.15rem; margin-bottom: 8px; }
+h3 { font-size: 1.15rem; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 8px; }
 section > .wrap > h2, section.wrap > h2 { text-align: center; }
 
 code, kbd, pre { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 0.88em; }

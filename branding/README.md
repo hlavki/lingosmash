@@ -23,8 +23,11 @@ this page is the short version and says where each file is used.
   proportions and gradient directions; no shadows, outlines, stretching or rotation.
 - **Colour**: blue leads interaction and navigation, orange is a focused accent, backgrounds stay quiet; the
   gradients are for the brand artwork. Button text uses the `on-primary` and `on-accent` tokens.
-- **Type**: Inter for interface and text, system sans-serif as the fallback; the wordmark is outlined, so
-  the logos need no font.
+- **Type**: Google Sans Flex (SIL Open Font License) with rounded terminals, its `ROND` axis at 100, for
+  interface and text, system sans-serif as the fallback; large headings in weight 500, set tight. The rounded
+  terminals echo the soft corners of the symbol. It replaces the guide's Inter, which the PDF still names. The
+  website serves it (Fontsource); the window still draws with its toolkit's default. The wordmark is
+  outlined, so the logos need no font.
 
 ## Still missing
 
