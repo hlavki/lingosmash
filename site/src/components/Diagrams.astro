@@ -1,28 +1,30 @@
 ---
 // The two ways to run LingoSmash, drawn as stacked layers: what runs where.
 import Icon from './Icon.astro';
+import type { Texts } from '../i18n/en';
 interface Props {
   kind: 'local' | 'server';
+  texts: Texts['diagrams'];
 }
-const { kind } = Astro.props;
+const { kind, texts: t } = Astro.props;
 ---
 {kind === 'local' ? (
   <div class="diagram">
     <div class="node">
       <Icon name="monitor" />
-      <strong>Your computer</strong>
+      <strong>{t.computer}</strong>
       <span>Linux · Windows · macOS</span>
     </div>
     <div class="arrow" aria-hidden="true">↓</div>
     <div class="node">
       <strong>LingoSmash</strong>
-      <span>window · command line · llama.cpp inside</span>
+      <span>{t.app}</span>
     </div>
     <div class="arrow" aria-hidden="true">↓</div>
     <div class="node hardware">
       <Icon name="chip" />
-      <strong>Its GPU or CPU</strong>
-      <span>the model, downloaded once</span>
+      <strong>{t.hardware}</strong>
+      <span>{t.downloaded}</span>
     </div>
   </div>
 ) : (
@@ -37,14 +39,14 @@ const { kind } = Astro.props;
     </svg>
     <div class="node">
       <Icon name="server" />
-      <strong>A server in your network</strong>
-      <span>llama-server · one model for everyone</span>
+      <strong>{t.server}</strong>
+      <span>{t.serverParts}</span>
     </div>
     <div class="arrow" aria-hidden="true">↓</div>
     <div class="node hardware">
       <Icon name="chip" />
-      <strong>Its GPU</strong>
-      <span>the model, loaded once</span>
+      <strong>{t.gpu}</strong>
+      <span>{t.loaded}</span>
     </div>
   </div>
 )}

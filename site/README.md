@@ -12,8 +12,21 @@ npm run build     # dist/
 
 - `src/layouts/Base.astro`: head, theme, header, footer. The theme follows the system (light or dark) through
   `data-theme`, which the brand's colour tokens use.
-- `src/pages/index.astro`: the page.
+- `src/components/Home.astro`: the page, in one language. `src/pages/index.astro` is English at the root,
+  `src/pages/[lang]/index.astro` every other language at its own address: `/fr/`, `/de/`, `/sk/`, `/cs/`,
+  `/sv/`, `/da/`, `/no/` (Bokmål).
+- `src/i18n/`: the texts. `en.ts` is the source and the shape of every language, `fr.ts` and the others translate
+  it, `languages.ts` lists the languages (folder, BCP 47 tag, the language's own name). `index.ts` compares each
+  translation with the English when the site is built: a text missing or added, or one whose placeholders
+  (`{email}`) or inline tags (`<kbd>`, `<code>`) differ, fails the build. The app's interface is English only, so
+  its button names stay English in every language. A new language: its file, a line in `languages.ts`, an import
+  in `index.ts`.
 - `src/styles/site.css`: the layout; colours only through the tokens of `branding/colors.css`.
+
+The root page sends a first visit on to the first language of the browser's list (`navigator.languages`) that
+the site has; a language chosen in the header's switcher is remembered (`localStorage`) and wins, English too. A
+language's own address is never redirected, so a shared link shows what was shared, and a crawler, which asks
+for English, stays on the root. `hreflang` links tell search engines which page is which language.
 
 The logo, symbol and colours are imported from `../branding` (see its README), their only copy; the
 wordmark is inlined so that it takes the theme's colour, ink on light and white on dark. The copy follows

@@ -1,0 +1,216 @@
+---
+// The page, in one of the site's languages: its texts come from ../i18n, the rest (links, commands, file names,
+// pictures) is the same in all of them.
+import Base from '../layouts/Base.astro';
+import Icon from './Icon.astro';
+import Diagrams from './Diagrams.astro';
+import { textsOf, fill } from '../i18n';
+import type { Code } from '../i18n/languages';
+// the screenshots of the repository's README, their only copy (ScreenshotTest draws them)
+import windowLight from '../../../docs/screenshots/window-light.png';
+import windowDark from '../../../docs/screenshots/window-dark.png';
+// the popup of Ctrl+C+C at twice its size (ScreenshotTest draws it too)
+import popupLight from '../../../docs/screenshots/popup-light.png';
+import popupDark from '../../../docs/screenshots/popup-dark.png';
+
+interface Props {
+  code: Code;
+}
+const { code } = Astro.props;
+const t = textsOf(code);
+
+const repo = 'https://github.com/hlavki/lingosmash';
+const releases = `${repo}/releases`;
+const email = 'miso@hlavki.eu';
+const coffee = 'https://buymeacoffee.com/hlavki';
+const serverImage = 'ghcr.io/hlavki/lingosmash-server';
+const download = (file: string) => `${releases}/latest/download/${file}`;
+
+const icons = ['refresh', 'monitor', 'context', 'window', 'lock', 'languages'] as const;
+const features = t.features.items.map((item, i) => ({ ...item, icon: icons[i] }));
+---
+<Base code={code} title={t.meta.title} description={t.meta.description} image={windowLight}>
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-text">
+        <p class="eyebrow">{t.hero.eyebrow}</p>
+        <h1>{t.hero.title}</h1>
+        <p class="lead" set:html={t.hero.lead} />
+        <p class="actions">
+          <a class="button primary" href="#download"><Icon name="download" size={18} /> {t.hero.download}</a>
+          <a class="button secondary" href={repo}>{t.hero.source}</a>
+        </p>
+      </div>
+      <figure class="hero-shot">
+        <picture>
+          <source srcset={windowDark.src} media="(prefers-color-scheme: dark)" />
+          <img src={windowLight.src} width={windowLight.width} height={windowLight.height} alt={t.hero.alt} />
+        </picture>
+      </figure>
+    </div>
+  </section>
+
+  <section id="copy" class="band">
+    <div class="wrap copy-grid">
+      <div>
+        <h2>{t.copy.title}</h2>
+        <ol class="steps">
+          {t.copy.steps.map((step) => <li set:html={step} />)}
+        </ol>
+        <p class="note">{t.copy.note}</p>
+      </div>
+      <figure class="popup-shot">
+        <picture>
+          <source srcset={popupDark.src} media="(prefers-color-scheme: dark)" />
+          <img src={popupLight.src} width={popupLight.width / 2} height={popupLight.height / 2} alt={t.copy.alt} />
+        </picture>
+      </figure>
+    </div>
+  </section>
+
+  <section id="modes">
+    <div class="wrap">
+      <h2>{t.modes.title}</h2>
+      <p class="section-lead">{t.modes.lead}</p>
+      <div class="modes">
+        <article class="mode">
+          <h3>{t.modes.local.title}</h3>
+          <p>{t.modes.local.text}</p>
+          <Diagrams kind="local" texts={t.diagrams} />
+          <p class="note" set:html={t.modes.local.note} />
+        </article>
+        <article class="mode">
+          <h3>{t.modes.server.title}</h3>
+          <p set:html={t.modes.server.text} />
+          <Diagrams kind="server" texts={t.diagrams} />
+          <p class="note" set:html={t.modes.server.note} />
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="features" class="band">
+    <div class="wrap">
+      <h2>{t.features.title}</h2>
+      <div class="features">
+        {features.map((feature) => (
+          <article class="feature">
+            <span class="feature-icon"><Icon name={feature.icon} /></span>
+            <h3>{feature.title}</h3>
+            <p set:html={feature.text} />
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>{t.themes.title}</h2>
+      <p class="section-lead">{t.themes.lead}</p>
+      <div class="shots">
+        <img src={windowLight.src} width={windowLight.width} height={windowLight.height} alt={t.themes.light} />
+        <img src={windowDark.src} width={windowDark.width} height={windowDark.height} alt={t.themes.dark} />
+      </div>
+    </div>
+  </section>
+
+  <section id="server" class="band">
+    <div class="wrap">
+      <h2>{t.server.title}</h2>
+      <p class="section-lead" set:html={t.server.lead} />
+      <p class="callout" set:html={t.server.callout} />
+      <ol class="server-steps">
+        <li>
+          <h3>{t.server.model.title}</h3>
+          <p set:html={t.server.model.text} />
+          <pre><code>docker run -d --name llama-server -p 8080:8080 \
+  -v ~/.local/share/lingosmash/models:/models:ro \
+  ghcr.io/ggml-org/llama.cpp:server \
+  -m /models/Hy-MT3-7B-Q4_K_M.gguf --host 0.0.0.0 --port 8080 -c 8192 -np 4</code></pre>
+          <p class="note" set:html={t.server.model.note} />
+        </li>
+        <li>
+          <h3>{t.server.apps.title}</h3>
+          <p>{t.server.apps.text}</p>
+          <pre><code>lingosmash-ui --server http://your-server:8080
+lingosmash --server http://your-server:8080 --to de "Dobrý deň"</code></pre>
+          <p class="note" set:html={t.server.apps.note} />
+        </li>
+        <li>
+          <h3>{t.server.api.title}</h3>
+          <p>{t.server.api.text}</p>
+          <pre><code>docker run -d -p 8070:8070 \
+  -e LINGOSMASH_LLAMA_SERVER_URL=http://your-server:8080 \
+  {serverImage}</code></pre>
+          <p class="note" set:html={fill(t.server.api.note, { readme: `<a href="${repo}/blob/main/server/README.md">server/README.md</a>` })} />
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="download" class="wrap">
+    <h2>{t.download.title}</h2>
+    <p class="section-lead">{t.download.lead}</p>
+    <div class="downloads">
+      <article class="download">
+        <Icon name="monitor" />
+        <h3>Linux</h3>
+        <p>{t.download.linux}</p>
+        <a class="button primary" href={download('lingosmash-linux-x86_64.tar.gz')}>lingosmash-linux-x86_64.tar.gz</a>
+      </article>
+      <article class="download">
+        <Icon name="monitor" />
+        <h3>Windows</h3>
+        <p set:html={t.download.windows} />
+        <a class="button primary" href={download('lingosmash-windows-x64.zip')}>lingosmash-windows-x64.zip</a>
+      </article>
+      <article class="download">
+        <Icon name="monitor" />
+        <h3>macOS</h3>
+        <p set:html={t.download.macos} />
+        <a class="button primary" href={download('lingosmash-macos-arm64.tar.gz')}>lingosmash-macos-arm64.tar.gz</a>
+      </article>
+    </div>
+    <p class="note" set:html={fill(t.download.all, { releases: `<a href="${releases}">${t.download.releases}</a>` })} />
+  </section>
+
+  <section id="start" class="band">
+    <div class="wrap start">
+      <div>
+        <h2>{t.start.title}</h2>
+        <p class="section-lead" set:html={t.start.lead} />
+      </div>
+      <pre><code><span class="muted">{t.start.check}</span>
+./lingosmash --check
+<span class="muted">{t.start.translate}</span>
+./lingosmash --to de "Dobrý deň, ako sa máte?"
+Guten Tag, wie geht es Ihnen?
+<span class="muted">{t.start.window}</span>
+./lingosmash-ui</code></pre>
+    </div>
+  </section>
+
+  <section id="support" class="wrap">
+    <div class="support">
+      <div>
+        <h2>{t.support.title}</h2>
+        <p>{t.support.text}</p>
+      </div>
+      <a class="button accent large" href={coffee}>☕ {t.support.button}</a>
+    </div>
+  </section>
+
+  <section id="contact" class="wrap">
+    <div class="support">
+      <div>
+        <h2>{t.contact.title}</h2>
+        <p set:html={fill(t.contact.text, { email: `<a href="mailto:${email}">${email}</a>` })} />
+      </div>
+      <p class="actions">
+        <a class="button primary" href={`mailto:${email}`}>{t.contact.email}</a>
+        <a class="button secondary" href={`${repo}/issues`}>{t.contact.issue}</a>
+      </p>
+    </div>
+  </section>
+</Base>

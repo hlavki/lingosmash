@@ -7,28 +7,39 @@ import '../../../branding/colors.css';
 import '../styles/site.css';
 import Logo from '../../../branding/logo.svg';
 import symbol from '../../../branding/symbol.svg';
+import Icon from '../components/Icon.astro';
+import { fill, textsOf } from '../i18n';
+import { defaultCode, language, languages, pathOf, type Code } from '../i18n/languages';
 
 interface Props {
+  /** The page's language. */
+  code: Code;
   title: string;
   description: string;
   /** The picture of a link preview (Product Hunt, chats, social networks): an image imported in the page. */
   image?: { src: string; width: number; height: number };
 }
-const { title, description, image } = Astro.props;
-const canonical = new URL(Astro.url.pathname, Astro.site);
+const { code, title, description, image } = Astro.props;
+const t = textsOf(code);
+const canonical = new URL(pathOf(code), Astro.site);
 const imageUrl = image ? new URL(image.src, Astro.site).toString() : undefined;
-const home = import.meta.env.BASE_URL;
+const home = pathOf(code);
 const repo = 'https://github.com/hlavki/lingosmash';
 const coffee = 'https://buymeacoffee.com/hlavki';
+// for the root page's choice of language: the primary tags a browser may ask for, and where each language is
+const wanted = Object.fromEntries(languages.flatMap((it) => [it.code, ...it.also].map((tag) => [tag, it.code])));
+const paths = Object.fromEntries(languages.map((it) => [it.code, pathOf(it.code)]));
 ---
 <!DOCTYPE html>
-<html lang="en">
+<html lang={language(code).lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    {languages.map((it) => <link rel="alternate" hreflang={it.lang} href={new URL(pathOf(it.code), Astro.site)} />)}
+    <link rel="alternate" hreflang="x-default" href={new URL(pathOf(defaultCode), Astro.site)} />
     <meta name="google-site-verification" content="Qps2hsi8j_HLeOXVEWyYbBpukQxfp8cX7s3lDgfG7pE" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="LingoSmash" />
@@ -52,23 +63,49 @@ const coffee = 'https://buymeacoffee.com/hlavki';
         dark.addEventListener('change', apply);
       })();
     </script>
+    {code === defaultCode && (
+      <script is:inline define:vars={{ wanted, paths, fallback: defaultCode }}>
+        // The root page: the first visit goes on to the page in the first language the browser asks for that the
+        // site has; a language once chosen in the switcher wins, English too. A page's own address, /de/, is never
+        // redirected, so a shared link shows what was shared, and a crawler that asks for English stays here.
+        var chosen = null;
+        try { chosen = localStorage.getItem('language'); } catch (e) {}
+        var target = paths[chosen] ? chosen : null;
+        var asked = navigator.languages || [navigator.language || ''];
+        for (var i = 0; !target && i < asked.length; i++) {
+          target = wanted[String(asked[i]).split('-')[0].toLowerCase()] || null;
+        }
+        if (target && target !== fallback) location.replace(paths[target] + location.hash);
+      </script>
+    )}
     <script is:inline defer src="https://umami.fadebox.io/script.js" data-website-id="c779968f-2e08-463d-9a18-5d6ba1742d59"></script>
   </head>
   <body>
     <header class="top">
       <div class="wrap top-row">
-        <a class="brand" href={home} aria-label="LingoSmash home">
+        <a class="brand" href={home} aria-label={t.nav.home}>
           <!-- inline, so that the wordmark takes the theme's colour (site.css) -->
           <Logo class="logo" aria-hidden="true" />
         </a>
-        <nav aria-label="Main">
-          <a href={`${home}#modes`}>How it runs</a>
-          <a href={`${home}#features`}>Features</a>
-          <a href={`${home}#server`}>Server</a>
-          <a href={`${home}#download`}>Download</a>
+        <nav aria-label={t.nav.label}>
+          <a href={`${home}#modes`}>{t.nav.modes}</a>
+          <a href={`${home}#features`}>{t.nav.features}</a>
+          <a href={`${home}#server`}>{t.nav.server}</a>
+          <a href={`${home}#download`}>{t.nav.download}</a>
           <a href={repo}>GitHub</a>
-          <a href={`${home}#contact`}>Contact</a>
-          <a href={coffee}>☕ Buy me a coffee</a>
+          <a href={`${home}#contact`}>{t.nav.contact}</a>
+          <a href={coffee}>☕ {t.nav.coffee}</a>
+          <details class="languages">
+            <summary aria-label={t.nav.language}><Icon name="globe" size={18} /> {language(code).name}</summary>
+            <ul>
+              {languages.map((it) => (
+                <li>
+                  <a href={pathOf(it.code)} hreflang={it.lang} lang={it.lang} data-language={it.code}
+                    aria-current={it.code === code ? 'page' : undefined}>{it.name}</a>
+                </li>
+              ))}
+            </ul>
+          </details>
         </nav>
       </div>
     </header>
@@ -77,10 +114,23 @@ const coffee = 'https://buymeacoffee.com/hlavki';
     </main>
     <footer class="bottom">
       <div class="wrap">
-        <p>LingoSmash runs on <a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a> (MIT).
-          Models: Hy-MT3 (Apache-2.0), TranslateGemma (Gemma Terms of Use).</p>
-        <p>Free software under the <a href={`${repo}/blob/main/LICENSE`}>GNU AGPL v3</a> · <a href={repo}>github.com/hlavki/lingosmash</a> · <a href="mailto:miso@hlavki.eu">miso@hlavki.eu</a> · <a href={coffee}>Buy me a coffee</a></p>
+        <p set:html={fill(t.footer.runsOn, { llama: '<a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a>' })} />
+        <p><Fragment set:html={fill(t.footer.licence, { agpl: `<a href="${repo}/blob/main/LICENSE">GNU AGPL v3</a>` })} /> · <a href={repo}>github.com/hlavki/lingosmash</a> · <a href="mailto:miso@hlavki.eu">miso@hlavki.eu</a> · <a href={coffee}>{t.nav.coffee}</a></p>
       </div>
     </footer>
+    <script is:inline>
+      // a language chosen in the switcher is remembered, for the root page's choice; the list closes on a click
+      // anywhere else
+      document.querySelectorAll('[data-language]').forEach(function (link) {
+        link.addEventListener('click', function () {
+          try { localStorage.setItem('language', link.dataset.language); } catch (e) {}
+        });
+      });
+      document.addEventListener('click', function (event) {
+        document.querySelectorAll('details.languages[open]').forEach(function (menu) {
+          if (!menu.contains(event.target)) menu.removeAttribute('open');
+        });
+      });
+    </script>
   </body>
 </html>

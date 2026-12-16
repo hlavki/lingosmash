@@ -206,3 +206,26 @@ nav a:hover { color: var(--ls-text); }
   .features, .downloads { grid-template-columns: 1fr; }
   nav { gap: 14px; }
 }
+
+/* the language switcher at the end of the menu: a list of links that opens on a click, and works without script */
+.languages { position: relative; }
+.languages summary {
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none;
+  color: var(--ls-text-muted); font-weight: 500; font-size: 0.98rem;
+}
+.languages summary::-webkit-details-marker { display: none; }
+.languages summary:hover, .languages[open] summary { color: var(--ls-text); }
+.languages summary:focus-visible { outline: 2px solid var(--ls-focus); outline-offset: 3px; border-radius: 6px; }
+.languages ul {
+  position: absolute; right: 0; top: calc(100% + 12px); z-index: 20; min-width: 170px;
+  margin: 0; padding: 6px; list-style: none;
+  background: var(--ls-surface); border: 1px solid var(--ls-border); border-radius: 10px;
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--ls-brand-ink) 14%, transparent);
+}
+.languages li a { display: block; padding: 7px 12px; border-radius: 6px; color: var(--ls-text); font-weight: 400; }
+.languages li a:hover { background: var(--ls-surface-muted); color: var(--ls-text); }
+.languages li a[aria-current] { color: var(--ls-primary); font-weight: 600; }
+/* where the menu wraps, the switcher no longer ends the header's right edge: its list opens to the right */
+@media (max-width: 900px) {
+  .languages ul { left: 0; right: auto; }
+}

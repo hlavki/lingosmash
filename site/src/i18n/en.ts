@@ -1,0 +1,155 @@
+/**
+ * The site's texts in English: the source every other language translates, and the shape they all have (the build
+ * fails on a missing or extra text, see index.ts). A text may hold inline HTML (kbd, code, strong, em) and
+ * placeholders in braces, {email}, that the page fills with a link; a translation keeps both as they are.
+ */
+const en = {
+  meta: {
+    title: 'LingoSmash: desktop translation, without the friction',
+    description:
+      'Copy a text twice, Ctrl+C+C, in any app, and its translation appears by your mouse. LingoSmash runs on your own computer, offline, keeps itself up to date, on Windows, macOS and Linux. Free and open source.',
+  },
+  nav: {
+    label: 'Main',
+    home: 'LingoSmash home',
+    modes: 'How it runs',
+    features: 'Features',
+    server: 'Server',
+    download: 'Download',
+    contact: 'Contact',
+    coffee: 'Buy me a coffee',
+    language: 'Language',
+  },
+  hero: {
+    eyebrow: 'Free and open source · Windows · macOS · Linux',
+    title: 'Smash language barriers.',
+    lead: 'Copy a text twice, <kbd>Ctrl</kbd>+<kbd>C</kbd>+<kbd>C</kbd>, in any app, and its translation appears by your mouse. LingoSmash runs on your own computer, keeps itself up to date and works without the internet.',
+    download: 'Download',
+    source: 'Source on GitHub',
+    alt: 'The LingoSmash window: an English text on the left, its Slovak translation on the right',
+  },
+  copy: {
+    title: 'Copy twice. Read.',
+    steps: [
+      '<strong>Copy any text twice.</strong> In a browser, a PDF, an email, a chat: press <kbd>Ctrl</kbd>+<kbd>C</kbd> twice (<kbd>Cmd</kbd>+<kbd>C</kbd>+<kbd>C</kbd> on a Mac).',
+      '<strong>Read the translation.</strong> A small popup shows it by your mouse, as it is written, in the language you chose last.',
+      '<strong>Copy it, or keep going.</strong> One click copies it; <em>Open in window</em> takes it further; <kbd>Esc</kbd> or a click elsewhere closes it.',
+    ],
+    note: 'No shortcut to set up, nothing to install in other apps. On Linux it needs a Wayland session and wl-clipboard.',
+    alt: 'The popup of Ctrl+C+C: a Slovak translation, with Copy and Open in window',
+  },
+  modes: {
+    title: 'Two ways to run it. Both offline.',
+    lead: 'Once the model is downloaded, LingoSmash needs no internet: nothing you translate leaves your computer, or your network.',
+    local: {
+      title: 'On your computer',
+      text: 'The app, llama.cpp and the model on one machine. The model runs on its GPU, or on the CPU when there is none. Unplug the network: it keeps translating.',
+      note: 'Nothing to set up: start <code>lingosmash</code> or the window, and the first translation downloads the model.',
+    },
+    server: {
+      title: 'On your own server',
+      text: "The app on every computer, the model on one strong machine in your network, in llama.cpp's <code>llama-server</code>. Small laptops get the big model's translations, and the text stays in your network.",
+      note: 'Start it with <code>lingosmash --server http://your-server:8080</code>. The same model gives the same translations as on the computer itself.',
+    },
+  },
+  diagrams: {
+    computer: 'Your computer',
+    app: 'window · command line · llama.cpp inside',
+    hardware: 'Its GPU or CPU',
+    downloaded: 'the model, downloaded once',
+    server: 'A server in your network',
+    serverParts: 'llama-server · one model for everyone',
+    gpu: 'Its GPU',
+    loaded: 'the model, loaded once',
+  },
+  features: {
+    title: 'Made to stay out of your way',
+    items: [
+      {
+        title: 'Keeps itself up to date',
+        text: 'Once a day it looks for a new version, if you say so. One click downloads it, verifies it against the signed release, installs it and restarts. If the new version does not start, the old one comes back.',
+      },
+      {
+        title: 'Windows, macOS and Linux',
+        text: 'One app on all three, with an icon in the system tray. A desktop program, not a web page in a window: no browser engine inside. The GPU through Vulkan, or Metal on a Mac.',
+      },
+      {
+        title: 'Reads in context',
+        text: 'Each paragraph is translated with the text before it, so “the doctor” is a man or a woman as the text says. Formal or informal address, your choice (both with Hy-MT3, the default model). Text already in your language goes into a second one.',
+      },
+      {
+        title: 'Translate while you type',
+        text: 'Two panes, over a hundred languages, the translation appearing as you write. Text copied from a PDF has its broken lines joined first.',
+      },
+      {
+        title: 'Your text stays yours',
+        text: 'No account, no cloud. The model runs on your computer, or on a server of yours: nothing else sees what you translate.',
+      },
+      {
+        title: 'Open models',
+        text: 'Tencent’s Hy-MT3 (7B, or 1.8B for smaller machines) or TranslateGemma, run by llama.cpp. LingoSmash checks your computer first and says which runs well.',
+      },
+    ],
+  },
+  themes: {
+    title: 'At home in light and dark',
+    lead: "The window follows your desktop's theme.",
+    light: 'The window in the light theme',
+    dark: 'The window in the dark theme',
+  },
+  server: {
+    title: 'Run your own server',
+    lead: "One machine with a GPU translates for every computer in your network. It runs llama.cpp's <code>llama-server</code> with the model; the apps send it their text, and the text stays in your network.",
+    callout:
+      '<strong>Early days.</strong> The server part is new, and its user interface is not ready yet: for now it is set up with the commands below, the app finds the server only when it is started with <code>--server</code>, and the app does not use the translation API of step 3 yet.',
+    model: {
+      title: 'The model server',
+      text: "Run LingoSmash once on that machine: it downloads the model into <code>~/.local/share/lingosmash/models</code> (<code>lingosmash --models</code> lists them). Then start llama.cpp's own container with it:",
+      note: '<code>-np 4</code>: four translations at the same time. On a GPU: the image <code>:server-vulkan</code> with <code>--device /dev/dri</code> (Intel, AMD) or <code>:server-cuda</code> with <code>--gpus all</code> (NVIDIA), and <code>-ngl 99</code>. Its <code>--api-key</code> asks for a key.',
+    },
+    apps: {
+      title: 'The apps',
+      text: 'Point the window or the command line at it, on every computer:',
+      note: 'With a key: <code>LINGOSMASH_SERVER_KEY=...</code> in the environment. The same model gives the same translations as on the computer itself.',
+    },
+    api: {
+      title: 'A translation API, if you need one',
+      text: 'For your own programs, the LingoSmash server streams translations over gRPC, with API keys, a rate limit, health checks and metrics; several llama-servers behind it share the work.',
+      note: 'Setup, configuration and a compose file: {readme}.',
+    },
+  },
+  download: {
+    title: 'Download',
+    lead: 'Unpack and run: no installer, no Java to install. The first translation downloads the model (5.1 GB; 1.3 to 7.3 GB for the others) once, after asking. From then on LingoSmash keeps itself up to date.',
+    linux: 'x86-64, glibc 2.34 or newer: Ubuntu 22.04, Debian 12, Fedora and others.',
+    windows: 'x64. <code>lingosmash.exe</code> for the command line, <code>lingosmash-ui.exe</code> for the window.',
+    macos: 'Apple silicon, the GPU through Metal. Open <code>LingoSmash.app</code>.',
+    all: 'All versions and their checksums: {releases}.',
+    releases: 'GitHub releases',
+  },
+  start: {
+    title: 'Get started',
+    lead: 'In a terminal, in the unpacked folder. On Windows leave out the <code>./</code>, on macOS open <code>LingoSmash.app</code> for the window.',
+    check: '# will the models run well here?',
+    translate: '# translate',
+    window: '# the window',
+  },
+  support: {
+    title: 'Free, and staying free',
+    text: 'LingoSmash is free software under the GNU AGPL. If it saves you time, you can buy me a coffee.',
+    button: 'Buy me a coffee',
+  },
+  contact: {
+    title: 'Questions, ideas, a bug?',
+    text: 'Write to me at {email}, or open an issue on GitHub. LingoSmash is free software under the GNU AGPL.',
+    email: 'Write an email',
+    issue: 'Open an issue',
+  },
+  footer: {
+    runsOn: 'LingoSmash runs on {llama} (MIT). Models: Hy-MT3 (Apache-2.0), TranslateGemma (Gemma Terms of Use).',
+    licence: 'Free software under the {agpl}',
+  },
+};
+
+export type Texts = typeof en;
+export default en;
