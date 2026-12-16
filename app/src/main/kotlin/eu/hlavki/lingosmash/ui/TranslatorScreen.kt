@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Button
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,6 +32,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -45,8 +49,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import eu.hlavki.lingosmash.Verdict
@@ -211,18 +219,22 @@ fun TranslatorScreen(
                 .background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp)),
         ) {
             Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                    val source = model.source
-                    if (source == null) {
-                        Text(
-                            "Detect language",
-                            Modifier.padding(horizontal = 12.dp),
-                            style = LanguageStyle,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    } else {
-                        LanguagePicker(source, model.languages, model::chooseSource)
+                // the swap at the end of the left side, by the divider: both language names stay above their texts
+                Row(Modifier.weight(1f).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        val source = model.source
+                        if (source == null) {
+                            Text(
+                                "Detect language",
+                                Modifier.padding(horizontal = 12.dp),
+                                style = LanguageStyle,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        } else {
+                            LanguagePicker(source, model.languages, model::chooseSource)
+                        }
                     }
+                    SwapButton(model)
                 }
                 VerticalDivider(color = MaterialTheme.colorScheme.outline)
                 Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
@@ -323,6 +335,29 @@ private fun TranslationPane(model: TranslatorModel, copy: (String) -> Unit, modi
             style = MaterialTheme.typography.labelMedium,
             color = if (model.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/** Two arrows, one each way: [TranslatorModel.swap]; dimmed while it cannot be done. */
+@Composable
+private fun SwapButton(model: TranslatorModel) = IconButton(
+    onClick = model::swap,
+    enabled = model.canSwap,
+    colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+    modifier = Modifier.semantics { contentDescription = "Swap languages" },
+) {
+    val color = LocalContentColor.current
+    Canvas(Modifier.size(20.dp)) {
+        val stroke = 1.8.dp.toPx()
+        val head = size.width * 0.18f
+        // the upper arrow to the right, the lower one back to the left
+        for ((y, from, to) in listOf(Triple(0.32f, 0.14f, 0.86f), Triple(0.68f, 0.86f, 0.14f))) {
+            val tip = Offset(size.width * to, size.height * y)
+            val back = if (to > from) -head else head
+            drawLine(color, Offset(size.width * from, tip.y), tip, stroke, StrokeCap.Round)
+            drawLine(color, tip, Offset(tip.x + back, tip.y - head), stroke, StrokeCap.Round)
+            drawLine(color, tip, Offset(tip.x + back, tip.y + head), stroke, StrokeCap.Round)
+        }
     }
 }
 

@@ -74,6 +74,38 @@ class TranslatorModel(
         if (redirected != null) translate(after = 0)
     }
 
+    /**
+     * Whether [swap] can be done: with no text, which exchanges the languages alone, or once the translation of
+     * the text as it is has finished; not during the typing pause, while a translation is under way, or after a
+     * failure, when what the right pane shows is not a translation of the left one.
+     */
+    val canSwap: Boolean get() = (text.isBlank() || finished) && textLanguage() != null
+
+    /**
+     * The two sides exchanged: the translation becomes the text and goes into the language the text was in,
+     * and the language of the translation becomes the second language, so that a second swap goes back. A model
+     * that is told the source has it exchanged with the target. One that detects it (Hy-MT3) does not say what
+     * it found: the text's language is known when the translation went into the second language, because the
+     * text was in the target, and is taken to be the second language otherwise, which is right for someone who
+     * moves between two languages.
+     */
+    fun swap() {
+        if (!canSwap) return
+        val wasIn = textLanguage() ?: return
+        val translatedInto = redirected ?: target
+        if (needsSource) source = translatedInto
+        if (second?.code != translatedInto.code) {
+            second = translatedInto
+            onSecondChosen(translatedInto)
+        }
+        target = wasIn
+        onTargetChosen(wasIn)
+        replace(translation)
+    }
+
+    /** The language of the text, as far as [swap] can tell; null when no language differs from the target. */
+    private fun textLanguage(): Language? = source ?: if (redirected != null) target else secondFor(target)
+
     /** The text translated again: after a change of how translations are made (the form of address). */
     fun retranslate() {
         if (text.isNotBlank()) translate(after = 0)
@@ -88,6 +120,9 @@ class TranslatorModel(
         private set
     var failed by mutableStateOf(false)
         private set
+
+    /** Whether [translation] is the finished translation of [text], into the languages as they are. */
+    private var finished by mutableStateOf(false)
 
     private var running: Job? = null
 
@@ -127,9 +162,11 @@ class TranslatorModel(
 
     private fun translate(after: Long) {
         running?.cancel()
+        finished = false
         if (text.isBlank()) {
             running = null
             translation = ""
+            redirected = null
             note = ""
             busy = false
             failed = false
@@ -171,6 +208,8 @@ class TranslatorModel(
                 note = (redirected?.let { "Already ${to.name}, so ${it.name} · " } ?: "") +
                         "%.1f s, %.1f tokens/s".format(Locale.ROOT, result.seconds, result.generatedTokens / result.seconds) +
                         if (result.complete) "" else " (cut short at the token limit)"
+                // a newer request may have begun since: its text is not this one
+                if (running === coroutineContext[Job]) finished = true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

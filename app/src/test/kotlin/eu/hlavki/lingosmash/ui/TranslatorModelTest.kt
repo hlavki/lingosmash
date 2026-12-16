@@ -175,4 +175,85 @@ class TranslatorModelTest {
         )
         kotlin.test.assertEquals(Languages.HYMT3.defaultFor(java.util.Locale.getDefault()), other.target)
     }
+
+    @Test
+    fun `a swap translates the translation into the second language, remembers both, and a second swap goes back`() {
+        val targets = mutableListOf<String>()
+        val seconds = mutableListOf<String>()
+        val model = TranslatorModel(
+            FakeEngine(), languages, needsSource = false, scope, typingPause = 100,
+            remembered = "sk", onTargetChosen = { targets += it.code }, onSecondChosen = { seconds += it.code },
+        )
+        model.replace("Good morning")
+        await("the Slovak translation") { model.translation == "[sk] Good morning" && model.canSwap }
+        model.swap()
+        assertEquals("[sk] Good morning", model.text)
+        assertEquals("en", model.target.code, "Hy-MT3 does not say what it found: the second language stands for it")
+        assertEquals("sk", model.second?.code)
+        await("the English translation") { model.translation == "[en] [sk] Good morning" && model.canSwap }
+        model.swap()
+        assertEquals(slovak, model.target)
+        assertEquals("en", model.second?.code)
+        await("the Slovak translation again") { model.translation == "[sk] [en] [sk] Good morning" }
+        assertEquals(listOf("en", "sk"), targets)
+        assertEquals(listOf("sk", "en"), seconds)
+    }
+
+    @Test
+    fun `a text that was already in the target keeps the target when swapped`() {
+        val engine = FakeEngine(already = setOf("sk"))
+        val model = model(engine)
+        model.replace("Ďakujem za vaše pochopenie.")
+        await("the English translation") { model.translation == "[en] Ďakujem za vaše pochopenie." && model.canSwap }
+        model.swap()
+        assertEquals("[en] Ďakujem za vaše pochopenie.", model.text)
+        assertEquals(slovak, model.target, "the text was Slovak: that much is certain")
+        assertEquals("en", model.second?.code)
+        // (this fake takes every text for Slovak already, so only the request tells)
+        await("the request into Slovak") { "sk:[en] Ďakujem za vaše pochopenie." in engine.requests }
+    }
+
+    @Test
+    fun `with a model that is told the source, a swap exchanges source and target`() {
+        val gemma = Languages.TRANSLATEGEMMA
+        val model = TranslatorModel(FakeEngine(), gemma, needsSource = true, scope, 0).also { it.chooseTarget(gemma.resolve("sk")) }
+        assertEquals("en", model.source?.code)
+        model.replace("Good morning")
+        await("the Slovak translation") { model.translation == "[sk] Good morning" && model.canSwap }
+        model.swap()
+        assertEquals("sk", model.source?.code)
+        assertEquals("en", model.target.code)
+        await("the English translation") { model.translation == "[en] [sk] Good morning" }
+    }
+
+    @Test
+    fun `no swap before a translation has finished or after a failure, and with no text the languages alone`() {
+        val engine = FakeEngine(pausePerWord = 40)
+        val model = model(engine)
+        model.edit("one two three four five")
+        assertFalse(model.canSwap, "the typing pause: the translation shown is not of this text")
+        await("the first words") { model.translation.startsWith("[sk] one") }
+        assertFalse(model.canSwap, "under way")
+        model.swap()
+        assertEquals("one two three four five", model.text)
+        assertEquals(slovak, model.target)
+        await("the whole translation") { model.translation == "[sk] one two three four five" && model.canSwap }
+        model.chooseTarget(german)
+        assertFalse(model.canSwap, "into another language now: the Slovak one no longer counts")
+
+        val failing = model(FakeEngine(failure = "the paragraph is too long for the context"))
+        failing.replace("Good morning")
+        await("the failure") { failing.failed && !failing.busy }
+        assertFalse(failing.canSwap)
+
+        val empty = model(engine)
+        val asked = engine.requests.size
+        assertTrue(empty.canSwap)
+        empty.swap()
+        assertEquals("en", empty.target.code)
+        assertEquals(slovak, empty.second)
+        assertEquals("", empty.text)
+        Thread.sleep(150)
+        assertEquals(asked, engine.requests.size, "nothing to translate")
+    }
 }

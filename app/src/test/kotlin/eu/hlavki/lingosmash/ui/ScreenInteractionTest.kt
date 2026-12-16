@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -78,6 +79,19 @@ class ScreenInteractionTest {
         onNodeWithText("Clear").performClick()
         waitForIdle()
         onNodeWithText("Type or paste text to translate").assertExists()
+    }
+
+    @Test
+    fun `the swap button puts the translation on the left and translates it back`() = runComposeUiTest {
+        val model = model()
+        setContent { TranslatorTheme { TranslatorScreen(model, "status", copy = {}, paste = { null }) } }
+        onNodeWithText("Type or paste text to translate").performTextInput("Good morning")
+        waitForIdle()
+        onNodeWithContentDescription("Swap languages").performClick()
+        waitForIdle()
+        onNodeWithText("English").assertExists()
+        onNodeWithText("[en] [sk] Good morning").assertExists()
+        check(model.text == "[sk] Good morning") { "text <${model.text}>" }
     }
 }
 

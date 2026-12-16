@@ -316,6 +316,12 @@ text is given up at its next token. The model is loaded once and stays loaded, o
 a sentence is there in about a second. `target/ui-screens/*.png` shows the screens: `ScreenshotTest` draws
 them without a display.
 
+- **Swap.** The arrows between the languages exchange the two sides: the translation becomes the text and goes
+  into the language the text was in, and the language of the translation becomes the second language, so that a
+  second click goes back. With TranslateGemma the source and the target change places. Hy-MT3 does not say which
+  language it found: the text is taken to be in the second language, which is right for someone who moves
+  between two, unless its translation went there because the text already was in the target. With no text the
+  arrows exchange the languages alone; while a translation is under way, and after a failure, they wait.
 - **Brand.** The window wears the brand kit of `../branding/`: its colour tokens (`Brand.kt`; `BrandTest` keeps
   them equal to `../branding/colors.css`), the symbol and the name above the panes, the orange accent once, on
   Copy. Light or dark follows the desktop: Compose cannot tell on Linux, so the window asks the freedesktop
@@ -607,9 +613,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 239 tests: 44 in `../core` (languages, prompts,
+`./mvnw -pl app -am verify` (in the repository root) runs 316 tests: 54 in `../core` (languages, prompts,
 paragraph splitting, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 195 in 27 classes here. Of those, most need nothing either (options, log filter,
+which need nothing, and 262 in 37 classes here. Of those, most need nothing either (options, log filter,
 struct layouts, the window's behaviour, menu and screens, the command line against core's fake llama-server,
 the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
@@ -676,7 +682,7 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   another machine or CPU apart from GitHub's runners (CPU only). There is no speed check that would prefer the
   CPU where a GPU is slower; `--check` estimates speeds, it does not measure them.
 - The window: Ctrl+C+C on Linux needs a Wayland session with wl-clipboard; it was not tried with real key presses;
-  whether the window gets the focus when it comes up is the desktop's decision. No swapping of languages; a
+  whether the window gets the focus when it comes up is the desktop's decision. The popup does not swap languages; a
   text copied twice that is already in the target language comes back in that language (the model does not
   tell which language it found). Its native executable is experimental (see "Distribution"),
   and Linux only.
