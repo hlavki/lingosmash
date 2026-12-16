@@ -37,11 +37,11 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,10 +49,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -361,31 +370,98 @@ private fun SwapButton(model: TranslatorModel) = IconButton(
     }
 }
 
-/** The name of a language; a click opens the list of all of them, with a field to narrow it down. */
+/** The name of a language; a click opens the list of all of them ([LanguageList]). */
 @Composable
 internal fun LanguagePicker(chosen: Language, languages: Languages, onChoose: (Language) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    var filter by remember { mutableStateOf("") }
-    TextButton(onClick = { open = true; filter = "" }) {
+    TextButton(onClick = { open = true }) {
         Text(chosen.name, style = LanguageStyle)
         Text("  ▾")
     }
     DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.width(280.dp).heightIn(max = 420.dp)) {
-        OutlinedTextField(
-            value = filter,
-            onValueChange = { filter = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-            placeholder = { Text("Search") },
-            singleLine = true,
+        LanguageList(chosen, languages) { open = false; onChoose(it) }
+    }
+}
+
+/**
+ * The languages by name under a search field, which has the focus as soon as the list is shown: typing narrows
+ * the list at once (a name or a code), and Enter takes the first that is left. The search starts empty each time
+ * the list opens: the menu composes it anew.
+ */
+@Composable
+internal fun LanguageList(chosen: Language, languages: Languages, onChoose: (Language) -> Unit) {
+    var filter by remember { mutableStateOf("") }
+    val matching = languages.all
+        .filter { it.name.contains(filter.trim(), ignoreCase = true) || it.code.equals(filter.trim(), ignoreCase = true) }
+        .sortedBy { it.name }
+    SearchField(filter, { filter = it }, onEnter = { matching.firstOrNull()?.let(onChoose) })
+    if (matching.isEmpty()) {
+        Text(
+            "No language matches",
+            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        val matching = languages.all
-            .filter { it.name.contains(filter.trim(), ignoreCase = true) || it.code.equals(filter.trim(), ignoreCase = true) }
-            .sortedBy { it.name }
-        for (language in matching) {
-            DropdownMenuItem(
-                text = { Text(language.name, fontWeight = if (language == chosen) FontWeight.SemiBold else FontWeight.Normal) },
-                onClick = { open = false; onChoose(language) },
-            )
-        }
+    }
+    for (language in matching) {
+        DropdownMenuItem(
+            text = { Text(language.name, fontWeight = if (language == chosen) FontWeight.SemiBold else FontWeight.Normal) },
+            onClick = { onChoose(language) },
+        )
+    }
+}
+
+/**
+ * One line 36 dp high: Material's outlined field is 56, more than the entries under it. A magnifier says what it
+ * is for, and the outline takes the focus colour while it has the focus.
+ */
+@Composable
+private fun SearchField(value: String, onValueChange: (String) -> Unit, onEnter: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    val style = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface)
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+            .focusRequester(focus)
+            .onFocusChanged { focused = it.isFocused }
+            .onPreviewKeyEvent { event ->
+                (event.type == KeyEventType.KeyDown && (event.key == Key.Enter || event.key == Key.NumPadEnter))
+                    .also { if (it) onEnter() }
+            },
+        textStyle = style,
+        singleLine = true,
+        cursorBrush = SolidColor(colors.primary),
+        decorationBox = { field ->
+            Row(
+                Modifier.height(36.dp)
+                    .border(1.dp, if (focused) colors.primary else colors.outline, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SearchMark()
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) Text("Search", style = style, color = colors.onSurfaceVariant)
+                    field()
+                }
+            }
+        },
+    )
+    LaunchedEffect(Unit) { focus.requestFocus() }
+}
+
+@Composable
+private fun SearchMark() {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Canvas(Modifier.size(14.dp)) {
+        val stroke = 1.6.dp.toPx()
+        val radius = size.width * 0.32f
+        val center = Offset(size.width * 0.42f, size.height * 0.42f)
+        drawCircle(color, radius, center, style = Stroke(stroke))
+        val handle = radius * 0.71f // where the handle leaves the circle, at 45 degrees
+        drawLine(color, Offset(center.x + handle, center.y + handle), Offset(size.width * 0.9f, size.height * 0.9f), stroke, StrokeCap.Round)
     }
 }

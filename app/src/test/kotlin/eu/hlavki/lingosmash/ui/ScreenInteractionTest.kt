@@ -2,11 +2,16 @@ package eu.hlavki.lingosmash.ui
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import kotlinx.coroutines.CoroutineScope
@@ -64,6 +69,32 @@ class ScreenInteractionTest {
         onNodeWithText("German").performClick()
         waitForIdle()
         onAllNodesWithText("German").fetchSemanticsNodes().also { check(it.isNotEmpty()) }
+    }
+
+    @Test
+    fun `the search has the focus when the list opens, and Enter takes the first language left`() = runComposeUiTest {
+        val model = model()
+        setContent { TranslatorTheme { TranslatorScreen(model, "status", copy = {}, paste = { null }) } }
+        onNodeWithText("Slovak").performClick()
+        waitForIdle()
+        // typed without a click into the field: it has the focus already (the button keeps the window's own,
+        // under the list's popup)
+        val focusedField = isFocused() and hasSetTextAction()
+        onNode(focusedField).performTextInput("germ")
+        waitForIdle()
+        onNode(focusedField).performKeyInput { pressKey(Key.Enter) }
+        waitForIdle()
+        check(model.target.code == "de") { "target ${model.target.code}" }
+        onNodeWithText("Search").assertDoesNotExist()
+        // nothing left to take: Enter does nothing, and the list says so
+        onNodeWithText("German").performClick()
+        waitForIdle()
+        onNode(focusedField).performTextInput("klingon")
+        waitForIdle()
+        onNodeWithText("No language matches").assertExists()
+        onNode(focusedField).performKeyInput { pressKey(Key.Enter) }
+        waitForIdle()
+        check(model.target.code == "de") { "target ${model.target.code}" }
     }
 
     @Test

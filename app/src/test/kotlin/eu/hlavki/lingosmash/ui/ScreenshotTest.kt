@@ -87,6 +87,21 @@ class ScreenshotTest {
     }
 
     @Test
+    fun `the language list with its search field, light and dark`() {
+        for (dark in listOf(false, true)) {
+            draw(if (dark) "languages-dark" else "languages", dark) {
+                Column(
+                    Modifier.size(280.dp, 420.dp)
+                        .background(androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer)
+                        .padding(vertical = 8.dp)
+                ) {
+                    LanguageList(Languages.HYMT3.resolve("sk"), Languages.HYMT3) {}
+                }
+            }
+        }
+    }
+
+    @Test
     fun `a model that names the source language`() {
         val model = TranslatorModel(FakeEngine(), Languages.TRANSLATEGEMMA, needsSource = true, CoroutineScope(Dispatchers.Unconfined))
         draw("with-source") { TranslatorScreen(model, "translategemma-4b-it.Q4_K_M.gguf  ·  CPU", copy = {}, paste = { null }) }
