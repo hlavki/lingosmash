@@ -15,10 +15,14 @@ class FakeEngine(
     /** Every text that was asked for, with its target. */
     val requests = CopyOnWriteArrayList<String>()
 
+    /** The source each of [requests] was given, as its code; "detect" for none. */
+    val sources = CopyOnWriteArrayList<String>()
+
     fun answerFor(text: String, target: Language) = if (target.code in already) text else "[${target.code}] $text"
 
     override suspend fun translate(text: String, source: Language?, target: Language, onText: (String) -> Unit): Translated {
         requests += "${target.code}:$text"
+        sources += source?.code ?: "detect"
         failure?.let { throw Failure(it) }
         val soFar = StringBuilder()
         val words = answerFor(text, target).split(" ")

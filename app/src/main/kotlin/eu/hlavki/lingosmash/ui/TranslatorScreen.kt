@@ -230,19 +230,7 @@ fun TranslatorScreen(
             Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
                 // the swap at the end of the left side, by the divider: both language names stay above their texts
                 Row(Modifier.weight(1f).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) {
-                        val source = model.source
-                        if (source == null) {
-                            Text(
-                                "Detect language",
-                                Modifier.padding(horizontal = 12.dp),
-                                style = LanguageStyle,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        } else {
-                            LanguagePicker(source, model.languages, model::chooseSource)
-                        }
-                    }
+                    Box(Modifier.weight(1f)) { SourcePicker(model) }
                     SwapButton(model)
                 }
                 VerticalDivider(color = MaterialTheme.colorScheme.outline)
@@ -370,31 +358,56 @@ private fun SwapButton(model: TranslatorModel) = IconButton(
     }
 }
 
-/** The name of a language; a click opens the list of all of them ([LanguageList]). */
+/** What the source's picker says while the model detects the language of the text. */
+private const val DETECT = "Detect language"
+
+/**
+ * The language of the text. A model that detects it starts with "Detect language", the first entry of its list;
+ * a language chosen instead is what the model is told ([TranslatorModel.source]).
+ */
 @Composable
-internal fun LanguagePicker(chosen: Language, languages: Languages, onChoose: (Language) -> Unit) {
+internal fun SourcePicker(model: TranslatorModel) = LanguagePicker(
+    model.source, model.languages, model::chooseSource,
+    detect = if (model.needsSource) null else ({ model.chooseSource(null) }),
+)
+
+/**
+ * The name of a language; a click opens the list of all of them ([LanguageList]). With [detect] the list starts
+ * with "Detect language", which is also what the picker says for no language ([chosen] is null).
+ */
+@Composable
+internal fun LanguagePicker(chosen: Language?, languages: Languages, onChoose: (Language) -> Unit, detect: (() -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }
     TextButton(onClick = { open = true }) {
-        Text(chosen.name, style = LanguageStyle)
+        Text(chosen?.name ?: DETECT, style = LanguageStyle)
         Text("  ▾")
     }
     DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.width(280.dp).heightIn(max = 420.dp)) {
-        LanguageList(chosen, languages) { open = false; onChoose(it) }
+        LanguageList(chosen, languages, detect?.let { { open = false; it() } }) { open = false; onChoose(it) }
     }
 }
 
 /**
  * The languages by name under a search field, which has the focus as soon as the list is shown: typing narrows
  * the list at once (a name or a code), and Enter takes the first that is left. The search starts empty each time
- * the list opens: the menu composes it anew.
+ * the list opens: the menu composes it anew. With [detect], "Detect language" leads the list until something is
+ * searched for: a search is for a language.
  */
 @Composable
-internal fun LanguageList(chosen: Language, languages: Languages, onChoose: (Language) -> Unit) {
+internal fun LanguageList(chosen: Language?, languages: Languages, detect: (() -> Unit)? = null, onChoose: (Language) -> Unit) {
     var filter by remember { mutableStateOf("") }
     val matching = languages.all
         .filter { it.name.contains(filter.trim(), ignoreCase = true) || it.code.equals(filter.trim(), ignoreCase = true) }
         .sortedBy { it.name }
-    SearchField(filter, { filter = it }, onEnter = { matching.firstOrNull()?.let(onChoose) })
+    val first = detect?.takeIf { filter.isBlank() }
+    SearchField(filter, { filter = it }, onEnter = { if (first != null) first() else matching.firstOrNull()?.let(onChoose) })
+    if (first != null) {
+        DropdownMenuItem(
+            text = { Text(DETECT, fontWeight = if (chosen == null) FontWeight.SemiBold else FontWeight.Normal) },
+            onClick = first,
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+    }
     if (matching.isEmpty()) {
         Text(
             "No language matches",

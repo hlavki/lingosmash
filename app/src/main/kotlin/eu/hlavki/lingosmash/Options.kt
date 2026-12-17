@@ -36,7 +36,7 @@ class Options {
 
     @Option(
         names = ["-f", "--from"], paramLabel = "LANG",
-        description = ["source language; only TranslateGemma needs it, Hy-MT3 detects it"],
+        description = ["source language; TranslateGemma needs it, Hy-MT3 detects it unless it is given"],
     )
     var from: String? = null
 

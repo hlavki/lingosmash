@@ -27,7 +27,9 @@ message TranslateRequest {
   string text = 1;
   // The language to translate into: a code ("de", "pt-BR") or an English name ("German").
   string target_language = 2;
-  // The language of the text, for a model that needs it (see GetServerInfoResponse); empty: the model tells.
+  // The language of the text, as target_language names one. A model that needs it (see GetServerInfoResponse)
+  // refuses a request without it. For the others, empty lets the model tell; given, it is what the model is
+  // told, so that a word spelled alike in two languages ("Gift") is read in the right one.
   string source_language = 3;
 }
 

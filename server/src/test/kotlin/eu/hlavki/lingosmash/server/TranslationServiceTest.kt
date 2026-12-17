@@ -54,6 +54,18 @@ class TranslationServiceTest {
         assertEquals(Status.Code.INVALID_ARGUMENT, failure { translate("   ") })
     }
 
+    private fun translation(text: String, target: String, source: String = ""): String =
+        translate(text, target, source).filter { it.hasText() }.joinToString("") { it.text }
+
+    @Test
+    fun `a model that detects the source is told one that is given, and needs none`() {
+        assertEquals("[Slovak from German] Gift", translation("Gift", target = "sk", source = "de"))
+        assertEquals("[Slovak] Gift", translation("Gift", target = "sk"))
+        // English is what the model takes a text for anyway: told so, it would copy words the target has too
+        assertEquals("[Slovak] Gift", translation("Gift", target = "sk", source = "English"))
+        assertEquals(Status.Code.INVALID_ARGUMENT, failure { translate("Gift", target = "sk", source = "Klingon") })
+    }
+
     @Test
     fun `paragraphs are translated one by one and keep the blank line between them, with no line break at the end`() {
         val pieces = translate("Good morning.\n\nThank you.").filter { it.hasText() }.joinToString("") { it.text }

@@ -21,6 +21,10 @@ private const val BACKGROUND = 1_000
 class Translator(
     private val generator: Generator,
     profile: Profile,
+    /**
+     * The language of the text. TranslateGemma's prompt names it; Hy-MT3 detects it when it is null, and is
+     * told one that is not English as background information ([Profile.sourceNote]).
+     */
     source: Language?,
     target: Language,
     /** The most tokens an answer may have; null derives the limit from the length of the text. */
@@ -76,7 +80,7 @@ class Translator(
         }
         val textTokens = generator.tokenize(trimmed, addSpecial = false, parseSpecial = false)
         val contextSize = generator.contextSize
-        // the background when it leaves room for the paragraph and its answer, else the plain prompt
+        // the background when it leaves room for the paragraph and its answer, else the prompt without it
         val withBackground = background?.takeIf { context && profile.takesHints && it.isNotBlank() }
             ?.let { prefixTokens(it) + textTokens + suffix }
             ?.takeIf { it.size + 2 * textTokens.size + 16 <= contextSize }

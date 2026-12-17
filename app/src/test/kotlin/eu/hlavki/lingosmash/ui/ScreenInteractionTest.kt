@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onAllNodesWithText
@@ -69,6 +70,28 @@ class ScreenInteractionTest {
         onNodeWithText("German").performClick()
         waitForIdle()
         onAllNodesWithText("German").fetchSemanticsNodes().also { check(it.isNotEmpty()) }
+    }
+
+    @Test
+    fun `the source is detected until a language is chosen, and Detect language leads its list`() = runComposeUiTest {
+        val model = model()
+        setContent { TranslatorTheme { TranslatorScreen(model, "status", copy = {}, paste = { null }) } }
+        onNodeWithText("Detect language").performClick()
+        waitForIdle()
+        onNodeWithText("Search").performTextInput("germ")
+        waitForIdle()
+        // a search is for a language: the entry to detect is not in its way (the picker itself still says it)
+        onAllNodesWithText("Detect language").assertCountEquals(1)
+        onNodeWithText("German").performClick()
+        waitForIdle()
+        check(model.source?.code == "de") { "source ${model.source?.code}" }
+        // the picker now names the language, and its list starts with the way back
+        onNodeWithText("German").performClick()
+        waitForIdle()
+        onNodeWithText("Detect language").performClick()
+        waitForIdle()
+        check(model.source == null) { "source ${model.source?.code}" }
+        onNodeWithText("Detect language").assertExists()
     }
 
     @Test

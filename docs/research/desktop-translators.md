@@ -31,6 +31,7 @@ Hy-MT3's model card names prompt templates it was trained for besides the plain 
 |---|---|---|
 | **Context.** The paragraph before as background (the others send the whole text; LingoSmash translates paragraph by paragraph) | After "Dr. Anna Novak has been our family doctor": "Yesterday the doctor called..." alone *Včera zavolal lekár* (a man), with context *zavolala lekárka*; "recommended the doctor" *odporučil lekára* → *odporučila túto lekárku*; "the board" *Rada* → *Správna rada* | **Yes**, Hy-MT3 |
 | **Style** (Pot asks its LLM for a register) | "Can you send me the report by tomorrow?" plain: *Môžeš mi tú správu poslať* (familiar); style "formal": *Môžete mi správu zaslať... dajte mi vedieť... potrebujete* | **Yes**: formal / informal, Hy-MT3 |
+| **Source language** (a word spelled alike in two languages: "Gift" is a present in English, poison in German) | Not in the instruction, where it is ignored; as a line of background information it is followed, for every language but English (measured below) | **Yes**, Hy-MT3, as background |
 | **Second language** (Pot, Easydict) | The models give text that already is in the target back word for word (Slovak to Slovak, English to English, identical): a copy is seen after a few words of the stream; no detector needed | **Yes** |
 | **Line breaks of PDF text** (Pot) | Lines broken mid-sentence reach the model as ends of sentences | **Yes**, for copied text |
 | **Terminology** (a glossary; none of the three, DeepL has it) | Terms applied (*vydávacia linka*, *zostavovací agent*), but in the same run "uploads" became *nahrádza* (replaces) | Later, with more testing |
@@ -43,3 +44,55 @@ Hy-MT3's model card names prompt templates it was trained for besides the plain 
 
 TranslateGemma has one prompt format (source and target language codes) and none of these templates; context
 and style apply to Hy-MT3 only.
+
+## The source language, measured
+
+16 December 2026, Hy-MT3 7B (Q4_K_M, greedy, in the app's process, Intel Arc B390), on words that are spelled
+alike in two languages and mean different things. "Right" is the meaning in the language the model was told.
+Hy-MT3's model card has seven templates (default, terminology, style, personalization, delimiters, structured
+data, background information); none has a place for the source language.
+
+How to tell it:
+
+| Way | Result |
+|---|---|
+| In the instruction: "Translate the following text from German into Slovak" | Ignored: "Gift" stayed *Darček*; a Slovak sentence "from Slovak" into English came back as broken Slovak (*Kaufoval som si topánky...*) |
+| As background information: "The source text is in German." | Followed (the next table) |
+| "Source language: German" as the background | Weaker: missed Gift, Chef, Hell and coin |
+| Three more wordings ("... Translate what it means in German.", "The text to translate is a German word or phrase.", "... It must be translated, not copied.") | No better than the first, and none cured the copies below |
+| The personalization template with the same sentence as its task | As the plain prompt |
+
+What the line does:
+
+| Words | Plain prompt | With the line |
+|---|---|---|
+| German into Slovak: Gift, Rat, Chef, Kind, Bad, Brief, Hell, Wand, also | 0 of 9 | 6 of 9: *Jed*, *Rada*, *Šéf*, *List*, *Svetlo*, *Stena*; not Kind, Bad, also |
+| German, French, Italian and Slovak into English: those nine, pain, chair, coin, burro, list, pasta | 4 of 15 | 10 of 15 |
+| Slovak into English: most, plot, list, pasta, son, pot, host, pan, ten, more, pole, brat | 1 of 12 | 5 of 12: *Mr.*, *that*, *field*, *paste*, *brother*; the rest stay as they are, with and without it |
+| English into German, told English: the nine | 9 of 9 | 1 of 9: the words come back copied (*Gift*, *Rat*, *Chef*, *Kind*, *Brief*, *Hell*, *Wand*, *also*) |
+| English into Slovak, told English: the twelve | | 5 worse (*host*, *pán*, *pole*, *brat*, *testo*), none better |
+
+So the line is sent for every language but English: the model takes a text for English anyway, and told so it
+copies the words the target has too. Where a word is not also a word of the target, the English line did no
+harm and put one right ("Rat" into Slovak: *Potkan*, plain *Plec*); it is left out all the same, because the
+program cannot tell which words the target has too.
+
+- **Sentences** (five: English and Czech and German into Slovak, Slovak into English): three unchanged, one
+  reworded as well, the German one corrected (*Odhliadnuli sme sa od tejto ponuky* became *Preskúmali sme túto
+  ponuku*). A wrong language on them changed nothing more.
+- **With context**, the line goes after the paragraph before: *Včera zavolala doktorka*. Ahead of it the
+  context lost its effect: *zavolal lekár*. A German heading as context alone left "Gift" a present; with the
+  line after it, it is poison (*Jed*).
+- **With a form of address** nothing changes: *Môžete mi zaslať správu do zajtra?* formally, with and without.
+- **Hy-MT3 1.8B** is less sure. Of the fifteen words five got better (*Jed*, *šéf*, *Stena*, *maslo*, and the
+  Czech *Dopis*) and three came out as no word at all (Kind *Dievčaťa*, pain *obliek*, coin *kúžka*); of the
+  five sentences one got better and two worse (the Czech *úterý*, *kontatovať*), and a wrong language left a
+  word untranslated (*I bought the Topánky*).
+- **TranslateGemma**, whose prompt names the source, is no better at such words (the fifteen into Slovak): 4B
+  8 of 15, 12B 4 of 15, with answers of their own (German "Hell" as *Ahoj*, "also" as a list that did not
+  end). Switching models for a short text would not help.
+- **As a dictionary**, TranslateGemma asked in plain words for the meanings of a word with synonyms and
+  examples answers like a chat model, and invents: German "Gift" as a present and as talent, *jeseň* as a
+  synonym of *jar*.
+
+Not measured: targets other than Slovak, English and German, and more than these few sentences.

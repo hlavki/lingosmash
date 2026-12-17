@@ -36,8 +36,11 @@ class GoldenTest {
         val model = Model.load(TestEnv.requireModel(modelFile), cpuOnly = true)
         val context = model.newContext(settings.contextSize, settings.threads)
 
-        fun translator(entry: OracleEntry, context: Context) =
-            Translator(LocalGenerator(model, context), entry.profile, entry.source, entry.target)
+        // The oracle's prompts are the plain ones: every entry names its source, but only a model that needs it
+        // was told it when they were recorded. Hy-MT3 detected it, as it does when no source is given.
+        fun translator(entry: OracleEntry, context: Context) = Translator(
+            LocalGenerator(model, context), entry.profile, entry.source.takeIf { entry.profile.needsSource }, entry.target,
+        )
 
         val tests = entries.flatMap { entry ->
             listOf(

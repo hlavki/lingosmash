@@ -146,12 +146,9 @@ private fun translate(options: Options, stdin: InputStream, stdout: OutputStream
 
 private fun translate(generator: Generator, profile: Profile, text: String, options: Options, stdout: OutputStream, stderr: PrintStream) {
     val target = options.to?.let(profile.languages::resolve) ?: profile.languages.defaultFor(Locale.getDefault())
-    val source = if (profile.needsSource) {
-        val from = options.from ?: throw usageError("this model needs the source language: add --from LANG")
-        profile.languages.resolve(from)
-    } else {
-        null
-    }
+    // TranslateGemma needs the source; Hy-MT3 detects it, and is told one that is given (Profile.sourceNote)
+    val source = options.from?.let(profile.languages::resolve)
+    if (source == null && profile.needsSource) throw usageError("this model needs the source language: add --from LANG")
     if (options.formal && options.informal) throw usageError("--formal or --informal, not both")
     val formality = when {
         options.formal -> Formality.FORMAL

@@ -58,7 +58,7 @@ download, llama-server, a paragraph too long; the message says which and what to
 | Option | Meaning |
 |---|---|
 | `-t`, `--to LANG` | Target language: a code (`sk`, `de`, `pt-BR`) or an English name (`Slovak`). Default: the language of the locale when the model supports it, otherwise `en` |
-| `-f`, `--from LANG` | Source language. Only TranslateGemma needs it; Hy-MT3 detects the source itself and ignores it |
+| `-f`, `--from LANG` | Source language. TranslateGemma needs it. Hy-MT3 detects the source itself; given one, it reads the text by it (see "How translations are made") |
 | `-m`, `--model MODEL` | `hymt3-7b` (the default), `hymt3-1.8b`, `translategemma-4b` or `translategemma-12b`, downloaded on first use (see "Models"); or a GGUF file. Default: `$LINGOSMASH_MODEL`, else `hymt3-7b` |
 | `--server URL` | Translate with the model of a llama-server at URL (see "A llama-server"), not here. Default: `$LINGOSMASH_SERVER` when no `--model` is given |
 | `--lib-dir DIR` | Directory with the llama.cpp shared libraries. Default: `$LLAMA_LIB_DIR`, else `native/lib` next to the launcher or the executable |
@@ -130,8 +130,8 @@ new one is complete (`KnownModel.replaces`): the IQ2 file of Hy-MT3-7B that Ling
 translated the hardest of five news sentences better, and ran faster on this computer's GPU (19.8 tokens/s
 against 16.9), the 2-bit weights costing computation; `--remove-model old` removes such files at once. The command
 line shows the progress on standard error, the window a progress bar. In a checkout of the project, a model
-in `models/` is used instead (the tests look there). Hy-MT3 has 102 languages and detects the source itself;
-TranslateGemma (581 language codes; the file is a third-party conversion) needs `--from`. `--model` also
+in `models/` is used instead (the tests look there). Hy-MT3 has 102 languages and detects the source itself,
+unless `--from` names it; TranslateGemma (581 language codes; the file is a third-party conversion) needs `--from`. `--model` also
 takes any GGUF file; the prompt format is then detected from the file's chat template.
 
 ## Will it run here?
@@ -289,6 +289,16 @@ Besides the plain prompt, Hy-MT3 was trained for templates its model card names;
 chosen after reading what NextAI Translator, Pot and Easydict do around their models and trying it out
 (`../docs/research/desktop-translators.md`). TranslateGemma has one prompt format and translates as before.
 
+- **Source language.** The same written word means other things in other languages: "Gift" is a present in
+  English and poison in German. Hy-MT3 takes a text for English unless it clearly is not, and its templates
+  have no place for the source language; named in the instruction it is ignored. As a line of background
+  information ("The source text is in German.") it is followed: `--from de --to sk Gift` is *Jed*, not
+  *Darček*, and of nine such German words six came out right where none did before. `--from` and the window's
+  source language do that for every language but English: told that a text is English, the model copies the
+  words the target has too ("Gift" into German stayed *Gift*), so English adds nothing to the prompt. With
+  context the line follows the paragraph before; ahead of it, the context lost its effect. On Hy-MT3 1.8B the
+  gain is smaller and less sure.
+
 - **Context.** Every paragraph after the first is translated with the text before it as "background
   information" (back to some 1,000 characters), so that it is read in context: after "Dr. Anna Novak has been
   our family doctor for ten years.", "Yesterday the doctor called and said the results were fine." became
@@ -310,8 +320,12 @@ chosen after reading what NextAI Translator, Pot and Easydict do around their mo
 ## Desktop window
 
 `./lingosmash-ui` opens a window with two panes: the text on the left, its translation on the right,
-the target language above it (a list of the model's 102 languages under a search field, which has the focus
-as the list opens: typing narrows it, Enter takes the first language left). The text is
+their languages above them (each a list of the model's 102 languages under a search field, which has the focus
+as the list opens: typing narrows it, Enter takes the first language left). The text's language says "Detect
+language" with Hy-MT3 until one is chosen from its list, where "Detect language" stays the first entry; the
+choice lasts until the next one and is not kept between starts. A chosen language that is the target sends
+the text to the second language at once, and with one that is not, a translation that copies the text is
+shown as the model's answer, not taken for text already in the target. The text is
 translated while it is typed, half a second after the last key; a translation that is under way for an older
 text is given up at its next token. Another text (pasted, copied twice, swapped) or another language empties
 the translation and its note at once, not when the first new words come a second later; typing keeps what is
@@ -321,8 +335,8 @@ them without a display.
 
 - **Swap.** The arrows between the languages exchange the two sides: the translation becomes the text and goes
   into the language the text was in, and the language of the translation becomes the second language, so that a
-  second click goes back. With TranslateGemma the source and the target change places. Hy-MT3 does not say which
-  language it found: the text is taken to be in the second language, which is right for someone who moves
+  second click goes back. A source that is known (TranslateGemma's, or one chosen for Hy-MT3) changes places
+  with the target. Hy-MT3 does not say which language it found: the text is taken to be in the second language, which is right for someone who moves
   between two, unless its translation went there because the text already was in the target. With no text the
   arrows exchange the languages alone; while a translation is under way, and after a failure, they wait.
 - **Brand.** The window wears the brand kit of `../branding/`: its colour tokens (`Brand.kt`; `BrandTest` keeps
@@ -379,7 +393,7 @@ them without a display.
   ended the window; the build on GitHub starts the Windows tray and clicks its icon (`--smoke-test-tray`).
 - **Ctrl+C+C** (Cmd+C+C on macOS). Copying the same text twice within 0.9 s shows its translation in a small
   popup (`TranslationPopup.kt`): borderless, above the other windows, a tool window without a button in the
-  taskbar, with the target language, the translation as it comes ("Translating…" until its first words, never
+  taskbar, with both languages (the text's as in the window), the translation as it comes ("Translating…" until its first words, never
   the translation of the text before), **Copy** (copies it and closes the popup) and
   **Open in window** (the window, with the same text and translation: both show one `TranslatorModel`). Esc,
   its close button, or a click elsewhere closes it. Its top bar moves it and the grip in its lower right corner
@@ -623,9 +637,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 327 tests: 54 in `../core` (languages, prompts,
+`./mvnw -pl app -am verify` (in the repository root) runs 337 tests: 56 in `../core` (languages, prompts,
 paragraph splitting, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 273 in 38 classes here. Of those, most need nothing either (options, log filter,
+which need nothing, and 281 in 38 classes here. Of those, most need nothing either (options, log filter,
 struct layouts, the window's behaviour, menu and screens, the command line against core's fake llama-server,
 the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
@@ -692,9 +706,8 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   another machine or CPU apart from GitHub's runners (CPU only). There is no speed check that would prefer the
   CPU where a GPU is slower; `--check` estimates speeds, it does not measure them.
 - The window: Ctrl+C+C on Linux needs a Wayland session with wl-clipboard; it was not tried with real key presses;
-  whether the window gets the focus when it comes up is the desktop's decision. The popup does not swap languages; a
-  text copied twice that is already in the target language comes back in that language (the model does not
-  tell which language it found). Its native executable is experimental (see "Distribution"),
+  whether the window gets the focus when it comes up is the desktop's decision. The popup does not swap
+  languages. Its native executable is experimental (see "Distribution"),
   and Linux only.
 - Translation quality was not assessed beyond the few texts above.
 - The scripts that made `oracle.json` and `layouts.tsv` belong to the research, not to this project.

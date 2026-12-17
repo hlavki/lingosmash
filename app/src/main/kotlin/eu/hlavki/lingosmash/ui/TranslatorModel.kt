@@ -53,6 +53,12 @@ class TranslatorModel(
         private set
     var target by mutableStateOf(remembered?.let(languages::find) ?: languages.defaultFor(Locale.getDefault()))
         private set
+    /**
+     * The language of the text. A model that has to be told always has one (English at the start). One that
+     * detects it has null until the user chooses a language, which lasts until they choose again and is not
+     * kept between starts: the same written word means other things in other languages ("Gift" is poison in
+     * German), and only the user knows which it is.
+     */
     var source by mutableStateOf(if (needsSource) languages.defaultFor(Locale.ENGLISH) else null)
         private set
 
@@ -92,17 +98,17 @@ class TranslatorModel(
 
     /**
      * The two sides exchanged: the translation becomes the text and goes into the language the text was in,
-     * and the language of the translation becomes the second language, so that a second swap goes back. A model
-     * that is told the source has it exchanged with the target. One that detects it (Hy-MT3) does not say what
-     * it found: the text's language is known when the translation went into the second language, because the
-     * text was in the target, and is taken to be the second language otherwise, which is right for someone who
-     * moves between two languages.
+     * and the language of the translation becomes the second language, so that a second swap goes back. A
+     * source that is known (told to the model, or chosen) is exchanged with the target. A model that detects
+     * the source (Hy-MT3) does not say what it found: the text's language is known when the translation went
+     * into the second language, because the text was in the target, and is taken to be the second language
+     * otherwise, which is right for someone who moves between two languages.
      */
     fun swap() {
         if (!canSwap) return
         val wasIn = textLanguage() ?: return
         val translatedInto = redirected ?: target
-        if (needsSource) source = translatedInto
+        if (source != null) source = translatedInto
         if (second?.code != translatedInto.code) {
             second = translatedInto
             onSecondChosen(translatedInto)
@@ -164,7 +170,9 @@ class TranslatorModel(
         translate(after = 0)
     }
 
-    fun chooseSource(language: Language) {
+    /** The language of the text; null lets the model detect it, where the model can ([needsSource] is false). */
+    fun chooseSource(language: Language?) {
+        if (language == null && needsSource) return
         source = language
         translate(after = 0)
     }
@@ -175,7 +183,11 @@ class TranslatorModel(
      */
     fun takeOver(old: TranslatorModel) {
         languages.find(old.target.code)?.let { target = it }
-        if (needsSource) old.source?.let { languages.find(it.code) }?.let { source = it }
+        when {
+            needsSource -> old.source?.let { languages.find(it.code) }?.let { source = it }
+            // what a model that had to be told was told may be no more than its start: this one detects
+            !old.needsSource -> source = old.source?.let { languages.find(it.code) }
+        }
         if (old.text.isNotEmpty()) replace(old.text)
     }
 
@@ -216,11 +228,14 @@ class TranslatorModel(
             val second = secondFor(to)
             var into = to
             var result = if (from != null && from.code == to.code && second != null) {
-                // TranslateGemma is told the source: the same language as the target goes to the second at once
+                // the source is known: the same language as the target goes to the second at once
                 into = second
                 engine.translate(request, from, second, show)
             } else {
-                translateNoticingCopies(request, from, to, watch = second != null, show)
+                // A source the user chose for a model that would detect it says the text is not in the target:
+                // a copy is then the model's mistake, and no reason to translate into the second language.
+                // What TranslateGemma is told may be no more than its start, so its copies still count.
+                translateNoticingCopies(request, from, to, watch = second != null && (from == null || needsSource), show)
             }
             if (result == null && second != null) {
                 // the model copied the text back: it already is in the target language

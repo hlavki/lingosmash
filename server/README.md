@@ -121,6 +121,10 @@ llama-server's chat template (`/props`); its languages are core's tables. Every 
 llama-server restarted with another model is noticed. Run against a real llama-server with Hy-MT3 1.8B, the
 server gave the same German as `lingosmash --server`.
 
+A request may name the language of the text (`source_language`). TranslateGemma needs it; Hy-MT3 detects it
+and is told one that is given, so that a word spelled alike in two languages ("Gift") is read in the right
+one (see "How translations are made" in [`../app`](../app/README.md)).
+
 ## Scaling
 
 The server schedules no inference of its own: llama-server does, with llama.cpp's continuous batching. Its

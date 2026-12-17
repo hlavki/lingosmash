@@ -7,7 +7,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Hy-MT3's prompt templates beyond the plain one: context (background information) and style (formality). */
+/**
+ * Hy-MT3's prompt templates beyond the plain one: context and the source language (background information) and
+ * style (formality).
+ */
 class HintsTest {
     /** Tokens are the characters; it remembers how each piece was tokenized and every prompt it was given. */
     private class Recorder(override val contextSize: Int = 4096) : Generator {
@@ -27,16 +30,19 @@ class HintsTest {
     }
 
     private val slovak = Languages.HYMT3.resolve("sk")
+    private val german = Languages.HYMT3.resolve("de")
 
+    /** The prompts for [text]; [source] is the language Hy-MT3 is told (TranslateGemma is told English). */
     private fun translate(
         recorder: Recorder,
         text: String,
         profile: Profile = Profile.HYMT3_7B,
         formality: Formality? = null,
-        context: Boolean = true
+        context: Boolean = true,
+        source: Language? = null,
     ): List<String> {
         Translator(
-            recorder, profile, if (profile.needsSource) Languages.TRANSLATEGEMMA.resolve("en") else null,
+            recorder, profile, if (profile.needsSource) Languages.TRANSLATEGEMMA.resolve("en") else source,
             if (profile.needsSource) Languages.TRANSLATEGEMMA.resolve("sk") else slovak, formality = formality, context = context
         )
             .translateParagraphs(text, ByteArrayOutputStream())
@@ -68,6 +74,40 @@ class HintsTest {
         // without context: the plain prompt every time
         val plain = translate(Recorder(), "One.\n\nTwo.", context = false)
         assertTrue(plain.none { "Background" in it })
+    }
+
+    @Test
+    fun `a source that is not English is told as background information, after the paragraph before`() {
+        val prompts = translate(Recorder(), "Gift\n\nRat", source = german)
+        assertEquals(
+            "<|startoftext|>[Background Information]\nThe source text is in German.\n\nPlease translate the following text into " +
+                    "Slovak, taking the provided background information into consideration.\n\n[Source Text]\nGift<|extra_0|>",
+            prompts[0],
+        )
+        // the paragraph before comes first: the other way round the model no longer read the text by it
+        assertContains(prompts[1], "[Background Information]\nGift\n\nThe source text is in German.\n\nPlease translate")
+        // it is no context: told also when every paragraph is translated on its own
+        val alone = translate(Recorder(), "Gift\n\nRat", context = false, source = german)
+        assertContains(alone[1], "[Background Information]\nThe source text is in German.\n\nPlease translate")
+        // with a form of address: the style's sentence as with any background
+        assertContains(
+            translate(Recorder(), "Gift", formality = Formality.FORMAL, source = german).single(),
+            "The source text is in German.\n\nPlease translate the following text into Slovak, taking the provided background " +
+                    "information into consideration. Note that the translation style must strictly conform to [formal].",
+        )
+    }
+
+    @Test
+    fun `English as the source adds nothing, the model takes a text for English anyway`() {
+        val english = Languages.HYMT3.resolve("en")
+        val prompts = translate(Recorder(), "Gift\n\nRat", source = english)
+        assertEquals(Profile.HYMT3_7B.prefix(null, slovak) + "Gift" + Profile.HYMT3_7B.suffix, prompts[0])
+        assertFalse("source text is in" in prompts[1])
+        assertEquals(null, Profile.HYMT3_7B.sourceNote(english))
+        assertEquals(null, Profile.HYMT3_7B.sourceNote(null))
+        assertEquals("The source text is in German.", Profile.HYMT3_1_8B.sourceNote(german))
+        // TranslateGemma's own prompt names the source
+        assertEquals(null, Profile.TRANSLATEGEMMA.sourceNote(Languages.TRANSLATEGEMMA.resolve("de")))
     }
 
     @Test

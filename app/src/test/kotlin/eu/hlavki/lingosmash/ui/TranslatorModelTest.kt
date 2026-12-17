@@ -119,6 +119,61 @@ class TranslatorModelTest {
     }
 
     @Test
+    fun `a model that detects the source is told the language the user chose, until they choose to detect again`() {
+        val engine = FakeEngine()
+        val model = model(engine)
+        assertEquals(null, model.source, "detected at the start")
+        model.replace("Gift")
+        await("the translation") { model.translation == "[sk] Gift" && !model.busy }
+        model.chooseSource(german)
+        await("the translation again, told the source") { engine.sources.toList() == listOf("detect", "de") && !model.busy }
+        assertEquals(german, model.source)
+        // the next text is still German: the choice lasts until the user chooses again
+        model.replace("Rat")
+        await("the next text") { model.translation == "[sk] Rat" && !model.busy }
+        assertEquals("de", engine.sources.last())
+        model.chooseSource(null)
+        await("detected again") { engine.sources.last() == "detect" && !model.busy }
+        assertEquals(null, model.source)
+    }
+
+    @Test
+    fun `a chosen source that is the target goes into the second language at once, without asking for the target`() {
+        val engine = FakeEngine(already = setOf("sk"))
+        val model = model(engine)
+        model.chooseSource(slovak)
+        model.replace("Ďakujem za vaše pochopenie.")
+        await("the English translation") { model.translation == "[en] Ďakujem za vaše pochopenie." && !model.busy }
+        assertEquals(listOf("en:Ďakujem za vaše pochopenie."), engine.requests, "no pass that only finds the copy")
+        assertEquals("sk", engine.sources.single())
+        assertEquals("en", model.redirected?.code)
+        assertContains(model.note, "Already Slovak, so English")
+    }
+
+    @Test
+    fun `with a chosen source unlike the target a copy is the model's answer, not text already in the target`() {
+        // the fake gives everything asked into Slovak back unchanged, as a model does with a name
+        val engine = FakeEngine(already = setOf("sk"))
+        val model = model(engine)
+        model.chooseSource(german)
+        val text = "Schôdza bola presunutá na budúci utorok, pretože sa rekonštruuje konferenčná miestnosť."
+        model.replace(text)
+        await("the answer") { model.translation == text && !model.busy }
+        assertEquals(listOf("sk:$text"), engine.requests, "nothing asked into the second language")
+        assertEquals(null, model.redirected)
+        assertFalse("Already" in model.note)
+        // TranslateGemma's source may be no more than its start: there a copy still counts
+        val gemma = Languages.TRANSLATEGEMMA
+        val told = TranslatorModel(engine, gemma, needsSource = true, scope, 0).also { it.chooseTarget(gemma.resolve("sk")) }
+        told.replace(text)
+        await("the English translation") { told.translation == "[en] $text" && !told.busy }
+        assertEquals("en", told.redirected?.code)
+        // and it cannot do without a source
+        told.chooseSource(null)
+        assertEquals("en", told.source?.code)
+    }
+
+    @Test
     fun `a pasted text is translated at once`() {
         val engine = FakeEngine()
         val model = model(engine, typingPause = 60_000)
@@ -295,6 +350,18 @@ class TranslatorModelTest {
         assertEquals("sk", model.source?.code)
         assertEquals("en", model.target.code)
         await("the English translation") { model.translation == "[en] [sk] Good morning" }
+    }
+
+    @Test
+    fun `a swap exchanges a chosen source with the target, also for a model that would detect it`() {
+        val model = model(FakeEngine())
+        model.chooseSource(german)
+        model.replace("Guten Morgen")
+        await("the Slovak translation") { model.translation == "[sk] Guten Morgen" && model.canSwap }
+        model.swap()
+        assertEquals(slovak, model.source)
+        assertEquals(german, model.target, "the text was German: the user said so")
+        await("the German translation") { model.translation == "[de] [sk] Guten Morgen" }
     }
 
     @Test

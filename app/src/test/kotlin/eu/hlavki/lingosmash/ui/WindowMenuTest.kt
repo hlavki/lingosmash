@@ -424,6 +424,26 @@ class ModelSwitchTest {
         assertEquals("sk", new.target.code)
         assertEquals("[sk] Good morning", new.translation)
     }
+
+    @Test
+    fun `a chosen source goes along, and what a model had to be told does not become a choice`() {
+        val engine = FakeEngine()
+        val german = Languages.HYMT3.resolve("de")
+        val old = TranslatorModel(engine, Languages.HYMT3, needsSource = false, scope, typingPause = 0).also { it.chooseSource(german) }
+        // to another model that detects: the choice stays a choice
+        val small = TranslatorModel(engine, Languages.HYMT3, needsSource = false, scope, typingPause = 0)
+        small.takeOver(old)
+        assertEquals(german, small.source)
+        // to one that has to be told: it is told the same
+        val gemma = TranslatorModel(engine, Languages.TRANSLATEGEMMA, needsSource = true, scope, typingPause = 0)
+        gemma.takeOver(old)
+        assertEquals("de", gemma.source?.code)
+        // and back from one whose source may be no more than its start: detected again
+        val told = TranslatorModel(engine, Languages.TRANSLATEGEMMA, needsSource = true, scope, typingPause = 0)
+        val detecting = TranslatorModel(engine, Languages.HYMT3, needsSource = false, scope, typingPause = 0)
+        detecting.takeOver(told)
+        assertNull(detecting.source)
+    }
 }
 
 /** The window's remembered model, in preferences of its own (an in-memory store here). */

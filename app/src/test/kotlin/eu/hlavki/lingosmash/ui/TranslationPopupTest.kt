@@ -33,6 +33,8 @@ class TranslationPopupTest {
         var closed = false
         setContent { TranslatorTheme { TranslationPopup(model, copy = { copied = it }, openWindow = {}, close = { closed = true }) } }
         onNodeWithText("[sk] Good morning").assertExists()
+        // both languages: the text's, detected unless one is chosen, and the target
+        onNodeWithText("Detect language").assertExists()
         onNodeWithText("Slovak").assertExists()
         onNodeWithText("Copy").performClick()
         assertEquals("[sk] Good morning", copied)

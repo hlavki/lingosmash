@@ -31,13 +31,16 @@ enum class Profile(
     /**
      * The prompt before the text, in pieces: each with whether it is the program's own (its markers are
      * control tokens) or text of the user's ([background], tokenized as plain text, so that a marker typed in it
-     * stays characters). Without [background] and [formality], or for a model that does not take them, it is
-     * [prefix].
+     * stays characters). Without [background], [formality] and a [source] to tell ([sourceNote]), or for a model
+     * that does not take them, it is [prefix].
      */
     fun prefixParts(source: Language?, target: Language, background: String?, formality: Formality?): List<PromptPart> {
-        if (!takesHints || (background == null && formality == null)) return listOf(PromptPart(prefix(source, target), own = true))
+        // What the model is told about the text: what came before it, then its language. In that order: with
+        // the language first, the model no longer read the text in the light of the paragraph before.
+        val told = listOfNotNull(background?.trim()?.takeIf(String::isNotEmpty), sourceNote(source)).joinToString("\n\n")
+        if (!takesHints || (told.isEmpty() && formality == null)) return listOf(PromptPart(prefix(source, target), own = true))
         val style = formality?.let { " Note that the translation style must strictly conform to [${it.style}]" }.orEmpty()
-        if (background == null) {
+        if (told.isEmpty()) {
             // Hy-MT3's "Style" template
             return listOf(PromptPart(opening + "Please translate the following text into ${target.name}.$style:\n\n", own = true))
         }
@@ -45,7 +48,7 @@ enum class Profile(
         // Hy-MT3's "Background Information" template, with the style's sentence when there is one
         return listOf(
             PromptPart(opening + "[Background Information]\n", own = true),
-            PromptPart(background.trim(), own = false),
+            PromptPart(told, own = false),
             PromptPart(
                 "\n\nPlease translate the following text into ${target.name}, taking the provided background information " +
                         "into consideration.$styleSentence\n\n[Source Text]\n",
@@ -53,6 +56,18 @@ enum class Profile(
             ),
         )
     }
+
+    /**
+     * What Hy-MT3 is told about the language of the text, as background information: its templates have no place
+     * for the source language, and named in the instruction ("from German into Slovak") it is ignored. As
+     * background, the German "Gift" becomes poison and not a present.
+     *
+     * Null with no [source], for a model whose own prompt names it, and for English: the model takes a text for
+     * English anyway, and told so it copies the words that are also words of the target ("Gift" into German stays
+     * "Gift", "host" into Slovak "host"). The measurements are in docs/research/desktop-translators.md.
+     */
+    fun sourceNote(source: Language?): String? =
+        source?.takeIf { takesHints && it.code != ENGLISH }?.let { "The source text is in ${it.name}." }
 
     /** The markers that start Hy-MT3's prompt, before the instruction. */
     private val opening: String
@@ -91,6 +106,9 @@ enum class Profile(
                 "Note that you should only output the translated result without any additional explanation:\n\n"
 
     companion object {
+        /** The code of English in the tables of languages: what Hy-MT3 takes a text for when it is not told. */
+        private const val ENGLISH = "en"
+
         /** The names of all profiles, for messages. */
         val ids: String get() = entries.joinToString(", ") { it.id }
 

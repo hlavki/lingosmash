@@ -42,12 +42,15 @@ class TranslationGrpcService(
         val target = profile.languages.find(request.targetLanguage)
             ?: return Multi.createFrom()
                 .failure(invalid("unknown target language \"${request.targetLanguage}\" (ListLanguages lists them)"))
-        val source = if (profile.needsSource) {
-            if (request.sourceLanguage.isBlank()) return Multi.createFrom().failure(invalid("the server's model needs source_language"))
-            profile.languages.find(request.sourceLanguage)
-                ?: return Multi.createFrom().failure(invalid("unknown source language \"${request.sourceLanguage}\""))
-        } else {
+        // A model that needs the source must be given it; one that detects it is told a source that is given
+        // (Profile.sourceNote), so that a word spelled alike in two languages is read in the right one.
+        val source = if (request.sourceLanguage.isBlank()) {
+            if (profile.needsSource) return Multi.createFrom().failure(invalid("the server's model needs source_language"))
             null
+        } else {
+            profile.languages.find(request.sourceLanguage)
+                ?: return Multi.createFrom()
+                    .failure(invalid("unknown source language \"${request.sourceLanguage}\" (ListLanguages lists them)"))
         }
         return backend.translate(text, source, target, profile)
             .map { piece ->

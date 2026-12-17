@@ -3,8 +3,8 @@
 What the app ([`../app`](../app/README.md)) and the server ([`../server`](../server/README.md)) share, so that
 both translate the same way:
 
-- **`Profile.kt`**: how each model wants to be asked, its chat template written out, and how a model is told
-  from its template.
+- **`Profile.kt`**: how each model wants to be asked, its chat template written out, how a model is told
+  from its template, and how Hy-MT3 is told the language of a text (`sourceNote`).
 - **`Languages.kt`** with `hymt3-languages.tsv` and `translategemma-languages.tsv`: the models' languages, by
   code or English name.
 - **`Translator.kt`**, `Paragraphs.kt`, `TrimmedOutput.kt`, `Utf8Decoder.kt`: the prompt in three parts (the
@@ -19,7 +19,7 @@ library), because the server's Quarkus platform brings Kotlin 2.4, whose compile
 whose library runs them; the app builds it with its own Kotlin 2.5.
 
 ```bash
-./mvnw -pl core verify          # in the repository root: its 44 tests, which need nothing
+./mvnw -pl core verify          # in the repository root: its 56 tests, which need nothing
 ```
 
 Its test jar carries the fake llama-server and the recorded prompts (`Oracle`, `oracle.json`) to the app's

@@ -724,7 +724,8 @@ fun main(args: Array<String>) {
                     val (width, height) = (if (options.smokeTest == null) settings.popupSize else null)
                         ?: ((440 * scale).toInt() to (270 * scale).toInt())
                     size = java.awt.Dimension(width, height)
-                    minimumSize = java.awt.Dimension((300 * scale).toInt(), (180 * scale).toInt())
+                    // no narrower than its top bar: both languages and the close button
+                    minimumSize = java.awt.Dimension((360 * scale).toInt(), (180 * scale).toInt())
                     addWindowFocusListener(object : java.awt.event.WindowAdapter() {
                         override fun windowLostFocus(e: java.awt.event.WindowEvent) {
                             popupVisible = false
