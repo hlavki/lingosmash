@@ -89,9 +89,9 @@ class ArchivesTest {
             .dir("lingosmash-linux-x86_64/")
             .dir("lingosmash-linux-x86_64/bin/")
             .file("lingosmash-linux-x86_64/bin/lingosmash-ui", "#!/bin/sh\n", mode = 0b111_101_101)
-            .file("lingosmash-linux-x86_64/lib/native/lib/libllama.so.1.1.1", "ELF")
+            .file("lingosmash-linux-x86_64/lib/native/lib/libllama.so.1.2.0", "ELF")
             // links need a privilege on Windows that a build server may not have; the releases have them only for Linux and macOS
-            .apply { if (posix) link("lingosmash-linux-x86_64/lib/native/lib/libllama.so.1", "libllama.so.1.1.1") }
+            .apply { if (posix) link("lingosmash-linux-x86_64/lib/native/lib/libllama.so.1", "libllama.so.1.2.0") }
             .longName(long).file("ignored-short-name", "long")
             .pax("path" to paxName, "mtime" to "1.5").file("ignored-too", "pax")
             .file("lingosmash-macos-arm64/._README.txt", "AppleDouble")
@@ -101,7 +101,7 @@ class ArchivesTest {
         assertEquals("#!/bin/sh\n", Files.readString(launcher))
         if (posix) {
             assertTrue(PosixFilePermission.OWNER_EXECUTE in Files.getPosixFilePermissions(launcher))
-            assertFalse(PosixFilePermission.OWNER_EXECUTE in Files.getPosixFilePermissions(into.resolve("lingosmash-linux-x86_64/lib/native/lib/libllama.so.1.1.1")))
+            assertFalse(PosixFilePermission.OWNER_EXECUTE in Files.getPosixFilePermissions(into.resolve("lingosmash-linux-x86_64/lib/native/lib/libllama.so.1.2.0")))
             val link = into.resolve("lingosmash-linux-x86_64/lib/native/lib/libllama.so.1")
             assertTrue(Files.isSymbolicLink(link))
             assertEquals("ELF", Files.readString(link))

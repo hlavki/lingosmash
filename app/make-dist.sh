@@ -170,7 +170,7 @@ Its source code: https://github.com/hlavki/lingosmash
 Contents
     LICENSE                      LingoSmash's licence, the GNU AGPL v3
 @CONTENTS@
-    @LIBS@/                  llama.cpp v1.1.1 (build b12977) with its CPU and Vulkan backends,
+    @LIBS@/                  llama.cpp v1.2.0 (build b13368) with its CPU and Vulkan backends,
                                  MIT licence: @LIBS@/LICENSE
                                  https://github.com/ggml-org/llama.cpp
     @LIBS@/libgomp.so.1      GCC's OpenMP runtime from Ubuntu 22.04, GPL-3 with the GCC Runtime Library

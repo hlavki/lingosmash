@@ -45,7 +45,7 @@ class LlamaServer(url: String, private val apiKey: String? = null) : Generator, 
     /** The model's file name, for messages and the window's status line. */
     val modelName: String = modelPath.substringAfterLast('/').substringAfterLast('\\').ifEmpty { "(unnamed model)" }
 
-    /** llama.cpp's build of the server, e.g. "b12977-1579b0254". */
+    /** llama.cpp's build of the server, e.g. "b13368-7b923e60a". */
     val build: String = props.optString("build_info").ifEmpty { "unknown" }
 
     val chatTemplate: String? = props.optString("chat_template").ifEmpty { null }

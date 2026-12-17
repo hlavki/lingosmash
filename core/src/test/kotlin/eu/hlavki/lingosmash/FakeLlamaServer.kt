@@ -11,7 +11,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 
 /**
- * A stand-in for llama-server on localhost, with its endpoints as llama-server b12977 answers them (the
+ * A stand-in for llama-server on localhost, with its endpoints as llama-server b13368 answers them (the
  * format was read from the real one): /props, /tokenize and a streamed /completion.
  *
  * Its tokenizer gives every character its code point; add_special puts [BOS] in front, and parse_special
@@ -72,7 +72,7 @@ class FakeLlamaServer(
 
     private fun props() = JSONObject()
         .put("model_path", "/models/Hy-MT3-7B-IQ2.gguf")
-        .put("build_info", "b12977-1579b0254")
+        .put("build_info", "b13368-7b923e60a")
         .put("chat_template", chatTemplate)
         .put("total_slots", 1)
         .put("default_generation_settings", JSONObject().put("n_ctx", contextSize).put("params", JSONObject()))

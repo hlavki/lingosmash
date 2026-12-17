@@ -1,5 +1,5 @@
 # jextract filter (argument file) for the part of the llama.cpp C API this project calls.
-# Pinned to llama.cpp v1.1.1 (b12977). One option per line; scripts/gen-bindings.sh passes the file
+# Pinned to llama.cpp v1.2.0 (b13368). One option per line; scripts/gen-bindings.sh passes the file
 # to jextract as @llama.includes and fails if an entry below is not generated.
 # Opaque types (llama_model, llama_context, llama_vocab, llama_sampler, llama_batch_ext) need no entry:
 # they are plain addresses.
@@ -49,7 +49,7 @@
 --include-function llama_tokenize
 --include-function llama_token_to_piece
 
-# --- batch + process (the current API; llama_batch / llama_decode are deprecated in v1.1.1)
+# --- batch + process (the current API; llama_batch / llama_decode are deprecated in v1.2.0)
 --include-function llama_batch_ext_init
 --include-function llama_batch_ext_free
 --include-function llama_batch_ext_clear

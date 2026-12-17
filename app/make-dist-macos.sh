@@ -138,7 +138,7 @@ Contents
                                  modules they need; GPLv2 with the Classpath Exception: Contents/runtime/legal
     LICENSE-llama.cpp.txt        llama.cpp's licence, MIT
     LingoSmash.app/Contents/Frameworks/
-                                 llama.cpp v1.1.1 (build b12977) with its Metal backend;
+                                 llama.cpp v1.2.0 (build b13368) with its Metal backend;
                                  https://github.com/ggml-org/llama.cpp
     lingosmash                   runs the command line in the bundle; it may be linked into a folder
                                  on the PATH (ln -s "$PWD/lingosmash" /usr/local/bin/)

@@ -8,7 +8,7 @@ text goes elsewhere only to a llama-server you name (`--server`). Written in Kot
 of [llama.cpp](https://github.com/ggml-org/llama.cpp) through the Java Foreign Function & Memory API
 (`java.lang.foreign`): no JNI, no HTTP server in between, no native code of its own. The command line is picocli's;
 both are packaged with jpackage and a small Java runtime, and GraalVM native-image can turn them into
-executables that need no JVM. Pinned to llama.cpp v1.1.1 (prebuilt release b12977), JDK 25 (also built and
+executables that need no JVM. Pinned to llama.cpp v1.2.0 (prebuilt release b13368), JDK 25 (also built and
 tested on 27), Kotlin 2.5.0, picocli 4.7.7, Compose Multiplatform 1.13.0; Linux x86_64, Windows x64 and macOS
 arm64, command line and window. Tested 2026-12-14 on an Intel
 Core Ultra X9 388H under openSUSE Tumbleweed.
@@ -21,7 +21,7 @@ Core Ultra X9 388H under openSUSE Tumbleweed.
   for the command line (`WindowsCommandLine.kt`) and the DLL search order (`NativeLibs.kt`).
 - The results are those of llama.cpp's own tools: for 30 recorded prompts (10 texts × 3 models) the token ids
   equal those of `llama-tokenize` and the translations equal the output of `llama-completion` byte for byte.
-- What runs is one 2.6 MB jar (project classes, kotlin-stdlib, picocli and org.json), 68 MB of libraries and a
+- What runs is one 2.6 MB jar (project classes, kotlin-stdlib, picocli and org.json), 41 MB of libraries and a
   model.
 - A desktop window with two panes works on the same engine: Compose Multiplatform built with Maven,
   the model kept loaded, a tray icon, and Ctrl+C+C caught through the clipboard.
@@ -31,7 +31,7 @@ Core Ultra X9 388H under openSUSE Tumbleweed.
 ## Quick start
 
 ```bash
-./get-llama.sh     # llama.cpp b12977, CPU and Vulkan backends: 37 MB download, 68 MB in native/lib
+./get-llama.sh     # llama.cpp b13368, CPU and Vulkan backends: 29 MB download, 41 MB in native/lib
 (cd .. && ./mvnw -pl app -am package)   # target/lingosmash.jar, with ../core: 3 min with the tests, 6 s with -DskipTests
 ./lingosmash --to sk "The meeting has been moved to next Tuesday because the conference room is being renovated."
                    # the first run downloads the model (5.1 GB) into ~/.local/share/lingosmash/models
@@ -473,11 +473,11 @@ and `...-ui.jar` with everything.
 ## GPU or CPU
 
 `./get-llama.sh` installs llama.cpp's CPU backends and its Vulkan backend, and llama.cpp chooses when the
-model is loaded (default device selection in `src/llama.cpp` of v1.1.1): it loads every backend library of the
+model is loaded (default device selection in `src/llama.cpp` of v1.2.0): it loads every backend library of the
 directory; it uses a discrete GPU if there is one, an integrated GPU only if there is no discrete one, and
 otherwise the CPU, with the best of the 14 CPU variants for the processor. Vulkan covers Intel, AMD and
 NVIDIA GPUs through their drivers (`libvulkan.so.1`). `--cpu` uses the CPU in any case, `--info` shows the
-devices, and `LLAMA_BACKEND=cpu ./get-llama.sh` installs no GPU backend at all (27 MB instead of 68).
+devices, and `LLAMA_BACKEND=cpu ./get-llama.sh` installs no GPU backend at all (28 MB instead of 41).
 
 On the integrated GPU here (Intel Arc B390, Mesa 26.2) the paragraph ran at 14.3-16.8 tokens/s against
 8.6-9.5 on the CPU, in a process of about 0.2 GiB, as the model is in GPU memory. The choice is by what is
@@ -504,7 +504,7 @@ the process list. lingosmash sends the server the prompt it would give llama.cpp
 three parts tokenized by `POST /tokenize` (the same rules for special tokens as here), joins them and lets
 `POST /completion` continue them greedily (`temperature` 0, `top_k` 1), streamed, so the text appears token by
 token. The server's chat formatting plays no part, and the translation is the one the model gives here: the
-Hy-MT3-1.8B examples came out word for word the same through a llama-server b12977 as from the libraries.
+Hy-MT3-1.8B examples came out word for word the same through a llama-server b13368 as from the libraries.
 Paragraphs, languages, limits and the prompt profile (from the chat template in the server's `/props`) work
 as here; the context is the server's per request, its `-c` divided by its `-np`. No cached prompt is reused
 (`cache_prompt` false): part of a prompt evaluated in another batch can change a word. The window cancels a
@@ -515,7 +515,7 @@ but a trusted network.
 
 `LlamaServer.kt` is the client, with the JDK's HTTP client and org.json; `Generator.kt` is what the translator
 needs from either side. `LlamaServerTest` and `ServerEngineTest` run against `FakeLlamaServer`, which answers
-in the format of the real one, read from llama-server b12977. The model's server can also be the one any
+in the format of the real one, read from llama-server b13368. The model's server can also be the one any
 llama.cpp build or package brings (`llama-server` is in the same release archive as the libraries).
 
 ## Distribution
@@ -529,8 +529,8 @@ the modules `jdeps` finds in the jar (`java.desktop` for AWT, `java.net.http` fo
 llama.cpp goes in as jpackage's app content. No model: the first translation downloads it. No Java, Docker or
 this project is needed where it runs.
 
-**Linux.** `./make-dist.sh` makes `dist/lingosmash-linux-x86_64` (167 MB) and `lingosmash-linux-x86_64.tar.gz`
-(94 MB): jpackage's `bin/` and `lib/` (the jar in `lib/app`, the runtime in `lib/runtime`, llama.cpp in
+**Linux.** `./make-dist.sh` makes `dist/lingosmash-linux-x86_64` (142 MB) and `lingosmash-linux-x86_64.tar.gz`
+(88 MB): jpackage's `bin/` and `lib/` (the jar in `lib/app`, the runtime in `lib/runtime`, llama.cpp in
 `lib/native/lib`), links `lingosmash` and `lingosmash-ui` at the top, `README.txt` and `LICENSE`. The
 launchers set `lingosmash.home` to `$APPDIR/..`, the folder that holds `native/`. It needs Linux on x86-64 with
 glibc 2.34 or newer, `libstdc++.so.6` and `libz.so.1`, and uses a GPU where `libvulkan.so.1` and a driver are
@@ -577,7 +577,7 @@ for the platform it runs on, so `scripts\package-windows.ps1` then runs it on Wi
 that step on a Windows runner. On Windows: unpack and run `lingosmash --to sk "Good morning"` in the folder;
 the first translation downloads the model into `%LOCALAPPDATA%\lingosmash\models`.
 
-- **llama.cpp.** The Windows release of the same build, b12977, with the Vulkan backend: `llama.dll`,
+- **llama.cpp.** The Windows release of the same build, b13368, with the Vulkan backend: `llama.dll`,
   `ggml*.dll`, and LLVM's `libomp.dll`, which `NativeLibs.kt` loads first because Windows would look for it
   only next to `java.exe`. The Visual C++ runtime the DLLs need comes with the Java runtime.
 - **The console.** The program switches the console to UTF-8 (`SetConsoleOutputCP`, `SetConsoleCP`) for its
@@ -693,19 +693,36 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
 
 ## Bumping llama.cpp
 
-1. In `get-llama.sh` set `BUILD`, `TAG`, the two `ASSET_SHA256` and the seven `HEADERS` checksums; run it.
-   A header that `llama.h` newly includes goes into `HEADERS` here and in `scripts/gen-bindings.sh`.
-2. Run `scripts/gen-bindings.sh` (Docker); it names any entry of `jextract/llama.includes` that is no longer
-   generated. Read the diff and adapt the callers (`Llama.kt`, `NativeLibs.kt`, `NativeLog.kt`, `Info.kt`).
-   Keep `ValueLayout.OfInt` out of what Kotlin touches (see the comment in `jextract/llama.includes`).
-   If `NativeImageMetadataTest` fails, put the lines it prints into `reachability-metadata.json`.
-3. Where a struct changed, update `src/test/resources/layouts.tsv` with gcc's `sizeof`, `offsetof` and
+1. In `get-llama.sh` set `BUILD`, `TAG`, the three `ASSET_SHA256` (Linux CPU, Linux Vulkan, macOS), the seven
+   `HEADERS` checksums and the library file names in its header comment; run it, and once more with
+   `LLAMA_BACKEND=cpu` into a scratch folder. A header that `llama.h` newly includes goes into `HEADERS` here and in
+   `scripts/gen-bindings.sh`. The macOS asset cannot run here: check its checksum on a downloaded copy, and that
+   it has every file the script's patterns name.
+2. In `make-dist-windows.sh` set `LLAMA_ZIP`, `LLAMA_URL` and `LLAMA_SHA256`, and check that the zip still has
+   every file the script unzips.
+3. Update the version in the header comment of `jextract/llama.includes`, then run `scripts/gen-bindings.sh`
+   (Docker): `jextract/bindings.properties` records the filter's checksum too. The script names any entry of the
+   filter that is no longer generated. Read the diff and adapt the callers (`Llama.kt`, `NativeLibs.kt`,
+   `NativeLog.kt`, `Info.kt`). Keep `ValueLayout.OfInt` out of what Kotlin touches (see the comment in
+   `jextract/llama.includes`). If `NativeImageMetadataTest` fails, put the lines it prints into
+   `reachability-metadata.json`.
+4. Where a struct changed, update `src/test/resources/layouts.tsv` with gcc's `sizeof`, `offsetof` and
    `_Alignof` for the new headers (gcc is in the image `scripts/gen-bindings.sh` uses);
    `LayoutTest` compares the regenerated bindings with it.
-4. Run `./mvnw verify` on JDK 25 and on JDK 27. `ProfileTest` and the token ids of `GoldenTest` must still
+5. Compare `FakeLlamaServer` in `../core` with a llama-server of the new release (see "A llama-server"): `/props`,
+   `/tokenize`, a streamed `/completion`, `/health` and the errors. Change the fake where the real one now answers
+   otherwise in what the clients read, and give it the `build_info` the real `/props` reports, in `LlamaServerTest`
+   and in the example in `LlamaServer.kt` as well.
+6. Run `./mvnw verify` on JDK 25 and on JDK 27. `ProfileTest` and the token ids of `GoldenTest` must still
    pass. If only translated texts differ, the new version computes differently: record
-   `src/test/resources/oracle.json` again with the release's own `llama-tokenize` and `llama-completion`.
-5. Update the version in the header comment of `jextract/llama.includes` and in this file.
+   `../core/src/test/resources/oracle.json` again with the release's own `llama-tokenize` and `llama-completion`.
+7. Name the new build where the old one is named: the README texts that `make-dist.sh`, `make-dist-macos.sh` and
+   `make-dist-windows.sh` write, the made-up `libllama.so.1.x.y` in `ArchivesTest`, the skills `verify` and
+   `test-quality` in `../.claude/skills`, and this file: the pin at the top, the sizes in "What it proves", "Quick
+   start", "GPU or CPU" and "Distribution" (measured again), and "GPU or CPU", "A llama-server" and "Windows". A
+   sentence that names the build something was tried with names the new one only once it was tried again.
+   `git grep` for the old build and version finds the rest; `oracle.json` keeps the build it was recorded with
+   until it is recorded again.
 
 ## Not done
 

@@ -29,10 +29,10 @@ DIST="${1:-$HERE/dist/lingosmash-windows-x64}"
 CACHE="$HERE/.tools/windows"
 UI_JAR="$HERE/target/lingosmash-ui.jar"
 
-# llama.cpp, the same release as get-llama.sh: b12977 == v1.1.1, Windows x64 with Vulkan (it has the CPU backends too)
-LLAMA_ZIP=llama-b12977-bin-win-vulkan-x64.zip
-LLAMA_URL="https://github.com/ggml-org/llama.cpp/releases/download/b12977/$LLAMA_ZIP"
-LLAMA_SHA256=7eb25d19b6279242eadcd6bca45a1ffb2660b7de7fe074014ae6e2dc739c511f
+# llama.cpp, the same release as get-llama.sh: b13368 == v1.2.0, Windows x64 with Vulkan (it has the CPU backends too)
+LLAMA_ZIP=llama-b13368-bin-win-vulkan-x64.zip
+LLAMA_URL="https://github.com/ggml-org/llama.cpp/releases/download/b13368/$LLAMA_ZIP"
+LLAMA_SHA256=77549767d85ad0fa04d8c5823394baad7b24ee032e2f444b065c65d51e125a07
 
 die() { echo "make-dist-windows: $*" >&2; exit 1; }
 
@@ -130,7 +130,7 @@ Contents
     lingosmash-ui.exe, app\      with jpackage
     runtime\                     Java (Eclipse Temurin @JAVA_VERSION@), only the modules @MODULES@,
                                  made with jlink; GPLv2 with the Classpath Exception: runtime\legal
-    native\lib\                  llama.cpp v1.1.1 (build b12977), MIT licence: native\lib\LICENSE;
+    native\lib\                  llama.cpp v1.2.0 (build b13368), MIT licence: native\lib\LICENSE;
                                  libomp.dll is LLVM's OpenMP runtime: native\lib\LICENSE-LLVM-OpenMP
 EOF
 

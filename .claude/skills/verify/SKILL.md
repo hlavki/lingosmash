@@ -12,7 +12,7 @@ The app is in `app/`; its commands below run there (`cd app`). The website is `s
 - JDK 25 (also builds on 27). In the repository root, `./mvnw -pl app -am package` makes
   `app/target/lingosmash.jar` (command line) and `...-ui.jar` (window) with `core/`; `-DskipTests` for a
   quick build, `./mvnw verify` for the whole suite of core, app and server.
-- `./get-llama.sh` fetches llama.cpp b12977 into `native/lib` (Vulkan and CPU; `LLAMA_BACKEND=cpu` for CPU
+- `./get-llama.sh` fetches llama.cpp b13368 into `native/lib` (Vulkan and CPU; `LLAMA_BACKEND=cpu` for CPU
   only). Models: `models/` in the checkout is preferred, else the user's models folder.
 - Native executables need GraalVM (`GRAALVM_HOME`, default `~/.jdks/graalvm-jdk-25`). Without gcc and the zlib
   headers on the host the scripts run native-image in a container (`lingosmash-native-image`,

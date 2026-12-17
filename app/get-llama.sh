@@ -7,15 +7,15 @@
 #                                            when the computer has one with a driver; without, the CPU is used
 #   LLAMA_BACKEND=cpu ./get-llama.sh         the CPU backends only
 #
-# Pinned: llama.cpp release b12977 == tag v1.1.1, official "ubuntu-x64" assets (Linux x86_64) or the
+# Pinned: llama.cpp release b13368 == tag v1.2.0, official "ubuntu-x64" assets (Linux x86_64) or the
 # "macos-arm64" one (macOS on Apple silicon: Metal, BLAS and the CPU built into libggml), verified by sha256.
 #
 # Result:
 #   LIB_DIR/                  only the runtime files an embedding application needs (on macOS the same
 #                             as .1.dylib files, the backends libggml-cpu, -metal, -blas and -rpc among them):
-#       libllama.so.1 -> libllama.so.1.1.1
-#       libggml.so.1 -> libggml.so.1.2.0
-#       libggml-base.so.1 -> libggml-base.so.1.2.0
+#       libllama.so.1 -> libllama.so.1.2.0
+#       libggml.so.1 -> libggml.so.1.3.0
+#       libggml-base.so.1 -> libggml-base.so.1.3.0
 #       libggml-cpu-<microarch>.so   (all CPU variants; ggml picks the best one at run time)
 #       libggml-vulkan.so            (not with LLAMA_BACKEND=cpu)
 #       LICENSE
@@ -37,8 +37,8 @@ case "${1:-}" in
         ;;
 esac
 
-BUILD=b12977
-TAG=v1.1.1
+BUILD=b13368
+TAG=v1.2.0
 BASE_URL="https://github.com/ggml-org/llama.cpp/releases/download/${BUILD}"
 RAW_URL="https://raw.githubusercontent.com/ggml-org/llama.cpp/${TAG}"
 
@@ -53,15 +53,15 @@ BACKEND="${LLAMA_BACKEND:-vulkan}"
 case "$BACKEND" in
     metal)
         ASSET="llama-${BUILD}-bin-macos-arm64.tar.gz"
-        ASSET_SHA256="3eca6041c3a4e1a42c56136c34b88c55f5dc52028b8947f3e688548de1d7b1c9"
+        ASSET_SHA256="615d610946ca893197d29d6fe4fced29db4a65aafc06c6883617902cdf8b066c"
         ;;
     cpu)
         ASSET="llama-${BUILD}-bin-ubuntu-x64.tar.gz"
-        ASSET_SHA256="59087e9af2e630a53bc41949c297b69a34d8c2b5aa6b60e1aa1fe11804d0a76b"
+        ASSET_SHA256="20bc773e5520fd593df1cd7f51d9845f4b7e565296fbda940db739727358ba83"
         ;;
     vulkan)
         ASSET="llama-${BUILD}-bin-ubuntu-vulkan-x64.tar.gz"
-        ASSET_SHA256="0c594d3959fc30b3bec61f7a6a488552bc78d97f3793ebd9e96400a4c168381a"
+        ASSET_SHA256="cf3808175fe69d93f2b5283a9585638603cb61a7b4e6bb7e03fc2f8994ebddd5"
         ;;
     *)
         echo "get-llama: unsupported LLAMA_BACKEND='${BACKEND}' (use cpu or vulkan)" >&2
@@ -73,13 +73,13 @@ esac
 # (llama.h -> ggml.h ggml-cpu.h ggml-backend.h ggml-opt.h gguf.h; ggml-backend.h -> ggml-alloc.h).
 # Format: "<sha256>  <path in the repository>"
 HEADERS="\
-c959c06ffe64453f92101420bcd152dae5874a7751232b84679bb637322580a0  include/llama.h
-b9d78326a718c78caadb2d64663026853f3995587bbce6faf1a35baf1057cbc1  ggml/include/ggml.h
+e2659bfcc2b84af14beba0839be386cac364756e106273a0390de6c27d84c9b8  include/llama.h
+f885ea05c6da8c85586a59a9754b92e8fc606d7fa7fd7686311e1380cbf4cac7  ggml/include/ggml.h
 316279e004cdeb8e6ef78599acb602bf79a8abdf897fed9fd1914808c1518c6e  ggml/include/ggml-cpu.h
-31879e16308b7894f2156d34d0fb4fbf62e919c11799ebe656e5f9b2d2415052  ggml/include/ggml-backend.h
+b0068c964884b3dbbb39f9101dfaca0a1397cca78c993794b959462c9d5ac73a  ggml/include/ggml-backend.h
 3586de1bc8a934b5c72339e2b6937b0641e8f149b512231e666f67de0736eea2  ggml/include/ggml-opt.h
 108cb431b4e2c04e1ff1f1f21a8588a019da7d1f24ceca610d0d1ff0e24769fa  ggml/include/gguf.h
-d114067f9099c4a0e2bbc0625c676d4894d9cf0ea27168ee072c7de0e71bb51d  ggml/include/ggml-alloc.h"
+d759012aa9a7ec0bc9b23a690d17bb42d56d839b2131d7ac3e65d45f764eac84  ggml/include/ggml-alloc.h"
 
 log() { printf 'get-llama: %s\n' "$*" >&2; }
 die() { printf 'get-llama: ERROR: %s\n' "$*" >&2; exit 1; }

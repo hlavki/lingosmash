@@ -34,7 +34,7 @@ fun `a server that cannot be reached is a failure, not an exception`() {
   a test skip when `native/lib` or a model is absent (CI's test job has no models). A test that needs them
   and does not call these fails on a fresh checkout.
 - **No network, no real downloads.** Fake the other side on `127.0.0.1:0`: `FakeLlamaServer` (the format of
-  llama-server b12977, read from the real one), `ModelDownloadTest`'s server (ranges, broken connections,
+  llama-server b13368, read from the real one), `ModelDownloadTest`'s server (ranges, broken connections,
   wrong checksums). A test never downloads a model.
 - **Native code on the CPU, 8 threads, context 4096.** `GoldenTest` compares exactly against
   `app/src/test/resources/oracle.json`, recorded by llama.cpp's own tools; GPU arithmetic differs, so tests force

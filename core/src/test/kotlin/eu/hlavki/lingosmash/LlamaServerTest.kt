@@ -24,7 +24,7 @@ class LlamaServerTest {
     fun `it reads the model, the context and the profile from props`() {
         LlamaServer(fake.url).use { server ->
             assertEquals("Hy-MT3-7B-IQ2.gguf", server.modelName)
-            assertEquals("b12977-1579b0254", server.build)
+            assertEquals("b13368-7b923e60a", server.build)
             assertEquals(4096, server.contextSize)
             assertEquals(Profile.HYMT3_7B, server.profile)
         }
