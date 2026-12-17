@@ -174,6 +174,57 @@ class TranslatorModelTest {
     }
 
     @Test
+    fun `the language the model names follows the translation as detected, and goes with the text`() {
+        val engine = FakeEngine(pausePerWord = 100, named = german)
+        val model = model(engine)
+        model.replace("Guten Morgen")
+        await("the translation") { model.translation == "[sk] Guten Morgen" && !model.busy }
+        await("the language the model named") { model.detected == german }
+        assertEquals(listOf("Guten Morgen"), engine.asked, "asked once the translation stood")
+        // another text: what was detected was the text before
+        model.replace("Hallo")
+        assertEquals(null, model.detected)
+        await("the next text's language") { model.detected == german && !model.busy }
+        // a source the user chose is not detected, and nothing is asked
+        model.chooseSource(german)
+        await("translated as German") { engine.sources.last() == "de" && model.translation == "[sk] Hallo" && !model.busy }
+        Thread.sleep(150)
+        assertEquals(null, model.detected)
+        assertEquals(listOf("Guten Morgen", "Hallo"), engine.asked)
+    }
+
+    @Test
+    fun `a text that came back as a copy was in the target, which nobody needs to be asked`() {
+        val engine = FakeEngine(already = setOf("sk"), named = german)
+        val model = model(engine)
+        model.replace("Ďakujem za vaše pochopenie.")
+        await("the English translation") { model.translation == "[en] Ďakujem za vaše pochopenie." && !model.busy }
+        await("the language") { model.detected == slovak }
+        assertEquals(emptyList(), engine.asked)
+    }
+
+    @Test
+    fun `a model that cannot tell, or a question that fails, leaves the translation as it is and nothing detected`() {
+        val silent = model(FakeEngine())
+        silent.replace("Guten Morgen")
+        await("the translation") { silent.translation == "[sk] Guten Morgen" && !silent.busy }
+        Thread.sleep(150)
+        assertEquals(null, silent.detected)
+
+        val fake = FakeEngine()
+        val failing = object : Engine by fake {
+            override suspend fun languageOf(text: String): Language? = throw eu.hlavki.lingosmash.Failure("the llama-server went away")
+        }
+        val model = model(failing)
+        model.replace("Guten Morgen")
+        await("the translation") { model.translation == "[sk] Guten Morgen" && !model.busy }
+        Thread.sleep(150)
+        assertFalse(model.failed)
+        assertContains(model.note, "tokens/s")
+        assertEquals(null, model.detected)
+    }
+
+    @Test
     fun `a pasted text is translated at once`() {
         val engine = FakeEngine()
         val model = model(engine, typingPause = 60_000)
@@ -361,6 +412,18 @@ class TranslatorModelTest {
         model.swap()
         assertEquals(slovak, model.source)
         assertEquals(german, model.target, "the text was German: the user said so")
+        await("the German translation") { model.translation == "[de] [sk] Guten Morgen" }
+    }
+
+    @Test
+    fun `a swap goes back into the language the model named, not the one assumed`() {
+        val model = model(FakeEngine(named = german))
+        model.replace("Guten Morgen")
+        await("the Slovak translation and its language") { model.translation == "[sk] Guten Morgen" && model.detected == german }
+        assertTrue(model.canSwap)
+        model.swap()
+        assertEquals(german, model.target, "English would have been the guess")
+        assertEquals(null, model.source, "still detected: nobody chose a source")
         await("the German translation") { model.translation == "[de] [sk] Guten Morgen" }
     }
 

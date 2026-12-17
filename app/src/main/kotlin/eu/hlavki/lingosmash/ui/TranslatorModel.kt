@@ -74,6 +74,14 @@ class TranslatorModel(
     var redirected by mutableStateOf<Language?>(null)
         private set
 
+    /**
+     * The language the model took the translated text for, while it detects the source: what its picker shows
+     * as detected. The model is asked once the translation stands, so it follows a moment later; null until
+     * then, with a chosen [source], and for a model that cannot tell.
+     */
+    var detected by mutableStateOf<Language?>(null)
+        private set
+
     /** The second language for [target]: the chosen one, else English, else the system's language; null when none differs. */
     fun secondFor(target: Language): Language? =
         listOfNotNull(second, languages.find("en"), languages.defaultFor(Locale.getDefault()), languages.find("de"))
@@ -118,8 +126,13 @@ class TranslatorModel(
         replace(translation)
     }
 
-    /** The language of the text, as far as [swap] can tell; null when no language differs from the target. */
-    private fun textLanguage(): Language? = source ?: if (redirected != null) target else secondFor(target)
+    /**
+     * The language of the text, as far as [swap] can tell; null when no language differs from the target. What
+     * the model named counts unless it is the language of the translation: a swap into that would change nothing.
+     */
+    private fun textLanguage(): Language? = source
+        ?: detected?.takeIf { it.code != (redirected ?: target).code }
+        ?: if (redirected != null) target else secondFor(target)
 
     /** The text translated again: after a change of how translations are made (the form of address). */
     fun retranslate() {
@@ -211,6 +224,7 @@ class TranslatorModel(
             if (job == null || !keepShown) {
                 translation = ""
                 redirected = null
+                detected = null
                 note = ""
                 failed = false
             }
@@ -251,11 +265,18 @@ class TranslatorModel(
                 note = (redirected?.let { "Already ${to.name}, so ${it.name} · " } ?: "") + speed +
                         if (result.complete) "" else " (cut short at the token limit)"
                 finished = true
+                busy = false
             }
             log(
                 "translated ${request.length} characters into ${to.name}: ${result.text.length} characters, " +
                         "${result.generatedTokens} tokens in ${"%.1f".format(Locale.ROOT, result.seconds)} s"
             )
+            if (from == null) {
+                // A text that came back as a copy was in the target. Else the model is asked: the translation
+                // stands already, and its language follows.
+                val named = if (into != to) to else languageOf(request)
+                job.whileCurrent { detected = named }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -271,6 +292,16 @@ class TranslatorModel(
         } finally {
             job.whileCurrent { busy = false }
         }
+    }
+
+    /** What the model names as the language of [request]; a question that fails is no answer, not a failed translation. */
+    private suspend fun languageOf(request: String): Language? = try {
+        engine.languageOf(request)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        log("the language was not told: ${e.message ?: e.javaClass.simpleName}")
+        null
     }
 
     /**

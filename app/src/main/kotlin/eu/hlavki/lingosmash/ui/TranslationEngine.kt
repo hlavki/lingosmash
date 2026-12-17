@@ -18,6 +18,7 @@ import eu.hlavki.lingosmash.Generator
 import eu.hlavki.lingosmash.Formality
 import eu.hlavki.lingosmash.KnownModel
 import eu.hlavki.lingosmash.Language
+import eu.hlavki.lingosmash.LanguageQuestion
 import eu.hlavki.lingosmash.DownloadProgress
 import eu.hlavki.lingosmash.LlamaServer
 import eu.hlavki.lingosmash.LocalGenerator
@@ -56,6 +57,12 @@ interface Engine {
      * Cancelling the calling coroutine stops the work at the next token.
      */
     suspend fun translate(text: String, source: Language?, target: Language, onText: (String) -> Unit): Translated
+
+    /**
+     * The language of [text] as the model names it when asked, or null: a model that cannot tell, or an answer
+     * that is no language. A translation does not say what the model took the text for.
+     */
+    suspend fun languageOf(text: String): Language? = null
 }
 
 sealed interface EngineState {
@@ -379,6 +386,20 @@ class TranslationEngine(
             val complete = translator.translateParagraphs(text, answer)
             Translated(answer.text(), complete, translator.generatedTokens, (System.nanoTime() - started) / 1e9)
         }
+
+    override suspend fun languageOf(text: String): Language? = withContext(dispatcher) {
+        val generator = generator ?: return@withContext null
+        val job = coroutineContext.job
+        // a few tokens; nobody waits for them once the text has changed
+        val asked = object : Generator by generator {
+            override fun generate(prompt: IntArray, maxNewTokens: Int, onText: (String) -> Unit) =
+                generator.generate(prompt, maxNewTokens) {
+                    job.ensureActive()
+                    onText(it)
+                }
+        }
+        LanguageQuestion(asked, profile!!).ask(text)
+    }
 
     /** Frees the model, after the translation under way stops at its next piece. The engine cannot be used afterwards. */
     override fun close() {

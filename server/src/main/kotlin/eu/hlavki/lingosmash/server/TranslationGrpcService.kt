@@ -67,7 +67,7 @@ class TranslationGrpcService(
                 ?: return Multi.createFrom()
                     .failure(invalid("unknown second language \"${request.secondLanguage}\" (ListLanguages lists them)"))
         }
-        return backend.translate(text, source, target, profile, formality, second)
+        return backend.translate(text, source, target, profile, formality, second, request.detectSourceLanguage)
             .map { piece ->
                 when (piece) {
                     is Piece.Text -> TranslateResponse.newBuilder().setText(piece.text).build()
@@ -75,7 +75,8 @@ class TranslationGrpcService(
                         registry.counter("lingosmash.generated.tokens").increment(piece.generatedTokens.toDouble())
                         TranslateResponse.newBuilder().setDone(
                             TranslationDone.newBuilder().setComplete(piece.complete).setGeneratedTokens(piece.generatedTokens)
-                                .setSeconds(piece.seconds).setLanguage(piece.language.code),
+                                .setSeconds(piece.seconds).setLanguage(piece.language.code)
+                                .setSourceLanguage(piece.source?.code.orEmpty()),
                         ).build()
                     }
                 }
@@ -111,6 +112,7 @@ class TranslationGrpcService(
             .setProfile(model.profile.id)
             .setNeedsSourceLanguage(model.profile.needsSource)
             .setTakesFormality(model.profile.takesHints)
+            .setDetectsSourceLanguage(model.profile.languageQuestion() != null)
             .build()
     }
 

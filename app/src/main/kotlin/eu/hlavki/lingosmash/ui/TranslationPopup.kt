@@ -77,14 +77,16 @@ fun TranslationPopup(
         ) {
             Symbol(18.dp)
             Spacer(Modifier.width(6.dp))
-            if (model != null) {
-                SourcePicker(model)
-                Text("→", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                LanguagePicker(model.target, model.languages, model::chooseTarget)
-            } else {
-                Text("LingoSmash", Modifier.padding(start = 6.dp), fontWeight = FontWeight.SemiBold)
+            // the languages take what the symbol and the close button leave; the text's gives way when it is long
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                if (model != null) {
+                    Box(Modifier.weight(1f, fill = false)) { SourcePicker(model) }
+                    Text("→", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    LanguagePicker(model.target, model.languages, model::chooseTarget)
+                } else {
+                    Text("LingoSmash", Modifier.padding(start = 6.dp), fontWeight = FontWeight.SemiBold)
+                }
             }
-            Spacer(Modifier.weight(1f))
             IconButton(onClick = close, modifier = Modifier.semantics { contentDescription = "Close" }) { CloseMark() }
         }
         // the bar keeps its place, so that the text does not jump when a translation starts

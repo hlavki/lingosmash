@@ -323,7 +323,10 @@ chosen after reading what NextAI Translator, Pot and Easydict do around their mo
 their languages above them (each a list of the model's 102 languages under a search field, which has the focus
 as the list opens: typing narrows it, Enter takes the first language left). The text's language says "Detect
 language" with Hy-MT3 until one is chosen from its list, where "Detect language" stays the first entry; the
-choice lasts until the next one and is not kept between starts. A chosen language that is the target sends
+choice lasts until the next one and is not kept between starts. While it detects, the picker names what the
+model took the text for ("Slovak · detected"): a translation does not tell, so Hy-MT3 7B is asked in a second,
+short prompt once the translation stands, and the name follows some 0.4 s later (asked about 24 texts it named
+23; Hy-MT3 1.8B, right 13 times, is not asked). A swap then goes back into that language. A chosen language that is the target sends
 the text to the second language at once, and with one that is not, a translation that copies the text is
 shown as the model's answer, not taken for text already in the target. The text is
 translated while it is typed, half a second after the last key; a translation that is under way for an older
@@ -637,9 +640,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 337 tests: 56 in `../core` (languages, prompts,
+`./mvnw -pl app -am verify` (in the repository root) runs 347 tests: 60 in `../core` (languages, prompts,
 paragraph splitting, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 281 in 38 classes here. Of those, most need nothing either (options, log filter,
+which need nothing, and 287 in 38 classes here. Of those, most need nothing either (options, log filter,
 struct layouts, the window's behaviour, menu and screens, the command line against core's fake llama-server,
 the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need

@@ -38,6 +38,10 @@ message TranslateRequest {
   // text back word for word, which the server sees in its first words, and translates into this language
   // instead. TranslationDone tells which of the two it was. Empty, or the target itself: no second language.
   string second_language = 5;
+  // Whether to say in TranslationDone which language the model took the text for. A translation does not tell,
+  // so the model is asked once more after it, which takes a moment; only with no source_language, and only a
+  // model that can tell (see GetServerInfoResponse).
+  bool detect_source_language = 6;
 }
 
 enum Formality {
@@ -64,6 +68,9 @@ message TranslationDone {
   // The code of the language the translation is in: the target's, or that of TranslateRequest.second_language
   // when the text already was in the target.
   string language = 4;
+  // The code of the language the model took the text for, when TranslateRequest.detect_source_language asked
+  // and the model could tell; the target's when the text already was in it. Empty otherwise.
+  string source_language = 5;
 }
 
 message ListLanguagesRequest {}
@@ -92,4 +99,6 @@ message GetServerInfoResponse {
   bool needs_source_language = 4;
   // Whether the model follows TranslateRequest.formality.
   bool takes_formality = 5;
+  // Whether the model can tell which language a text is in (TranslateRequest.detect_source_language).
+  bool detects_source_language = 6;
 }

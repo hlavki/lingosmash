@@ -65,6 +65,19 @@ class TranslationPopupTest {
     }
 
     @Test
+    fun `it names the language the model found, beside the target`() = runComposeUiTest {
+        val model = TranslatorModel(
+            FakeEngine(named = Languages.HYMT3.resolve("de")), Languages.HYMT3, needsSource = false,
+            CoroutineScope(Dispatchers.Unconfined), typingPause = 0,
+        ).also { it.chooseTarget(Languages.HYMT3.resolve("sk")) }
+        model.replace("Guten Morgen")
+        setContent { TranslatorTheme { TranslationPopup(model, copy = {}, openWindow = {}, close = {}) } }
+        onNodeWithText("German · detected").assertExists()
+        onNodeWithText("Slovak").assertExists()
+        onNodeWithContentDescription("Close").assertExists()
+    }
+
+    @Test
     fun `the corner's grip resizes it and the top bar moves it`() = runComposeUiTest {
         val model = model().also { it.replace("Thank you") }
         var grown = 0f to 0f

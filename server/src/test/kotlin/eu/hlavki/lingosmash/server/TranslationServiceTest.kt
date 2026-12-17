@@ -93,6 +93,24 @@ class TranslationServiceTest {
     }
 
     @Test
+    fun `the language the model took the text for is told when it is asked for, and only then`() {
+        val request = TranslateRequest.newBuilder().setText("Slovak: Dobré ráno, ako sa máte dnes?").setTargetLanguage("de")
+        fun done(change: TranslateRequest.Builder.() -> Unit) = client.translate(request.clone().apply(change).build())
+            .collect().asList().await().atMost(Duration.ofSeconds(20)).last().done
+        assertEquals("sk", done { setDetectSourceLanguage(true) }.sourceLanguage)
+        assertEquals("", done {}.sourceLanguage)
+        // a source that is given is not detected
+        assertEquals("", done { setDetectSourceLanguage(true).setSourceLanguage("sk") }.sourceLanguage)
+        // a text that came back as a copy was in the target
+        val copied = client.translate(
+            TranslateRequest.newBuilder().setText("German: Guten Morgen, wie geht es Ihnen heute am Montag?").setTargetLanguage("de")
+                .setSecondLanguage("en").setDetectSourceLanguage(true).build(),
+        ).collect().asList().await().atMost(Duration.ofSeconds(20)).last().done
+        assertEquals("de", copied.sourceLanguage)
+        assertEquals("en", copied.language)
+    }
+
+    @Test
     fun `paragraphs are translated one by one and keep the blank line between them, with no line break at the end`() {
         val pieces = translate("Good morning.\n\nThank you.").filter { it.hasText() }.joinToString("") { it.text }
         assertEquals("[German] Good morning.\n\n[German] Thank you.", pieces)
@@ -113,6 +131,7 @@ class TranslationServiceTest {
         assertEquals("hymt3-7b", info.profile)
         assertEquals(false, info.needsSourceLanguage)
         assertEquals(true, info.takesFormality)
+        assertEquals(true, info.detectsSourceLanguage)
         assertTrue(info.version.isNotEmpty())
     }
 }

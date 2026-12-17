@@ -70,6 +70,7 @@ import eu.hlavki.lingosmash.Verdict
 import eu.hlavki.lingosmash.KnownModel
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.hlavki.lingosmash.DownloadProgress
@@ -363,23 +364,37 @@ private const val DETECT = "Detect language"
 
 /**
  * The language of the text. A model that detects it starts with "Detect language", the first entry of its list;
- * a language chosen instead is what the model is told ([TranslatorModel.source]).
+ * a language chosen instead is what the model is told ([TranslatorModel.source]). While it detects, the picker
+ * names the language the model took the translated text for ("Slovak · detected"), once the model has said.
  */
 @Composable
 internal fun SourcePicker(model: TranslatorModel) = LanguagePicker(
     model.source, model.languages, model::chooseSource,
     detect = if (model.needsSource) null else ({ model.chooseSource(null) }),
+    detected = model.detected?.takeIf { model.source == null },
 )
 
 /**
  * The name of a language; a click opens the list of all of them ([LanguageList]). With [detect] the list starts
- * with "Detect language", which is also what the picker says for no language ([chosen] is null).
+ * with "Detect language", which is also what the picker says for no language ([chosen] is null), until
+ * [detected] names the one that was found.
  */
 @Composable
-internal fun LanguagePicker(chosen: Language?, languages: Languages, onChoose: (Language) -> Unit, detect: (() -> Unit)? = null) {
+internal fun LanguagePicker(
+    chosen: Language?,
+    languages: Languages,
+    onChoose: (Language) -> Unit,
+    detect: (() -> Unit)? = null,
+    detected: Language? = null,
+) {
     var open by remember { mutableStateOf(false) }
     TextButton(onClick = { open = true }) {
-        Text(chosen?.name ?: DETECT, style = LanguageStyle)
+        Text(
+            chosen?.name ?: detected?.let { "${it.name} · detected" } ?: DETECT,
+            // one line: in the popup's top bar a long name ends in dots, not under the close button
+            Modifier.weight(1f, fill = false),
+            style = LanguageStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
         Text("  ▾")
     }
     DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.width(280.dp).heightIn(max = 420.dp)) {

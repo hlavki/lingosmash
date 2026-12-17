@@ -134,6 +134,10 @@ in [`../app`](../app/README.md)):
   reaches the client, and `TranslationDone.language` names the language the translation is in. A source that
   is the target goes there at once. With a source given to Hy-MT3 that is not the target, a copy is the
   model's answer.
+- **`detect_source_language`**: `TranslationDone.source_language` then names the language the model took the
+  text for. A translation does not tell, so the model is asked once more after it (core's
+  `LanguageQuestion`), which a client pays for only when it asks; `GetServerInfo` says whether the model can
+  tell (Hy-MT3 7B).
 
 ## Scaling
 

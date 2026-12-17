@@ -3,6 +3,7 @@ package eu.hlavki.lingosmash.server
 import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.Formality
 import eu.hlavki.lingosmash.Language
+import eu.hlavki.lingosmash.LanguageQuestion
 import eu.hlavki.lingosmash.LlamaServer
 import eu.hlavki.lingosmash.Paragraphs
 import eu.hlavki.lingosmash.Profile
@@ -34,8 +35,17 @@ class BackendException(message: String) : RuntimeException(message)
 sealed interface Piece {
     data class Text(val text: String) : Piece
 
-    /** [language] is the one the translation is in: the target, or the second language for text already in the target. */
-    data class Done(val complete: Boolean, val generatedTokens: Int, val seconds: Double, val language: Language) : Piece
+    /**
+     * [language] is the one the translation is in: the target, or the second language for text already in the
+     * target. [source] is what the model took the text for, when that was asked for and it could tell.
+     */
+    data class Done(
+        val complete: Boolean,
+        val generatedTokens: Int,
+        val seconds: Double,
+        val language: Language,
+        val source: Language? = null,
+    ) : Piece
 }
 
 /**
@@ -93,6 +103,7 @@ class LlamaServerBackend(private val config: ServerConfig) {
      *
      * [formality] is how the reader is addressed (for a model that takes it), [second] where the text goes when it
      * already is in [target]: at once when [source] says so, else when the translation's first words are the text's.
+     * With [detect] and no [source], [Piece.Done] names the language the model took the text for.
      */
     fun translate(
         text: String,
@@ -101,6 +112,7 @@ class LlamaServerBackend(private val config: ServerConfig) {
         profile: Profile,
         formality: Formality? = null,
         second: Language? = null,
+        detect: Boolean = false,
     ): Multi<Piece> = Multi.createFrom().emitter<Piece> { emitter ->
         val started = System.nanoTime()
         val paragraphs = splitParagraphs(text)
@@ -136,8 +148,15 @@ class LlamaServerBackend(private val config: ServerConfig) {
                     }
 
                     is Delivered.All -> {
+                        // A text that came back as a copy was in the target; else the model is asked, now that
+                        // the client has its translation.
+                        val found = when {
+                            !detect || source != null -> null
+                            into !== target -> target
+                            else -> languageOf(text, profile)
+                        }
                         val seconds = (System.nanoTime() - started) / 1e9
-                        emitter.emit(Piece.Done(delivered.complete, delivered.generatedTokens, seconds, into))
+                        emitter.emit(Piece.Done(delivered.complete, delivered.generatedTokens, seconds, into, found))
                         emitter.complete()
                         return@emitter
                     }
@@ -148,6 +167,19 @@ class LlamaServerBackend(private val config: ServerConfig) {
             if (!emitter.isCancelled) emitter.fail(if (e is Failure) BackendException(e.message.orEmpty()) else e)
         }
     }.runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+
+    /**
+     * What the model names as the language of [text], or null: a model that cannot tell, an answer that is no
+     * language, or a llama-server that failed. The translation is out by then, and stays a translation.
+     */
+    private fun languageOf(text: String, profile: Profile): Language? {
+        if (profile.languageQuestion() == null) return null
+        return try {
+            backends.connect(profile).use { LanguageQuestion(it.server, profile).ask(text) }
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     /** How a [Pass] ended for the client. */
     private sealed interface Delivered {

@@ -11,12 +11,22 @@ class FakeEngine(
     private val failure: String? = null,
     /** Target languages (codes) the texts already are in: the answer is the text itself, as the models give it. */
     private val already: Set<String> = emptySet(),
+    /** What it names as the language of every text it is asked about; null: it cannot tell. */
+    private val named: Language? = null,
 ) : Engine {
     /** Every text that was asked for, with its target. */
     val requests = CopyOnWriteArrayList<String>()
 
     /** The source each of [requests] was given, as its code; "detect" for none. */
     val sources = CopyOnWriteArrayList<String>()
+
+    /** Every text whose language it was asked for. */
+    val asked = CopyOnWriteArrayList<String>()
+
+    override suspend fun languageOf(text: String): Language? {
+        asked += text
+        return named
+    }
 
     fun answerFor(text: String, target: Language) = if (target.code in already) text else "[${target.code}] $text"
 

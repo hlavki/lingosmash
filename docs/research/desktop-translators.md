@@ -96,3 +96,20 @@ program cannot tell which words the target has too.
   synonym of *jar*.
 
 Not measured: targets other than Slovak, English and German, and more than these few sentences.
+
+## Which language was detected, measured
+
+17 December 2026, same computer. A translation does not say what the model took the text for. Asked in a
+prompt of its own ("What language is the following text written in? Answer with the name of the language
+only:" and the text, in Hy-MT3's markers), with 15 sentences in 15 languages, 9 short phrases and 2 words that
+two languages share:
+
+| Model | Right, of the 24 that have one answer | A question |
+|---|---|---|
+| Hy-MT3 7B | 23: every sentence (Slovak and Czech, Ukrainian and Russian told apart); the Slovak "vodičský preukaz" was named Czech | 0.4 s |
+| Hy-MT3 1.8B | 13: English as Spanish, Hungarian as German, "Italiano" and "Nederlands" as names | 0.1 s |
+
+"Gift" and "most" were named English, as the model reads them when it translates. A second wording
+("Identify the language of the following text. Reply with the language name in English only, nothing else:")
+gave the 7B the same answers and the 1.8B worse ones. So the 7B is asked after each translation whose source
+is detected, and the 1.8B is not.

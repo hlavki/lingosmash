@@ -69,6 +69,17 @@ enum class Profile(
     fun sourceNote(source: Language?): String? =
         source?.takeIf { takesHints && it.code != ENGLISH }?.let { "The source text is in ${it.name}." }
 
+    /**
+     * Everything before the text in a prompt that asks which language the text is in, or null for a model that
+     * cannot tell. A translation does not say what the model took the text for; Hy-MT3 7B names it when asked
+     * (23 of 24 texts right, the sentences in 15 languages all), Hy-MT3 1.8B does not (13 of 24), and
+     * TranslateGemma is told the source. The answer ends as a translation does, after [suffix].
+     */
+    fun languageQuestion(): String? = when (this) {
+        HYMT3_7B -> opening + "What language is the following text written in? Answer with the name of the language only:\n\n"
+        HYMT3_1_8B, TRANSLATEGEMMA -> null
+    }
+
     /** The markers that start Hy-MT3's prompt, before the instruction. */
     private val opening: String
         get() = when (this) {

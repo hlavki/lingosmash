@@ -95,6 +95,24 @@ class ScreenInteractionTest {
     }
 
     @Test
+    fun `while the source is detected, its picker names the language the model found`() = runComposeUiTest {
+        val german = Languages.HYMT3.resolve("de")
+        val model = TranslatorModel(
+            FakeEngine(named = german), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0,
+        ).also { it.chooseTarget(Languages.HYMT3.resolve("sk")) }
+        setContent { TranslatorTheme { TranslatorScreen(model, "status", copy = {}, paste = { null }) } }
+        onNodeWithText("Detect language").assertExists()
+        onNodeWithText("Type or paste text to translate").performTextInput("Guten Morgen")
+        waitForIdle()
+        onNodeWithText("German · detected").assertExists()
+        onNodeWithText("Detect language").assertDoesNotExist()
+        // it is still the picker: its list starts with Detect language, the choice that stands
+        onNodeWithText("German · detected").performClick()
+        waitForIdle()
+        onNodeWithText("Detect language").assertExists()
+    }
+
+    @Test
     fun `the search has the focus when the list opens, and Enter takes the first language left`() = runComposeUiTest {
         val model = model()
         setContent { TranslatorTheme { TranslatorScreen(model, "status", copy = {}, paste = { null }) } }

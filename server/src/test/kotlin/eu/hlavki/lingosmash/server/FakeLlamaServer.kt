@@ -12,8 +12,8 @@ import java.net.InetSocketAddress
  * the special part) before the plain text: "[German] Good morning"; a style it is asked for and the language
  * of the text that its background tells are named too: "[German formal from Slovak] Dobré ráno". A text that
  * says which language it is in ("German: Guten Morgen") is given back unchanged when that is the target, as the
- * real models give back text that already is in the target. A text with "fail" in it gets an error in the middle
- * of the answer.
+ * real models give back text that already is in the target. Asked which language a text is in, it names the
+ * one the text says, else English. A text with "fail" in it gets an error in the middle of the answer.
  *
  * Its JSON is its own few lines: it runs beside Quarkus, where Vert.x's JSON cannot load.
  */
@@ -66,7 +66,12 @@ class FakeLlamaServer(
             val from = Regex("The source text is in ([A-Za-z ]+)\\.").find(background)?.groupValues?.get(1)
             val style = Regex("conform to \\[([a-z]+)]").find(special)?.groupValues?.get(1)
             val translated = "[$language${style?.let { " $it" }.orEmpty()}${from?.let { " from $it" }.orEmpty()}] $text"
-            val words = (if (text.startsWith("$language: ")) text else translated).split(" ")
+            val named = Regex("^([A-Z][a-z]+): ").find(text)?.groupValues?.get(1) ?: "English"
+            val words = when {
+                "What language is" in special -> listOf(named)
+                text.startsWith("$language: ") -> text.split(" ")
+                else -> translated.split(" ")
+            }
             exchange.responseHeaders.add("Content-Type", "text/event-stream")
             exchange.sendResponseHeaders(200, 0)
             answers.incrementAndGet()
