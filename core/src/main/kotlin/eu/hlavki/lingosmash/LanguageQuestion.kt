@@ -29,9 +29,12 @@ class LanguageQuestion(private val generator: Generator, private val profile: Pr
         /** As much of a text as tells its language; more only takes longer to read. */
         private const val SAMPLE_LENGTH = 300
 
-        /** The beginning of [text]'s first paragraph, up to [SAMPLE_LENGTH] characters and ended at a word. */
+        /**
+         * The beginning of [text]'s first paragraph that is no code block, up to [SAMPLE_LENGTH] characters and
+         * ended at a word.
+         */
         internal fun sampleOf(text: String): String {
-            val first = splitParagraphs(text).texts.firstOrNull().orEmpty()
+            val first = splitParagraphs(text).texts.firstOrNull { !CodeBlocks.isBlock(it) }.orEmpty()
             if (first.length <= SAMPLE_LENGTH) return first
             val cut = first.take(SAMPLE_LENGTH)
             return cut.substringBeforeLast(' ', cut).trimEnd()

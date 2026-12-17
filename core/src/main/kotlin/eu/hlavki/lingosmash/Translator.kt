@@ -107,18 +107,19 @@ class Translator(
 
     /**
      * Translates [input] paragraph by paragraph, each with a prompt of its own, copies the blank lines
-     * between the paragraphs unchanged and ends the output with one line end.
+     * between the paragraphs unchanged and ends the output with one line end. A code block is copied as it is,
+     * and a quoted paragraph keeps its marker ([Part]).
      * Returns false when the token limit cut a paragraph short.
      */
     fun translateParagraphs(input: String, out: OutputStream): Boolean {
         val paragraphs = splitParagraphs(input)
         // All prompts first: a paragraph that does not fit is reported before anything is written. Each has
         // the paragraph before as background (with context).
-        val prompts = paragraphs.texts.mapIndexed { i, text -> prompt(text, background(paragraphs.texts, i)) }
+        val parts = paragraphs.texts.indices.map { part(paragraphs.texts, it) }
         var complete = true
-        for ((i, prompt) in prompts.withIndex()) {
+        for ((i, part) in parts.withIndex()) {
             if (i > 0) out.write(paragraphs.separators[i - 1].toByteArray())
-            if (!generate(prompt, out)) complete = false
+            if (!write(part, out)) complete = false
         }
         out.write('\n'.code)
         return complete
@@ -129,8 +130,28 @@ class Translator(
      * translator has context: what [translateParagraphs] does for each, for a caller that translates several
      * paragraphs of a text at the same time (the server, on several slots). Writes as [translate] does.
      */
-    fun translateParagraph(texts: List<String>, i: Int, out: OutputStream): Boolean =
-        generate(prompt(texts[i], background(texts, i)), out)
+    fun translateParagraph(texts: List<String>, i: Int, out: OutputStream): Boolean = write(part(texts, i), out)
+
+    /**
+     * What becomes of a paragraph: a code block is [copied] as it stands ([CodeBlocks]); anything else goes to
+     * the model as [prompt], a quoted paragraph without its markers, which its translation gets back ([quote]).
+     */
+    private class Part(val copied: String?, val prompt: Prompt?, val quote: Quote?)
+
+    private fun part(texts: List<String>, i: Int): Part {
+        val text = texts[i]
+        if (CodeBlocks.isBlock(text)) return Part(copied = text, prompt = null, quote = null)
+        val quote = Quote.of(text)
+        return Part(copied = null, prompt(quote?.text ?: text, background(texts, i)), quote)
+    }
+
+    private fun write(part: Part, out: OutputStream): Boolean {
+        if (part.copied != null) {
+            out.write(part.copied.toByteArray())
+            return true
+        }
+        return generate(part.prompt!!, part.quote?.marked(out) ?: out)
+    }
 
     private fun background(texts: List<String>, i: Int): String? = if (context) backgroundOf(texts, i) else null
 

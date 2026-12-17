@@ -39,6 +39,19 @@ class ParagraphsTest {
     }
 
     @Test
+    fun `a code block is one paragraph whatever is in it, and set off from the text it touches`() {
+        val input = "Run this:\n```bash\nls\n\ncd /tmp\n```\nThen go on.\n\nLast.\n\n   ~~~\n\n\nx\n   ~~~"
+        val paragraphs = splitParagraphs(input)
+        assertEquals(listOf("Run this:", "```bash\nls\n\ncd /tmp\n```", "Then go on.", "Last.", "~~~\n\n\nx\n   ~~~"), paragraphs.texts)
+        assertEquals(listOf("\n", "\n", "\n\n", "\n\n   "), paragraphs.separators)
+        assertEquals(input, paragraphs.joined())
+        // one that is never closed takes the rest of the text
+        assertEquals(listOf("Text.", "```\ncode\n\nmore code"), splitParagraphs("Text.\n\n```\ncode\n\nmore code\n").texts)
+        // and a text that is one block is one paragraph
+        assertEquals(listOf("```\na\n\nb\n```"), splitParagraphs("\n```\na\n\nb\n```\n").texts)
+    }
+
+    @Test
     fun `nothing but whitespace has no paragraph`() {
         for (blank in listOf("", " ", "\n\n\n", " \t\r\n ")) {
             assertEquals(emptyList(), splitParagraphs(blank).texts, "<$blank>")

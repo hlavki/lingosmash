@@ -13,16 +13,22 @@ object WrappedLines {
 
     private val listMarker = Regex("""^\s*([-*•‣◦▪–]|\d{1,3}[.)]|[a-zA-Z][.)])\s""")
 
+    private val BLANK_LINES = Regex("""\n[ \t]*\n\s*""")
+
     fun join(text: String): String {
         if ('\n' !in text) return text
         val normalized = text.replace("\r\n", "\n")
+        val blocks = CodeBlocks.ranges(normalized)
         // paragraphs and the blank lines between them, kept as they are
-        val parts = Regex("""\n[ \t]*\n\s*""").split(normalized)
-        val separators = Regex("""\n[ \t]*\n\s*""").findAll(normalized).map { it.value }.toList()
         return buildString {
-            parts.forEachIndexed { i, paragraph ->
-                append(joinParagraph(paragraph))
-                if (i < separators.size) append(separators[i])
+            var from = 0
+            for (gap in BLANK_LINES.findAll(normalized).map { it.range } + sequenceOf(normalized.length until normalized.length)) {
+                val paragraph = normalized.substring(from, gap.first)
+                // code is no prose, however long its lines are; what touches a code block is left alone with it
+                val code = blocks.any { it.first < gap.first && it.last >= from }
+                append(if (code) paragraph else joinParagraph(paragraph))
+                append(normalized, gap.first, gap.last + 1)
+                from = gap.last + 1
             }
         }
     }
@@ -30,6 +36,11 @@ object WrappedLines {
     private fun joinParagraph(paragraph: String): String {
         val lines = paragraph.split('\n')
         if (lines.size < 2) return paragraph
+        // a quote wrapped by an e-mail: its lines are joined behind one marker
+        Quote.of(paragraph)?.let { quote ->
+            val joined = joinParagraph(quote.text)
+            return if (joined == quote.text) paragraph else joined.lines().joinToString("\n") { quote.marker + it }
+        }
         if (lines.any { listMarker.containsMatchIn(it) || it.startsWith("    ") || it.startsWith("\t") }) return paragraph
         // wrapped prose: every line but the last is long
         if (lines.dropLast(1).any { it.trim().length < LONG }) return paragraph

@@ -61,6 +61,8 @@ class LanguageQuestionTest {
     @Test
     fun `only the beginning of the first paragraph is shown to the model, ended at a word`() {
         assertEquals("Dobrý deň.", LanguageQuestion.sampleOf("Dobrý deň.\n\nSecond paragraph."))
+        // code is in no language: the first paragraph that is text
+        assertEquals("Dobrý deň.", LanguageQuestion.sampleOf("```\nls -la\n```\n\nDobrý deň."))
         val long = "word ".repeat(200)
         val sample = LanguageQuestion.sampleOf(long)
         assertTrue(sample.length in 290..300, "${sample.length} characters")

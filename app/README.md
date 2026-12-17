@@ -312,10 +312,19 @@ chosen after reading what NextAI Translator, Pot and Easydict do around their mo
   word for word, so the window watches the first words of the stream (`SameLanguage.kt`), stops the copy and
   translates into the second language; the status says "Already Slovak, so English". With TranslateGemma the
   source is given, and a source equal to the target goes into the second language at once. Window only.
+- **Formatting.** Written as Markdown, a text keeps its headings, bold, lists (nested, numbered, with
+  check boxes), tables and links: the models carry those over, Hy-MT3 better than TranslateGemma, which
+  drops italics and inline code now and then. Two things they do not keep reliably, and the program keeps
+  itself. A fenced code block (three backticks or tildes) is copied as it is and never shown to the model
+  (`CodeBlocks.kt`): left to it, "backup --all --target" came back as *záloha* or *--všetko --cieľ*, without
+  its fence, or with an explanation after it. A quoted paragraph (`>` before every line) is translated
+  without its markers and gets them back line by line (`Quote.kt`). Formatting that is not in the text as
+  characters (bold or a list copied from a web page) does not arrive: the clipboard is read as plain text.
 - **Copied text** (Ctrl+C+C, `--clipboard`, Paste) has its lines joined where a PDF or a terminal wrapped
   prose (`WrappedLines.kt`, as Pot's option does): paragraphs of several long lines without list markers become
-  one line each, and a word hyphenated at a line end is put together. Short lines, lists and indented code
-  stay as they are; text typed into the window is left alone.
+  one line each, and a word hyphenated at a line end is put together; a quote wrapped by an e-mail is joined
+  behind one marker. Short lines, lists, indented code and code blocks stay as they are; text typed into the
+  window is left alone.
 
 ## Desktop window
 
@@ -640,7 +649,7 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 347 tests: 60 in `../core` (languages, prompts,
+`./mvnw -pl app -am verify` (in the repository root) runs 360 tests: 73 in `../core` (languages, prompts,
 paragraph splitting, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
 which need nothing, and 287 in 38 classes here. Of those, most need nothing either (options, log filter,
 struct layouts, the window's behaviour, menu and screens, the command line against core's fake llama-server,
@@ -704,7 +713,8 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   build on GitHub. It was not run on a CPU without
   AVX2, and the distribution was not run outside containers on this machine.
 - Greedy decoding only, no sampling options; the token limit is the only guard against a model that loops.
-- A paragraph that is too long is refused, not split. No Markdown awareness, no parallel paragraphs.
+- A paragraph that is too long is refused, not split. Of Markdown only code blocks and quotes are known to the
+  program; the rest is the model's to keep. No rich text from the clipboard, no parallel paragraphs.
 - The GPU path ran on one integrated Intel GPU; no discrete, AMD or NVIDIA GPU was tried, and nothing ran on
   another machine or CPU apart from GitHub's runners (CPU only). There is no speed check that would prefer the
   CPU where a GPU is slower; `--check` estimates speeds, it does not measure them.

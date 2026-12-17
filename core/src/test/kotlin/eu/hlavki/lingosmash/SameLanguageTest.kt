@@ -51,4 +51,13 @@ class SameLanguageTest {
         )
         assertEquals(false, SameLanguage.copies("—", "—", finished = true), "no words: nothing to tell")
     }
+
+    @Test
+    fun `a code block that comes back as it is says nothing about the text around it`() {
+        val block = "```\nrsync --archive --verbose /home/user /mnt/backup\n```"
+        assertEquals(false, SameLanguage.copies("$block\n\nGood morning, how are you today?", "$block\n\nDobré ráno, ako sa máte dnes?", finished = true))
+        assertEquals(true, SameLanguage.copies("$block\n\nDobré ráno, ako sa máte dnes?", "$block\n\nDobré ráno, ako sa máte dnes?", finished = true))
+        // nothing but code: nothing to tell
+        assertEquals(false, SameLanguage.copies(block, block, finished = true))
+    }
 }

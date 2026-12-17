@@ -35,7 +35,10 @@ object SameLanguage {
         return same * 4 >= compared * 3
     }
 
-    /** Words in lower case, without what is between them: letters and digits only. */
+    /**
+     * Words in lower case, without what is between them: letters and digits only. Code blocks have none: they
+     * come back as they are in any language ([CodeBlocks]), which says nothing about the text around them.
+     */
     internal fun words(text: String): List<String> =
-        text.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter(String::isNotEmpty)
+        CodeBlocks.without(text).lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter(String::isNotEmpty)
 }

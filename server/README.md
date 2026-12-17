@@ -116,7 +116,8 @@ pulled without logging in.
 With the app's own code, [`../core`](../core/README.md): its `LlamaServer` client and `Translator`, as
 `lingosmash --server` does. The text is split into paragraphs, each prompt is sent as tokens with the text
 tokenized without special tokens (a text cannot pose as the model's own markers), the answer comes from a
-greedy completion, streamed, and the blank lines between paragraphs are kept. The model is told from the
+greedy completion, streamed, and the blank lines between paragraphs are kept; a fenced code block is copied
+as it is, and a quoted paragraph keeps its markers. The model is told from the
 llama-server's chat template (`/props`); its languages are core's tables. Every call connects anew, so a
 llama-server restarted with another model is noticed. Run against a real llama-server with Hy-MT3 1.8B, the
 server gave the same German as `lingosmash --server`.

@@ -10,6 +10,8 @@ both translate the same way:
 - **`Translator.kt`**, `Paragraphs.kt`, `TrimmedOutput.kt`, `Utf8Decoder.kt`: the prompt in three parts (the
   text without special tokens), the limits, paragraph by paragraph, the answer as it is made.
 - **`LanguageQuestion.kt`**: asks a model which language a text is in, for the detected source.
+- **`CodeBlocks.kt`**, `Quote.kt`: what of a text's formatting the program keeps itself, because the models do
+  not reliably: fenced code is copied, a quote keeps its markers.
 - **`Generator.kt`**: what continues a prompt. The app has two: llama.cpp in its own process (its
   `LocalGenerator`, through FFM) and a llama-server; the server has the second.
 - **`LlamaServer.kt`**: the client of llama.cpp's llama-server (`/props`, `/tokenize`, `/completion`, streamed).
@@ -20,7 +22,7 @@ library), because the server's Quarkus platform brings Kotlin 2.4, whose compile
 whose library runs them; the app builds it with its own Kotlin 2.5.
 
 ```bash
-./mvnw -pl core verify          # in the repository root: its 60 tests, which need nothing
+./mvnw -pl core verify          # in the repository root: its 73 tests, which need nothing
 ```
 
 Its test jar carries the fake llama-server and the recorded prompts (`Oracle`, `oracle.json`) to the app's

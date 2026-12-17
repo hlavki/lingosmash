@@ -40,4 +40,20 @@ class WrappedLinesTest {
         )
         assertEquals("one line", WrappedLines.join("one line"))
     }
+
+    @Test
+    fun `code keeps its lines however long they are, and a wrapped quote is joined behind one marker`() {
+        val code = "```\nrsync --archive --verbose --delete /home/user/documents /mnt/backup/documents\n\n" +
+                "rsync --archive --verbose --delete /home/user/pictures /mnt/backup/pictures\nrsync --archive /etc /mnt/backup/etc\n```"
+        assertEquals(code, WrappedLines.join(code))
+        val quote = "> The meeting has been moved to next Tuesday because the conference\n" +
+                "> room is being renovated and the new hall is not ready yet, so please\n> plan for it."
+        assertEquals(
+            "> The meeting has been moved to next Tuesday because the conference room is being renovated and the new hall " +
+                    "is not ready yet, so please plan for it.",
+            WrappedLines.join(quote),
+        )
+        // short quoted lines are no wrapped prose
+        assertEquals("> Peter: no.\n> Anna: agreed.", WrappedLines.join("> Peter: no.\n> Anna: agreed."))
+    }
 }
