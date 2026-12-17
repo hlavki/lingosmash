@@ -32,7 +32,7 @@ Hy-MT3's model card names prompt templates it was trained for besides the plain 
 | **Context.** The paragraph before as background (the others send the whole text; LingoSmash translates paragraph by paragraph) | After "Dr. Anna Novak has been our family doctor": "Yesterday the doctor called..." alone *Včera zavolal lekár* (a man), with context *zavolala lekárka*; "recommended the doctor" *odporučil lekára* → *odporučila túto lekárku*; "the board" *Rada* → *Správna rada* | **Yes**, Hy-MT3 |
 | **Style** (Pot asks its LLM for a register) | "Can you send me the report by tomorrow?" plain: *Môžeš mi tú správu poslať* (familiar); style "formal": *Môžete mi správu zaslať... dajte mi vedieť... potrebujete* | **Yes**: formal / informal, Hy-MT3 |
 | **Source language** (a word spelled alike in two languages: "Gift" is a present in English, poison in German) | Not in the instruction, where it is ignored; as a line of background information it is followed, for every language but English (measured below) | **Yes**, Hy-MT3, as background |
-| **Second language** (Pot, Easydict) | The models give text that already is in the target back word for word (Slovak to Slovak, English to English, identical): a copy is seen after a few words of the stream; no detector needed | **Yes** |
+| **Second language** (Pot, Easydict) | The models give text that already is in the target back word for word (Slovak to Slovak, English to English, identical; or with a word changed, measured below): a copy is seen after a few words of the stream; no detector needed | **Yes** |
 | **Line breaks of PDF text** (Pot) | Lines broken mid-sentence reach the model as ends of sentences | **Yes**, for copied text |
 | **Terminology** (a glossary; none of the three, DeepL has it) | Terms applied (*vydávacia linka*, *zostavovací agent*), but in the same run "uploads" became *nahrádza* (replaces) | Later, with more testing |
 | **Dictionary entry for a word** (NextAI, Easydict) | Personalization "list its meanings with parts of speech": *fair* → *spravodlivý (prídavné meno), fér (prídavné meno)*; *spring* → *jar* only | **No**: a translation model is no dictionary |
@@ -113,6 +113,35 @@ two languages share:
 ("Identify the language of the following text. Reply with the language name in English only, nothing else:")
 gave the 7B the same answers and the 1.8B worse ones. So the 7B is asked after each translation whose source
 is detected, and the 1.8B is not.
+
+## Text already in the target, measured
+
+17 December 2026, same computer. A text counts as being in the target when its translation repeats it, read
+off the first six words. Three sets, every text translated on its own: 72 sentences and phrases in Slovak,
+English and German, each into its own language; 45 short lines in other languages into Slovak, with names or
+numbers in them as the subject of a mail has ("Abgesagt: ÖGD Architecture Weekly", "Zugestellt: DHL Paket
+00340434161094"; most German, the rest English, Czech, French, Polish, Hungarian, Spanish and Italian); and
+25 such lines in Slovak, into Slovak.
+
+| Taken for text in the target | Hy-MT3 7B | Hy-MT3 1.8B |
+|---|---|---|
+| Of the 72 in the target: every word the same | 55 | 45 |
+| ... one word in four may differ | 65 | 58 |
+| Of the 45 in other languages: one word in four may differ | 21 | 21 |
+| ... names and numbers that came back not counted | 1 | 4 |
+| Of the 25 Slovak lines: one word in four may differ | 24 | 20 |
+| ... names and numbers that came back not counted | 21 | 16 |
+
+The models do not always give such text back word for word: they change a word ("Toto je iba test." came
+back as *Toto je len test.*, *piatku* as *piatka*, *bringt* as *bietet*) and correct what is written with
+mistakes, so one word in four may differ. But in a line of names the one word that is translated is that one
+word (*Zrušené: ÖGD Architecture Weekly*), and nearly half of them went into the second language as "Already
+Slovak". A name or a number stays what it is in any language, so one that comes back as it is no longer
+counts: a word with a capital or a digit first, other than the first word of the text. What is still taken
+for Slovak is the line written small throughout ("abgesagt: ögd architecture weekly") and, with the 1.8B,
+three lines it gave back untranslated. The price is paid by Slovak lines whose one Slovak word the model
+changes ("Zmazané: Docker Compose Stack Production" came back as *Vymazané: ...*): they are shown that way
+and do not go into the second language.
 
 ## Formatting, measured
 

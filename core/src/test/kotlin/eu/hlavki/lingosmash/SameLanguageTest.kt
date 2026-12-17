@@ -53,6 +53,52 @@ class SameLanguageTest {
     }
 
     @Test
+    fun `a name or a number that comes back as it is does not make a translation a copy`() {
+        // as Hy-MT3 7B put them into Slovak: one word to translate, the rest the same in any language
+        assertEquals(
+            false,
+            SameLanguage.copies("Abgesagt: ÖGD Architecture Weekly", "Zrušené: ÖGD Architecture Weekly", finished = true)
+        )
+        assertEquals(
+            false,
+            SameLanguage.copies("ÖGD Architecture Weekly abgesagt", "ÖGD Architecture Weekly zrušené", finished = true)
+        )
+        assertEquals(false, SameLanguage.copies("Abgesagt: 12.12.2026 14:00", "Zrušené: 12.12.2026 14:00", finished = true))
+        assertEquals(
+            false,
+            SameLanguage.copies(
+                "Fehler: Spring Boot Actuator Health Check", "Chyba: Spring Boot Actuator Health Check", finished = true
+            )
+        )
+        // while it streams, a name at the start does not tell yet
+        assertNull(SameLanguage.copies("ÖGD Architecture Weekly abgesagt", "ÖGD Architecture Weekly zru"))
+    }
+
+    @Test
+    fun `text in the target is a copy with its names, and with the one word the model changed`() {
+        assertEquals(
+            true,
+            SameLanguage.copies("Zrušené: ÖGD Architecture Weekly", "Zrušené: ÖGD Architecture Weekly", finished = true)
+        )
+        assertEquals(true, SameLanguage.copies("Microsoft Teams", "Microsoft Teams", finished = true))
+        assertEquals(true, SameLanguage.copies("Toto je iba test.", "Toto je len test.", finished = true))
+        // German nouns have capitals as names do: the words between them tell
+        assertEquals(
+            true,
+            SameLanguage.copies(
+                "Die neue Version von LingoSmash bringt Unterstützung für acht Sprachen.",
+                "Die neue Version von LingoSmash bietet Unterstützung für acht Sprachen.",
+                finished = true
+            )
+        )
+        // a script without capitals has no names to leave out
+        assertEquals(
+            true,
+            SameLanguage.copies("شكرا جزيلا على تفهمكم اليوم", "شكرا جزيلا على صبركم اليوم", finished = true)
+        )
+    }
+
+    @Test
     fun `a code block that comes back as it is says nothing about the text around it`() {
         val block = "```\nrsync --archive --verbose /home/user /mnt/backup\n```"
         assertEquals(false, SameLanguage.copies("$block\n\nGood morning, how are you today?", "$block\n\nDobré ráno, ako sa máte dnes?", finished = true))

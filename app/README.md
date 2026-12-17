@@ -310,7 +310,10 @@ chosen after reading what NextAI Translator, Pot and Easydict do around their mo
 - **Text already in the target language** goes into a second language (as in Easydict and Pot): English, or
   for a target of English the system's language, chosen in the window's settings. The models give such text back
   word for word, so the window watches the first words of the stream (`SameLanguage.kt`), stops the copy and
-  translates into the second language; the status says "Already Slovak, so English". With TranslateGemma the
+  translates into the second language; the status says "Already Slovak, so English". One word in four may
+  differ, because the models change one now and then. A name or a number that comes back as it is does not
+  count, in any language it stays what it is: "Abgesagt: ÖGD Architecture Weekly" is *Zrušené: ÖGD
+  Architecture Weekly* in Slovak, a translation and not Slovak text. With TranslateGemma the
   source is given, and a source equal to the target goes into the second language at once. Window only.
 - **Formatting.** Written as Markdown, a text keeps its headings, bold, lists (nested, numbered, with
   check boxes), tables and links: the models carry those over, Hy-MT3 better than TranslateGemma, which
@@ -649,7 +652,7 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 360 tests: 73 in `../core` (languages, prompts,
+`./mvnw -pl app -am verify` (in the repository root) runs 362 tests: 75 in `../core` (languages, prompts,
 paragraph splitting, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
 which need nothing, and 287 in 38 classes here. Of those, most need nothing either (options, log filter,
 struct layouts, the window's behaviour, menu and screens, the command line against core's fake llama-server,
