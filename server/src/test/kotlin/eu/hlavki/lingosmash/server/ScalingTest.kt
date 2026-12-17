@@ -21,23 +21,7 @@ class ScalingTest {
 
     private fun fake(slots: Int = 1, pause: Long = 0) = FakeLlamaServer(slots, pause).also { it.start(); started += it }
 
-    private fun backend(urls: List<String>, parallel: Int = 0) = LlamaServerBackend(
-        object : ServerConfig {
-            override fun llamaServer() = object : ServerConfig.LlamaServer {
-                override fun url() = urls.map(URI::create)
-                override fun apiKey() = Optional.empty<String>()
-                override fun parallelParagraphs() = parallel
-            }
-
-            override fun auth() = object : ServerConfig.Auth {
-                override fun apiKeys() = Optional.empty<List<String>>()
-            }
-
-            override fun rateLimit() = object : ServerConfig.RateLimit {
-                override fun perMinute() = 0
-            }
-        },
-    )
+    private fun backend(urls: List<String>, parallel: Int = 0) = backendOf(urls, parallel)
 
     private val text = (1..4).joinToString("\n\n") { "Paragraph number $it is here." }
     private val expected = (1..4).joinToString("\n\n") { "[German] Paragraph number $it is here." }
@@ -106,3 +90,22 @@ class ScalingTest {
         assertTrue((failure.single() as Piece.Text).text.startsWith("failed: "))
     }
 }
+
+/** A backend over the llama-servers at [urls], translating [parallel] paragraphs at a time (0: half their slots). */
+internal fun backendOf(urls: List<String>, parallel: Int = 0) = LlamaServerBackend(
+    object : ServerConfig {
+        override fun llamaServer() = object : ServerConfig.LlamaServer {
+            override fun url() = urls.map(URI::create)
+            override fun apiKey() = Optional.empty<String>()
+            override fun parallelParagraphs() = parallel
+        }
+
+        override fun auth() = object : ServerConfig.Auth {
+            override fun apiKeys() = Optional.empty<List<String>>()
+        }
+
+        override fun rateLimit() = object : ServerConfig.RateLimit {
+            override fun perMinute() = 0
+        }
+    },
+)

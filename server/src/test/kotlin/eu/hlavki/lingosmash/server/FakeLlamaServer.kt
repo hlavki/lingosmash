@@ -9,9 +9,11 @@ import java.net.InetSocketAddress
  * A llama-server for the tests, with a "model" of Hy-MT3 7B's chat template. Its tokens are code points:
  * positive for text tokenized as plain text, negative for text tokenized with special tokens, so that its
  * answer can tell the two apart. It "translates" by naming the target language of the instruction (from
- * the special part) before the plain text: "[German] Good morning"; told the language of the text in its
- * background, it names that too: "[German from Slovak] Dobré ráno". A text with "fail" in it gets an error
- * in the middle of the answer.
+ * the special part) before the plain text: "[German] Good morning"; a style it is asked for and the language
+ * of the text that its background tells are named too: "[German formal from Slovak] Dobré ráno". A text that
+ * says which language it is in ("German: Guten Morgen") is given back unchanged when that is the target, as the
+ * real models give back text that already is in the target. A text with "fail" in it gets an error in the middle
+ * of the answer.
  *
  * Its JSON is its own few lines: it runs beside Quarkus, where Vert.x's JSON cannot load.
  */
@@ -62,7 +64,9 @@ class FakeLlamaServer(
             val language = Regex("into ([A-Za-z ]+?)[.,] ").find(special)?.groupValues?.get(1) ?: "?"
             val background = runs.dropLast(1).joinToString("\n") { String(it.toIntArray(), 0, it.size) }
             val from = Regex("The source text is in ([A-Za-z ]+)\\.").find(background)?.groupValues?.get(1)
-            val words = "[$language${from?.let { " from $it" }.orEmpty()}] $text".split(" ")
+            val style = Regex("conform to \\[([a-z]+)]").find(special)?.groupValues?.get(1)
+            val translated = "[$language${style?.let { " $it" }.orEmpty()}${from?.let { " from $it" }.orEmpty()}] $text"
+            val words = (if (text.startsWith("$language: ")) text else translated).split(" ")
             exchange.responseHeaders.add("Content-Type", "text/event-stream")
             exchange.sendResponseHeaders(200, 0)
             answers.incrementAndGet()

@@ -121,9 +121,19 @@ llama-server's chat template (`/props`); its languages are core's tables. Every 
 llama-server restarted with another model is noticed. Run against a real llama-server with Hy-MT3 1.8B, the
 server gave the same German as `lingosmash --server`.
 
-A request may name the language of the text (`source_language`). TranslateGemma needs it; Hy-MT3 detects it
-and is told one that is given, so that a word spelled alike in two languages ("Gift") is read in the right
-one (see "How translations are made" in [`../app`](../app/README.md)).
+A request can say more than the text and its target, each as the app has it (see "How translations are made"
+in [`../app`](../app/README.md)):
+
+- **`source_language`**: the language of the text. TranslateGemma needs it; Hy-MT3 detects it and is told one
+  that is given, so that a word spelled alike in two languages ("Gift") is read in the right one.
+- **`formality`**: formal or informal address, for a model that takes it (`GetServerInfo` says so: Hy-MT3);
+  another model translates as without it.
+- **`second_language`**: where a text goes that already is in the target. The models give such text back word
+  for word, so the server holds back the first words of a translation until they tell (core's
+  `SameLanguage`), and on a copy stops and translates into the second language instead; nothing of the copy
+  reaches the client, and `TranslationDone.language` names the language the translation is in. A source that
+  is the target goes there at once. With a source given to Hy-MT3 that is not the target, a copy is the
+  model's answer.
 
 ## Scaling
 
@@ -164,7 +174,8 @@ fake llama-server (`FakeLlamaServer`, whose answer shows which part of the promp
 paragraphs, the API keys and the rate limit switched on, the rate limiter's arithmetic; `ScalingTest` runs
 fake llama-servers with several slots and words that take their time: paragraphs at the same time up to the
 limit and in order, half the slots by default, two llama-servers sharing the work and one that is down left
-out, a caller that goes away closing every answer.
+out, a caller that goes away closing every answer; `SecondLanguageTest` has a fake that gives back text
+already in the target, as the models do.
 `.github/workflows/server.yml` runs them on every change of `server/`, `core/` or `proto/`, and then
 translates through the packaged server for real (`scripts/end-to-end.sh`): a llama-server of the app's
 llama.cpp release with the small model and two slots, the server as a jar and as its container image, two

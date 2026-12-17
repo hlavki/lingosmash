@@ -1,5 +1,6 @@
 package eu.hlavki.lingosmash.server
 
+import eu.hlavki.lingosmash.api.v1.Formality
 import eu.hlavki.lingosmash.api.v1.GetServerInfoRequest
 import eu.hlavki.lingosmash.api.v1.ListLanguagesRequest
 import eu.hlavki.lingosmash.api.v1.TranslateRequest
@@ -67,6 +68,31 @@ class TranslationServiceTest {
     }
 
     @Test
+    fun `the form of address reaches a model that takes it`() {
+        val request = TranslateRequest.newBuilder().setText("Can you send it?").setTargetLanguage("de")
+        fun answer(formality: Formality) = client.translate(request.setFormality(formality).build())
+            .collect().asList().await().atMost(Duration.ofSeconds(20)).filter { it.hasText() }.joinToString("") { it.text }
+        assertEquals("[German formal] Can you send it?", answer(Formality.FORMALITY_FORMAL))
+        assertEquals("[German informal] Can you send it?", answer(Formality.FORMALITY_INFORMAL))
+        assertEquals("[German] Can you send it?", answer(Formality.FORMALITY_UNSPECIFIED))
+    }
+
+    @Test
+    fun `text already in the target goes into the second language, and the summary names the language it is in`() {
+        val text = "German: Guten Morgen, wie geht es Ihnen heute am Montag?"
+        val request = TranslateRequest.newBuilder().setText(text).setTargetLanguage("de")
+        fun call(second: String) = client.translate(request.setSecondLanguage(second).build())
+            .collect().asList().await().atMost(Duration.ofSeconds(20))
+        val redirected = call("English")
+        assertEquals("[English] $text", redirected.filter { it.hasText() }.joinToString("") { it.text })
+        assertEquals("en", redirected.last().done.language)
+        val plain = call("")
+        assertEquals(text, plain.filter { it.hasText() }.joinToString("") { it.text })
+        assertEquals("de", plain.last().done.language)
+        assertEquals(Status.Code.INVALID_ARGUMENT, failure { call("Klingon") })
+    }
+
+    @Test
     fun `paragraphs are translated one by one and keep the blank line between them, with no line break at the end`() {
         val pieces = translate("Good morning.\n\nThank you.").filter { it.hasText() }.joinToString("") { it.text }
         assertEquals("[German] Good morning.\n\n[German] Thank you.", pieces)
@@ -86,6 +112,7 @@ class TranslationServiceTest {
         assertEquals("Hy-MT3-7B-IQ2.gguf", info.model)
         assertEquals("hymt3-7b", info.profile)
         assertEquals(false, info.needsSourceLanguage)
+        assertEquals(true, info.takesFormality)
         assertTrue(info.version.isNotEmpty())
     }
 }

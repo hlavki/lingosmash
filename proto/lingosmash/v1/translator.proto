@@ -31,6 +31,20 @@ message TranslateRequest {
   // refuses a request without it. For the others, empty lets the model tell; given, it is what the model is
   // told, so that a word spelled alike in two languages ("Gift") is read in the right one.
   string source_language = 3;
+  // How the translation addresses its reader, in languages that tell (Slovak "vy" and "ty", German "Sie" and
+  // "du"). A model that does not take it (see GetServerInfoResponse) translates as without it.
+  Formality formality = 4;
+  // Where a text goes that already is in target_language, as target_language names one: the model gives such
+  // text back word for word, which the server sees in its first words, and translates into this language
+  // instead. TranslationDone tells which of the two it was. Empty, or the target itself: no second language.
+  string second_language = 5;
+}
+
+enum Formality {
+  // As the model chooses.
+  FORMALITY_UNSPECIFIED = 0;
+  FORMALITY_FORMAL = 1;
+  FORMALITY_INFORMAL = 2;
 }
 
 message TranslateResponse {
@@ -47,6 +61,9 @@ message TranslationDone {
   bool complete = 1;
   int32 generated_tokens = 2;
   double seconds = 3;
+  // The code of the language the translation is in: the target's, or that of TranslateRequest.second_language
+  // when the text already was in the target.
+  string language = 4;
 }
 
 message ListLanguagesRequest {}
@@ -73,4 +90,6 @@ message GetServerInfoResponse {
   string profile = 3;
   // Whether TranslateRequest.source_language is required.
   bool needs_source_language = 4;
+  // Whether the model follows TranslateRequest.formality.
+  bool takes_formality = 5;
 }

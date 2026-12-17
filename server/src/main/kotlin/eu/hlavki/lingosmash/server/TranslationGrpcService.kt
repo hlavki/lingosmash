@@ -8,6 +8,7 @@ import eu.hlavki.lingosmash.api.v1.TranslateRequest
 import eu.hlavki.lingosmash.api.v1.TranslateResponse
 import eu.hlavki.lingosmash.api.v1.TranslationDone
 import eu.hlavki.lingosmash.api.v1.TranslationService
+import eu.hlavki.lingosmash.Formality
 import io.grpc.Status
 import io.micrometer.core.instrument.MeterRegistry
 import io.quarkus.grpc.GrpcService
@@ -15,6 +16,7 @@ import io.smallrye.common.annotation.Blocking
 import io.smallrye.mutiny.Multi
 import io.smallrye.mutiny.Uni
 import org.eclipse.microprofile.config.inject.ConfigProperty
+import eu.hlavki.lingosmash.api.v1.Formality as ApiFormality
 import eu.hlavki.lingosmash.api.v1.Language as ApiLanguage
 
 /**
@@ -52,7 +54,20 @@ class TranslationGrpcService(
                 ?: return Multi.createFrom()
                     .failure(invalid("unknown source language \"${request.sourceLanguage}\" (ListLanguages lists them)"))
         }
-        return backend.translate(text, source, target, profile)
+        val formality = when (request.formality) {
+            ApiFormality.FORMALITY_FORMAL -> Formality.FORMAL
+            ApiFormality.FORMALITY_INFORMAL -> Formality.INFORMAL
+            // unspecified, or a value of a newer client's: as the model chooses
+            else -> null
+        }
+        val second = if (request.secondLanguage.isBlank()) {
+            null
+        } else {
+            profile.languages.find(request.secondLanguage)
+                ?: return Multi.createFrom()
+                    .failure(invalid("unknown second language \"${request.secondLanguage}\" (ListLanguages lists them)"))
+        }
+        return backend.translate(text, source, target, profile, formality, second)
             .map { piece ->
                 when (piece) {
                     is Piece.Text -> TranslateResponse.newBuilder().setText(piece.text).build()
@@ -60,7 +75,7 @@ class TranslationGrpcService(
                         registry.counter("lingosmash.generated.tokens").increment(piece.generatedTokens.toDouble())
                         TranslateResponse.newBuilder().setDone(
                             TranslationDone.newBuilder().setComplete(piece.complete).setGeneratedTokens(piece.generatedTokens)
-                                .setSeconds(piece.seconds),
+                                .setSeconds(piece.seconds).setLanguage(piece.language.code),
                         ).build()
                     }
                 }
@@ -95,6 +110,7 @@ class TranslationGrpcService(
             .setModel(model.name)
             .setProfile(model.profile.id)
             .setNeedsSourceLanguage(model.profile.needsSource)
+            .setTakesFormality(model.profile.takesHints)
             .build()
     }
 
