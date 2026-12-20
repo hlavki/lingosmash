@@ -64,6 +64,11 @@ class WindowSettings(private val node: () -> Preferences = { Preferences.userRoo
         get() = read(null) { get(FORMALITY, null)?.let(eu.hlavki.lingosmash.Formality::byId) }
         set(value) = write { if (value == null) remove(FORMALITY) else put(FORMALITY, value.id) }
 
+    /** The code of the interface language chosen in the settings, or null: Default, the system's. */
+    var interfaceLanguage: String?
+        get() = read(null) { get(INTERFACE_LANGUAGE, null) }
+        set(value) = write { if (value == null) remove(INTERFACE_LANGUAGE) else put(INTERFACE_LANGUAGE, value) }
+
     /** Whether Ctrl+C+C shows the small popup (the default) or the whole window. */
     var doubleCopyPopup: Boolean
         get() = read(true) { getBoolean(DOUBLE_COPY_POPUP, true) }
@@ -98,6 +103,7 @@ class WindowSettings(private val node: () -> Preferences = { Preferences.userRoo
         const val KEPT_FILES = "keptFiles"
         const val SECOND_LANGUAGE = "secondLanguage"
         const val FORMALITY = "formality"
+        const val INTERFACE_LANGUAGE = "interfaceLanguage"
         const val CHECK_FOR_UPDATES = "checkForUpdates"
         const val LAST_UPDATE_CHECK = "lastUpdateCheck"
         const val LATEST_VERSION = "latestVersion"

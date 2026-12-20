@@ -1,5 +1,6 @@
 package eu.hlavki.lingosmash.ui
 
+import eu.hlavki.lingosmash.ui.i18n.Texts
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.lang.foreign.Arena
@@ -27,14 +28,16 @@ import kotlin.concurrent.thread
  * procedure, an FFM upcall, gets the clicks; the calls are user32's and shell32's, through FFM.
  *
  * Only on the JVM (the window is not built as a native image for Windows), so these calls are not in the
- * native-image metadata.
+ * native-image metadata. The menu is made each time it opens, in the language of [texts] then.
  */
-class WindowsTray private constructor(private val image: (Int) -> BufferedImage, private val actions: TrayActions) : NativeTray {
-    private val entries = trayMenu(actions)
+class WindowsTray private constructor(
+    private val image: (Int) -> BufferedImage,
+    private val actions: TrayActions,
+    private val texts: () -> Texts,
+) : NativeTray {
     private val arena = Arena.global()
     private val notifyIconData: MemorySegment = arena.allocate(NOTIFYICONDATA_SIZE)
     private var window: MemorySegment = MemorySegment.NULL
-    private var menu: MemorySegment = MemorySegment.NULL
     private var taskbarCreated = -1
 
     @Volatile
@@ -43,6 +46,9 @@ class WindowsTray private constructor(private val image: (Int) -> BufferedImage,
     override fun simulateClick() {
         Win32.postMessage.invoke(window, WM_TRAY, 0L, WM_LBUTTONUP.toLong())
     }
+
+    // the menu is made anew at each opening: nothing to do
+    override fun relabel() {}
 
     override fun close() {
         if (closed) return
@@ -86,18 +92,6 @@ class WindowsTray private constructor(private val image: (Int) -> BufferedImage,
                 MemorySegment.NULL, MemorySegment.NULL, instance, MemorySegment.NULL,
             ) as MemorySegment
             check(window != MemorySegment.NULL) { "CreateWindowExW failed" }
-
-            menu = Win32.createPopupMenu.invoke() as MemorySegment
-            entries.forEachIndexed { i, (label, _) ->
-                val ok = if (label == null) {
-                    Win32.appendMenu.invoke(menu, MF_SEPARATOR, 0L, MemorySegment.NULL)
-                } else {
-                    Win32.appendMenu.invoke(menu, MF_STRING, (i + 1).toLong(), utf16(label))
-                }
-                check(ok as Int != 0) { "AppendMenuW failed" }
-            }
-            // the entry a click on the icon does, in bold, as Windows shows it
-            Win32.setMenuDefaultItem.invoke(menu, 1, 0)
 
             notifyIconData.set(JAVA_INT, 0, NOTIFYICONDATA_SIZE.toInt())
             notifyIconData.set(ADDRESS, 8, window)
@@ -178,21 +172,40 @@ class WindowsTray private constructor(private val image: (Int) -> BufferedImage,
         return Win32.defWindowProc.invoke(hwnd, message, wParam, lParam) as Long
     }
 
+    /** The menu at the mouse, made for this opening in the language the window speaks now; then what was chosen. */
     private fun showMenu(hwnd: MemorySegment) {
+        val entries = trayMenu(actions, texts())
         val command = Arena.ofConfined().use { local ->
-            val point = local.allocate(8)
-            Win32.getCursorPos.invoke(point)
-            // without it, the menu would not close when one clicks elsewhere
-            Win32.setForegroundWindow.invoke(hwnd)
-            Win32.trackPopupMenu.invoke(
-                menu,
-                TPM_RIGHTBUTTON or TPM_RETURNCMD or TPM_NONOTIFY,
-                point.get(JAVA_INT, 0),
-                point.get(JAVA_INT, 4),
-                0,
-                hwnd,
-                MemorySegment.NULL,
-            ) as Int
+            val menu = Win32.createPopupMenu.invoke() as MemorySegment
+            check(menu != MemorySegment.NULL) { "CreatePopupMenu failed" }
+            try {
+                entries.forEachIndexed { i, (label, _) ->
+                    val ok = if (label == null) {
+                        Win32.appendMenu.invoke(menu, MF_SEPARATOR, 0L, MemorySegment.NULL)
+                    } else {
+                        // the menu keeps a copy of the text
+                        Win32.appendMenu.invoke(menu, MF_STRING, (i + 1).toLong(), local.allocateFrom(label, Charsets.UTF_16LE))
+                    }
+                    check(ok as Int != 0) { "AppendMenuW failed" }
+                }
+                // the entry a click on the icon does, in bold, as Windows shows it
+                Win32.setMenuDefaultItem.invoke(menu, 1, 0)
+                val point = local.allocate(8)
+                Win32.getCursorPos.invoke(point)
+                // without it, the menu would not close when one clicks elsewhere
+                Win32.setForegroundWindow.invoke(hwnd)
+                Win32.trackPopupMenu.invoke(
+                    menu,
+                    TPM_RIGHTBUTTON or TPM_RETURNCMD or TPM_NONOTIFY,
+                    point.get(JAVA_INT, 0),
+                    point.get(JAVA_INT, 4),
+                    0,
+                    hwnd,
+                    MemorySegment.NULL,
+                ) as Int
+            } finally {
+                Win32.destroyMenu.invoke(menu)
+            }
         }
         Win32.postMessage.invoke(hwnd, WM_NULL, 0L, 0L)
         if (command in 1..entries.size) entries[command - 1].second()
@@ -241,6 +254,7 @@ class WindowsTray private constructor(private val image: (Int) -> BufferedImage,
         val postQuitMessage = user32("PostQuitMessage", FunctionDescriptor.ofVoid(JAVA_INT))
         val registerWindowMessage = user32("RegisterWindowMessageW", FunctionDescriptor.of(JAVA_INT, ADDRESS))
         val createPopupMenu = user32("CreatePopupMenu", FunctionDescriptor.of(ADDRESS))
+        val destroyMenu = user32("DestroyMenu", FunctionDescriptor.of(JAVA_INT, ADDRESS))
         val appendMenu = user32("AppendMenuW", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_LONG, ADDRESS))
         val setMenuDefaultItem = user32("SetMenuDefaultItem", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT))
         val trackPopupMenu =
@@ -287,8 +301,8 @@ class WindowsTray private constructor(private val image: (Int) -> BufferedImage,
         private const val NOTIFYICONDATA_SIZE = 976L
 
         /** Starts the tray thread and waits for the icon; throws when Windows refused any of it. */
-        fun start(image: (Int) -> BufferedImage, actions: TrayActions): WindowsTray {
-            val tray = WindowsTray(image, actions)
+        fun start(image: (Int) -> BufferedImage, actions: TrayActions, texts: () -> Texts): WindowsTray {
+            val tray = WindowsTray(image, actions, texts)
             val started = CompletableFuture<Unit>()
             thread(isDaemon = true, name = "tray") { tray.run(started) }
             started.get(10, TimeUnit.SECONDS)

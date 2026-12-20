@@ -6,11 +6,15 @@ import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
 import org.freedesktop.dbus.interfaces.Properties
 import org.freedesktop.dbus.types.UInt32
 import org.freedesktop.dbus.types.Variant
+import eu.hlavki.lingosmash.ui.i18n.InterfaceLanguage
+import eu.hlavki.lingosmash.ui.i18n.Slovak
+import eu.hlavki.lingosmash.ui.i18n.WindowLanguage
 import java.awt.image.BufferedImage
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -88,6 +92,53 @@ class LinuxTrayTest {
     }
 
     @Test
+    fun `another interface language gives the menu and the tooltip its words, and the desktop is told`() {
+        if (!System.getProperty("os.name").startsWith("Linux")) return
+        val address = "unix:path=${createTempDirectory("lingosmash-bus")}/bus"
+        EmbeddedDBusDaemon("$address,listen=true").use { daemon ->
+            daemon.startInBackgroundAndWait(10_000)
+            DBusConnectionBuilder.forAddress(address).withShared(false).build().use { desktop ->
+                val watcher = Watcher()
+                desktop.requestBusName("org.kde.StatusNotifierWatcher")
+                desktop.exportObject("/StatusNotifierWatcher", watcher)
+                val layouts = LinkedBlockingQueue<Long>()
+                desktop.addSigHandler(DBusMenu.LayoutUpdated::class.java) { layouts.add(it.revision.toLong()) }
+                val tooltips = LinkedBlockingQueue<String>()
+                desktop.addSigHandler(StatusNotifierItem.NewToolTip::class.java) { tooltips.add(it.path) }
+
+                val language = WindowLanguage(system = InterfaceLanguage.ENGLISH)
+                val actions = TrayActions(open = {}, translateClipboard = {}, quit = {})
+                val image = { size: Int -> BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB) }
+                LinuxTray.start(image, actions, address, texts = { language.texts }).use { tray ->
+                    val name = assertNotNull(watcher.registered.poll(5, TimeUnit.SECONDS), "the item registers with the watcher")
+                    val menu = desktop.getRemoteObject(name, LinuxTray.MENU_PATH, DBusMenu::class.java)
+                    val item = desktop.getRemoteObject(name, LinuxTray.ITEM_PATH, Properties::class.java)
+                    val before = menu.GetLayout(0, -1, emptyList())
+                    assertEquals("Open translator", labelOf(before.b.children.first()))
+
+                    language.choose(InterfaceLanguage.SLOVAK)
+                    tray.relabel()
+                    val revision = assertNotNull(layouts.poll(5, TimeUnit.SECONDS), "the desktop is told that the layout changed")
+                    assertTrue(revision > before.a.toLong())
+                    assertEquals(LinuxTray.ITEM_PATH, tooltips.poll(5, TimeUnit.SECONDS), "and that the tooltip did")
+                    val after = menu.GetLayout(0, -1, emptyList())
+                    assertEquals(revision, after.a.toLong())
+                    assertContentEquals(listOf("Otvoriť prekladač", "Preložiť schránku", "-", "Ukončiť"), after.b.children.map(::labelOf))
+                    val tooltip = item.GetAll("org.kde.StatusNotifierItem").getValue("ToolTip").value
+                    assertContains(tooltipText(tooltip), Slovak.descriptor)
+                }
+            }
+        }
+    }
+
+    /** The text of a tooltip, whichever form the client's library gives it in: the struct, or its fields. */
+    private fun tooltipText(tooltip: Any?): String = when (tooltip) {
+        is ToolTip -> tooltip.text
+        is Array<*> -> tooltip[3] as String
+        else -> error("a tooltip as ${tooltip?.javaClass}")
+    }
+
+    @Test
     fun `the icon's pixels go out as ARGB in network byte order`() {
         val image = BufferedImage(2, 1, BufferedImage.TYPE_INT_ARGB)
         image.setRGB(0, 0, 0x11223344)
@@ -125,5 +176,14 @@ class TrayMenuTest {
         )
         menu.single { it.first == "Check for updates…" }.second()
         assertEquals(1, checked)
+    }
+
+    @Test
+    fun `its words are the interface language's`() {
+        val distribution = TrayActions(open = {}, translateClipboard = {}, quit = {}, checkForUpdates = {})
+        assertEquals(
+            listOf("Otvoriť prekladač", "Preložiť schránku", null, "Skontrolovať aktualizácie…", null, "Ukončiť"),
+            trayMenu(distribution, Slovak).map { it.first },
+        )
     }
 }

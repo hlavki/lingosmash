@@ -21,6 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -30,6 +32,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,7 +45,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import eu.hlavki.lingosmash.Formality
 import eu.hlavki.lingosmash.KnownModel
+import eu.hlavki.lingosmash.ui.i18n.InterfaceLanguage
 import eu.hlavki.lingosmash.ui.i18n.LocalTexts
+import eu.hlavki.lingosmash.ui.i18n.WindowLanguage
 
 /**
  * As high as the longer page, so that the dialog keeps its size from tab to tab; a page that needs more (a small
@@ -113,14 +121,19 @@ private fun PageTabs(shown: SettingsPage, show: (SettingsPage) -> Unit) = Column
 }
 
 /**
- * One row per setting, with a line between them. A setting the loaded model or this build does not have is
- * left out: the form of address (Hy-MT3 only), the second language (no model loaded), the look for new
- * versions (not a distribution).
+ * One row per setting, with a line between them: the interface language first, as every build and model has it.
+ * A setting the loaded model or this build does not have is left out: the form of address (Hy-MT3 only), the
+ * second language (no model loaded), the look for new versions (not a distribution).
  */
 @Composable
 private fun GeneralPage(menu: WindowMenu, updates: UpdateNotice?, translator: TranslatorModel?, formality: Boolean) {
     val texts = LocalTexts.current
     val settings = buildList<@Composable () -> Unit> {
+        add {
+            Setting(texts.interfaceLanguage, texts.followsSystem(menu.language.system.ownName)) {
+                InterfaceLanguagePicker(menu.language)
+            }
+        }
         if (formality) add {
             Setting(texts.formOfAddress, texts.formOfAddressExample) {
                 Segments(
@@ -242,6 +255,37 @@ private fun ModelRow(menu: WindowMenu, option: ModelOption, current: KnownModel?
         }
         if (option.stored > 0 && !loaded) {
             TextButton(onClick = { menu.askRemove(option) }) { Text(texts.remove(texts.gigabytes(option.stored))) }
+        }
+    }
+}
+
+/**
+ * The interface language: Default, which follows the system, then the window's languages, each in its own name.
+ * A choice counts at once, also for the dialog it is made in.
+ */
+@Composable
+private fun InterfaceLanguagePicker(language: WindowLanguage) {
+    val texts = LocalTexts.current
+    var open by remember { mutableStateOf(false) }
+    TextButton(onClick = { open = true }) {
+        Text(language.chosen?.ownName ?: texts.systemDefault, style = LanguageStyle)
+        Text("  ▾")
+    }
+    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        for (choice in listOf(null) + InterfaceLanguage.entries) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        choice?.ownName ?: texts.systemDefault,
+                        fontWeight = if (choice == language.chosen) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                },
+                onClick = {
+                    open = false
+                    language.choose(choice)
+                },
+            )
+            if (choice == null) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
         }
     }
 }

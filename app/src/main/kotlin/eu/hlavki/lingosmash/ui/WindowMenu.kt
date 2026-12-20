@@ -45,8 +45,10 @@ import eu.hlavki.lingosmash.KnownModel
 import eu.hlavki.lingosmash.Formality
 import eu.hlavki.lingosmash.Verdict
 import eu.hlavki.lingosmash.ui.i18n.English
+import eu.hlavki.lingosmash.ui.i18n.InterfaceLanguage
 import eu.hlavki.lingosmash.ui.i18n.LocalTexts
 import eu.hlavki.lingosmash.ui.i18n.Texts
+import eu.hlavki.lingosmash.ui.i18n.WindowLanguage
 
 /**
  * A known model as the menu offers it: how it would run here, whether it is downloaded already, and the bytes it
@@ -81,9 +83,14 @@ class WindowMenu(
     formality: Formality? = null,
     /** Told when the form of address changes; the window remembers it and translates again. */
     private val onFormality: (Formality?) -> Unit = {},
-    /** The language of what the menu says itself: a removal's outcome, a check that failed. */
-    private val texts: () -> Texts = { English },
+    /**
+     * The language the window speaks, which the settings choose; also that of what the menu says itself (a
+     * removal's outcome, a check that failed). English and nothing else where none is given.
+     */
+    val language: WindowLanguage = WindowLanguage(system = InterfaceLanguage.ENGLISH),
 ) {
+    private fun texts(): Texts = language.texts
+
     /** How translations address the reader (Hy-MT3's style); null: as the model chooses. */
     var formality by mutableStateOf(formality)
         private set

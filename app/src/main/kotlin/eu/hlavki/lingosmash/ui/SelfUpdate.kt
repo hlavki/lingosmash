@@ -12,6 +12,7 @@ import eu.hlavki.lingosmash.describe
 import eu.hlavki.lingosmash.updateKeys
 import eu.hlavki.lingosmash.updateSource
 import eu.hlavki.lingosmash.version
+import eu.hlavki.lingosmash.ui.i18n.Texts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -76,8 +77,8 @@ internal class SelfUpdate(
         obstacle?.let { log("updates cannot be installed here: $it") }
     }
 
-    /** The window's notice of new versions, with what this copy can do about one. */
-    fun notice(scope: CoroutineScope, settings: WindowSettings): UpdateNotice {
+    /** The window's notice of new versions, with what this copy can do about one, in the language of [texts]. */
+    fun notice(scope: CoroutineScope, settings: WindowSettings, texts: () -> Texts): UpdateNotice {
         val current = Version.parse(version())
         return UpdateNotice(
             scope, current, settings,
@@ -94,6 +95,7 @@ internal class SelfUpdate(
             obstacle = obstacle,
             updatedTo = if (options.updateDone != null) current else null,
             failedBefore = options.updateFailed,
+            texts = texts,
         )
     }
 

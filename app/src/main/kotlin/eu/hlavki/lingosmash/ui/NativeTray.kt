@@ -41,20 +41,23 @@ internal fun trayMenu(actions: TrayActions, texts: Texts = English): List<Pair<S
 interface NativeTray : AutoCloseable {
     /** A click on the icon, through the system's own way to the program: for the smoke test. */
     fun simulateClick()
+
+    /** The window speaks another language: the menu's words, and the tooltip's, are asked for again. */
+    fun relabel()
 }
 
 /**
  * The system's own tray, or null where there is none (macOS, whose tray Compose makes with a native menu
  * already; a Linux desktop without a StatusNotifierWatcher; the experimental native window, whose image
- * does not carry D-Bus's reflection): Compose's tray then.
+ * does not carry D-Bus's reflection): Compose's tray then. Its words are those of [texts] when it asks.
  */
-fun startNativeTray(icon: TrayIcon, dark: Boolean, actions: TrayActions, log: (String) -> Unit): NativeTray? {
+fun startNativeTray(icon: TrayIcon, dark: Boolean, actions: TrayActions, texts: () -> Texts, log: (String) -> Unit): NativeTray? {
     if (System.getProperty("org.graalvm.nativeimage.imagecode") != null) return null
     val os = System.getProperty("os.name")
     return try {
         when {
-            os.startsWith("Windows") -> WindowsTray.start({ size -> trayImage(icon, dark, size) }, actions)
-            os.startsWith("Linux") -> LinuxTray.start({ size -> trayImage(icon, dark, size) }, actions)
+            os.startsWith("Windows") -> WindowsTray.start({ size -> trayImage(icon, dark, size) }, actions, texts)
+            os.startsWith("Linux") -> LinuxTray.start({ size -> trayImage(icon, dark, size) }, actions, texts = texts)
             else -> null
         }
     } catch (e: Exception) {

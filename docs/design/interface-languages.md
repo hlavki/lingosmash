@@ -61,7 +61,9 @@ unknown is English). The system's language is `Locale.getDefault(Locale.Category
   they are given. That is what lets a change of the language show at once, also in a note that is already on
   the screen. Their properties stay strings, so their tests read them as before.
 - **The tray's menu** (`NativeTray.kt`: `LinuxTray`, `WindowsTray`, Compose's) is built from the texts in use
-  and built again when the language changes.
+  and built again when the language changes: Linux's tells the desktop with dbusmenu's `LayoutUpdated` and the
+  item's `NewToolTip`, and the desktop asks again; Windows' is made each time it opens; Compose's is composed
+  anew.
 - **`WindowSettings`** remembers the choice as `interfaceLanguage`, a code; no entry is Default.
 
 ## 3. The names of the languages to translate between

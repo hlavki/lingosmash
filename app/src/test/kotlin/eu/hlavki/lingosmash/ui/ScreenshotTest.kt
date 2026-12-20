@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,8 @@ import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.Machine
 import eu.hlavki.lingosmash.SystemCheck
 import eu.hlavki.lingosmash.Languages
+import eu.hlavki.lingosmash.ui.i18n.German
+import eu.hlavki.lingosmash.ui.i18n.LocalTexts
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
@@ -273,6 +276,40 @@ class ScreenshotTest {
         draw("slow-note") {
             WithMenu(menu()) { TranslatorScreen(model, status, copy = {}, paste = { null }, note = FitAdvice.statusNote(slow)) }
         }
+    }
+
+    @Test
+    fun `the translator, its settings, the check and the popup in German, whose words are the longest`() {
+        val model = TranslatorModel(
+            FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0,
+            texts = { German },
+        )
+        model.chooseTarget(Languages.HYMT3.resolve("sk"))
+        model.replace("The meeting has been moved to next Tuesday.")
+        val status = "Hy-MT3-7B-Q4_K_M.gguf  ·  CPU: Intel(R) Core(TM) Ultra X9 388H"
+        val updates = updates()
+
+        @Composable
+        fun InGerman(content: @Composable () -> Unit) = CompositionLocalProvider(LocalTexts provides German, content = content)
+        draw("de-menu") {
+            InGerman { WithMenu(menu().also { it.openMenu() }, updates = updates) { TranslatorScreen(model, status, copy = {}, paste = { null }) } }
+        }
+        draw("de-settings") {
+            InGerman {
+                WithMenu(menu().also { it.showSettings() }, updates = updates, translator = model) {
+                    TranslatorScreen(model, status, copy = {}, paste = { null })
+                }
+            }
+        }
+        draw("de-settings-models") {
+            InGerman {
+                WithMenu(menu().also { it.showSettings(SettingsPage.MODELS) }, updates = updates, translator = model) {
+                    TranslatorScreen(model, status, copy = {}, paste = { null })
+                }
+            }
+        }
+        draw("de-check") { InGerman { WithMenu(menu().also { it.showCheck() }) { TranslatorScreen(model, status, copy = {}, paste = { null }) } } }
+        drawSized("de-popup", 440, 270) { InGerman { TranslationPopup(model, copy = {}, openWindow = {}, close = {}) } }
     }
 
     @Test
