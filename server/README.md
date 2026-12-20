@@ -186,7 +186,10 @@ On top of that the server:
   They must run the same model.
 
 So: more slots on one llama-server (`-np`, with `-c` grown to match: each slot needs the context of a
-paragraph and its answer, 2048 tokens are plenty) until its GPU is busy, then more llama-servers.
+paragraph and its answer, 2048 tokens are plenty) until its GPU is busy, then more llama-servers. Whether
+vLLM or SGLang would serve many more requests at once on one GPU is read, and its measurement planned, in
+[`../docs/research/model-servers-at-scale.md`](../docs/research/model-servers-at-scale.md); nothing of it is
+measured yet.
 
 ## Tests
 
