@@ -309,6 +309,7 @@ private fun WindowContent(
             else -> TranslatorScreen(
                 model,
                 status = "${ready.modelName}  ·  ${ready.device}",
+                warning = LocalTexts.current.serverOutdated.takeIf { ready.serverOutdated },
                 copy = ::copyToClipboard,
                 paste = { clipboardText()?.let(WrappedLines::join) },
                 note = FitAdvice.statusNote(fit?.takeIf { it.model == ready.known }, LocalTexts.current),

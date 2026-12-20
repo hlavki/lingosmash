@@ -21,6 +21,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -71,6 +72,13 @@ class LingoSmashEngineTest {
             assertEquals("en", request.secondLanguage)
             assertTrue(request.detectSourceLanguage)
         }
+    }
+
+    @Test
+    fun `an out-of-date server is ready, and says so`() = runBlocking {
+        engine().use { assertFalse(connected(it).serverOutdated) }
+        fake.outdated = true
+        engine().use { assertTrue(connected(it).serverOutdated) }
     }
 
     @Test

@@ -51,6 +51,16 @@ class ScreenInteractionTest {
     }
 
     @Test
+    fun `a warning follows the status line`() = runComposeUiTest {
+        var warning by androidx.compose.runtime.mutableStateOf<String?>(null)
+        setContent { TranslatorTheme { TranslatorScreen(model(), "status", copy = {}, paste = { null }, warning = warning) } }
+        onNodeWithText("The server is out of date", substring = true).assertDoesNotExist()
+        warning = eu.hlavki.lingosmash.ui.i18n.English.serverOutdated
+        waitForIdle()
+        onNodeWithText("The server is out of date: some settings have no effect").assertExists()
+    }
+
+    @Test
     fun `typing translates`() = runComposeUiTest {
         val model = model()
         setContent { TranslatorTheme { TranslatorScreen(model, "status", copy = {}, paste = { null }) } }

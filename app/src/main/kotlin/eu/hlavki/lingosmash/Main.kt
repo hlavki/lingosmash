@@ -199,6 +199,19 @@ private fun lingoSmashServer(url: String, options: Options): LingoSmashServer {
  */
 private fun translate(server: LingoSmashServer, text: String, options: Options, stdout: OutputStream, stderr: PrintStream) {
     val wishes = wishesOf(server.profile, options)
+    if (server.isOutdated) {
+        // only what this run asked for: the command line sends no second language and asks no language
+        val ignored = listOfNotNull(
+            "--formal".takeIf { options.formal }, "--informal".takeIf { options.informal },
+            "--no-context".takeIf { options.noContext }, "--max-tokens".takeIf { options.maxTokens != null },
+        )
+        if (ignored.isNotEmpty()) {
+            stderr.println(
+                "lingosmash: warning: the LingoSmash server at ${server.url} is older than this program and ignores " +
+                        "${ignored.joinToString(", ")}: it needs an update",
+            )
+        }
+    }
     val asked = System.nanoTime()
     var firstPiece: Long? = null
     val done = server.translate(

@@ -58,7 +58,7 @@ fun printInfo(out: PrintStream, libDir: Path, choice: ModelChoice, cpuOnly: Bool
 fun printServerInfo(out: PrintStream, server: LingoSmashServer) {
     fun line(label: String, value: Any) = out.println("%-20s%s".format(Locale.ROOT, "$label:", value))
     line("LingoSmash server", server.url)
-    line("  version", server.version)
+    line("  version", if (server.isOutdated) "${server.version} (older than this program: it needs an update)" else server.version)
     line("java", Runtime.version())
     line("model", server.modelName)
     line("  prompt profile", server.profile.id)

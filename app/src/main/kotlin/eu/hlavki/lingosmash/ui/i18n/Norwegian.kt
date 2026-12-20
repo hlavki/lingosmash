@@ -110,6 +110,7 @@ object Norwegian : Texts {
     override val lookDaily = "Se etter nye versjoner daglig"
     override val asksGitHubDaily = "Spør GitHub én gang om dagen"
     override val serversModel = "Modellen til serveren"
+    override val serverOutdated = "Serveren er utdatert: noen innstillinger har ingen virkning"
     override val serverChooses = "Startet med --server: serveren velger den"
     override val checkingComputer = "Kontrollerer denne datamaskinen…"
     override fun onThisComputer(size: String) = "$size på denne datamaskinen"

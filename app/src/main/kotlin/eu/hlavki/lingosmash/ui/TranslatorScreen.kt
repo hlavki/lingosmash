@@ -208,8 +208,9 @@ private fun Centered(content: @Composable () -> Unit) = Column(
 
 /**
  * The translator: the text on the left, its translation on the right, the languages above them.
- * [status] is the line under the panes (model and device), [note] what follows it when the model does not fit
- * this computer well, [showNote] what a click on the note does; [copy] and [paste] reach the clipboard.
+ * [status] is the line under the panes (model and device), [warning] what follows it when the server is out of
+ * date, [note] when the model does not fit this computer well, [showNote] what a click on the note does; [copy] and
+ * [paste] reach the clipboard.
  */
 @Composable
 fun TranslatorScreen(
@@ -217,6 +218,7 @@ fun TranslatorScreen(
     status: String,
     copy: (String) -> Unit,
     paste: () -> String?,
+    warning: String? = null,
     note: StatusNote? = null,
     showNote: () -> Unit = {},
     /** A newer version, said after the status ("LingoSmash 0.3.0 is available"); [showUpdate] opens its page. */
@@ -258,6 +260,10 @@ fun TranslatorScreen(
         }
         Row(Modifier.padding(top = 10.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(status, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (warning != null) {
+                Text("  ·  ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(warning, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
+            }
             if (note != null) {
                 Text("  ·  ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(

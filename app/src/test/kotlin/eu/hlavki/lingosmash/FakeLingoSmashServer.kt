@@ -38,6 +38,13 @@ class FakeLingoSmashServer(
     @Volatile
     var failWith: Status? = null
 
+    /**
+     * Answers GetServerInfo as server 0.4.0 did, before the contract had more than the text and its languages: a
+     * version, the model, its profile and whether it needs the source, nothing of a form of address or detection.
+     */
+    @Volatile
+    var outdated = false
+
     /** A pause before each piece, so that a call can be aborted in the middle. */
     @Volatile
     var pieceDelay: Long = 0
@@ -52,9 +59,10 @@ class FakeLingoSmashServer(
 
     private val service = object : TranslationServiceGrpc.TranslationServiceImplBase() {
         override fun getServerInfo(request: GetServerInfoRequest, answer: StreamObserver<GetServerInfoResponse>) {
+            val info = GetServerInfoResponse.newBuilder().setModel("Hy-MT3-7B-IQ2.gguf").setProfile(profile).setNeedsSourceLanguage(false)
             answer.onNext(
-                GetServerInfoResponse.newBuilder().setVersion("0.9.0").setModel("Hy-MT3-7B-IQ2.gguf").setProfile(profile)
-                    .setNeedsSourceLanguage(false).setTakesFormality(true).setDetectsSourceLanguage(true).build(),
+                if (outdated) info.setVersion("0.4.0").build()
+                else info.setVersion("0.9.0").setTakesFormality(true).setDetectsSourceLanguage(true).build(),
             )
             answer.onCompleted()
         }
