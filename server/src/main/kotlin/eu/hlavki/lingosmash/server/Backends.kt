@@ -81,7 +81,7 @@ class Backends(
             }
             return Lease(backend, server)
         }
-        throw BackendException(failures.joinToString("; ").ifEmpty { "no llama-server could be reached" })
+        throw BackendException("no llama-server behind this server can translate now", failures.joinToString("; ").ifEmpty { null })
     }
 
     /** A request to [backend] over [server]; closing it ends the request. */

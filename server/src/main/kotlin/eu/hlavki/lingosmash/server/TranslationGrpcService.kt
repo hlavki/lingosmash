@@ -17,6 +17,7 @@ import io.smallrye.common.annotation.Blocking
 import io.smallrye.mutiny.Multi
 import io.smallrye.mutiny.Uni
 import org.eclipse.microprofile.config.inject.ConfigProperty
+import org.jboss.logging.Logger
 import eu.hlavki.lingosmash.api.v1.Formality as ApiFormality
 import eu.hlavki.lingosmash.api.v1.Language as ApiLanguage
 
@@ -128,10 +129,16 @@ class TranslationGrpcService(
 
     private fun invalid(message: String) = Status.INVALID_ARGUMENT.withDescription(message).asRuntimeException()
 
-    private fun unavailable(e: BackendException) = Status.UNAVAILABLE.withDescription(e.message).asRuntimeException()
+    /** The client reads the server's words; the operator finds what happened, addresses and all, in the log. */
+    private fun unavailable(e: BackendException): RuntimeException {
+        log.warnf("unavailable: %s", e.detail ?: e.message)
+        return Status.UNAVAILABLE.withDescription(e.message).asRuntimeException()
+    }
 
     companion object {
         /** About ten pages, translated paragraph by paragraph. */
         const val MAX_TEXT_LENGTH = 20_000
+
+        private val log: Logger = Logger.getLogger(TranslationGrpcService::class.java)
     }
 }

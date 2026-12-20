@@ -182,6 +182,13 @@ class TranslationServiceTest {
     }
 
     @Test
+    fun `an unavailable llama-server is told in the server's words, without its address or its answer`() {
+        val description = assertThrows<StatusRuntimeException> { translate("this will fail midway") }.status.description.orEmpty()
+        assertEquals("the llama-server failed during the translation", description)
+        for (secret in listOf("127.0.0.1", "http", "fell over", "LINGOSMASH")) assertFalse(secret in description, description)
+    }
+
+    @Test
     fun `it lists the model's languages and tells what it runs`() {
         val languages = client.listLanguages(ListLanguagesRequest.getDefaultInstance()).await().atMost(Duration.ofSeconds(10)).languagesList
         assertTrue(languages.size > 30, "${languages.size} languages")
