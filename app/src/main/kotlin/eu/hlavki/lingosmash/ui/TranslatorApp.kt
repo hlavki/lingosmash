@@ -27,6 +27,7 @@ import eu.hlavki.lingosmash.ModelChoice
 import eu.hlavki.lingosmash.Verdict
 import eu.hlavki.lingosmash.WrappedLines
 import eu.hlavki.lingosmash.version
+import eu.hlavki.lingosmash.ui.i18n.LocalTexts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.delay
@@ -236,6 +237,7 @@ private fun windowMenu(
 @Composable
 private fun ApplicationScope.ComposeTray(kind: TrayIcon, actions: TrayActions, onClick: () -> Unit) {
     val density = LocalDensity.current
+    val texts = LocalTexts.current
     val systemDark = isSystemInDarkTheme()
     // the transparent symbol; in one colour it follows the desktop's theme, not --theme: white on a dark
     // desktop, ink on a light one
@@ -250,7 +252,7 @@ private fun ApplicationScope.ComposeTray(kind: TrayIcon, actions: TrayActions, o
         tooltip = "LingoSmash",
         onAction = onClick,
         menu = {
-            for ((label, action) in trayMenu(actions)) {
+            for ((label, action) in trayMenu(actions, texts)) {
                 if (label == null) Separator() else Item(label, onClick = action)
             }
         },
@@ -295,7 +297,7 @@ private fun WindowContent(
                 status = "${ready.modelName}  ·  ${ready.device}",
                 copy = ::copyToClipboard,
                 paste = { clipboardText()?.let(WrappedLines::join) },
-                note = FitAdvice.statusNote(fit?.takeIf { it.model == ready.known }),
+                note = FitAdvice.statusNote(fit?.takeIf { it.model == ready.known }, LocalTexts.current),
                 showNote = menu::showCheck,
                 update = updates.status,
                 showUpdate = updates::statusClicked,

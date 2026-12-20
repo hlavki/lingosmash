@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import eu.hlavki.lingosmash.Formality
 import eu.hlavki.lingosmash.KnownModel
+import eu.hlavki.lingosmash.ui.i18n.LocalTexts
 
 /**
  * As high as the longer page, so that the dialog keeps its size from tab to tab; a page that needs more (a small
@@ -63,10 +64,11 @@ fun SettingsDialog(
     formality: Boolean = false,
 ) {
     val page = menu.settings ?: return
+    val texts = LocalTexts.current
     AlertDialog(
         onDismissRequest = menu::closeSettings,
-        confirmButton = { TextButton(onClick = menu::closeSettings) { Text("Close") } },
-        title = { Text("Settings") },
+        confirmButton = { TextButton(onClick = menu::closeSettings) { Text(texts.close) } },
+        title = { Text(texts.settings) },
         text = {
             Column {
                 PageTabs(page, menu::showPage)
@@ -84,6 +86,7 @@ fun SettingsDialog(
 /** The pages' names in a row, the one shown underlined in the interaction colour, over a line across the dialog. */
 @Composable
 private fun PageTabs(shown: SettingsPage, show: (SettingsPage) -> Unit) = Column {
+    val texts = LocalTexts.current
     Row(Modifier.selectableGroup()) {
         for (page in SettingsPage.entries) {
             val selected = page == shown
@@ -93,7 +96,10 @@ private fun PageTabs(shown: SettingsPage, show: (SettingsPage) -> Unit) = Column
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    page.title,
+                    when (page) {
+                        SettingsPage.GENERAL -> texts.general
+                        SettingsPage.MODELS -> texts.models
+                    },
                     Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
@@ -113,12 +119,13 @@ private fun PageTabs(shown: SettingsPage, show: (SettingsPage) -> Unit) = Column
  */
 @Composable
 private fun GeneralPage(menu: WindowMenu, updates: UpdateNotice?, translator: TranslatorModel?, formality: Boolean) {
+    val texts = LocalTexts.current
     val settings = buildList<@Composable () -> Unit> {
         if (formality) add {
-            Setting("Form of address", "Slovak vy or ty, German Sie or du") {
+            Setting(texts.formOfAddress, texts.formOfAddressExample) {
                 Segments(
                     menu.formality,
-                    listOf(null to "Model's choice", Formality.FORMAL to "Formal", Formality.INFORMAL to "Informal"),
+                    listOf(null to texts.modelsChoice, Formality.FORMAL to texts.formal, Formality.INFORMAL to texts.informal),
                     menu::chooseFormality,
                 )
             }
@@ -127,21 +134,21 @@ private fun GeneralPage(menu: WindowMenu, updates: UpdateNotice?, translator: Tr
             val target = translator.target
             translator.secondFor(target)?.let { second ->
                 add {
-                    Setting("Text already in ${target.name}", "Goes into this language instead") {
+                    Setting(texts.textAlreadyIn(texts.languageName(target)), texts.goesIntoThisLanguage) {
                         LanguagePicker(second, translator.languages, translator::chooseSecond)
                     }
                 }
             }
         }
         add {
-            Setting("Ctrl+C+C opens", "Copy a text twice to translate it") {
-                Segments(menu.doubleCopyPopup, listOf(true to "A popup", false to "This window"), menu::chooseDoubleCopyPopup)
+            Setting(texts.doubleCopyOpens, texts.copyTwice) {
+                Segments(menu.doubleCopyPopup, listOf(true to texts.aPopup, false to texts.thisWindow), menu::chooseDoubleCopyPopup)
             }
         }
         if (updates != null && updates.active) add {
             // the row is the switch: a click anywhere on it turns it
             Setting(
-                "Look for new versions daily", "Asks GitHub once a day",
+                texts.lookDaily, texts.asksGitHubDaily,
                 Modifier.toggleable(updates.daily, role = Role.Switch) { updates.toggleDaily() },
             ) {
                 Switch(
@@ -164,8 +171,9 @@ private fun GeneralPage(menu: WindowMenu, updates: UpdateNotice?, translator: Tr
 
 @Composable
 private fun ModelsPage(menu: WindowMenu, current: KnownModel?) {
+    val texts = LocalTexts.current
     if (!menu.local) {
-        Setting("The llama-server's model", "Started with --server: the server chooses it") {}
+        Setting(texts.serversModel, texts.serverChooses) {}
         return
     }
     val models = menu.models
@@ -173,7 +181,7 @@ private fun ModelsPage(menu: WindowMenu, current: KnownModel?) {
         Row(Modifier.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             Spacer(Modifier.width(12.dp))
-            Text("Checking this computer…")
+            Text(texts.checkingComputer)
         }
     }
     Column(Modifier.selectableGroup().padding(top = 6.dp)) {
@@ -188,12 +196,12 @@ private fun ModelsPage(menu: WindowMenu, current: KnownModel?) {
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         val inAll = models.orEmpty().sumOf { it.stored }
         Text(
-            if (inAll > 0) "${gigabytes(inAll)} on this computer" else "",
+            if (inAll > 0) texts.onThisComputer(texts.gigabytes(inAll)) else "",
             Modifier.weight(1f),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TextButton(onClick = menu::showCheck) { Text("Check this computer…") }
+        TextButton(onClick = menu::showCheck) { Text(texts.checkThisComputer) }
     }
 }
 
@@ -203,13 +211,14 @@ private fun ModelsPage(menu: WindowMenu, current: KnownModel?) {
  */
 @Composable
 private fun ModelRow(menu: WindowMenu, option: ModelOption, current: KnownModel?) {
+    val texts = LocalTexts.current
     val model = option.verdict.model
     val loaded = model == current
     val usable = option.verdict.fit.usable || loaded
     val details = buildList {
-        add(FitAdvice.summary(option.verdict))
-        if (!option.downloaded && option.verdict.fit.usable) add("${model.size} download")
-        if (model.profile.needsSource) add("asks for the source language")
+        add(FitAdvice.summary(option.verdict, texts))
+        if (!option.downloaded && option.verdict.fit.usable) add(texts.downloadOf(texts.gigabytes(model.bytes)))
+        if (model.profile.needsSource) add(texts.asksForSource)
     }.joinToString(" · ")
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp)
@@ -232,7 +241,7 @@ private fun ModelRow(menu: WindowMenu, option: ModelOption, current: KnownModel?
             )
         }
         if (option.stored > 0 && !loaded) {
-            TextButton(onClick = { menu.askRemove(option) }) { Text("Remove ${gigabytes(option.stored)}") }
+            TextButton(onClick = { menu.askRemove(option) }) { Text(texts.remove(texts.gigabytes(option.stored))) }
         }
     }
 }

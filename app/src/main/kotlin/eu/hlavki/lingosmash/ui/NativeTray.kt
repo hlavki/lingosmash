@@ -1,5 +1,7 @@
 package eu.hlavki.lingosmash.ui
 
+import eu.hlavki.lingosmash.ui.i18n.English
+import eu.hlavki.lingosmash.ui.i18n.Texts
 import org.jetbrains.skia.Data
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Surface
@@ -19,16 +21,16 @@ class TrayActions(
     val checkForUpdates: (() -> Unit)? = null,
 )
 
-/** The menu's entries for [actions], the same on every system; a null label is a separator. */
-internal fun trayMenu(actions: TrayActions): List<Pair<String?, () -> Unit>> = buildList {
-    add("Open translator" to actions.open)
-    add("Translate clipboard" to actions.translateClipboard)
+/** The menu's entries for [actions] in the language of [texts], the same on every system; a null label is a separator. */
+internal fun trayMenu(actions: TrayActions, texts: Texts = English): List<Pair<String?, () -> Unit>> = buildList {
+    add(texts.openTranslator to actions.open)
+    add(texts.translateClipboard to actions.translateClipboard)
     actions.checkForUpdates?.let {
         add(null to {})
-        add("Check for updates…" to it)
+        add(texts.checkForUpdatesItem to it)
     }
     add(null to {})
-    add("Quit" to actions.quit)
+    add(texts.quit to actions.quit)
 }
 
 /**

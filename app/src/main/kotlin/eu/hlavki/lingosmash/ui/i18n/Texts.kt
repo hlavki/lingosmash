@@ -1,0 +1,192 @@
+package eu.hlavki.lingosmash.ui.i18n
+
+import androidx.compose.runtime.staticCompositionLocalOf
+import eu.hlavki.lingosmash.Language
+import java.util.Locale
+
+/**
+ * Every text of the window, its dialogs, the popup and the tray's menu, in one language. [English] is the source,
+ * as `site/src/i18n/en.ts` is the website's, and every other language implements the same members: a text missing
+ * in one does not compile. A text with something in it is a function, so that each language words the whole
+ * sentence, in its own order and with its own plurals.
+ *
+ * Not here: what the window passes on from the code it shares with the command line (a Failure's message, the
+ * system check's problems, a device's name, the labels of the files it could free). It stays English.
+ */
+interface Texts {
+    /** Between a number's whole part and its fraction: a point in English. */
+    val decimalSeparator: Char
+
+    /** The name of a language to translate from or into, as it stands in a sentence. */
+    fun languageName(language: Language): String = language.name
+
+    // sizes and speeds
+    fun gigabytes(bytes: Long): String = "${decimal(bytes / 1e9)} GB"
+    fun gibibytes(bytes: Long): String = "${decimal(bytes / GIB)} GiB"
+    fun megabytesPerSecond(bytesPerSecond: Double): String = "${decimal(bytesPerSecond / 1e6, digits = 0)} MB/s"
+    fun tokensPerSecond(perSecond: Double, digits: Int = 0): String
+    fun seconds(seconds: Double): String = "${decimal(seconds)} s"
+
+    // the model, before the translator: loading, the first download, a failure
+    val loadingModel: String
+    fun checkingModel(model: String): String
+    fun downloadingModel(model: String): String
+    fun checked(percent: Long): String
+    fun downloaded(done: Long, total: Long, bytesPerSecond: Double): String
+    fun keptForLaterStarts(licence: String): String
+    fun askDownload(model: String): String
+    fun aboutDownload(size: String, licence: String, folder: String): String
+    fun download(size: String): String
+    fun keepUsing(model: String): String
+    val chooseAnotherModel: String
+    val cannotStart: String
+
+    // the translator
+    val typeOrPaste: String
+    val paste: String
+    val clear: String
+    fun characters(count: Int): String
+    val copy: String
+    val swapLanguages: String
+    val detectLanguage: String
+    fun detected(language: String): String
+    val noLanguageMatches: String
+    val search: String
+    /** The note of a translation that went into [second] because the text already was in [target]. */
+    fun alreadyIn(target: String, second: String): String
+    val cutShort: String
+    fun unexpectedError(message: String): String
+    /** A note one can click for more: the status line's. */
+    fun details(note: String): String
+
+    // the menu, the check of this computer, About
+    val menu: String
+    val settingsItem: String
+    val checkForUpdatesItem: String
+    val aboutItem: String
+    val close: String
+    val thisComputer: String
+    val measuring: String
+    val computerNotMeasured: String
+    val processor: String
+    fun threads(cpu: String, cores: Int): String
+    val memory: String
+    fun memoryFree(total: String, free: String): String
+    val graphics: String
+    val noUsableGraphics: String
+    val graphicsUnknown: String
+    fun graphicsCard(name: String, integrated: Boolean): String
+    val disk: String
+    val freeSpaceUnknown: String
+    fun freeForModels(size: String): String
+    fun onDevice(device: String): String
+    val descriptor: String
+    val licence: String
+    fun sourceCode(url: String): String
+    val builtOn: String
+
+    // how a model fits this computer
+    fun runsWellHere(tokensPerSecond: Double?): String
+    fun slowHere(tokensPerSecond: Double?): String
+    val tooSlow: String
+    val needsMoreMemory: String
+    val noDiskSpace: String
+    fun slowOnThisComputer(tokensPerSecond: Double?): String
+    val tooBigForMemory: String
+    val serverRunsModel: String
+    fun alsoRunsWellHere(model: String): String
+    fun bestRunsWell(model: String, chooseIt: Boolean): String
+    fun runsWell(model: String, chooseIt: Boolean): String
+    fun betterButSlow(model: String): String
+    val modelsRunSlowly: String
+    val computerTooSmall: String
+    /** Another computer translating for this one, both offline: where the models run slowly here, or not at all. */
+    val elsewhere: String
+
+    // the settings
+    val settings: String
+    val general: String
+    val models: String
+    val formOfAddress: String
+    val formOfAddressExample: String
+    val modelsChoice: String
+    val formal: String
+    val informal: String
+    fun textAlreadyIn(language: String): String
+    val goesIntoThisLanguage: String
+    val doubleCopyOpens: String
+    val copyTwice: String
+    val aPopup: String
+    val thisWindow: String
+    val lookDaily: String
+    val asksGitHubDaily: String
+    val serversModel: String
+    val serverChooses: String
+    val checkingComputer: String
+    fun onThisComputer(size: String): String
+    val checkThisComputer: String
+    fun downloadOf(size: String): String
+    val asksForSource: String
+    fun remove(size: String): String
+
+    // removing a model, freeing space
+    val removeItem: String
+    val keepIt: String
+    fun removeQuestion(model: String): String
+    fun removeExplained(freed: String, size: String): String
+    fun removed(model: String, freed: String): String
+    val notRemoved: String
+    val keepThem: String
+    fun freeQuestion(size: String): String
+    val freeExplained: String
+
+    // the popup
+    val translating: String
+    val openInWindow: String
+    val resize: String
+
+    // new versions
+    fun updateFailed(why: String): String
+    fun stillThisVersion(current: String): String
+    fun available(version: String, current: String): String
+    val noBuildHere: String
+    fun cannotUpdateItself(obstacle: String): String
+    fun latestVersion(current: String): String
+    fun checkFailed(message: String): String
+    val noVersionToCompare: String
+    val lookingForUpdate: String
+    val noUpdateFound: String
+    fun cannotInstallHere(version: String): String
+    fun checkingUpdate(version: String, percent: Long): String
+    fun downloadingUpdate(version: String, percent: Long): String
+    val restarting: String
+    fun updateTo(version: String): String
+    fun versionAvailable(version: String): String
+    fun updatedTo(version: String): String
+    fun alsoOnItsPage(version: String): String
+    val checkDaily: String
+    val no: String
+    val lookForNewVersions: String
+    val lookQuestion: String
+    val updateAndRestart: String
+    val openDownloadPage: String
+    val notNow: String
+    val updates: String
+
+    // the tray's menu
+    val openTranslator: String
+    val translateClipboard: String
+    val quit: String
+}
+
+private const val GIB = 1024.0 * 1024 * 1024
+
+/**
+ * [value] with [digits] decimals and the language's [Texts.decimalSeparator]: `1.3` in English, `1,3` in Slovak.
+ * Not through the JDK's locale data: the runtime of a distribution is linked without it, and would write `1.3`.
+ */
+fun Texts.decimal(value: Double, digits: Int = 1): String =
+    "%.${digits}f".format(Locale.ROOT, value).replace('.', decimalSeparator)
+
+/** The texts the window speaks in, for the composables; English where nothing provides them (the tests). */
+val LocalTexts = staticCompositionLocalOf<Texts> { English }

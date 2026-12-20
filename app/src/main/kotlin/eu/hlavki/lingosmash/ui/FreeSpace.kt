@@ -24,6 +24,7 @@ import eu.hlavki.lingosmash.KnownModel
 import eu.hlavki.lingosmash.Locations
 import eu.hlavki.lingosmash.ModelStore
 import eu.hlavki.lingosmash.describe
+import eu.hlavki.lingosmash.ui.i18n.LocalTexts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -104,24 +105,25 @@ internal suspend fun freeSpaceOffer(inUse: KnownModel, settings: WindowSettings,
 @Composable
 fun FreeSpaceDialog(free: FreeSpace?) {
     if (free == null || !free.shown) return
+    val texts = LocalTexts.current
     AlertDialog(
         onDismissRequest = free::keepAll,
         confirmButton = {
             TextButton(onClick = free::confirm, enabled = !free.busy && free.chosen.isNotEmpty()) {
-                Text("Remove ${gigabytes(free.chosenBytes)}")
+                Text(texts.remove(texts.gigabytes(free.chosenBytes)))
             }
         },
-        dismissButton = { TextButton(onClick = free::keepAll, enabled = !free.busy) { Text("Keep them") } },
-        title = { Text("Free ${gigabytes(free.items.sumOf { it.bytes })}?") },
+        dismissButton = { TextButton(onClick = free::keepAll, enabled = !free.busy) { Text(texts.keepThem) } },
+        title = { Text(texts.freeQuestion(texts.gigabytes(free.items.sumOf { it.bytes }))) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("These models are on this computer and the translator does not use them now. One that is removed is downloaded again when you choose it.")
+                Text(texts.freeExplained)
                 Spacer(Modifier.width(4.dp))
                 for (item in free.items) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(item in free.chosen, { free.toggle(item) }, enabled = !free.busy)
                         Text(item.label, Modifier.weight(1f))
-                        Text(gigabytes(item.bytes), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(texts.gigabytes(item.bytes), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 free.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

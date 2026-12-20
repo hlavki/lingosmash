@@ -76,7 +76,7 @@ import androidx.compose.ui.unit.sp
 import eu.hlavki.lingosmash.DownloadProgress
 import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.Languages
-import java.util.Locale
+import eu.hlavki.lingosmash.ui.i18n.LocalTexts
 
 private val LanguageStyle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
 
@@ -100,30 +100,34 @@ fun LoadingScreen() = Centered {
     Spacer(Modifier.height(24.dp))
     CircularProgressIndicator()
     Spacer(Modifier.height(16.dp))
-    Text("Loading the model…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(LocalTexts.current.loadingModel, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** The first start: the model is downloaded once, then kept. */
 @Composable
 fun DownloadScreen(progress: DownloadProgress) = Centered {
+    val texts = LocalTexts.current
     val model = progress.model
     Symbol(64.dp)
     Spacer(Modifier.height(24.dp))
-    Text(if (progress.checking) "Checking ${model.title}" else "Downloading ${model.title}", style = MaterialTheme.typography.titleMedium)
+    Text(
+        if (progress.checking) texts.checkingModel(model.title) else texts.downloadingModel(model.title),
+        style = MaterialTheme.typography.titleMedium,
+    )
     Spacer(Modifier.height(16.dp))
     LinearProgressIndicator(progress = { progress.done.toFloat() / progress.total }, modifier = Modifier.width(360.dp))
     Spacer(Modifier.height(12.dp))
     Text(
         if (progress.checking) {
-            "%d %% checked".format(Locale.ROOT, progress.done * 100 / progress.total)
+            texts.checked(progress.done * 100 / progress.total)
         } else {
-            "%.1f of %.1f GB, %.0f MB/s".format(Locale.ROOT, progress.done / 1e9, progress.total / 1e9, progress.bytesPerSecond / 1e6)
+            texts.downloaded(progress.done, progress.total, progress.bytesPerSecond)
         },
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(Modifier.height(8.dp))
     Text(
-        "This happens once: the model (${model.licence}) is kept for every later start.",
+        texts.keptForLaterStarts(model.licence),
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -145,20 +149,21 @@ fun AskDownloadScreen(
     keep: () -> Unit,
     chooseAnother: () -> Unit,
 ) = Centered {
+    val texts = LocalTexts.current
+    val size = texts.gigabytes(model.bytes)
     Symbol(64.dp)
     Spacer(Modifier.height(24.dp))
-    Text("Download ${model.title}?", style = MaterialTheme.typography.titleMedium)
+    Text(texts.askDownload(model.title), style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(12.dp))
     Text(
-        "LingoSmash translates with a model that runs on this computer. It is downloaded once: ${model.size} from " +
-                "Hugging Face (${model.licence} licence), into $folder. After that, translating needs no internet.",
+        texts.aboutDownload(size, model.licence, folder),
         Modifier.widthIn(max = 520.dp),
         textAlign = TextAlign.Center,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     if (verdict != null) {
         Spacer(Modifier.height(8.dp))
-        Text(FitAdvice.summary(verdict), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text(FitAdvice.summary(verdict, texts), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     }
     Spacer(Modifier.height(24.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -169,13 +174,13 @@ fun AskDownloadScreen(
                 contentColor = MaterialTheme.colorScheme.onSecondary
             ),
             shape = RoundedCornerShape(8.dp),
-        ) { Text("Download ${model.size}", fontWeight = FontWeight.SemiBold) }
+        ) { Text(texts.download(size), fontWeight = FontWeight.SemiBold) }
         if (alternative != null) {
             Spacer(Modifier.width(12.dp))
-            TextButton(onClick = keep) { Text("Keep using $alternative") }
+            TextButton(onClick = keep) { Text(texts.keepUsing(alternative)) }
         }
         Spacer(Modifier.width(12.dp))
-        TextButton(onClick = chooseAnother) { Text("Choose another model") }
+        TextButton(onClick = chooseAnother) { Text(texts.chooseAnotherModel) }
     }
 }
 
@@ -184,7 +189,7 @@ fun AskDownloadScreen(
 fun FailedScreen(message: String) = Centered {
     Symbol(64.dp)
     Spacer(Modifier.height(24.dp))
-    Text("The translator cannot start", style = MaterialTheme.typography.titleMedium)
+    Text(LocalTexts.current.cannotStart, style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(8.dp))
     SelectionContainer { Text(message, color = MaterialTheme.colorScheme.error) }
 }
@@ -251,7 +256,7 @@ fun TranslatorScreen(
             if (note != null) {
                 Text("  ·  ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    note.text + " (details)",
+                    LocalTexts.current.details(note.text),
                     Modifier.clickable(onClick = showNote),
                     style = MaterialTheme.typography.labelMedium.copy(textDecoration = TextDecoration.Underline),
                     color = if (note.severe) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
@@ -272,6 +277,7 @@ fun TranslatorScreen(
 
 @Composable
 private fun SourcePane(model: TranslatorModel, paste: () -> String?, modifier: Modifier) = Column(modifier) {
+    val texts = LocalTexts.current
     Spacer(Modifier.height(3.dp)) // as high as the progress bar of the other pane: the two texts start level
     val style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 26.sp, color = MaterialTheme.colorScheme.onSurface)
     BasicTextField(
@@ -282,17 +288,17 @@ private fun SourcePane(model: TranslatorModel, paste: () -> String?, modifier: M
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         decorationBox = { field ->
             if (model.text.isEmpty()) {
-                Text("Type or paste text to translate", style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(texts.typeOrPaste, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             field()
         },
     )
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { paste()?.let(model::replace) }) { Text("Paste") }
-        if (model.text.isNotEmpty()) TextButton(onClick = { model.replace("") }) { Text("Clear") }
+        TextButton(onClick = { paste()?.let(model::replace) }) { Text(texts.paste) }
+        if (model.text.isNotEmpty()) TextButton(onClick = { model.replace("") }) { Text(texts.clear) }
         Spacer(Modifier.weight(1f))
         Text(
-            "${model.text.length} characters",
+            texts.characters(model.text.length),
             Modifier.padding(end = 12.dp),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -325,7 +331,7 @@ private fun TranslationPane(model: TranslatorModel, copy: (String) -> Unit, modi
             ),
             shape = RoundedCornerShape(8.dp),
             modifier = Modifier.padding(start = 8.dp),
-        ) { Text("Copy", fontWeight = FontWeight.SemiBold) }
+        ) { Text(LocalTexts.current.copy, fontWeight = FontWeight.SemiBold) }
         Spacer(Modifier.weight(1f))
         Text(
             model.note,
@@ -338,12 +344,18 @@ private fun TranslationPane(model: TranslatorModel, copy: (String) -> Unit, modi
 
 /** Two arrows, one each way: [TranslatorModel.swap]; dimmed while it cannot be done. */
 @Composable
-private fun SwapButton(model: TranslatorModel) = IconButton(
-    onClick = model::swap,
-    enabled = model.canSwap,
-    colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-    modifier = Modifier.semantics { contentDescription = "Swap languages" },
-) {
+private fun SwapButton(model: TranslatorModel) {
+    val description = LocalTexts.current.swapLanguages
+    IconButton(
+        onClick = model::swap,
+        enabled = model.canSwap,
+        colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+        modifier = Modifier.semantics { contentDescription = description },
+    ) { SwapArrows() }
+}
+
+@Composable
+private fun SwapArrows() {
     val color = LocalContentColor.current
     Canvas(Modifier.size(20.dp)) {
         val stroke = 1.8.dp.toPx()
@@ -358,9 +370,6 @@ private fun SwapButton(model: TranslatorModel) = IconButton(
         }
     }
 }
-
-/** What the source's picker says while the model detects the language of the text. */
-private const val DETECT = "Detect language"
 
 /**
  * The language of the text. A model that detects it starts with "Detect language", the first entry of its list;
@@ -387,10 +396,11 @@ internal fun LanguagePicker(
     detect: (() -> Unit)? = null,
     detected: Language? = null,
 ) {
+    val texts = LocalTexts.current
     var open by remember { mutableStateOf(false) }
     TextButton(onClick = { open = true }) {
         Text(
-            chosen?.name ?: detected?.let { "${it.name} · detected" } ?: DETECT,
+            chosen?.let(texts::languageName) ?: detected?.let { texts.detected(texts.languageName(it)) } ?: texts.detectLanguage,
             // one line: in the popup's top bar a long name ends in dots, not under the close button
             Modifier.weight(1f, fill = false),
             style = LanguageStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -410,6 +420,7 @@ internal fun LanguagePicker(
  */
 @Composable
 internal fun LanguageList(chosen: Language?, languages: Languages, detect: (() -> Unit)? = null, onChoose: (Language) -> Unit) {
+    val texts = LocalTexts.current
     var filter by remember { mutableStateOf("") }
     val matching = languages.all
         .filter { it.name.contains(filter.trim(), ignoreCase = true) || it.code.equals(filter.trim(), ignoreCase = true) }
@@ -418,14 +429,14 @@ internal fun LanguageList(chosen: Language?, languages: Languages, detect: (() -
     SearchField(filter, { filter = it }, onEnter = { if (first != null) first() else matching.firstOrNull()?.let(onChoose) })
     if (first != null) {
         DropdownMenuItem(
-            text = { Text(DETECT, fontWeight = if (chosen == null) FontWeight.SemiBold else FontWeight.Normal) },
+            text = { Text(texts.detectLanguage, fontWeight = if (chosen == null) FontWeight.SemiBold else FontWeight.Normal) },
             onClick = first,
         )
         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
     }
     if (matching.isEmpty()) {
         Text(
-            "No language matches",
+            texts.noLanguageMatches,
             Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -433,7 +444,7 @@ internal fun LanguageList(chosen: Language?, languages: Languages, detect: (() -
     }
     for (language in matching) {
         DropdownMenuItem(
-            text = { Text(language.name, fontWeight = if (language == chosen) FontWeight.SemiBold else FontWeight.Normal) },
+            text = { Text(texts.languageName(language), fontWeight = if (language == chosen) FontWeight.SemiBold else FontWeight.Normal) },
             onClick = { onChoose(language) },
         )
     }
@@ -472,7 +483,7 @@ private fun SearchField(value: String, onValueChange: (String) -> Unit, onEnter:
                 SearchMark()
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (value.isEmpty()) Text("Search", style = style, color = colors.onSurfaceVariant)
+                    if (value.isEmpty()) Text(LocalTexts.current.search, style = style, color = colors.onSurfaceVariant)
                     field()
                 }
             }

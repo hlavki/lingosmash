@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.hlavki.lingosmash.ui.i18n.LocalTexts
 import java.awt.Dimension
 import java.awt.GraphicsEnvironment
 import java.awt.MouseInfo
@@ -69,6 +70,7 @@ fun TranslationPopup(
     /** Dragging the corner's grip: makes the popup so many pixels larger. */
     resize: (Float, Float) -> Unit = { _, _ -> },
 ) {
+    val texts = LocalTexts.current
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outline)) {
         Row(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 2.dp, top = 2.dp)
@@ -87,7 +89,7 @@ fun TranslationPopup(
                     Text("LingoSmash", Modifier.padding(start = 6.dp), fontWeight = FontWeight.SemiBold)
                 }
             }
-            IconButton(onClick = close, modifier = Modifier.semantics { contentDescription = "Close" }) { CloseMark() }
+            IconButton(onClick = close, modifier = Modifier.semantics { contentDescription = texts.close }) { CloseMark() }
         }
         // the bar keeps its place, so that the text does not jump when a translation starts
         Box(Modifier.fillMaxWidth().height(2.dp)) {
@@ -98,9 +100,9 @@ fun TranslationPopup(
             if (text.isEmpty()) {
                 Text(
                     when {
-                        model == null -> "Loading the model…"
+                        model == null -> texts.loadingModel
                         model.failed -> model.note
-                        else -> "Translating…"
+                        else -> texts.translating
                     },
                     Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                     style = MaterialTheme.typography.bodyLarge,
@@ -130,9 +132,9 @@ fun TranslationPopup(
                     contentColor = MaterialTheme.colorScheme.onSecondary,
                 ),
                 shape = RoundedCornerShape(8.dp),
-            ) { Text("Copy", fontWeight = FontWeight.SemiBold) }
+            ) { Text(texts.copy, fontWeight = FontWeight.SemiBold) }
             Spacer(Modifier.width(4.dp))
-            TextButton(onClick = openWindow) { Text("Open in window") }
+            TextButton(onClick = openWindow) { Text(texts.openInWindow) }
             Spacer(Modifier.weight(1f))
             // the speed, as under the window's translation
             if (model != null && !model.failed && text.isNotEmpty()) {
@@ -144,7 +146,7 @@ fun TranslationPopup(
                 )
             }
             ResizeGrip(
-                Modifier.semantics { contentDescription = "Resize" }
+                Modifier.semantics { contentDescription = texts.resize }
                     .pointerHoverIcon(PointerIcon(java.awt.Cursor(java.awt.Cursor.SE_RESIZE_CURSOR)))
                     .pointerInput(Unit) { detectDragGestures { change, drag -> change.consume(); resize(drag.x, drag.y) } },
             )

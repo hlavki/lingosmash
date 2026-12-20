@@ -463,7 +463,9 @@ settings), `WindowSettings.kt` (what is remembered), `UiMain.kt` (the start: wha
 what the window is made of), `UiOptions.kt` (the command line), `TranslatorApp.kt` (tray, window and popup put
 together, and the requests they answer), `TranslatorWindows.kt` (which of the two windows shows, and the windows
 themselves), `SelfUpdate.kt` (the window's steps of an update), `SmokeTest.kt`, `Brand.kt`, `SingleInstance.kt`,
-`DoubleCopy.kt`, `DesktopScale.kt`.
+`DoubleCopy.kt`, `DesktopScale.kt`. The words of the window, its dialogs, the popup and the tray's menu are in
+`i18n/`: `Texts.kt` (every text, as a member each language implements, and how a language writes numbers) and
+`English.kt`, their source. The state classes keep what happened and word it when it is read.
 
 Compose is built with Maven here, which its makers do not support; what it took is in `pom.xml`: Google's
 repository for the androidx artifacts, the `-desktop` artifacts named directly (through the plain names Maven
