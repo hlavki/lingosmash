@@ -32,7 +32,7 @@ Inside `app/`, three packages:
 - `eu.hlavki.lingosmash`: the command line, and what both programs use: `Locations` (every path),
   `KnownModel` (the catalog), `ModelDownload`, `ModelStore`, `SystemCheck`, `Updates` and `Installer`,
   `Llama.kt` and `NativeLibs` (llama.cpp).
-- `eu.hlavki.lingosmash.ui`: the window.
+- `eu.hlavki.lingosmash.ui`: the window; its texts in `eu.hlavki.lingosmash.ui.i18n`.
 - `eu.hlavki.lingosmash.ffi`: jextract's output.
 
 ## Checks

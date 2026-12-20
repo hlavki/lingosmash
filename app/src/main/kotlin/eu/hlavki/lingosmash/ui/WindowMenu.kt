@@ -43,8 +43,10 @@ import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.Fit
 import eu.hlavki.lingosmash.KnownModel
 import eu.hlavki.lingosmash.Formality
-import eu.hlavki.lingosmash.SystemCheck
 import eu.hlavki.lingosmash.Verdict
+import eu.hlavki.lingosmash.ui.i18n.English
+import eu.hlavki.lingosmash.ui.i18n.LocalTexts
+import eu.hlavki.lingosmash.ui.i18n.Texts
 
 /**
  * A known model as the menu offers it: how it would run here, whether it is downloaded already, and the bytes it
@@ -52,8 +54,8 @@ import eu.hlavki.lingosmash.Verdict
  */
 class ModelOption(val verdict: Verdict, val downloaded: Boolean, val stored: Long = 0L)
 
-/** The pages of the settings, as their tabs name them. */
-enum class SettingsPage(val title: String) { GENERAL("General"), MODELS("Models") }
+/** The pages of the settings. */
+enum class SettingsPage { GENERAL, MODELS }
 
 /**
  * The window's menu, behind the button at the top right, and what it leads to: the settings (how translations
@@ -79,6 +81,8 @@ class WindowMenu(
     formality: Formality? = null,
     /** Told when the form of address changes; the window remembers it and translates again. */
     private val onFormality: (Formality?) -> Unit = {},
+    /** The language of what the menu says itself: a removal's outcome, a check that failed. */
+    private val texts: () -> Texts = { English },
 ) {
     /** How translations address the reader (Hy-MT3's style); null: as the model chooses. */
     var formality by mutableStateOf(formality)
@@ -110,7 +114,7 @@ class WindowMenu(
     /** Opens the settings at [page], with the models judged anew for their list. */
     fun showSettings(page: SettingsPage = SettingsPage.GENERAL) {
         open = false
-        removed = null
+        removal = null
         settings = page
         scope.launch { models = attempt { options() } ?: models }
     }
@@ -134,8 +138,12 @@ class WindowMenu(
     /** The check of "Check this computer", null while it measures. */
     var check by mutableStateOf<CheckResult?>(null)
         private set
-    var checkFailure by mutableStateOf<String?>(null)
-        private set
+
+    /** Whether the last check could not measure. */
+    private var measureFailed by mutableStateOf(false)
+
+    /** Why "Check this computer" shows no check, or null. */
+    val checkFailure: String? get() = if (measureFailed) texts().computerNotMeasured else null
 
     var aboutShown by mutableStateOf(false)
         private set
@@ -144,9 +152,23 @@ class WindowMenu(
     var removing by mutableStateOf<ModelOption?>(null)
         private set
 
+    /** The last removal, until the settings are opened again. */
+    private var removal by mutableStateOf<Removal?>(null)
+
     /** What the last removal freed, or why it failed: under the models, until the settings are opened again. */
-    var removed by mutableStateOf<String?>(null)
-        private set
+    val removed: String?
+        get() = when (val removal = removal) {
+            null -> null
+            is Removal.Freed -> texts().run { removed(removal.model.title, gigabytes(removal.bytes)) }
+            is Removal.Failed -> removal.message ?: texts().notRemoved
+        }
+
+    private sealed interface Removal {
+        class Freed(val model: KnownModel, val bytes: Long) : Removal
+
+        /** [message] is the failure's own, from the models folder; null when it had none. */
+        class Failed(val message: String?) : Removal
+    }
 
     fun askRemove(option: ModelOption) {
         removing = option
@@ -160,12 +182,12 @@ class WindowMenu(
         val option = removing ?: return
         removing = null
         scope.launch {
-            removed = try {
-                "Removed ${option.verdict.model.title}: ${gigabytes(removeModel(option.verdict.model))} freed"
+            removal = try {
+                Removal.Freed(option.verdict.model, removeModel(option.verdict.model))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                e.message ?: "The model could not be removed"
+                Removal.Failed(e.message)
             }
             models = attempt { options() } ?: models
         }
@@ -189,11 +211,11 @@ class WindowMenu(
         open = false
         checkShown = true
         check = null
-        checkFailure = null
+        measureFailed = false
         scope.launch {
             val result = attempt { measure() }
             check = result
-            if (result == null) checkFailure = "The check could not measure this computer."
+            measureFailed = result == null
         }
     }
 
@@ -224,34 +246,30 @@ class WindowMenu(
 /** A note beside the status line: the loaded model does not fit this computer well. A click shows the check. */
 class StatusNote(val text: String, val severe: Boolean)
 
-/** What the window says about how the models fit this computer: plain sentences, for the menu and the check. */
+/**
+ * What the window says about how the models fit this computer: plain sentences, for the menu and the check, in
+ * the language of [Texts] (English when none is given).
+ */
 object FitAdvice {
 
     /** How [verdict]'s model runs here, in a few words: the menu's line under the model's name. */
-    fun summary(verdict: Verdict): String {
-        val speed = verdict.tokensPerSecond?.let { ", about ${SystemCheck.tokens(it)}" } ?: ""
-        return when (verdict.fit) {
-            Fit.GOOD -> "Runs well here$speed"
-            Fit.SLOW -> "Slow here$speed"
-            Fit.TOO_SLOW -> "Too slow for this computer"
-            Fit.NO_MEMORY -> "Needs more memory than this computer has"
-            Fit.NO_DISK -> "Not enough free disk space for it"
-        }
+    fun summary(verdict: Verdict, texts: Texts = English): String = when (verdict.fit) {
+        Fit.GOOD -> texts.runsWellHere(verdict.tokensPerSecond)
+        Fit.SLOW -> texts.slowHere(verdict.tokensPerSecond)
+        Fit.TOO_SLOW -> texts.tooSlow
+        Fit.NO_MEMORY -> texts.needsMoreMemory
+        Fit.NO_DISK -> texts.noDiskSpace
     }
 
     /**
      * The status line's note for the loaded model, or null when it runs well (or was not checked). The
      * verdict's notes are left out: right after loading, the model itself holds the memory they count as taken.
      */
-    fun statusNote(verdict: Verdict?): StatusNote? = when (verdict?.fit) {
+    fun statusNote(verdict: Verdict?, texts: Texts = English): StatusNote? = when (verdict?.fit) {
         null, Fit.GOOD -> null
-        Fit.SLOW -> StatusNote(
-            "Slow on this computer" + (verdict.tokensPerSecond?.let { ", about ${SystemCheck.tokens(it)}" } ?: ""),
-            severe = false,
-        )
-
-        Fit.TOO_SLOW -> StatusNote("Too slow for this computer", severe = true)
-        Fit.NO_MEMORY -> StatusNote("Too big for this computer's memory", severe = true)
+        Fit.SLOW -> StatusNote(texts.slowOnThisComputer(verdict.tokensPerSecond), severe = false)
+        Fit.TOO_SLOW -> StatusNote(texts.tooSlow, severe = true)
+        Fit.NO_MEMORY -> StatusNote(texts.tooBigForMemory, severe = true)
         Fit.NO_DISK -> null // a loaded model is on the disk already
     }
 
@@ -260,28 +278,24 @@ object FitAdvice {
      * network that translates for this one (an online service, once there is one, belongs here as well).
      * TranslateGemma is not proposed: it needs the source language chosen by hand.
      */
-    fun advice(verdicts: List<Verdict>, current: KnownModel?, local: Boolean): String {
+    fun advice(verdicts: List<Verdict>, current: KnownModel?, local: Boolean, texts: Texts = English): String {
         val big = verdicts.first { it.model == KnownModel.HYMT3_7B }
         val small = verdicts.first { it.model == KnownModel.HYMT3_1_8B }
-        fun choose(model: KnownModel) = if (current == model) "" else ": choose it in the settings"
         if (!local) {
             val here = listOf(big, small).firstOrNull { it.fit == Fit.GOOD }
-            return "The model runs on the llama-server: this computer only sends it the text." +
-                    (here?.let { " ${it.model.title} would also run well on this computer." } ?: "")
+            return listOfNotNull(texts.serverRunsModel, here?.let { texts.alsoRunsWellHere(it.model.title) }).joinToString(" ")
         }
         return when {
-            big.fit == Fit.GOOD -> "${big.model.title}, the best of the models, runs well here${choose(big.model)}."
-            small.fit == Fit.GOOD -> "${small.model.title} runs well here${choose(small.model)}." +
-                    if (big.fit == Fit.SLOW) " ${big.model.title} translates better, but slowly on this computer." else ""
+            big.fit == Fit.GOOD -> texts.bestRunsWell(big.model.title, chooseIt = current != big.model)
+            small.fit == Fit.GOOD -> listOfNotNull(
+                texts.runsWell(small.model.title, chooseIt = current != small.model),
+                if (big.fit == Fit.SLOW) texts.betterButSlow(big.model.title) else null,
+            ).joinToString(" ")
 
-            big.fit.usable || small.fit.usable -> "The models run slowly here. $ELSEWHERE"
-            else -> "This computer is too small for the models. $ELSEWHERE"
+            big.fit.usable || small.fit.usable -> "${texts.modelsRunSlowly} ${texts.elsewhere}"
+            else -> "${texts.computerTooSmall} ${texts.elsewhere}"
         }
     }
-
-    /** Another computer translating for this one, both offline. */
-    const val ELSEWHERE = "A faster computer in your network can translate for this one: start llama-server " +
-            "there with the model, and LingoSmash here with --server http://THAT-COMPUTER:8080. The text stays in your network."
 }
 
 /**
@@ -290,7 +304,8 @@ object FitAdvice {
  */
 @Composable
 fun MenuButton(menu: WindowMenu, modifier: Modifier = Modifier, updates: UpdateNotice? = null) = Box(modifier) {
-    IconButton(onClick = menu::openMenu, modifier = Modifier.semantics { contentDescription = "Menu" }) {
+    val texts = LocalTexts.current
+    IconButton(onClick = menu::openMenu, modifier = Modifier.semantics { contentDescription = texts.menu }) {
         val color = MaterialTheme.colorScheme.onSurfaceVariant
         Canvas(Modifier.size(20.dp)) {
             val stroke = 2.dp.toPx()
@@ -312,7 +327,7 @@ fun MenuButton(menu: WindowMenu, modifier: Modifier = Modifier, updates: UpdateN
             DropdownMenuItem(
                 text = {
                     ItemText(
-                        if (updates.canInstall) "Update to LingoSmash $available" else "LingoSmash $available is available",
+                        if (updates.canInstall) texts.updateTo("$available") else texts.versionAvailable("$available"),
                         updates.progress,
                         bold = true,
                     )
@@ -325,10 +340,10 @@ fun MenuButton(menu: WindowMenu, modifier: Modifier = Modifier, updates: UpdateN
             )
             HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outline)
         }
-        DropdownMenuItem(text = { Text("Settings…") }, onClick = { menu.showSettings() })
+        DropdownMenuItem(text = { Text(texts.settingsItem) }, onClick = { menu.showSettings() })
         if (updates != null && updates.active) {
             DropdownMenuItem(
-                text = { Text("Check for updates…") },
+                text = { Text(texts.checkForUpdatesItem) },
                 onClick = {
                     menu.dismiss()
                     updates.checkNow()
@@ -336,7 +351,7 @@ fun MenuButton(menu: WindowMenu, modifier: Modifier = Modifier, updates: UpdateN
                 enabled = !updates.checking,
             )
         }
-        DropdownMenuItem(text = { Text("About LingoSmash") }, onClick = menu::showAbout)
+        DropdownMenuItem(text = { Text(texts.aboutItem) }, onClick = menu::showAbout)
     }
 }
 
@@ -352,10 +367,11 @@ internal fun ItemText(title: String, details: String?, bold: Boolean = false) = 
 @Composable
 fun CheckDialog(menu: WindowMenu, current: KnownModel?) {
     if (!menu.checkShown) return
+    val texts = LocalTexts.current
     AlertDialog(
         onDismissRequest = menu::closeCheck,
-        confirmButton = { TextButton(onClick = menu::closeCheck) { Text("Close") } },
-        title = { Text("This computer") },
+        confirmButton = { TextButton(onClick = menu::closeCheck) { Text(texts.close) } },
+        title = { Text(texts.thisComputer) },
         text = {
             val check = menu.check
             when {
@@ -367,10 +383,10 @@ fun CheckDialog(menu: WindowMenu, current: KnownModel?) {
                         CheckFacts(check)
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             for (verdict in check.verdicts) {
-                                ItemText(verdict.model.title, verdictLine(verdict), bold = verdict.model == current)
+                                ItemText(verdict.model.title, verdictLine(verdict, texts), bold = verdict.model == current)
                             }
                         }
-                        Text(FitAdvice.advice(check.verdicts, current, menu.local), style = MaterialTheme.typography.bodyMedium)
+                        Text(FitAdvice.advice(check.verdicts, current, menu.local, texts), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
 
@@ -378,7 +394,7 @@ fun CheckDialog(menu: WindowMenu, current: KnownModel?) {
                 else -> Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(12.dp))
-                    Text("Measuring memory, disk and speed…")
+                    Text(texts.measuring)
                 }
             }
         },
@@ -387,6 +403,7 @@ fun CheckDialog(menu: WindowMenu, current: KnownModel?) {
 
 @Composable
 private fun CheckFacts(check: CheckResult) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    val texts = LocalTexts.current
     val machine = check.machine
 
     @Composable
@@ -394,21 +411,21 @@ private fun CheckFacts(check: CheckResult) = Column(verticalArrangement = Arrang
         Text(label, Modifier.width(92.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyMedium)
     }
-    fact("Processor", "${machine.cpu}, ${machine.cores} threads")
-    fact("Memory", "${SystemCheck.gib(machine.totalMemory)}, ${SystemCheck.gib(machine.availableMemory)} free now")
+    fact(texts.processor, texts.threads(machine.cpu, machine.cores))
+    fact(texts.memory, texts.memoryFree(texts.gibibytes(machine.totalMemory), texts.gibibytes(machine.availableMemory)))
     if (machine.gpus.isEmpty()) {
-        fact("Graphics", if (check.librariesLoaded) "none that llama.cpp can use" else "not known (llama.cpp is not loaded)")
+        fact(texts.graphics, if (check.librariesLoaded) texts.noUsableGraphics else texts.graphicsUnknown)
     }
-    for (gpu in machine.gpus) fact("Graphics", "${gpu.name}, ${if (gpu.integrated) "integrated" else "with its own memory"}")
+    for (gpu in machine.gpus) fact(texts.graphics, texts.graphicsCard(gpu.name, gpu.integrated))
     fact(
-        "Disk",
-        if (machine.freeDisk == Long.MAX_VALUE) "free space unknown" else "${SystemCheck.gb(machine.freeDisk)} free for the models"
+        texts.disk,
+        if (machine.freeDisk == Long.MAX_VALUE) texts.freeSpaceUnknown else texts.freeForModels(texts.gigabytes(machine.freeDisk))
     )
 }
 
-private fun verdictLine(verdict: Verdict): String = buildList {
-    add(FitAdvice.summary(verdict))
-    if (verdict.fit.usable) add("on the ${verdict.device}") else verdict.problem?.let { add(it) }
+private fun verdictLine(verdict: Verdict, texts: Texts): String = buildList {
+    add(FitAdvice.summary(verdict, texts))
+    if (verdict.fit.usable) add(texts.onDevice(verdict.device)) else verdict.problem?.let { add(it) }
 }.joinToString(" · ")
 
 /** The question before a model is removed: its space, and that it downloads again. */
@@ -416,35 +433,34 @@ private fun verdictLine(verdict: Verdict): String = buildList {
 fun RemoveModelDialog(menu: WindowMenu) {
     val option = menu.removing ?: return
     val model = option.verdict.model
+    val texts = LocalTexts.current
     AlertDialog(
         onDismissRequest = menu::cancelRemove,
-        confirmButton = { TextButton(onClick = menu::confirmRemove) { Text("Remove") } },
-        dismissButton = { TextButton(onClick = menu::cancelRemove) { Text("Keep it") } },
-        title = { Text("Remove ${model.title}?") },
-        text = { Text("It frees ${gigabytes(option.stored)}. When you choose it again, it is downloaded again (${model.size}).") },
+        confirmButton = { TextButton(onClick = menu::confirmRemove) { Text(texts.removeItem) } },
+        dismissButton = { TextButton(onClick = menu::cancelRemove) { Text(texts.keepIt) } },
+        title = { Text(texts.removeQuestion(model.title)) },
+        text = { Text(texts.removeExplained(texts.gigabytes(option.stored), texts.gigabytes(model.bytes))) },
     )
 }
-
-internal fun gigabytes(bytes: Long) = "%.1f GB".format(java.util.Locale.ROOT, bytes / 1e9)
 
 /** "About LingoSmash": the version, the licence, where the source is, and what it is built on. */
 @Composable
 fun AboutDialog(menu: WindowMenu) {
     if (!menu.aboutShown) return
+    val texts = LocalTexts.current
     AlertDialog(
         onDismissRequest = menu::closeAbout,
-        confirmButton = { TextButton(onClick = menu::closeAbout) { Text("Close") } },
+        confirmButton = { TextButton(onClick = menu::closeAbout) { Text(texts.close) } },
         title = { Text("LingoSmash ${menu.version}") },
         text = {
             SelectionContainer {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Desktop translation, without the friction.", style = MaterialTheme.typography.bodyLarge)
-                    Text("Free software under the GNU Affero General Public License, version 3 or later.")
-                    Text("Source code: https://github.com/hlavki/lingosmash")
+                    Text("${texts.descriptor}.", style = MaterialTheme.typography.bodyLarge)
+                    Text(texts.licence)
+                    Text(texts.sourceCode("https://github.com/hlavki/lingosmash"))
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        "Built on llama.cpp (MIT). Models: Hy-MT3 by Tencent (Apache-2.0), TranslateGemma by Google " +
-                                "(Gemma Terms of Use).",
+                        texts.builtOn,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -17,6 +17,8 @@ import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.Languages
 import eu.hlavki.lingosmash.SameLanguage
+import eu.hlavki.lingosmash.ui.i18n.English
+import eu.hlavki.lingosmash.ui.i18n.Texts
 import java.util.Locale
 
 /**
@@ -46,6 +48,8 @@ class TranslatorModel(
     rememberedSecond: String? = null,
     /** Told when the user chooses another second language, to remember it. */
     private val onSecondChosen: (Language) -> Unit = {},
+    /** The language of [note]. */
+    private val texts: () -> Texts = { English },
 ) {
     var text by mutableStateOf("")
         private set
@@ -143,9 +147,12 @@ class TranslatorModel(
     var busy by mutableStateOf(false)
         private set
 
+    /** How the last translation ended, for [note]; null while there is none. */
+    private var ending by mutableStateOf<Ending?>(null)
+
     /** About the last translation: its speed, or why there is none. */
-    var note by mutableStateOf("")
-        private set
+    val note: String get() = ending?.wordedIn(texts()).orEmpty()
+
     var failed by mutableStateOf(false)
         private set
 
@@ -225,7 +232,7 @@ class TranslatorModel(
                 translation = ""
                 redirected = null
                 detected = null
-                note = ""
+                ending = null
                 failed = false
             }
         }
@@ -257,13 +264,14 @@ class TranslatorModel(
                 result = engine.translate(request, from, second, show)
             }
             result!!
-            val speed = "%.1f s, %.1f tokens/s".format(Locale.ROOT, result.seconds, result.generatedTokens / result.seconds)
             job.whileCurrent {
                 redirected = into.takeIf { it != to }
                 translation = result.text
                 failed = false
-                note = (redirected?.let { "Already ${to.name}, so ${it.name} · " } ?: "") + speed +
-                        if (result.complete) "" else " (cut short at the token limit)"
+                ending = Ending.Translated(
+                    result.seconds, result.generatedTokens / result.seconds, result.complete,
+                    alreadyIn = to.takeIf { into != to }, into = into,
+                )
                 finished = true
                 busy = false
             }
@@ -283,12 +291,12 @@ class TranslatorModel(
             // The error of a translation nobody waits for any more (an exception wins over its cancellation)
             // is not shown: the window has moved on.
             currentCoroutineContext().ensureActive()
-            val why = if (e is Failure) e.message.orEmpty() else "unexpected error: ${e.message ?: e.javaClass.simpleName}"
+            val why = if (e is Failure) Ending.Failed(e.message.orEmpty()) else Ending.Unexpected(e.message ?: e.javaClass.simpleName)
             job.whileCurrent {
                 failed = true
-                note = why
+                ending = why
             }
-            log("failed: $why")
+            log("failed: ${why.wordedIn(English)}")
         } finally {
             job.whileCurrent { busy = false }
         }
@@ -336,5 +344,31 @@ class TranslatorModel(
             if (!copying) throw e
             null
         }
+    }
+}
+
+/** How a translation ended: what [TranslatorModel.note] says of it, worded in the window's language when it is read. */
+private sealed interface Ending {
+    fun wordedIn(texts: Texts): String
+
+    /** [alreadyIn] is the target the text already was in, when the translation went [into] the second language instead. */
+    class Translated(
+        val seconds: Double, val tokensPerSecond: Double, val complete: Boolean, val alreadyIn: Language?, val into: Language,
+    ) : Ending {
+        override fun wordedIn(texts: Texts): String {
+            val speed = "${texts.seconds(seconds)}, ${texts.tokensPerSecond(tokensPerSecond, digits = 1)}" +
+                    if (complete) "" else " (${texts.cutShort})"
+            val redirected = alreadyIn?.let { texts.alreadyIn(texts.languageName(it), texts.languageName(into)) }
+            return listOfNotNull(redirected, speed).joinToString(" · ")
+        }
+    }
+
+    /** A [Failure]'s message: the code below the window words it, in English. */
+    class Failed(val message: String) : Ending {
+        override fun wordedIn(texts: Texts) = message
+    }
+
+    class Unexpected(val message: String) : Ending {
+        override fun wordedIn(texts: Texts) = texts.unexpectedError(message)
     }
 }
