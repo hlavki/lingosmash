@@ -107,7 +107,8 @@ else
     # modules jdeps finds. The runtime is linked from Eclipse Temurin's jmods: an OpenJDK runtime whatever JDK
     # builds it, and some JDKs (openSUSE's, for one) have no jmods of their own. llama.cpp goes in as app content
     # (lib/native); lingosmash.home is the folder that holds it, $APPDIR/.. ($APPDIR is lib/app), as on Windows
-    # (app) and macOS (Contents/app).
+    # (app) and macOS (Contents/app). protobuf's lite runtime (the client of a LingoSmash server) reads memory
+    # through sun.misc.Unsafe, which Java 24 and later warn about on standard error unless it is allowed.
     "${BIN}jlink" --module-path "$("$HERE/scripts/jmods.sh" linux)" \
         --add-modules "$("${BIN}jdeps" --multi-release 25 --ignore-missing-deps --print-module-deps "$UI_JAR")" \
         --strip-native-commands --strip-java-debug-attributes --no-man-pages --no-header-files --compress zip-6 \
@@ -119,7 +120,7 @@ else
         --description "LingoSmash: desktop translation, without the friction" --vendor LingoSmash --runtime-image "$WORK/runtime" \
         --input "$WORK/input" --main-jar lingosmash-ui.jar --main-class eu.hlavki.lingosmash.MainKt \
         --add-launcher "lingosmash-ui=$WORK/lingosmash-ui.properties" --app-content "$WORK/native" \
-        --java-options "--enable-native-access=ALL-UNNAMED" \
+        --java-options "--enable-native-access=ALL-UNNAMED" --java-options "--sun-misc-unsafe-memory-access=allow" \
         --java-options '-Dlingosmash.home=$APPDIR/..'
     mkdir -p "$(dirname "$DIST")"
     mv "$WORK/app/lingosmash" "$DIST"
@@ -154,8 +155,8 @@ Closing it leaves an icon in the system tray, and the model stays loaded; copyin
 lists its options.
 
 Both run from any directory and through a symlink: they find the rest of this directory by themselves.
-The model runs on this computer; the text goes elsewhere only when you name a llama-server with --server (or
-LINGOSMASH_SERVER), and over plain http unencrypted. A GPU is used through Vulkan when the system has one with
+The model runs on this computer; the text goes elsewhere only when you name a server with --server (or
+LINGOSMASH_SERVER): a llama-server at http://, or a LingoSmash server at grpc://, over both unencrypted. A GPU is used through Vulkan when the system has one with
 a driver, otherwise the CPU; --cpu uses the CPU in any case. Translations by the GPU and by the CPU can differ
 in single words. ./lingosmash --check tells whether the models fit this computer.
 

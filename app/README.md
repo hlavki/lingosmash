@@ -4,7 +4,8 @@ Smash language barriers. A translator that runs on your computer: `lingosmash` o
 `lingosmash-ui`, a window with two panes, a tray icon and Ctrl+C+C. The prompts, the languages, the
 translator and the llama-server client are in [`../core`](../core/README.md), which the server uses as well.
 The model translates here; the
-text goes elsewhere only to a llama-server you name (`--server`). Written in Kotlin (Maven), it calls the C API
+text goes elsewhere only to a server you name (`--server`): a llama-server, or a LingoSmash server. Written in
+Kotlin (Maven), it calls the C API
 of [llama.cpp](https://github.com/ggml-org/llama.cpp) through the Java Foreign Function & Memory API
 (`java.lang.foreign`): no JNI, no HTTP server in between, no native code of its own. The command line is picocli's;
 both are packaged with jpackage and a small Java runtime, and GraalVM native-image can turn them into
@@ -21,8 +22,8 @@ Core Ultra X9 388H under openSUSE Tumbleweed.
   for the command line (`WindowsCommandLine.kt`) and the DLL search order (`NativeLibs.kt`).
 - The results are those of llama.cpp's own tools: for 30 recorded prompts (10 texts × 3 models) the token ids
   equal those of `llama-tokenize` and the translations equal the output of `llama-completion` byte for byte.
-- What runs is one 2.6 MB jar (project classes, kotlin-stdlib, picocli and org.json), 41 MB of libraries and a
-  model.
+- What runs is one 8.7 MB jar (project classes, kotlin-stdlib, picocli and org.json, and for a LingoSmash
+  server grpc-java with protobuf's lite runtime), 41 MB of libraries and a model.
 - A desktop window with two panes works on the same engine: Compose Multiplatform built with Maven,
   the model kept loaded, a tray icon, and Ctrl+C+C caught through the clipboard.
 - The same jar becomes a 21 MB native executable: FFM downcalls, structs by value and the upcall all work in
@@ -60,7 +61,7 @@ download, llama-server, a paragraph too long; the message says which and what to
 | `-t`, `--to LANG` | Target language: a code (`sk`, `de`, `pt-BR`) or an English name (`Slovak`). Default: the language of the locale when the model supports it, otherwise `en` |
 | `-f`, `--from LANG` | Source language. TranslateGemma needs it. Hy-MT3 detects the source itself; given one, it reads the text by it (see "How translations are made") |
 | `-m`, `--model MODEL` | `hymt3-7b` (the default), `hymt3-1.8b`, `translategemma-4b` or `translategemma-12b`, downloaded on first use (see "Models"); or a GGUF file. Default: `$LINGOSMASH_MODEL`, else `hymt3-7b` |
-| `--server URL` | Translate with the model of a llama-server at URL (see "A llama-server"), not here. Default: `$LINGOSMASH_SERVER` when no `--model` is given |
+| `--server URL` | Translate with the model of a server, not here: a llama-server at `http://` (see "A llama-server") or a LingoSmash server at `grpc://` (see "A LingoSmash server"). Default: `$LINGOSMASH_SERVER` when no `--model` is given |
 | `--lib-dir DIR` | Directory with the llama.cpp shared libraries. Default: `$LLAMA_LIB_DIR`, else `native/lib` next to the launcher or the executable |
 | `--profile NAME` | Prompt profile `translategemma`, `hymt3-7b` or `hymt3-1.8b`. Default: detected from the model |
 | `--threads N` | CPU threads. Default: min(8, available processors) |
@@ -187,7 +188,7 @@ the measurement makes up for.
 | What | Result (default model, with `--cpu`) |
 |---|---|
 | `./mvnw package` (the app alone, before `../core`) from a clean tree | 3:09-3:57 min with the 180 tests (before the server and check tests), of which `GoldenTest` takes 170-200 s; 5.4-7.0 s with `-DskipTests` |
-| Jars | 2,483,508 bytes for the command line; 37 MB for the window, with Compose and its renderer |
+| Jars | 8,725,310 bytes for the command line (2,758,356 before the client of a LingoSmash server); 45 MB for the window, with Compose and its renderer |
 | Native executable | 21,039,464 bytes, built in 41-43 s; `--help` in 3 ms and 18 MB of memory, against 139 ms and 80 MB for the jar |
 | Model load | 0.34-0.42 s |
 | First token | 1.33-1.91 s after the start of the program (one sentence, 39 prompt tokens) |
@@ -545,6 +546,38 @@ needs from either side. `LlamaServerTest` and `ServerEngineTest` run against `Fa
 in the format of the real one, read from llama-server b13368. The model's server can also be the one any
 llama.cpp build or package brings (`llama-server` is in the same release archive as the libraries).
 
+## A LingoSmash server
+
+The LingoSmash server ([`../server`](../server/README.md)) stands in front of llama-servers with API keys, a rate
+limit, several slots and several llama-servers, and translates itself, with the code this program has. The
+command line takes it with the same option, its address with `grpc://`:
+
+```console
+here$  ./lingosmash --server grpc://other:8070 --to sk "Good morning"
+here$  LINGOSMASH_SERVER_KEY=... ./lingosmash --server grpcs://translate.example.com --to sk "Good morning"
+```
+
+`grpc://` is plain HTTP/2 (port 8070 when none is given), `grpcs://` a TLS proxy in front of the server (443);
+an address with a path is a usage error. `LINGOSMASH_SERVER` and `LINGOSMASH_SERVER_KEY` work as with a
+llama-server; the key goes as a bearer token in the call's metadata. A request carries the text and the wishes
+(`--from`, `--to`, `--formal`/`--informal`, `--no-context`, `--max-tokens`), not a prompt: the server's `core/`
+prompts its model, so a sentence gets the same translation as from the llama-server behind it (the build on
+GitHub checks that word for word). `--profile` is a usage error, since the server prompts its model itself.
+What differs from a llama-server: a request has at most 20,000 characters, the server's keys and rate limit
+decide who may ask, a paragraph too long is refused when its turn comes (the paragraphs before it are written
+already), and `--stats` tells the generated tokens, the first piece and the whole time. A refusal is the
+server's own sentence and exit code 1; what the command line knows before calling stays a usage error (2).
+Over `grpc://` the text and the key travel unencrypted, as over `http://`.
+
+`LingoSmashServer.kt` is the client: grpc-java with its OkHttp transport and protobuf's lite runtime, the
+contract's classes generated from `../proto/lingosmash/v1/translator.proto` at build time by
+`io.github.ascopes:protobuf-maven-plugin` (protoc and grpc-java's generator come from Maven Central, as the
+server's build gets its protoc). protobuf reads memory through `sun.misc.Unsafe`, which Java 24 and later warn
+about on standard error unless it is allowed: every launcher passes `--sun-misc-unsafe-memory-access=allow`.
+`LingoSmashServerTest` and `LingoSmashServerCliTest` run against `FakeLingoSmashServer`, a gRPC server of
+grpc-okhttp's own. The window does not translate through a LingoSmash server yet (step 3 of
+`../docs/design/app-as-server-client.md`).
+
 ## Distribution
 
 Every platform gets the same shape: one jpackage application (`--type app-image`) with two launchers on one
@@ -679,9 +712,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 392 tests: 86 in `../core` (languages, prompts,
+`./mvnw -pl app -am verify` (in the repository root) runs 403 tests: 86 in `../core` (languages, prompts,
 paragraph splitting, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 306 in 41 classes here. Of those, most need nothing either (options, log filter,
+which need nothing, and 317 in 43 classes here. Of those, most need nothing either (options, log filter,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
 the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
@@ -772,4 +805,6 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   and Linux only.
 - Translation quality was not assessed beyond the few texts above.
 - The window's texts in the seven languages besides English were not read by native speakers.
+- The window does not translate through a LingoSmash server yet; the native executables were not built with its
+  client (grpc-java), and may not carry it.
 - The scripts that made `oracle.json` and `layouts.tsv` belong to the research, not to this project.

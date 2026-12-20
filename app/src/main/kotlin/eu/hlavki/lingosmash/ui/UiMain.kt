@@ -2,6 +2,7 @@ package eu.hlavki.lingosmash.ui
 
 import androidx.compose.ui.window.application
 import eu.hlavki.lingosmash.Failure
+import eu.hlavki.lingosmash.LingoSmashServer
 import eu.hlavki.lingosmash.LlamaServer
 import eu.hlavki.lingosmash.Locations
 import eu.hlavki.lingosmash.ModelChoice
@@ -9,6 +10,7 @@ import eu.hlavki.lingosmash.ModelStore
 import eu.hlavki.lingosmash.NativeLog
 import eu.hlavki.lingosmash.Options.Companion.countsArePositive
 import eu.hlavki.lingosmash.describe
+import eu.hlavki.lingosmash.usageError
 import eu.hlavki.lingosmash.ui.i18n.InterfaceLanguage
 import eu.hlavki.lingosmash.ui.i18n.Texts
 import eu.hlavki.lingosmash.ui.i18n.WindowLanguage
@@ -77,7 +79,10 @@ private fun parseOptions(args: Array<String>): UiOptions? {
  * or null: the model is loaded here. One that is no URL ends the program.
  */
 private fun serverOf(options: UiOptions): String? = try {
-    LlamaServer.urlOf(options.server, options.model)?.also(LlamaServer::parse)
+    LlamaServer.urlOf(options.server, options.model)?.also { url ->
+        if (LingoSmashServer.isNamedBy(url)) throw usageError("the window does not translate through a LingoSmash server yet: the command line does")
+        LlamaServer.parse(url)
+    }
 } catch (e: Failure) {
     System.err.println("lingosmash-ui: ${e.message} (see --help)")
     exitProcess(e.exitCode)

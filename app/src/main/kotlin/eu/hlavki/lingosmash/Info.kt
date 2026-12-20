@@ -54,6 +54,16 @@ fun printInfo(out: PrintStream, libDir: Path, choice: ModelChoice, cpuOnly: Bool
 }
 
 /** `lingosmash --info --server URL`: the server and its model, as the server describes them. */
+/** `--info` with a LingoSmash server: its address and version, and the model it runs. */
+fun printServerInfo(out: PrintStream, server: LingoSmashServer) {
+    fun line(label: String, value: Any) = out.println("%-20s%s".format(Locale.ROOT, "$label:", value))
+    line("LingoSmash server", server.url)
+    line("  version", server.version)
+    line("java", Runtime.version())
+    line("model", server.modelName)
+    line("  prompt profile", server.profile.id)
+}
+
 fun printServerInfo(out: PrintStream, server: LlamaServer) {
     fun line(label: String, value: Any) = out.println("%-20s%s".format(Locale.ROOT, "$label:", value))
     line("llama-server", server.url)

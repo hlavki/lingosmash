@@ -397,7 +397,7 @@ server's `core/` follows them; with a model here or a llama-server the app's `co
 | The option's help | "translate with the model of a server, not here: a llama-server (llama.cpp's) at http://host:8080, or a LingoSmash server at grpc://host:8070" |
 | The client | `LingoSmashServer` in `app/src/main/kotlin/eu/hlavki/lingosmash/LingoSmashServer.kt`: `translate`, `abort`, `close`, `Done`, `isNamedBy`, `parse` |
 | The generated classes | package `eu.hlavki.lingosmash.api.v1`; the stub `TranslationServiceGrpc` |
-| The POM's properties | `grpc.version` (1.81.0), `protobuf.version` (3.25.8) |
+| The POM's properties | `grpc.version` (1.86.0), `protobuf.version` (3.25.9): built, the newest grpc-java and the protobuf it is built with; the note was first written with 1.81.0 and 3.25.8 |
 | In core | `RoutedTranslator` and its `Routed`, in `core/src/main/kotlin/eu/hlavki/lingosmash/RoutedTranslator.kt`; its test `RoutedTranslatorTest` |
 | The engine | `Engine.translate(text, source, target, second, onText)`; `Translated.language`, `Translated.textWasIn` |
 | The engine's sides | `TranslationSide` in `app/.../ui/TranslationSide.kt`, with `OverGenerator` and `ByLingoSmashServer` |

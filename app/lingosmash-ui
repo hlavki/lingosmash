@@ -15,6 +15,8 @@ fi
 # A failed assertion inside llama.cpp must not start gdb against the JVM.
 export GGML_NO_BACKTRACE=1
 
-# JAVA_OPTS is split into words on purpose.
+# protobuf's lite runtime (the client of a LingoSmash server) reads memory through sun.misc.Unsafe, which Java 24
+# and later warn about on standard error unless it is allowed. JAVA_OPTS is split into words on purpose.
 # shellcheck disable=SC2086
-exec "${JAVA_HOME:+$JAVA_HOME/bin/}java" -Dlingosmash.home="$HERE" ${JAVA_OPTS:-} -jar "$JAR" "$@"
+exec "${JAVA_HOME:+$JAVA_HOME/bin/}java" --sun-misc-unsafe-memory-access=allow -Dlingosmash.home="$HERE" ${JAVA_OPTS:-} \
+    -jar "$JAR" "$@"

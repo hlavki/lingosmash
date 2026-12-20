@@ -71,7 +71,7 @@ printf 'main-class=eu.hlavki.lingosmash.MainKt\n' > "$WORK/lingosmash.properties
     --runtime-image "$WORK/runtime" --input "$WORK/input" \
     --main-jar lingosmash-ui.jar --main-class eu.hlavki.lingosmash.ui.UiMainKt \
     --add-launcher "lingosmash=$WORK/lingosmash.properties" --app-content "$WORK/Frameworks" \
-    --java-options "--enable-native-access=ALL-UNNAMED" \
+    --java-options "--enable-native-access=ALL-UNNAMED" --java-options "--sun-misc-unsafe-memory-access=allow" \
     --java-options '-Dlingosmash.libdir=$APPDIR/../Frameworks'
 
 APP="$WORK/app/lingosmash-ui.app"
@@ -120,7 +120,8 @@ right, translated while you type. Closing it leaves an icon in the menu bar, and
 copying the same text twice (Cmd+C+C) in any program shows its translation in a small popup.
 
 The model runs on this computer, on the GPU through Metal; the text goes elsewhere only when you name a
-llama-server with --server (or LINGOSMASH_SERVER), and over plain http unencrypted. ./lingosmash --check tells
+server with --server (or LINGOSMASH_SERVER): a llama-server at http://, or a LingoSmash server at grpc://, over both
+unencrypted. ./lingosmash --check tells
 whether the models fit this computer.
 
 Opening it the first time

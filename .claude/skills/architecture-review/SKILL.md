@@ -15,7 +15,7 @@ everything. The root `README.md`, "What is in this repository", has the picture;
 ```
 branding ──> app, site          artwork, colours and the guide for texts: one place, taken from there
 core     ──> app, server        how a model is asked: prompts, languages, the translator, the llama-server client
-proto    ──> server             the gRPC contract; the server's API types are generated from it
+proto    ──> server, app        the gRPC contract; the server's API types and the app's client are generated from it
 ```
 
 - `core/` depends on Kotlin's standard library and org.json, and on nothing else: no picocli, no Compose, no
@@ -46,8 +46,8 @@ Inside `app/`, three packages:
 - [ ] How a model is asked did not move out of `core/`: a prompt, a marker, a language table or a rule about
       paragraphs in `app/` or `server/` is a second place for a fact (`Profile`, `Languages`, `Translator`,
       `SecondLanguage`).
-- [ ] The contract changes in `proto/`, never in generated code, and the server maps its types to core's at
-      its edge (`TranslationGrpcService`), not through the code.
+- [ ] The contract changes in `proto/`, never in generated code, and each side maps its types to core's at
+      its edge, not through the code: the server in `TranslationGrpcService`, the app in `LingoSmashServer`.
 - [ ] Artwork and colours come from `branding/`; the app and the website carry no copy.
 
 ### Inside the app

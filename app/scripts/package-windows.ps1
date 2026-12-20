@@ -34,7 +34,8 @@ $out = Join-Path $build 'out'
     --runtime-image (Join-Path $build 'runtime') --input (Join-Path $build 'input') `
     --main-jar lingosmash-ui.jar --main-class eu.hlavki.lingosmash.MainKt --win-console `
     --add-launcher "lingosmash-ui=$window" --app-content (Join-Path $build 'content\native') `
-    --java-options '--enable-native-access=ALL-UNNAMED' --java-options '-Dlingosmash.home=$APPDIR\..' `
+    --java-options '--enable-native-access=ALL-UNNAMED' --java-options '--sun-misc-unsafe-memory-access=allow' `
+    --java-options '-Dlingosmash.home=$APPDIR\..' `
     --java-options '-Dstdout.encoding=UTF-8' --java-options '-Dstderr.encoding=UTF-8'
 if ($LASTEXITCODE -ne 0) { throw "jpackage failed ($LASTEXITCODE)" }
 
