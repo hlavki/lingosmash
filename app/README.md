@@ -314,7 +314,9 @@ chosen after reading what NextAI Translator, Pot and Easydict do around their mo
   differ, because the models change one now and then. A name or a number that comes back as it is does not
   count, in any language it stays what it is: "Abgesagt: ÖGD Architecture Weekly" is *Zrušené: ÖGD
   Architecture Weekly* in Slovak, a translation and not Slovak text. With TranslateGemma the
-  source is given, and a source equal to the target goes into the second language at once. Window only.
+  source is given, and a source equal to the target goes into the second language at once. The window and the
+  server (`second_language`); which translations are watched and where the text goes is core's
+  `SecondLanguage.kt`, for both.
 - **Formatting.** Written as Markdown, a text keeps its headings, bold, lists (nested, numbered, with
   check boxes), tables and links: the models carry those over, Hy-MT3 better than TranslateGemma, which
   drops italics and inline code now and then. Two things they do not keep reliably, and the program keeps
@@ -676,7 +678,7 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 381 tests: 76 in `../core` (languages, prompts,
+`./mvnw -pl app -am verify` (in the repository root) runs 385 tests: 80 in `../core` (languages, prompts,
 paragraph splitting, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
 which need nothing, and 305 in 41 classes here. Of those, most need nothing either (options, log filter,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
@@ -705,7 +707,8 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
 - **Threads** (CPU): 8 by default, but `--threads 16` was faster on these 16 cores (10.9-11.0 tokens/s, same text).
 - **Non-ASCII arguments need a UTF-8 locale.** Under `LC_ALL=C` the JVM turns every byte of such a character into U+FFFD;
   the program warns and translates what it got. Standard input is always read as UTF-8.
-- **A blank line splits paragraphs, also inside a fenced code block**, which then loses its fences.
+- **A fenced code block is one paragraph**, blank lines and all, and is copied as it is; a blank line
+  anywhere else splits paragraphs.
 - **A paragraph must fit the context together with its translation.** If its prompt leaves less than 16 tokens
   of room, the run fails before anything is written: shorten it or raise `--ctx`.
 - **A failed write ends the run quietly with exit code 0**: a closed pipe (`... | head -1`) or a full disk.

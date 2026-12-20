@@ -17,6 +17,7 @@ import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.Languages
 import eu.hlavki.lingosmash.SameLanguage
+import eu.hlavki.lingosmash.SecondLanguage
 import eu.hlavki.lingosmash.ui.i18n.English
 import eu.hlavki.lingosmash.ui.i18n.Texts
 import java.util.Locale
@@ -69,7 +70,8 @@ class TranslatorModel(
     /**
      * Where text goes that already is in the [target] language, as Easydict and Pot do it: English, or for a
      * target of English the system's language. The models give such text back word for word; that is noticed
-     * after a few words of the stream ([SameLanguage]), and the text is translated into this language instead.
+     * after a few words of the stream ([SameLanguage]), and the text is translated into this language instead,
+     * by the rule the server follows too ([eu.hlavki.lingosmash.SecondLanguage]).
      */
     var second by mutableStateOf(rememberedSecond?.let(languages::find))
         private set
@@ -246,24 +248,15 @@ class TranslatorModel(
         delay(after)
         job.whileCurrent { busy = true }
         try {
-            val second = secondFor(to)
-            var into = to
-            var result = if (from != null && from.code == to.code && second != null) {
-                // the source is known: the same language as the target goes to the second at once
-                into = second
-                engine.translate(request, from, second, show)
-            } else {
-                // A source the user chose for a model that would detect it says the text is not in the target:
-                // a copy is then the model's mistake, and no reason to translate into the second language.
-                // What TranslateGemma is told may be no more than its start, so its copies still count.
-                translateNoticingCopies(request, from, to, watch = second != null && (from == null || needsSource), show)
-            }
-            if (result == null && second != null) {
+            // where a text already in the target goes: core's rule, which the server follows too
+            val route = SecondLanguage(from, to, secondFor(to), needsSource)
+            var into = route.first
+            var result = translateNoticingCopies(request, from, into, watch = route.watched, show)
+            if (result == null) {
                 // the model copied the text back: it already is in the target language
-                into = second
-                result = engine.translate(request, from, second, show)
+                into = route.afterCopy
+                result = engine.translate(request, from, into, show)
             }
-            result!!
             job.whileCurrent {
                 redirected = into.takeIf { it != to }
                 translation = result.text
@@ -282,7 +275,7 @@ class TranslatorModel(
             if (from == null) {
                 // A text that came back as a copy was in the target. Else the model is asked: the translation
                 // stands already, and its language follows.
-                val named = if (into != to) to else languageOf(request)
+                val named = route.textWasIn(into) ?: languageOf(request)
                 job.whileCurrent { detected = named }
             }
         } catch (e: CancellationException) {
