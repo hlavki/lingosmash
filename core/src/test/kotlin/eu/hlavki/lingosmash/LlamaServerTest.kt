@@ -101,6 +101,19 @@ class LlamaServerTest {
     }
 
     @Test
+    fun `a paragraph too long for the context is told apart, with its numbers`() {
+        fake.contextSize = 40
+        LlamaServer(fake.url).use { server ->
+            val translator = Translator(server, Profile.HYMT3_7B, null, Languages.HYMT3.resolve("sk"))
+            val failure = assertFailsWith<ParagraphTooLong> { translator.translate("a".repeat(100), ByteArrayOutputStream()) }
+            assertEquals(40, failure.contextSize)
+            assertTrue(failure.promptTokens + 16 > failure.contextSize, "${failure.promptTokens} tokens")
+            assertContains(failure.message!!, "makes a prompt of ${failure.promptTokens} tokens")
+            assertEquals(1, failure.exitCode, "the command line ends with 1, as for any failed run")
+        }
+    }
+
+    @Test
     fun `what is not a llama-server is reported as such`() {
         fake.overrides["/props"] = 404 to "not here"
         assertContains(assertFailsWith<Failure> { LlamaServer(fake.url) }.message!!, "is it a llama-server")

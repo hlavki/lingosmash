@@ -12,6 +12,7 @@ import io.quarkus.grpc.GrpcClient
 import io.quarkus.test.common.WithTestResource
 import io.quarkus.test.junit.QuarkusTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -29,6 +30,18 @@ class TranslationServiceTest {
             .collect().asList().await().atMost(Duration.ofSeconds(20))
 
     private fun failure(call: () -> Unit): Status.Code = assertThrows<StatusRuntimeException> { call() }.status.code
+
+    @Test
+    fun `a paragraph too long for the model's context is the request's fault, told without its text`() {
+        // the fake's tokens are code points, and its context 4096
+        val status = assertThrows<StatusRuntimeException> { translate("Good morning.\n\n" + "x".repeat(5_000)) }.status
+        assertEquals(Status.Code.INVALID_ARGUMENT, status.code, "no try again will mend it: ${status.description}")
+        val description = status.description.orEmpty()
+        val told = Regex("paragraph 2 makes a prompt of \\d+ tokens, too long for the model's context of 4096")
+        assertTrue(told.containsMatchIn(description), description)
+        assertFalse("xxxx" in description, "the user's text is not in the status: $description")
+        assertFalse("--ctx" in description, "nor the command line's advice: $description")
+    }
 
     @Test
     fun `a translation arrives in pieces, then its summary`() {
