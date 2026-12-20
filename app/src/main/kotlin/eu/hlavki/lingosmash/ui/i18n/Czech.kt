@@ -1,8 +1,14 @@
 package eu.hlavki.lingosmash.ui.i18n
 
+import eu.hlavki.lingosmash.Language
+
 /** The window in Czech, addressing the user as the website does (vy). */
 object Czech : Texts {
     override val decimalSeparator = ','
+
+    private val names = LanguageNames("cs")
+
+    override fun languageName(language: Language) = names.of(language)
 
     override fun tokensPerSecond(perSecond: Double, digits: Int) = "${decimal(perSecond, digits)} tokenů/s"
 

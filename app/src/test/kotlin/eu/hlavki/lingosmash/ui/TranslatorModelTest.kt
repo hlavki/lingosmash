@@ -471,7 +471,7 @@ class TranslatorModelTest {
         assertContains(model.note, "Already Slovak, so English · ")
         assertContains(model.note, " tokens/s")
         language.choose(InterfaceLanguage.SLOVAK)
-        assertTrue(model.note.startsWith("Už je to "), model.note)
+        assertTrue(model.note.startsWith("Už je to slovenčina, preto angličtina · "), model.note)
         assertTrue(Regex("\\d+,\\d s, \\d+,\\d tokenov/s").containsMatchIn(model.note), model.note)
     }
 }

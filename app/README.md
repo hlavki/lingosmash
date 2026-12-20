@@ -393,8 +393,13 @@ them without a display.
   `Texts`, so that a text missing in one does not compile, and words its sentences whole, with its own plurals
   (`1 znak`, `3 znaky`, `5 znakov`). What the window passes on from the code it shares with the command line
   stays English: a failure's message, the system check's problems, the device a model runs on, the labels of
-  the files it offers to free. So do the command line, `--help` and what `-v` logs. The names of the
-  languages to translate between are still the models' English ones.
+  the files it offers to free. So do the command line, `--help` and what `-v` logs. The languages to
+  translate between have their names in the window's language too, small in a sentence ("Už je to slovenčina,
+  preto angličtina") and with a capital in a list ("Nemčina"); English keeps the models' own. They are CLDR's, as
+  the JDK has them, written into tables (`language-names-*.tsv`) by `scripts/LanguageNames.java`: a distribution's
+  runtime is linked without the JDK's locale data and would name German "German" in Slovak. A list finds a
+  language by the name shown or its English one, with or without accents ("cestina"), and sorts by Unicode's
+  root collation, which keeps "Čeština" by "Cebuánčina" with or without that data.
 - **Fit note.** After a known model is loaded, the engine measures the computer once (half a second, on its
   own thread) and judges the model as `--check` does. When it is slow here, too slow or too big for the
   memory, the status line under the panes says so, with a link to the check; a model that runs well gets no
@@ -477,8 +482,9 @@ themselves), `SelfUpdate.kt` (the window's steps of an update), `SmokeTest.kt`, 
 `DoubleCopy.kt`, `DesktopScale.kt`. The words of the window, its dialogs, the popup and the tray's menu are in
 `i18n/`: `Texts.kt` (every text, as a member each language implements, and how a language writes numbers),
 `English.kt`, their source, a file for each other language (`French.kt`, `German.kt`, `Slovak.kt`, `Czech.kt`,
-`Swedish.kt`, `Danish.kt`, `Norwegian.kt`), and `InterfaceLanguage.kt` (the eight, and `WindowLanguage`, the
-one the window speaks). The state classes keep what happened and word it when it is read.
+`Swedish.kt`, `Danish.kt`, `Norwegian.kt`), `InterfaceLanguage.kt` (the eight, and `WindowLanguage`, the
+one the window speaks) and `LanguageNames.kt`, which reads the tables of the languages' names. The state classes
+keep what happened and word it when it is read.
 
 Compose is built with Maven here, which its makers do not support; what it took is in `pom.xml`: Google's
 repository for the androidx artifacts, the `-desktop` artifacts named directly (through the plain names Maven
@@ -670,9 +676,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 377 tests: 75 in `../core` (languages, prompts,
+`./mvnw -pl app -am verify` (in the repository root) runs 380 tests: 75 in `../core` (languages, prompts,
 paragraph splitting, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 302 in 40 classes here. Of those, most need nothing either (options, log filter,
+which need nothing, and 305 in 41 classes here. Of those, most need nothing either (options, log filter,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
 the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need

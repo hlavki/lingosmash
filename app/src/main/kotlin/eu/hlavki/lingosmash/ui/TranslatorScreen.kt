@@ -77,6 +77,11 @@ import eu.hlavki.lingosmash.DownloadProgress
 import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.Languages
 import eu.hlavki.lingosmash.ui.i18n.LocalTexts
+import eu.hlavki.lingosmash.ui.i18n.Texts
+import eu.hlavki.lingosmash.ui.i18n.languageTitle
+import java.text.Collator
+import java.text.Normalizer
+import java.util.Locale
 
 internal val LanguageStyle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
 
@@ -400,7 +405,7 @@ internal fun LanguagePicker(
     var open by remember { mutableStateOf(false) }
     TextButton(onClick = { open = true }) {
         Text(
-            chosen?.let(texts::languageName) ?: detected?.let { texts.detected(texts.languageName(it)) } ?: texts.detectLanguage,
+            chosen?.let { texts.languageTitle(it) } ?: detected?.let { texts.detected(texts.languageTitle(it)) } ?: texts.detectLanguage,
             // one line: in the popup's top bar a long name ends in dots, not under the close button
             Modifier.weight(1f, fill = false),
             style = LanguageStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -414,17 +419,15 @@ internal fun LanguagePicker(
 
 /**
  * The languages by name under a search field, which has the focus as soon as the list is shown: typing narrows
- * the list at once (a name or a code), and Enter takes the first that is left. The search starts empty each time
- * the list opens: the menu composes it anew. With [detect], "Detect language" leads the list until something is
- * searched for: a search is for a language.
+ * the list at once (the name shown or the model's English one, with or without accents, or a code), and Enter
+ * takes the first that is left. The search starts empty each time the list opens: the menu composes it anew. With
+ * [detect], "Detect language" leads the list until something is searched for: a search is for a language.
  */
 @Composable
 internal fun LanguageList(chosen: Language?, languages: Languages, detect: (() -> Unit)? = null, onChoose: (Language) -> Unit) {
     val texts = LocalTexts.current
     var filter by remember { mutableStateOf("") }
-    val matching = languages.all
-        .filter { it.name.contains(filter.trim(), ignoreCase = true) || it.code.equals(filter.trim(), ignoreCase = true) }
-        .sortedBy { it.name }
+    val matching = languagesFound(languages, texts, filter)
     val first = detect?.takeIf { filter.isBlank() }
     SearchField(filter, { filter = it }, onEnter = { if (first != null) first() else matching.firstOrNull()?.let(onChoose) })
     if (first != null) {
@@ -444,11 +447,34 @@ internal fun LanguageList(chosen: Language?, languages: Languages, detect: (() -
     }
     for (language in matching) {
         DropdownMenuItem(
-            text = { Text(texts.languageName(language), fontWeight = if (language == chosen) FontWeight.SemiBold else FontWeight.Normal) },
+            text = { Text(texts.languageTitle(language), fontWeight = if (language == chosen) FontWeight.SemiBold else FontWeight.Normal) },
             onClick = { onChoose(language) },
         )
     }
 }
+
+/**
+ * The languages [filter] finds: by the name shown or the model's English one, with or without accents, or by a
+ * code; in the order of the names shown.
+ */
+internal fun languagesFound(languages: Languages, texts: Texts, filter: String): List<Language> {
+    val sought = folded(filter.trim())
+    return languages.all
+        .filter { sought in folded(texts.languageTitle(it)) || sought in folded(it.name) || it.code.equals(filter.trim(), ignoreCase = true) }
+        .sortedWith(compareBy(NAME_ORDER) { texts.languageTitle(it) })
+}
+
+/**
+ * The order of the languages' names: Unicode's root collation, the same with the JDK's locale data and without
+ * it (a distribution's runtime), which puts an accented letter by its base ("Čeština" by "Cebuánčina") and not
+ * after Z. Used on the window's thread only.
+ */
+private val NAME_ORDER: Collator = Collator.getInstance(Locale.ROOT)
+
+private val ACCENTS = Regex("\\p{M}+")
+
+/** [text] in small letters and without its accents: "cestina" finds "Čeština". */
+private fun folded(text: String) = Normalizer.normalize(text, Normalizer.Form.NFD).replace(ACCENTS, "").lowercase(Locale.ROOT)
 
 /**
  * One line 36 dp high: Material's outlined field is 56, more than the entries under it. A magnifier says what it

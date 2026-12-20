@@ -17,7 +17,10 @@ interface Texts {
     /** Between a number's whole part and its fraction: a point in English. */
     val decimalSeparator: Char
 
-    /** The name of a language to translate from or into, as it stands in a sentence. */
+    /**
+     * The name of a language to translate from or into, as it stands in a sentence: "nemčina" in Slovak. English
+     * takes the model's own name.
+     */
     fun languageName(language: Language): String = language.name
 
     // sizes and speeds
@@ -192,6 +195,12 @@ private const val GIB = 1024.0 * 1024 * 1024
  */
 fun Texts.decimal(value: Double, digits: Int = 1): String =
     "%.${digits}f".format(Locale.ROOT, value).replace('.', decimalSeparator)
+
+/**
+ * The name of [language] as it stands alone, in a list or on a button: its first letter a capital, as the languages
+ * that write their names small in a sentence ("nemčina") write them in a menu ("Nemčina").
+ */
+fun Texts.languageTitle(language: Language): String = languageName(language).replaceFirstChar { it.titlecase(Locale.ROOT) }
 
 /** The texts the window speaks in, for the composables; English where nothing provides them (the tests). */
 val LocalTexts = staticCompositionLocalOf<Texts> { English }

@@ -1,5 +1,9 @@
 {
   "reflection": [
     {"type": "eu.hlavki.lingosmash.ui.UiOptions", "allDeclaredFields": true}
+  ],
+  "resources": [
+    {"glob": "eu/hlavki/lingosmash/ui/i18n/language-names-*.tsv"},
+    {"module": "java.base", "glob": "jdk/internal/icu/impl/data/icudata/nfc.nrm"}
   ]
 }

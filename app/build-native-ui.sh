@@ -11,7 +11,10 @@
 # desktop (OpenGL) and on a virtual display (Xvfb, software rendering); a newer Compose or Skia may need it
 # recorded again: TRACE_MODEL names a model file for those runs (Hy-MT3-1.8B is enough).
 # native-ui/by-hand/ adds what a recording would only catch for the options of that run: picocli reads every
-# field of UiOptions, so all of them are registered, the options a new version adds included.
+# field of UiOptions, so all of them are registered, the options a new version adds included; the tables of the
+# languages' names, which a window reads only in a language other than English; and the JDK's normalization
+# data, which the language list reads only when it is opened (its search ignores accents, its order is a
+# Collator's).
 #
 # The result is target/native-ui: the executable, the JDK libraries native-image puts beside it (libawt*.so,
 # libfontmanager.so, ...), and lib/libjawt.so from the GraalVM, which Skia loads from java.home/lib and

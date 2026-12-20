@@ -1,8 +1,14 @@
 package eu.hlavki.lingosmash.ui.i18n
 
+import eu.hlavki.lingosmash.Language
+
 /** The window in Norwegian, Bokmål, as the website has it. */
 object Norwegian : Texts {
     override val decimalSeparator = ','
+
+    private val names = LanguageNames("no")
+
+    override fun languageName(language: Language) = names.of(language)
 
     override fun tokensPerSecond(perSecond: Double, digits: Int) = "${decimal(perSecond, digits)} tokens/s"
 

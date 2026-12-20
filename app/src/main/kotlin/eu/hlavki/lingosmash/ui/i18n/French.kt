@@ -1,11 +1,17 @@
 package eu.hlavki.lingosmash.ui.i18n
 
+import eu.hlavki.lingosmash.Language
+
 /**
  * The window in French, addressing the user as the website does (vous), with its typography: a narrow no-break
  * space before a colon, a semicolon and a question mark, and sizes in octets (Go, Mo/s).
  */
 object French : Texts {
     override val decimalSeparator = ','
+
+    private val names = LanguageNames("fr")
+
+    override fun languageName(language: Language) = names.of(language)
 
     override fun gigabytes(bytes: Long) = "${decimal(bytes / 1e9)} Go"
     override fun gibibytes(bytes: Long) = "${decimal(bytes / (1024.0 * 1024 * 1024))} Gio"
