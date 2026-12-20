@@ -20,13 +20,13 @@ private const val BACKGROUND = 1_000
  */
 class Translator(
     private val generator: Generator,
-    profile: Profile,
+    private val profile: Profile,
     /**
      * The language of the text. TranslateGemma's prompt names it; Hy-MT3 detects it when it is null, and is
      * told one that is not English as background information ([Profile.sourceNote]).
      */
-    source: Language?,
-    target: Language,
+    private val source: Language?,
+    private val target: Language,
     /** The most tokens an answer may have; null derives the limit from the length of the text. */
     private val maxTokens: Int? = null,
     /** How the translation addresses the reader; null: as the model chooses. Hy-MT3 only ([Profile.takesHints]). */
@@ -37,10 +37,6 @@ class Translator(
      */
     private val context: Boolean = false,
 ) {
-    private val profile = profile
-    private val source = source
-    private val target = target
-
     // The prompt is tokenized in parts and the ids are joined. Marker strings ("<|extra_0|>", "<end_of_turn>")
     // become control tokens in the program's own parts only; in the user's text (the text to translate, the
     // background) they stay ordinary characters, whatever the user typed. Only the first part may get a
