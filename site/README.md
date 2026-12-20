@@ -18,9 +18,10 @@ npm run build     # dist/
 - `src/i18n/`: the texts. `en.ts` is the source and the shape of every language, `fr.ts` and the others translate
   it, `languages.ts` lists the languages (folder, BCP 47 tag, the language's own name). `index.ts` compares each
   translation with the English when the site is built: a text missing or added, or one whose placeholders
-  (`{email}`) or inline tags (`<kbd>`, `<code>`) differ, fails the build. The pages still name the app's buttons
-  in English, although the window itself speaks every language of the site (`app/README.md`, "Desktop window").
-  A new language: its file, a line in `languages.ts`, an import in `index.ts`, and in the window a file of
+  (`{email}`) or inline tags (`<kbd>`, `<code>`) differ, fails the build. The window speaks every language of the
+  site (`app/README.md`, "Desktop window"), and a page names its buttons as the window does in that language
+  (`app/.../ui/i18n/`); the screenshots, and the alt texts that describe them, show the English window. A new
+  language: its file, a line in `languages.ts`, an import in `index.ts`, and in the window a file of
   `app/.../ui/i18n/` and an entry of `InterfaceLanguage`.
 - `src/styles/site.css`: the layout; colours only through the tokens of `branding/colors.css`.
 

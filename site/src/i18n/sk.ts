@@ -31,7 +31,7 @@ const sk: Texts = {
     steps: [
       '<strong>Skopírujte ľubovoľný text dvakrát.</strong> V prehliadači, v PDF, v e-maile či v chate: stlačte dvakrát <kbd>Ctrl</kbd>+<kbd>C</kbd> (na Macu <kbd>Cmd</kbd>+<kbd>C</kbd>+<kbd>C</kbd>).',
       '<strong>Prečítajte si preklad.</strong> Malé okienko ho ukazuje pri kurzore myši priebežne, ako vzniká, v jazyku, ktorý ste zvolili naposledy.',
-      '<strong>Skopírujte ho alebo pokračujte.</strong> Jedno kliknutie ho skopíruje, <em>Open in window</em> ho prenesie do okna, <kbd>Esc</kbd> alebo kliknutie inam ho zavrie.',
+      '<strong>Skopírujte ho alebo pokračujte.</strong> Jedno kliknutie ho skopíruje, <em>Otvoriť v okne</em> ho prenesie do okna, <kbd>Esc</kbd> alebo kliknutie inam ho zavrie.',
     ],
     note: 'Netreba nastavovať klávesovú skratku ani nič inštalovať do iných aplikácií. Na Linuxe potrebuje reláciu Wayland a wl-clipboard.',
     alt: 'Okienko Ctrl+C+C: slovenský preklad s tlačidlami Copy a Open in window',

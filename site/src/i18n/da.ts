@@ -31,7 +31,7 @@ const da: Texts = {
     steps: [
       '<strong>Kopiér hvilken som helst tekst to gange.</strong> I en browser, en PDF, en e-mail, en chat: tryk <kbd>Ctrl</kbd>+<kbd>C</kbd> to gange (<kbd>Cmd</kbd>+<kbd>C</kbd>+<kbd>C</kbd> på en Mac).',
       '<strong>Læs oversættelsen.</strong> Et lille pop op-vindue ved musen viser den på det sprog, du valgte sidst, efterhånden som den bliver skrevet.',
-      '<strong>Kopiér den, eller arbejd videre.</strong> Ét klik kopierer den; <em>Open in window</em> tager den videre; <kbd>Esc</kbd> eller et klik et andet sted lukker den.',
+      '<strong>Kopiér den, eller arbejd videre.</strong> Ét klik kopierer den; <em>Åbn i vinduet</em> tager den videre; <kbd>Esc</kbd> eller et klik et andet sted lukker den.',
     ],
     note: 'Ingen genvej at sætte op, intet at installere i andre programmer. På Linux kræver det en Wayland-session og wl-clipboard.',
     alt: 'Pop op-vinduet til Ctrl+C+C: en slovakisk oversættelse med Copy og Open in window',

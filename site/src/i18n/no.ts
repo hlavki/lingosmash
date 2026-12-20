@@ -31,7 +31,7 @@ const no: Texts = {
     steps: [
       '<strong>Kopier hvilken som helst tekst to ganger.</strong> I en nettleser, en PDF, en e-post, en chat: trykk <kbd>Ctrl</kbd>+<kbd>C</kbd> to ganger (<kbd>Cmd</kbd>+<kbd>C</kbd>+<kbd>C</kbd> på Mac).',
       '<strong>Les oversettelsen.</strong> Et lite sprettoppvindu viser den ved musepekeren mens den skrives, på språket du valgte sist.',
-      '<strong>Kopier den, eller fortsett.</strong> Ett klikk kopierer den; <em>Open in window</em> tar den videre; <kbd>Esc</kbd> eller et klikk et annet sted lukker den.',
+      '<strong>Kopier den, eller fortsett.</strong> Ett klikk kopierer den; <em>Åpne i vinduet</em> tar den videre; <kbd>Esc</kbd> eller et klikk et annet sted lukker den.',
     ],
     note: 'Ingen hurtigtast å sette opp, ingenting å installere i andre programmer. På Linux trenger den en Wayland-økt og wl-clipboard.',
     alt: 'Sprettoppvinduet til Ctrl+C+C: en slovakisk oversettelse, med knappene Copy og Open in window',
