@@ -1,7 +1,8 @@
 # The server in step with the app: design
 
-Status: decided by the owner on 20 December 2026 (the last section). Step 1 of the plan is merged (#7), step 2
-is in pull request #8, and step 3 builds on it. Written the same day against `main` at 55ab626, where
+Status: built, all three steps of the plan, decided by the owner on 20 December 2026 (the last section): pull
+requests #7, #8 and #9, and the words of UNAVAILABLE ("Seen on the way") in #11, all merged that day. The note
+for the app as a client of the server comes next. Written the same day against `main` at 55ab626, where
 `./mvnw -pl server -am verify` reports `Tests run: 75` for `core/` and `Tests run: 25` for `server/`, none failed,
 none skipped.
 
