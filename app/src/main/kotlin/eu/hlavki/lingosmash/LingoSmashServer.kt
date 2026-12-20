@@ -45,6 +45,15 @@ class LingoSmashServer(url: String, private val apiKey: String? = null) : AutoCl
     val modelName: String
     val profile: Profile
 
+    /**
+     * Whether the server is older than the contract this program speaks: it does not say that its model takes a
+     * form of address, or can tell which language a text is in, where the model's profile can. Such a server
+     * (0.4.0 and before) ignores the form of address, the second language, the question which language a text is
+     * in, `no_context` and `max_tokens`, without a word. With a model that can do neither (TranslateGemma) it cannot
+     * be told.
+     */
+    val isOutdated: Boolean
+
     init {
         try {
             val info = call { stub.withDeadlineAfter(INFO_SECONDS, TimeUnit.SECONDS).getServerInfo(GetServerInfoRequest.getDefaultInstance()) }
@@ -54,6 +63,8 @@ class LingoSmashServer(url: String, private val apiKey: String? = null) : AutoCl
                 "the LingoSmash server at ${this.url} runs a model of the profile ${info.profile}, which this version of " +
                         "LingoSmash does not know: update it",
             )
+            isOutdated = (profile.takesHints && !info.takesFormality) ||
+                    (profile.languageQuestion() != null && !info.detectsSourceLanguage)
         } catch (e: Exception) {
             close()
             throw e

@@ -129,6 +129,7 @@ interface Texts {
     val lookDaily: String
     val asksGitHubDaily: String
     val serversModel: String
+    val serverOutdated: String
     val serverChooses: String
     val checkingComputer: String
     fun onThisComputer(size: String): String

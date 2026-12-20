@@ -40,6 +40,21 @@ class LingoSmashServerCliTest {
     }
 
     @Test
+    fun `an out-of-date server is named when the run asks for what it ignores`() {
+        fake.outdated = true
+        val plain = lingosmash("--server", fake.url, "--to", "sk", "Good morning")
+        assertEquals(0, plain.status, plain.err)
+        assertEquals("", plain.err, "nothing asked that it ignores")
+        val asked = lingosmash("--server", fake.url, "--to", "sk", "--formal", "--max-tokens", "64", "Good morning")
+        assertEquals(0, asked.status, asked.err)
+        assertEquals("[Slovak] Good morning\n", asked.out)
+        assertContains(asked.err, "is older than this program and ignores --formal, --max-tokens: it needs an update")
+        assertContains(lingosmash("--server", fake.url, "--info").out, "0.4.0 (older than this program: it needs an update)")
+        fake.outdated = false
+        assertEquals("", lingosmash("--server", fake.url, "--to", "sk", "--formal", "Good morning").err)
+    }
+
+    @Test
     fun `its wishes travel as the request's fields`() {
         val run = lingosmash("--server", fake.url, "--from", "de", "--to", "sk", "--formal", "--no-context", "--max-tokens", "40", "Gift")
         assertEquals(0, run.status, run.err)

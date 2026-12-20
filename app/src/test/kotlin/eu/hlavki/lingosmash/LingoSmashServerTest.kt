@@ -40,6 +40,16 @@ class LingoSmashServerTest {
     }
 
     @Test
+    fun `a server that does not say what its model can do is out of date`() {
+        LingoSmashServer(fake.url).use { assertFalse(it.isOutdated) }
+        fake.outdated = true
+        LingoSmashServer(fake.url).use { assertTrue(it.isOutdated, "Hy-MT3 takes a form of address; server 0.4.0 does not say so") }
+        // TranslateGemma takes no form of address and detects nothing: an old server's silence is its model's
+        fake.profile = "translategemma"
+        LingoSmashServer(fake.url).use { assertFalse(it.isOutdated) }
+    }
+
+    @Test
     fun `every wish reaches its field`() {
         LingoSmashServer(fake.url).use { server ->
             val done = server.translate(

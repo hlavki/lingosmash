@@ -113,6 +113,7 @@ object Czech : Texts {
     override val lookDaily = "Denně hledat nové verze"
     override val asksGitHubDaily = "Jednou denně se zeptá GitHubu"
     override val serversModel = "Model serveru"
+    override val serverOutdated = "Server je zastaralý: některá nastavení nemají účinek"
     override val serverChooses = "Spuštěno s --server: model vybírá server"
     override val checkingComputer = "Kontroluje se tento počítač…"
     override fun onThisComputer(size: String) = "$size na tomto počítači"

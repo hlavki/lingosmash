@@ -103,6 +103,7 @@ object English : Texts {
     override val lookDaily = "Look for new versions daily"
     override val asksGitHubDaily = "Asks GitHub once a day"
     override val serversModel = "The server's model"
+    override val serverOutdated = "The server is out of date: some settings have no effect"
     override val serverChooses = "Started with --server: the server chooses it"
     override val checkingComputer = "Checking this computer…"
     override fun onThisComputer(size: String) = "$size on this computer"

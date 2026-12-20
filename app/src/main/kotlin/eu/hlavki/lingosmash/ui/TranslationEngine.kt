@@ -82,9 +82,13 @@ sealed interface EngineState {
 
     /**
      * [device] says where the model computes, for the status line; [known] is the known model loaded (null for
-     * a file of the user's, and for a server's model).
+     * a file of the user's, and for a server's model); [serverOutdated]: a LingoSmash server older than this program,
+     * which ignores some of the settings ([LingoSmashServer.isOutdated]).
      */
-    class Ready(val profile: Profile, val modelName: String, val device: String, val known: KnownModel? = null) : EngineState
+    class Ready(
+        val profile: Profile, val modelName: String, val device: String, val known: KnownModel? = null,
+        val serverOutdated: Boolean = false,
+    ) : EngineState
 
     class Failed(val message: String) : EngineState
 
@@ -306,7 +310,9 @@ class TranslationEngine(
             val connected = LingoSmashServer(server, serverKey).also { lingoSmashServer = it }
             profile = connected.profile
             side = ByLingoSmashServer(connected, closing)
-            return EngineState.Ready(connected.profile, connected.modelName, "LingoSmash server ${connected.url.authority}")
+            return EngineState.Ready(
+                connected.profile, connected.modelName, "LingoSmash server ${connected.url.authority}", serverOutdated = connected.isOutdated,
+            )
         }
         val connected = LlamaServer(server, serverKey).also { llamaServer = it }
         profile = connected.profile ?: throw Failure(

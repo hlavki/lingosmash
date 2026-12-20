@@ -570,6 +570,14 @@ already), and `--stats` tells the generated tokens, the first piece and the whol
 server's own sentence and exit code 1; what the command line knows before calling stays a usage error (2).
 Over `grpc://` the text and the key travel unencrypted, as over `http://`.
 
+A server older than this program (0.4.0 and before) ignores the form of address, the second language, the
+question which language a text is in, `--no-context` and `--max-tokens`, without a word. The program tells it by
+what the server says of its model: GetServerInfo's `takes_formality` and `detects_source_language`, which a
+server of today sets for Hy-MT3 and an old one does not have (`LingoSmashServer.isOutdated`). The command line
+then warns when a run asks for one of them, `--info` says so after the version, and the window adds "The server is
+out of date: some settings have no effect" to its status line. With TranslateGemma, which takes neither, an old
+server cannot be told.
+
 `LingoSmashServer.kt` is the client: grpc-java with its OkHttp transport and protobuf's lite runtime, the
 contract's classes generated from `../proto/lingosmash/v1/translator.proto` at build time by
 `io.github.ascopes:protobuf-maven-plugin` (protoc and grpc-java's generator come from Maven Central, as the
@@ -721,9 +729,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 408 tests: 86 in `../core` (languages, prompts,
+`./mvnw -pl app -am verify` (in the repository root) runs 412 tests: 86 in `../core` (languages, prompts,
 paragraph splitting, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 322 in 44 classes here. Of those, most need nothing either (options, log filter,
+which need nothing, and 326 in 44 classes here. Of those, most need nothing either (options, log filter,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
