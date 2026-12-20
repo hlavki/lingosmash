@@ -58,7 +58,11 @@ private fun runCommand(args: Array<String>, stdin: InputStream, rawStdout: Outpu
             options.version -> out.println("lingosmash ${version()}")
             options.info -> when (val url = LlamaServer.urlOf(options.server, options.model)) {
                 null -> printInfo(out, loadLlama(options), Locations.model(options.model), options.cpuOnly)
-                else -> LlamaServer(url, LlamaServer.keyOf()).use { printServerInfo(out, it) }
+                else -> if (LingoSmashServer.isNamedBy(url)) {
+                    LingoSmashServer(url, LlamaServer.keyOf()).use { printServerInfo(out, it) }
+                } else {
+                    LlamaServer(url, LlamaServer.keyOf()).use { printServerInfo(out, it) }
+                }
             }
 
             options.listLanguages -> listLanguages(options, out)
@@ -126,8 +130,12 @@ private fun translate(options: Options, stdin: InputStream, stdout: OutputStream
     }
 
     LlamaServer.urlOf(options.server, options.model)?.let { url ->
-        LlamaServer(url, LlamaServer.keyOf()).use { server ->
-            translate(server, serverProfile(server, options), text, options, stdout, stderr)
+        if (LingoSmashServer.isNamedBy(url)) {
+            LingoSmashServer(url, LlamaServer.keyOf()).use { server -> translate(server, text, options, stdout, stderr) }
+        } else {
+            LlamaServer(url, LlamaServer.keyOf()).use { server ->
+                translate(server, serverProfile(server, options), text, options, stdout, stderr)
+            }
         }
         return
     }
@@ -144,7 +152,11 @@ private fun translate(options: Options, stdin: InputStream, stdout: OutputStream
     }
 }
 
-private fun translate(generator: Generator, profile: Profile, text: String, options: Options, stdout: OutputStream, stderr: PrintStream) {
+/** What the command line asks of a translation, resolved against the model's [Profile]. */
+private class Wishes(val target: Language, val source: Language?, val formality: Formality?)
+
+/** The wishes of [options] for a model of [profile]; a language it does not know, or a source it lacks, is a usage error. */
+private fun wishesOf(profile: Profile, options: Options): Wishes {
     val target = options.to?.let(profile.languages::resolve) ?: profile.languages.defaultFor(Locale.getDefault())
     // TranslateGemma needs the source; Hy-MT3 detects it, and is told one that is given (Profile.sourceNote)
     val source = options.from?.let(profile.languages::resolve)
@@ -155,11 +167,48 @@ private fun translate(generator: Generator, profile: Profile, text: String, opti
         options.informal -> Formality.INFORMAL
         else -> null
     }
-    val translator = Translator(generator, profile, source, target, options.maxTokens, formality, context = !options.noContext)
+    return Wishes(target, source, formality)
+}
+
+private fun translate(generator: Generator, profile: Profile, text: String, options: Options, stdout: OutputStream, stderr: PrintStream) {
+    val wishes = wishesOf(profile, options)
+    val translator = Translator(
+        generator, profile, wishes.source, wishes.target, options.maxTokens, wishes.formality, context = !options.noContext,
+    )
     if (!translator.translateParagraphs(text, stdout)) {
         stderr.println("lingosmash: warning: the token limit cut the translation short (raise --max-tokens or --ctx)")
     }
     if (options.stats) stderr.println(stats(translator))
+}
+
+/**
+ * Translates [text] on a LingoSmash server, which prompts its model itself: the wishes travel as the request's
+ * fields, and each piece goes to [stdout] as it arrives.
+ */
+private fun translate(server: LingoSmashServer, text: String, options: Options, stdout: OutputStream, stderr: PrintStream) {
+    if (options.profile != null) {
+        throw usageError("--profile is for a model here or a llama-server: a LingoSmash server prompts its model itself")
+    }
+    val wishes = wishesOf(server.profile, options)
+    val asked = System.nanoTime()
+    var firstPiece: Long? = null
+    val done = server.translate(
+        text, wishes.source, wishes.target, formality = wishes.formality, context = !options.noContext, maxTokens = options.maxTokens,
+    ) { piece ->
+        if (firstPiece == null) firstPiece = System.nanoTime()
+        stdout.write(piece.toByteArray(Charsets.UTF_8))
+        stdout.flush()
+    }
+    stdout.write('\n'.code)
+    stdout.flush()
+    if (!done.complete) stderr.println("lingosmash: warning: the token limit cut the translation short (raise --max-tokens)")
+    if (options.stats) {
+        val now = System.nanoTime()
+        stderr.println(
+            "generated tokens: ${done.generatedTokens}, first piece after: ${seconds((firstPiece ?: now) - asked)}, " +
+                    "total: ${seconds(now - started)}",
+        )
+    }
 }
 
 private fun serverProfile(server: LlamaServer, options: Options): Profile =
@@ -171,7 +220,10 @@ private fun serverProfile(server: LlamaServer, options: Options): Profile =
 private fun listLanguages(options: Options, out: PrintStream) {
     // A known model's profile is known without the model; another model has to be loaded to tell.
     LlamaServer.urlOf(options.server, options.model)?.let { url ->
-        val profile = options.profile ?: LlamaServer(url, LlamaServer.keyOf()).use { serverProfile(it, options) }
+        val profile = when {
+            LingoSmashServer.isNamedBy(url) -> LingoSmashServer(url, LlamaServer.keyOf()).use { it.profile }
+            else -> options.profile ?: LlamaServer(url, LlamaServer.keyOf()).use { serverProfile(it, options) }
+        }
         profile.languages.all.forEach { out.println("${it.code.padEnd(12)}${it.name}") }
         return
     }

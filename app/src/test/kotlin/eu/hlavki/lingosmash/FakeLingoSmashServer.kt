@@ -1,0 +1,112 @@
+package eu.hlavki.lingosmash
+
+import eu.hlavki.lingosmash.api.v1.GetServerInfoRequest
+import eu.hlavki.lingosmash.api.v1.GetServerInfoResponse
+import eu.hlavki.lingosmash.api.v1.TranslateRequest
+import eu.hlavki.lingosmash.api.v1.TranslateResponse
+import eu.hlavki.lingosmash.api.v1.TranslationDone
+import eu.hlavki.lingosmash.api.v1.TranslationServiceGrpc
+import io.grpc.InsecureServerCredentials
+import io.grpc.Metadata
+import io.grpc.Server
+import io.grpc.ServerCall
+import io.grpc.ServerCallHandler
+import io.grpc.ServerInterceptor
+import io.grpc.ServerInterceptors
+import io.grpc.Status
+import io.grpc.okhttp.OkHttpServerBuilder
+import io.grpc.stub.ServerCallStreamObserver
+import io.grpc.stub.StreamObserver
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+
+/**
+ * A LingoSmash server for the tests: gRPC on 127.0.0.1 with the contract of `proto/`, made with grpc-okhttp's own
+ * server. It runs a "Hy-MT3 7B" ([profile]) and "translates" as the real server's fake llama-server does, by naming
+ * the target before the text word by word: "[Slovak] Good morning". A text that says it is in the target
+ * ("Slovak: Dobrý deň") goes into the second language when the request names one. It keeps every request and the
+ * authorization each came with, and answers what it is told to fail with in the server's own words.
+ */
+class FakeLingoSmashServer(
+    /** The key it wants, as the server's `lingosmash.api-keys`; null: none. */
+    private val apiKey: String? = null,
+) : AutoCloseable {
+    @Volatile
+    var profile: String = "hymt3-7b"
+
+    /** What every call to Translate ends with instead of a translation, or null. */
+    @Volatile
+    var failWith: Status? = null
+
+    /** A pause before each piece, so that a call can be aborted in the middle. */
+    @Volatile
+    var pieceDelay: Long = 0
+
+    val requests = CopyOnWriteArrayList<TranslateRequest>()
+    val authorizations = CopyOnWriteArrayList<String?>()
+
+    /** Counted down when a client gave up a translation under way. */
+    val cancelled = CountDownLatch(1)
+
+    private val languages get() = Profile.byId(profile)?.languages ?: Languages.HYMT3
+
+    private val service = object : TranslationServiceGrpc.TranslationServiceImplBase() {
+        override fun getServerInfo(request: GetServerInfoRequest, answer: StreamObserver<GetServerInfoResponse>) {
+            answer.onNext(
+                GetServerInfoResponse.newBuilder().setVersion("0.9.0").setModel("Hy-MT3-7B-IQ2.gguf").setProfile(profile)
+                    .setNeedsSourceLanguage(false).setTakesFormality(true).setDetectsSourceLanguage(true).build(),
+            )
+            answer.onCompleted()
+        }
+
+        override fun translate(request: TranslateRequest, answer: StreamObserver<TranslateResponse>) {
+            requests += request
+            (answer as ServerCallStreamObserver<TranslateResponse>).setOnCancelHandler { cancelled.countDown() }
+            failWith?.let { return answer.onError(it.asRuntimeException()) }
+            val target = languages.find(request.targetLanguage)!!
+            val second = request.secondLanguage.takeIf(String::isNotEmpty)?.let(languages::find)
+            val into = if (second != null && request.text.startsWith("${target.name}: ")) second else target
+            val words = "[${into.name}] ${request.text}".split(" ")
+            val sent = if (request.maxTokens > 0) words.take(request.maxTokens) else words
+            for ((i, word) in sent.withIndex()) {
+                if (pieceDelay > 0) Thread.sleep(pieceDelay)
+                if (answer.isCancelled) return
+                answer.onNext(TranslateResponse.newBuilder().setText(if (i == 0) word else " $word").build())
+            }
+            val done = TranslationDone.newBuilder().setComplete(sent.size == words.size).setGeneratedTokens(sent.size)
+                .setSeconds(0.5).setLanguage(into.code)
+            if (request.detectSourceLanguage) done.setSourceLanguage(if (into == target) "en" else target.code)
+            answer.onNext(TranslateResponse.newBuilder().setDone(done).build())
+            answer.onCompleted()
+        }
+    }
+
+    /** The key's check, in the words of the server's ApiKeyInterceptor; it keeps what each call carried. */
+    private val keys = object : ServerInterceptor {
+        override fun <Q, A> interceptCall(call: ServerCall<Q, A>, headers: Metadata, next: ServerCallHandler<Q, A>): ServerCall.Listener<Q> {
+            val given = headers.get(AUTHORIZATION)
+            authorizations += given
+            if (apiKey != null && given != "Bearer $apiKey") {
+                call.close(Status.UNAUTHENTICATED.withDescription("an API key is needed: Authorization: Bearer KEY"), Metadata())
+                return object : ServerCall.Listener<Q>() {}
+            }
+            return next.startCall(call, headers)
+        }
+    }
+
+    private val server: Server = OkHttpServerBuilder.forPort(0, InsecureServerCredentials.create())
+        .addService(ServerInterceptors.intercept(service, keys))
+        .build()
+        .start()
+
+    /** Its address, as `--server` takes it. */
+    val url: String get() = "grpc://127.0.0.1:${server.port}"
+
+    override fun close() {
+        server.shutdownNow()
+    }
+
+    private companion object {
+        val AUTHORIZATION: Metadata.Key<String> = Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER)
+    }
+}

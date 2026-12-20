@@ -39,8 +39,9 @@ matters is what it **runs**, what it **sends**, and what **other local users or 
       `--check`/download of nothing else. A new network call is Critical unless the user asked for it.
 - [ ] With `--server`, text goes only to that URL. Plain `http://` is allowed (a LAN server); the README
       says the text travels unencrypted then. The API key comes from `LINGOSMASH_SERVER_KEY` (not an
-      option: it would show in the process list), is sent only as `Authorization: Bearer`, and appears in
-      no message, log line or `toString()`.
+      option: it would show in the process list), is sent only as `Authorization: Bearer` (to a LingoSmash
+      server, `grpc://`, in the call's metadata: `LingoSmashServer`), and appears in no message, log line or
+      `toString()`. grpc-java's own logging (`java.util.logging`) carries neither the text nor the key.
 - [ ] Nothing logs the text itself: `-v` reports lengths and counts (`TranslatorModel`,
       `TranslatorWindows`), never content. An error message that quotes a server answer is cut short and
       comes from the server, not from the user's text.

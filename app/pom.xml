@@ -32,6 +32,10 @@
              make-dist-windows.sh (./mvnw -pl app -am package -Dskiko.target=windows-x64) -->
         <skiko.target>linux-x64</skiko.target>
         <coroutines.version>1.11.0</coroutines.version>
+        <!-- a LingoSmash server's client (\-\-server grpc://): grpc-java on OkHttp with protobuf's lite runtime, the
+             protobuf version grpc-java itself is built with; protoc of the same version generates the messages -->
+        <grpc.version>1.86.0</grpc.version>
+        <protobuf.version>3.25.9</protobuf.version>
         <!-- Compile inside the Maven JVM. The default starts a Kotlin daemon that stays alive for
              two hours and keeps run files in ~/.local/share/kotlin and logs in /tmp. -->
         <kotlin.compiler.daemon>false</kotlin.compiler.daemon>
@@ -136,6 +140,29 @@
             <artifactId>slf4j-nop</artifactId>
             <version>2.0.17</version>
         </dependency>
+        <!-- A LingoSmash server's client: gRPC over HTTP/2 with OkHttp's transport, pure Java, and protobuf's lite
+             runtime for the messages of ../proto. Both programs have it: the command line's jar names each jar in
+             the cli shade below. -->
+        <dependency>
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-okhttp</artifactId>
+            <version>${grpc.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-protobuf-lite</artifactId>
+            <version>${grpc.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-stub</artifactId>
+            <version>${grpc.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.google.protobuf</groupId>
+            <artifactId>protobuf-javalite</artifactId>
+            <version>${protobuf.version}</version>
+        </dependency>
         <!-- ../core: the prompts, the languages, the translator, the llama-server client (with org.json);
              its tests' fake llama-server and recorded prompts for the tests here -->
         <dependency>
@@ -171,6 +198,40 @@
             </resource>
         </resources>
         <plugins>
+            <!-- The contract's classes, from ../proto, its only copy: lite messages and grpc-java's stub, generated into
+                 target/generated-sources before Kotlin compiles. protoc and grpc-java's generator are fetched from
+                 Maven Central as the platform's binaries, checked as Maven checks what it downloads; the server's
+                 build gets its protoc the same way, through Quarkus. -->
+            <plugin>
+                <groupId>io.github.ascopes</groupId>
+                <artifactId>protobuf-maven-plugin</artifactId>
+                <version>5.1.13</version>
+                <configuration>
+                    <protoc>${protobuf.version}</protoc>
+                    <liteOnly>true</liteOnly>
+                    <!-- the contract imports nothing; and the plugin's own resolver would trip over the exact versions
+                         of the androidx artifacts, which dependencyManagement above settles for Maven -->
+                    <ignoreProjectDependencies>true</ignoreProjectDependencies>
+                    <sourceDirectories>
+                        <sourceDirectory>${project.basedir}/../proto</sourceDirectory>
+                    </sourceDirectories>
+                    <plugins>
+                        <plugin kind="binary-maven">
+                            <groupId>io.grpc</groupId>
+                            <artifactId>protoc-gen-grpc-java</artifactId>
+                            <version>${grpc.version}</version>
+                            <options>lite</options>
+                        </plugin>
+                    </plugins>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>generate</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
             <!-- extensions=true replaces the jar lifecycle: kotlin:compile runs before compiler:compile
                  in the compile phase and reads src/main/kotlin and src/main/java, so Kotlin code can
                  call the generated Java. kapt is part of that lifecycle and is not needed here. -->
@@ -222,7 +283,7 @@
                 <configuration>
                     <!-- Tests call native code through FFM. -Dllama.lib.dir=... and -Dlingosmash.models.dir=...
                          given to Maven reach the test JVM as system properties (surefire forwards them). -->
-                    <argLine>--enable-native-access=ALL-UNNAMED</argLine>
+                    <argLine>--enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow</argLine>
                 </configuration>
             </plugin>
             <plugin>
@@ -300,8 +361,23 @@
                                     <include>org.jetbrains.kotlin:kotlin-stdlib</include>
                                     <include>info.picocli:picocli</include>
                                     <include>org.json:json</include>
+                                    <!-- a LingoSmash server's client and what it runs on; the annotation-only jars it
+                                         brings along are left out, the JVM does without them -->
+                                    <include>io.grpc:*</include>
+                                    <include>com.google.protobuf:protobuf-javalite</include>
+                                    <include>com.google.guava:guava</include>
+                                    <include>com.google.guava:failureaccess</include>
+                                    <include>com.google.code.gson:gson</include>
+                                    <include>com.google.android:annotations</include>
+                                    <include>com.squareup.okio:*</include>
+                                    <include>io.perfmark:perfmark-api</include>
                                 </includes>
                             </artifactSet>
+                            <transformers>
+                                <!-- grpc-java finds its channel, name resolver and load balancers through
+                                     META-INF/services, which several of its jars have: merged, not the first kept -->
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+                            </transformers>
                             <filters>
                                 <filter>
                                     <artifact>${project.groupId}:${project.artifactId}</artifact>
@@ -319,6 +395,35 @@
                                 </filter>
                                 <filter>
                                     <artifact>info.picocli:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/MANIFEST.MF</exclude>
+                                        <exclude>META-INF/versions/**</exclude>
+                                    </excludes>
+                                </filter>
+                                <filter>
+                                    <artifact>io.grpc:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/MANIFEST.MF</exclude>
+                                        <exclude>META-INF/versions/**</exclude>
+                                    </excludes>
+                                </filter>
+                                <filter>
+                                    <artifact>com.google.*:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/MANIFEST.MF</exclude>
+                                        <exclude>META-INF/versions/**</exclude>
+                                        <exclude>module-info.class</exclude>
+                                    </excludes>
+                                </filter>
+                                <filter>
+                                    <artifact>com.squareup.okio:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/MANIFEST.MF</exclude>
+                                        <exclude>META-INF/versions/**</exclude>
+                                    </excludes>
+                                </filter>
+                                <filter>
+                                    <artifact>io.perfmark:*</artifact>
                                     <excludes>
                                         <exclude>META-INF/MANIFEST.MF</exclude>
                                         <exclude>META-INF/versions/**</exclude>

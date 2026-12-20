@@ -31,6 +31,9 @@ The app is in `app/`; its commands below run there (`cd app`). The website is `s
 - `--server`: the llama.cpp release archive in `native/.dl/` has `llama-server`; unpack it to a scratch
   folder and run `LD_LIBRARY_PATH=DIR DIR/llama-server -m MODEL --port 18931 -c 4096 -np 1` (`-t 4 --device none`
   for the CPU). Translations through it must equal the local ones on the same device and threads.
+- `--server grpc://`: a LingoSmash server in front of that llama-server, built with `./mvnw -pl server -am
+  package -DskipTests` and started with `QUARKUS_HTTP_PORT=18970 LINGOSMASH_LLAMA_SERVER_URL=http://127.0.0.1:18931
+  java -jar server/target/quarkus-app/quarkus-run.jar`. Through it the text must equal the llama-server's.
 - Distributions: `./make-dist.sh` (Linux, jpackage window), `NATIVE_UI=1 ./make-dist.sh` after
   `./build-native-ui.sh` (native window), `./make-dist-windows.sh` (command line; the window needs
   `-Dskiko.target=windows-x64` and jpackage on Windows, `app/scripts/package-ui-windows.ps1`). Each refuses an

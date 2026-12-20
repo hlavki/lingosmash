@@ -91,8 +91,9 @@ flowchart LR
 
 On a computer of its own, everything is in one place: the window or the command line, llama.cpp and the
 model, on the GPU when there is one. On a network, one strong computer holds the model for all of them.
-Today the app reaches that computer's llama-server directly (`--server URL`); the LingoSmash server in
-[`server/`](server/README.md), a skeleton for now, is to stand between them with keys, limits and metrics.
+The app reaches that computer's llama-server directly (`--server http://...`), or, from the command line, the
+LingoSmash server in [`server/`](server/README.md), which stands in front of it with keys, limits and metrics
+(`--server grpc://...`).
 Either way the text is turned into the prompt here and handed to the model as tokens, by the code both
 sides share in [`core/`](core/README.md), so a sentence gets the same translation wherever the model runs.
 
@@ -116,6 +117,7 @@ flowchart TB
     core --> app
     core --> server
     proto --> server
+    proto --> app
 
     classDef box fill:#FFFFFF,stroke:#D0D7DE,stroke-width:1px,color:#1F2328
     classDef shared fill:#F3F4F6,stroke:#D0D7DE,stroke-width:1px,color:#1F2328
@@ -129,7 +131,7 @@ flowchart TB
 | [`app/`](app/README.md) | The app: command line and window, its build scripts and tests |
 | [`core/`](core/README.md) | The library the app and the server share: the models' prompts and languages, the translator, the llama-server client |
 | [`server/`](server/README.md) | The server, a skeleton: translations over gRPC with the model of a llama-server, for clients in one's own network |
-| [`proto/`](proto/lingosmash/v1/translator.proto) | The gRPC contract between clients and the server |
+| [`proto/`](proto/lingosmash/v1/translator.proto) | The gRPC contract between clients and the server; the app compiles it as a client |
 | [`site/`](site/README.md) | The website, built with Astro and published on GitHub Pages |
 | [`branding/`](branding/README.md) | The brand kit: logo, symbol, app icon, colours and the guide; the app and the website take their artwork from here |
 | `.github/` | The workflows, one per part, each running only when its files change |

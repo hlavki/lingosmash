@@ -112,8 +112,8 @@ Closing it leaves an icon in the notification area, and the model stays loaded; 
 (Ctrl+C+C) in any program shows its translation in a small popup.
 
 Run lingosmash from this directory, or add the directory to the PATH. The model runs on this computer; the
-text goes elsewhere only when you name a llama-server with --server (or LINGOSMASH_SERVER), and over plain
-http unencrypted. A GPU is used through Vulkan when its driver is installed, otherwise the CPU; --cpu uses the
+text goes elsewhere only when you name a server with --server (or LINGOSMASH_SERVER): a llama-server at http://,
+or a LingoSmash server at grpc://, over both unencrypted. A GPU is used through Vulkan when its driver is installed, otherwise the CPU; --cpu uses the
 CPU in any case. lingosmash --check tells whether the models fit this computer.
 
 Things to know

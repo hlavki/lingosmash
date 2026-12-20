@@ -1,0 +1,146 @@
+package eu.hlavki.lingosmash
+
+import eu.hlavki.lingosmash.api.v1.Formality as ApiFormality
+import io.grpc.Status
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The client of a LingoSmash server, against [FakeLingoSmashServer]. */
+class LingoSmashServerTest {
+    private val fake = FakeLingoSmashServer()
+    private val slovak = Languages.HYMT3.resolve("sk")
+    private val english = Languages.HYMT3.resolve("en")
+
+    @AfterTest
+    fun stop() = fake.close()
+
+    @Test
+    fun `it asks what the server runs, and translates in pieces`() {
+        LingoSmashServer(fake.url).use { server ->
+            assertEquals("0.9.0", server.version)
+            assertEquals("Hy-MT3-7B-IQ2.gguf", server.modelName)
+            assertEquals(Profile.HYMT3_7B, server.profile)
+            val pieces = CopyOnWriteArrayList<String>()
+            val done = server.translate("Good morning", null, slovak) { pieces += it }
+            assertEquals(listOf("[Slovak]", " Good", " morning"), pieces)
+            assertTrue(done.complete)
+            assertEquals(3, done.generatedTokens)
+            assertEquals(slovak, done.language)
+            assertNull(done.source, "not asked")
+        }
+    }
+
+    @Test
+    fun `every wish reaches its field`() {
+        LingoSmashServer(fake.url).use { server ->
+            val done = server.translate(
+                "Slovak: Dobrý deň", null, slovak, second = english, formality = Formality.INFORMAL, context = false,
+                maxTokens = 50, detectSource = true,
+            ) {}
+            val request = fake.requests.single()
+            assertEquals("sk", request.targetLanguage)
+            assertEquals("en", request.secondLanguage)
+            assertEquals(ApiFormality.FORMALITY_INFORMAL, request.formality)
+            assertTrue(request.noContext)
+            assertEquals(50, request.maxTokens)
+            assertTrue(request.detectSourceLanguage)
+            assertEquals("", request.sourceLanguage)
+            assertEquals(english, done.language, "the text was in the target: the second language")
+            assertEquals(slovak, done.source)
+            // a source given: nothing to detect, and the source travels
+            server.translate("Gift", Languages.HYMT3.resolve("de"), slovak, detectSource = true) {}
+            assertEquals("de", fake.requests.last().sourceLanguage)
+            assertFalse(fake.requests.last().detectSourceLanguage)
+        }
+    }
+
+    @Test
+    fun `the key travels as a bearer token, and no message carries it`() {
+        FakeLingoSmashServer(apiKey = "s3cret").use { guarded ->
+            LingoSmashServer(guarded.url, "s3cret").use { it.translate("Hi", null, slovak) {} }
+            assertEquals("Bearer s3cret", guarded.authorizations.last())
+            val wrong = assertFailsWith<Failure> { LingoSmashServer(guarded.url, "wrong") }
+            assertEquals("the LingoSmash server at ${guarded.url} does not take the API key in \$LINGOSMASH_SERVER_KEY", wrong.message)
+            assertFalse("wrong" in wrong.message!!.substringBefore("does not"), wrong.message)
+            val none = assertFailsWith<Failure> { LingoSmashServer(guarded.url) }
+            assertEquals("the LingoSmash server at ${guarded.url} wants an API key: give it in \$LINGOSMASH_SERVER_KEY", none.message)
+        }
+    }
+
+    @Test
+    fun `a server that is not there is a failure, not an exception`() {
+        val failure = assertFailsWith<Failure> { LingoSmashServer("grpc://127.0.0.1:1") }
+        assertContains(failure.message!!, "cannot reach the LingoSmash server at grpc://127.0.0.1:1")
+        assertEquals(1, failure.exitCode)
+    }
+
+    @Test
+    fun `the server's refusals read as sentences, with its own words`() {
+        LingoSmashServer(fake.url).use { server ->
+            fun refusal(status: Status): String {
+                fake.failWith = status
+                return assertFailsWith<Failure> { server.translate("Hi", null, slovak) {} }.message!!
+            }
+            assertEquals(
+                "the LingoSmash server at ${fake.url} refuses the request: paragraph 1 makes a prompt of 5012 tokens",
+                refusal(Status.INVALID_ARGUMENT.withDescription("paragraph 1 makes a prompt of 5012 tokens")),
+            )
+            assertEquals(
+                "the LingoSmash server at ${fake.url}: no llama-server behind this server can translate now",
+                refusal(Status.UNAVAILABLE.withDescription("no llama-server behind this server can translate now")),
+            )
+            assertEquals(
+                "the LingoSmash server at ${fake.url}: too many requests: try again in a minute",
+                refusal(Status.RESOURCE_EXHAUSTED.withDescription("too many requests: 60 a minute")),
+            )
+            assertEquals("the server at ${fake.url} is no LingoSmash server this version can talk to", refusal(Status.UNIMPLEMENTED))
+        }
+    }
+
+    @Test
+    fun `abort ends the call, and the server sees it go`() {
+        fake.pieceDelay = 50
+        LingoSmashServer(fake.url).use { server ->
+            val pieces = CopyOnWriteArrayList<String>()
+            var outcome: Throwable? = null
+            val translating = thread {
+                outcome = runCatching { server.translate("one two three four five six seven eight nine ten", null, slovak) { pieces += it } }
+                    .exceptionOrNull()
+            }
+            while (pieces.size < 2) Thread.sleep(5)
+            server.abort()
+            translating.join(5_000)
+            assertTrue(outcome is Failure, "$outcome")
+            assertTrue(fake.cancelled.await(5, TimeUnit.SECONDS), "the server should see the call go")
+            assertTrue(pieces.size < 11, "it stopped: $pieces")
+        }
+    }
+
+    @Test
+    fun `a profile this version does not know is refused with the way out`() {
+        fake.profile = "hymt9-100b"
+        assertContains(assertFailsWith<Failure> { LingoSmashServer(fake.url) }.message!!, "does not know: update it")
+    }
+
+    @Test
+    fun `an address names a LingoSmash server by its scheme, with its ports, and a path is a usage error`() {
+        assertTrue(LingoSmashServer.isNamedBy("grpc://host:8070"))
+        assertTrue(LingoSmashServer.isNamedBy(" GRPCS://host"))
+        assertFalse(LingoSmashServer.isNamedBy("http://host:8080"))
+        assertEquals("grpc://host:8070", LingoSmashServer.parse("grpc://host").toString())
+        assertEquals("grpcs://host:443", LingoSmashServer.parse("grpcs://host").toString())
+        assertEquals("grpc://host:9000", LingoSmashServer.parse("grpc://host:9000/").toString())
+        for (wrong in listOf("grpc://host:8070/lingosmash", "grpc://", "grpc://host?x=1", "grpc://user@host")) {
+            assertEquals(2, assertFailsWith<Failure>(wrong) { LingoSmashServer.parse(wrong) }.exitCode, wrong)
+        }
+    }
+}

@@ -16,13 +16,13 @@ The READMEs are the documentation, and they are kept true: the root `README.md` 
 ## Layout
 
 - `app/`: the app. `eu.hlavki.lingosmash` is the command line and what both programs use (models, downloads,
-  the system check, updates, llama.cpp), `...ui` the window, `...ffi` jextract's output, never edited by hand.
+  the system check, updates, llama.cpp, a LingoSmash server's client), `...ui` the window, `...ffi` jextract's output, never edited by hand.
   Its scripts fetch llama.cpp (`get-llama.sh`), build the distributions (`make-dist*.sh`) and the native
   executables (`build-native*.sh`).
 - `core/`: what the app and the server share: the models' prompts and languages, the translator, the client
   of a llama-server. Kotlin's standard library and org.json, nothing else.
 - `server/`: the LingoSmash server, a skeleton: Quarkus and gRPC in front of a llama-server.
-- `proto/`: the gRPC contract between clients and the server.
+- `proto/`: the gRPC contract between clients and the server; the app compiles it as a client.
 - `site/`: the website, Astro, on GitHub Pages. English is the source of its texts (`site/src/i18n/en.ts`), as
   it is of the window's (`app/.../ui/i18n/English.kt`), which speaks the same eight languages.
 - `branding/`: logo, colours and the guide for texts users read; the app and the website take their artwork
