@@ -56,6 +56,9 @@ cd site && npm ci && npm run build   # the website
 
 ## Habits
 
+- **Design with Fable, implement with Opus.** A design note, its decisions and the questions to the owner are
+  worked out with Claude Fable; the code, its tests and its documents are then written with Claude Opus, from
+  the note.
 - **Read the part's README first**, and use its words in names, messages and comments.
 - **The documents change in the same commit as the code**: an option, a size, a measurement, a test count,
   the list of sources, "Not done" in `app/README.md`; a skill that names a class or a script that moved.
