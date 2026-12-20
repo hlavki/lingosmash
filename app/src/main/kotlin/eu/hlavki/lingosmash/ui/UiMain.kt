@@ -10,7 +10,6 @@ import eu.hlavki.lingosmash.ModelStore
 import eu.hlavki.lingosmash.NativeLog
 import eu.hlavki.lingosmash.Options.Companion.countsArePositive
 import eu.hlavki.lingosmash.describe
-import eu.hlavki.lingosmash.usageError
 import eu.hlavki.lingosmash.ui.i18n.InterfaceLanguage
 import eu.hlavki.lingosmash.ui.i18n.Texts
 import eu.hlavki.lingosmash.ui.i18n.WindowLanguage
@@ -75,13 +74,13 @@ private fun parseOptions(args: Array<String>): UiOptions? {
 }
 
 /**
- * The URL of the llama-server to translate with (`--server`, else `$LINGOSMASH_SERVER` when no model is named),
- * or null: the model is loaded here. One that is no URL ends the program.
+ * The address of the server to translate with (`--server`, else `$LINGOSMASH_SERVER` when no model is named): a
+ * llama-server's, or a LingoSmash server's (`grpc://`); null: the model is loaded here. One that is no such address
+ * ends the program.
  */
 private fun serverOf(options: UiOptions): String? = try {
     LlamaServer.urlOf(options.server, options.model)?.also { url ->
-        if (LingoSmashServer.isNamedBy(url)) throw usageError("the window does not translate through a LingoSmash server yet: the command line does")
-        LlamaServer.parse(url)
+        if (LingoSmashServer.isNamedBy(url)) LingoSmashServer.parse(url) else LlamaServer.parse(url)
     }
 } catch (e: Failure) {
     System.err.println("lingosmash-ui: ${e.message} (see --help)")

@@ -76,7 +76,7 @@ object Danish : Texts {
     override val noDiskSpace = "Ikke nok ledig diskplads til den"
     override fun slowOnThisComputer(tokensPerSecond: Double?) = "Langsom på denne computer" + about(tokensPerSecond)
     override val tooBigForMemory = "For stor til denne computers hukommelse"
-    override val serverRunsModel = "Modellen kører på llama-serveren: denne computer sender den kun teksten."
+    override val serverRunsModel = "Modellen kører på serveren: denne computer sender den kun teksten."
     override fun alsoRunsWellHere(model: String) = "$model ville også køre godt på denne computer."
     override fun bestRunsWell(model: String, chooseIt: Boolean) =
         "$model, den bedste af modellerne, kører godt her${if (chooseIt) ": vælg den i indstillingerne" else ""}."
@@ -109,7 +109,7 @@ object Danish : Texts {
     override val thisWindow = "Dette vindue"
     override val lookDaily = "Søg efter nye versioner dagligt"
     override val asksGitHubDaily = "Spørger GitHub én gang om dagen"
-    override val serversModel = "llama-serverens model"
+    override val serversModel = "Serverens model"
     override val serverChooses = "Startet med --server: serveren vælger den"
     override val checkingComputer = "Kontrollerer denne computer…"
     override fun onThisComputer(size: String) = "$size på denne computer"

@@ -76,7 +76,7 @@ object Swedish : Texts {
     override val noDiskSpace = "Inte tillräckligt med ledigt diskutrymme för den"
     override fun slowOnThisComputer(tokensPerSecond: Double?) = "Långsam på den här datorn" + about(tokensPerSecond)
     override val tooBigForMemory = "För stor för den här datorns minne"
-    override val serverRunsModel = "Modellen körs på llama-servern: den här datorn skickar bara texten till den."
+    override val serverRunsModel = "Modellen körs på servern: den här datorn skickar bara texten till den."
     override fun alsoRunsWellHere(model: String) = "$model skulle också fungera bra på den här datorn."
     override fun bestRunsWell(model: String, chooseIt: Boolean) =
         "$model, den bästa av modellerna, fungerar bra här${if (chooseIt) ": välj den i inställningarna" else ""}."
@@ -109,7 +109,7 @@ object Swedish : Texts {
     override val thisWindow = "Det här fönstret"
     override val lookDaily = "Sök efter nya versioner dagligen"
     override val asksGitHubDaily = "Frågar GitHub en gång om dagen"
-    override val serversModel = "llama-serverns modell"
+    override val serversModel = "Serverns modell"
     override val serverChooses = "Startad med --server: servern väljer den"
     override val checkingComputer = "Kontrollerar den här datorn…"
     override fun onThisComputer(size: String) = "$size på den här datorn"

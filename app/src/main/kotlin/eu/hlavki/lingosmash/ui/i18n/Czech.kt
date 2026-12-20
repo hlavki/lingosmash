@@ -80,7 +80,7 @@ object Czech : Texts {
     override val noDiskSpace = "Není pro něj dost volného místa na disku"
     override fun slowOnThisComputer(tokensPerSecond: Double?) = "Na tomto počítači pomalý" + about(tokensPerSecond)
     override val tooBigForMemory = "Na paměť tohoto počítače je příliš velký"
-    override val serverRunsModel = "Model běží na llama-serveru: tento počítač mu jen posílá text."
+    override val serverRunsModel = "Model běží na serveru: tento počítač mu jen posílá text."
     override fun alsoRunsWellHere(model: String) = "I $model by na tomto počítači běžel dobře."
     override fun bestRunsWell(model: String, chooseIt: Boolean) =
         "$model, nejlepší z modelů, tu běží dobře${if (chooseIt) ": vyberte ho v nastavení" else ""}."
@@ -112,7 +112,7 @@ object Czech : Texts {
     override val thisWindow = "Toto okno"
     override val lookDaily = "Denně hledat nové verze"
     override val asksGitHubDaily = "Jednou denně se zeptá GitHubu"
-    override val serversModel = "Model llama-serveru"
+    override val serversModel = "Model serveru"
     override val serverChooses = "Spuštěno s --server: model vybírá server"
     override val checkingComputer = "Kontroluje se tento počítač…"
     override fun onThisComputer(size: String) = "$size na tomto počítači"

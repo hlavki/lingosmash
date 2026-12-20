@@ -91,9 +91,8 @@ flowchart LR
 
 On a computer of its own, everything is in one place: the window or the command line, llama.cpp and the
 model, on the GPU when there is one. On a network, one strong computer holds the model for all of them.
-The app reaches that computer's llama-server directly (`--server http://...`), or, from the command line, the
-LingoSmash server in [`server/`](server/README.md), which stands in front of it with keys, limits and metrics
-(`--server grpc://...`).
+The app reaches that computer's llama-server directly (`--server http://...`), or the LingoSmash server in
+[`server/`](server/README.md), which stands in front of it with keys, limits and metrics (`--server grpc://...`).
 Either way the text is turned into the prompt here and handed to the model as tokens, by the code both
 sides share in [`core/`](core/README.md), so a sentence gets the same translation wherever the model runs.
 

@@ -207,6 +207,5 @@ paragraphs on both slots at once, a translation cut at `max_tokens`, and grpcurl
 
 ## Not done yet
 
-- **The window as a client of this server.** The command line is one (`lingosmash --server grpc://...`,
-  [`../app`](../app/README.md), "A LingoSmash server"); the window still speaks to a llama-server directly.
-- Accounts instead of fixed keys, a limit shared by several servers, TLS of its own.
+- Accounts instead of fixed keys, a limit shared by several servers, TLS of its own. (The app is a client:
+  `lingosmash --server grpc://...` and the window, [`../app`](../app/README.md), "A LingoSmash server".)
