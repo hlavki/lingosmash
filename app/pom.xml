@@ -35,6 +35,9 @@
         <!-- Compile inside the Maven JVM. The default starts a Kotlin daemon that stays alive for
              two hours and keeps run files in ~/.local/share/kotlin and logs in /tmp. -->
         <kotlin.compiler.daemon>false</kotlin.compiler.daemon>
+        <!-- Where Maven keeps what it downloads, for the path of the Compose compiler plugin below. A build
+             with another place names it the usual way, which goes before this: -Dmaven.repo.local=DIR. -->
+        <maven.repo.local>${user.home}/.m2/repository</maven.repo.local>
         <main.class>eu.hlavki.lingosmash.MainKt</main.class>
         <ui.main.class>eu.hlavki.lingosmash.ui.UiMainKt</ui.main.class>
     </properties>
@@ -190,8 +193,13 @@
                     <args>
                         <!-- The Compose compiler plugin turns @Composable functions into what the Compose runtime
                              calls. kotlin-maven-plugin has no name for it, so it is given as a file: the jar the
-                             dependency below puts into the local repository. -->
-                        <arg>-Xplugin=${settings.localRepository}/org/jetbrains/kotlin/kotlin-compose-compiler-plugin-embeddable/${kotlin.version}/kotlin-compose-compiler-plugin-embeddable-${kotlin.version}.jar</arg>
+                             dependency below puts into the local repository.
+                             The path is made of what a POM resolves by itself (maven.repo.local, above), not of
+                             ${settings.localRepository}: IntelliJ IDEA takes this argument from the POM to load
+                             the plugin into its editor, and what only a running Maven resolves stays as written
+                             there. Without the plugin the editor marks every @Composable lambda as an error
+                             ("actual type is '() -> Unit', but 'ComposableFunction1<...>' was expected"). -->
+                        <arg>-Xplugin=${maven.repo.local}/org/jetbrains/kotlin/kotlin-compose-compiler-plugin-embeddable/${kotlin.version}/kotlin-compose-compiler-plugin-embeddable-${kotlin.version}.jar</arg>
                     </args>
                 </configuration>
                 <dependencies>
