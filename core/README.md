@@ -13,7 +13,8 @@ both translate the same way:
 - **`SecondLanguage.kt`**, `SameLanguage.kt`: where a text goes that already is in the target language. The
   models give it back word for word; `SameLanguage` sees that in the first words of a translation, and
   `SecondLanguage` says which translations are watched for it and where the text goes then, for the window and
-  the server alike.
+  the server alike. **`RoutedTranslator.kt`** follows it over one `Generator`, for the window's engine: a
+  watched translation is held back until its first words tell, and a copy is ended and translated once more.
 - **`WrappedLines.kt`**: joins the lines a PDF, a terminal or an e-mail wrapped, before a copied text is
   translated.
 - **`CodeBlocks.kt`**, `Quote.kt`: what of a text's formatting the program keeps itself, because the models do
@@ -28,7 +29,7 @@ library), because the server's Quarkus platform brings Kotlin 2.4, whose compile
 whose library runs them; the app builds it with its own Kotlin 2.5.
 
 ```bash
-./mvnw -pl core verify          # in the repository root: its 80 tests, which need nothing
+./mvnw -pl core verify          # in the repository root: its 86 tests, which need nothing
 ```
 
 Its test jar carries the fake llama-server and the recorded prompts (`Oracle`, `oracle.json`) to the app's

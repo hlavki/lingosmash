@@ -166,7 +166,8 @@ class TranslatorModelTest {
         assertFalse("Already" in model.note)
         // TranslateGemma's source may be no more than its start: there a copy still counts
         val gemma = Languages.TRANSLATEGEMMA
-        val told = TranslatorModel(engine, gemma, needsSource = true, scope, 0).also { it.chooseTarget(gemma.resolve("sk")) }
+        val gemmaEngine = FakeEngine(already = setOf("sk"), needsSource = true)
+        val told = TranslatorModel(gemmaEngine, gemma, needsSource = true, scope, 0).also { it.chooseTarget(gemma.resolve("sk")) }
         told.replace(text)
         await("the English translation") { told.translation == "[en] $text" && !told.busy }
         assertEquals("en", told.redirected?.code)
@@ -277,7 +278,9 @@ class TranslatorModelTest {
         val givenUp = CompletableDeferred<Unit>()
         val wroteLate = CompletableDeferred<Unit>()
         val engine = object : Engine {
-            override suspend fun translate(text: String, source: Language?, target: Language, onText: (String) -> Unit): Translated {
+            override suspend fun translate(
+                text: String, source: Language?, target: Language, second: Language?, onText: (String) -> Unit,
+            ): Translated {
                 onText("[sk] Good")
                 withContext(NonCancellable) { givenUp.await() }
                 onText("[sk] Good morning")
