@@ -99,7 +99,7 @@ const cs: Texts = {
     title: 'Provozujte vlastní server',
     lead: 'Jeden stroj s GPU překládá pro všechny počítače ve vaší síti. Běží na něm server <code>llama-server</code> z llama.cpp s modelem; aplikace mu posílají text a ten zůstává ve vaší síti.',
     callout:
-      '<strong>Teprve začínáme.</strong> Serverová část je nová a její uživatelské rozhraní ještě není hotové: zatím se nastavuje příkazy níže, aplikace server najde, jen když ji spustíte s <code>--server</code>, a překladové API z kroku 3 aplikace zatím nepoužívá.',
+      '<strong>Teprve začínáme.</strong> Serverová část je nová a její uživatelské rozhraní ještě není hotové: zatím se nastavuje příkazy níže a aplikace server najdou, jen když je spustíte s <code>--server</code>.',
     model: {
       title: 'Server s modelem',
       text: 'Na tom stroji jednou spusťte LingoSmash: stáhne model do <code>~/.local/share/lingosmash/models</code> (seznam vypíše <code>lingosmash --models</code>). Pak s ním spusťte kontejner přímo od llama.cpp:',
@@ -111,9 +111,9 @@ const cs: Texts = {
       note: 'S klíčem: <code>LINGOSMASH_SERVER_KEY=...</code> v proměnných prostředí. Stejný model dává stejné překlady jako přímo na počítači.',
     },
     api: {
-      title: 'Překladové API, pokud ho potřebujete',
-      text: 'Pro vaše vlastní programy posílá server LingoSmash překlady průběžně přes gRPC, s API klíči, limitem požadavků, kontrolami stavu a metrikami; několik instancí llama-server za ním si dělí práci.',
-      note: 'Zprovoznění, konfigurace a soubor compose: {readme}.',
+      title: 'Klíče a limity, pokud je potřebujete',
+      text: 'Server LingoSmash stojí před serverem s modelem a přidává API klíče, limit požadavků, kontroly stavu a metriky; několik instancí llama-server za ním si dělí práci. Aplikace se k němu připojují stejně jako k serveru s modelem a vaše vlastní programy od něj dostávají překlady přes gRPC.',
+      note: 'S klíčem: <code>LINGOSMASH_SERVER_KEY=...</code>, jako výše. Překlady jsou stejné jako ze serveru s modelem. Zprovoznění, konfigurace a soubor compose: {readme}.',
     },
   },
   download: {

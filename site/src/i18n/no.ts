@@ -99,7 +99,7 @@ const no: Texts = {
     title: 'Kjør din egen server',
     lead: 'Én maskin med GPU oversetter for alle datamaskinene i nettverket ditt. Den kjører <code>llama-server</code> fra llama.cpp med modellen; appene sender den teksten sin, og teksten blir i nettverket ditt.',
     callout:
-      '<strong>Tidlig fase.</strong> Serverdelen er ny, og brukergrensesnittet er ikke klart ennå: foreløpig settes den opp med kommandoene nedenfor, appen finner serveren bare når den startes med <code>--server</code>, og appen bruker ennå ikke oversettelses-API-et fra trinn 3.',
+      '<strong>Tidlig fase.</strong> Serverdelen er ny, og brukergrensesnittet er ikke klart ennå: foreløpig settes den opp med kommandoene nedenfor, og appene finner en server bare når de startes med <code>--server</code>.',
     model: {
       title: 'Modellserveren',
       text: 'Kjør LingoSmash én gang på den maskinen: den laster ned modellen til <code>~/.local/share/lingosmash/models</code> (<code>lingosmash --models</code> viser dem). Start så llama.cpp-prosjektets egen container med modellen:',
@@ -111,9 +111,9 @@ const no: Texts = {
       note: 'Med nøkkel: <code>LINGOSMASH_SERVER_KEY=...</code> som miljøvariabel. Den samme modellen gir de samme oversettelsene som på datamaskinen selv.',
     },
     api: {
-      title: 'Et oversettelses-API, om du trenger det',
-      text: 'For dine egne programmer strømmer LingoSmash-serveren oversettelser over gRPC, med API-nøkler, hastighetsbegrensning, helsesjekker og målinger; flere instanser av llama-server bak den deler på arbeidet.',
-      note: 'Oppsett, konfigurasjon og en compose-fil: {readme}.',
+      title: 'Nøkler og grenser, om du trenger dem',
+      text: 'LingoSmash-serveren står foran modellserveren med API-nøkler, hastighetsbegrensning, helsesjekker og målinger, og flere instanser av llama-server bak den deler på arbeidet. Appene kobler seg til den på samme måte som til modellserveren; dine egne programmer får oversettelsene dens over gRPC.',
+      note: 'Med nøkkel: <code>LINGOSMASH_SERVER_KEY=...</code>, som over. De samme oversettelsene som fra modellserveren. Oppsett, konfigurasjon og en compose-fil: {readme}.',
     },
   },
   download: {

@@ -99,7 +99,7 @@ const de: Texts = {
     title: 'Betreibe deinen eigenen Server',
     lead: 'Ein Rechner mit GPU übersetzt für alle Computer in deinem Netzwerk. Darauf läuft der <code>llama-server</code> von llama.cpp mit dem Modell; die Apps schicken ihm ihren Text, und der Text bleibt in deinem Netzwerk.',
     callout:
-      '<strong>Noch ganz am Anfang.</strong> Der Serverteil ist neu und seine Oberfläche noch nicht fertig: Vorerst richtest du ihn mit den Befehlen unten ein, die App findet den Server nur, wenn sie mit <code>--server</code> gestartet wird, und die Übersetzungs-API aus Schritt 3 nutzt die App noch nicht.',
+      '<strong>Noch ganz am Anfang.</strong> Der Serverteil ist neu und seine Oberfläche noch nicht fertig: Vorerst richtest du ihn mit den Befehlen unten ein, und die Apps finden einen Server nur, wenn sie mit <code>--server</code> gestartet werden.',
     model: {
       title: 'Der Modellserver',
       text: 'Starte LingoSmash einmal auf diesem Rechner: Es lädt das Modell nach <code>~/.local/share/lingosmash/models</code> herunter (<code>lingosmash --models</code> zeigt die Modelle an). Dann starte damit den Container, den llama.cpp selbst bereitstellt:',
@@ -111,9 +111,9 @@ const de: Texts = {
       note: 'Mit Schlüssel: <code>LINGOSMASH_SERVER_KEY=...</code> als Umgebungsvariable. Dasselbe Modell liefert dieselben Übersetzungen wie direkt auf dem Computer.',
     },
     api: {
-      title: 'Eine Übersetzungs-API, falls du eine brauchst',
-      text: 'Für deine eigenen Programme streamt der LingoSmash-Server Übersetzungen über gRPC, mit API-Schlüsseln, Ratenbegrenzung, Health-Checks und Metriken; mehrere llama-server-Instanzen dahinter teilen sich die Arbeit.',
-      note: 'Einrichtung, Konfiguration und eine Compose-Datei: {readme}.',
+      title: 'Schlüssel und Limits, falls du sie brauchst',
+      text: 'Der LingoSmash-Server steht vor dem Modellserver, mit API-Schlüsseln, Ratenbegrenzung, Health-Checks und Metriken, und mehrere llama-server-Instanzen dahinter teilen sich die Arbeit. Die Apps verbinden sich mit ihm wie mit dem Modellserver; deine eigenen Programme bekommen seine Übersetzungen über gRPC.',
+      note: 'Mit Schlüssel: <code>LINGOSMASH_SERVER_KEY=...</code>, wie oben. Dieselben Übersetzungen wie vom Modellserver. Einrichtung, Konfiguration und eine Compose-Datei: {readme}.',
     },
   },
   download: {

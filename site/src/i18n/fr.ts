@@ -99,7 +99,7 @@ const fr: Texts = {
     title: 'Hébergez votre propre serveur',
     lead: 'Une machine avec un GPU traduit pour tous les ordinateurs de votre réseau. Elle fait tourner le <code>llama-server</code> de llama.cpp avec le modèle ; les applications lui envoient leur texte, et le texte reste dans votre réseau.',
     callout:
-      '<strong>C’est encore le début.</strong> La partie serveur est nouvelle et son interface n’est pas encore prête : pour l’instant, elle se configure avec les commandes ci-dessous, l’application ne trouve le serveur que si on la lance avec <code>--server</code>, et elle n’utilise pas encore l’API de traduction de l’étape 3.',
+      '<strong>C’est encore le début.</strong> La partie serveur est nouvelle et son interface n’est pas encore prête : pour l’instant, elle se configure avec les commandes ci-dessous, et les applications ne trouvent un serveur que si on les lance avec <code>--server</code>.',
     model: {
       title: 'Le serveur de modèle',
       text: 'Lancez LingoSmash une fois sur cette machine : il télécharge le modèle dans <code>~/.local/share/lingosmash/models</code> (<code>lingosmash --models</code> les affiche). Démarrez ensuite le conteneur fourni par llama.cpp avec ce modèle :',
@@ -111,9 +111,9 @@ const fr: Texts = {
       note: 'Avec une clé : <code>LINGOSMASH_SERVER_KEY=...</code> dans l’environnement. Le même modèle donne les mêmes traductions que sur l’ordinateur lui-même.',
     },
     api: {
-      title: 'Une API de traduction, si besoin',
-      text: 'Pour vos propres programmes, le serveur LingoSmash transmet les traductions en continu via gRPC, avec clés d’API, limite de débit, contrôles de santé et métriques ; plusieurs instances de llama-server derrière lui se partagent le travail.',
-      note: 'Mise en place, configuration et fichier compose : {readme}.',
+      title: 'Clés et limites, si besoin',
+      text: 'Le serveur LingoSmash se place devant le serveur de modèle avec clés d’API, limite de débit, contrôles de santé et métriques, et plusieurs instances de llama-server derrière lui se partagent le travail. Les applications s’y connectent comme au serveur de modèle ; vos propres programmes en reçoivent les traductions via gRPC.',
+      note: 'Avec une clé : <code>LINGOSMASH_SERVER_KEY=...</code>, comme plus haut. Les mêmes traductions que depuis le serveur de modèle. Mise en place, configuration et fichier compose : {readme}.',
     },
   },
   download: {

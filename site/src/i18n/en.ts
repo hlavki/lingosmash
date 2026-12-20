@@ -101,7 +101,7 @@ const en = {
     title: 'Run your own server',
     lead: "One machine with a GPU translates for every computer in your network. It runs llama.cpp's <code>llama-server</code> with the model; the apps send it their text, and the text stays in your network.",
     callout:
-      '<strong>Early days.</strong> The server part is new, and its user interface is not ready yet: for now it is set up with the commands below, the app finds the server only when it is started with <code>--server</code>, and the app does not use the translation API of step 3 yet.',
+      '<strong>Early days.</strong> The server part is new, and its user interface is not ready yet: for now it is set up with the commands below, and the apps find a server only when they are started with <code>--server</code>.',
     model: {
       title: 'The model server',
       text: "Run LingoSmash once on that machine: it downloads the model into <code>~/.local/share/lingosmash/models</code> (<code>lingosmash --models</code> lists them). Then start llama.cpp's own container with it:",
@@ -113,9 +113,9 @@ const en = {
       note: 'With a key: <code>LINGOSMASH_SERVER_KEY=...</code> in the environment. The same model gives the same translations as on the computer itself.',
     },
     api: {
-      title: 'A translation API, if you need one',
-      text: 'For your own programs, the LingoSmash server streams translations over gRPC, with API keys, a rate limit, health checks and metrics; several llama-servers behind it share the work.',
-      note: 'Setup, configuration and a compose file: {readme}.',
+      title: 'Keys and limits, if you need them',
+      text: 'The LingoSmash server stands in front of the model server with API keys, a rate limit, health checks and metrics, and lets several llama-servers share the work. The apps connect to it as they connect to the model server; your own programs get its translations over gRPC.',
+      note: 'With a key: <code>LINGOSMASH_SERVER_KEY=...</code>, as above. The same translations as from the model server. Setup, configuration and a compose file: {readme}.',
     },
   },
   download: {
