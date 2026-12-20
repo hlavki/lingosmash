@@ -1,6 +1,6 @@
 ---
 name: concurrency-review
-description: Review lingosmash concurrent code: the single llama thread and its queue, coroutine cancellation at the token boundary, the window's state from background threads, the single-instance socket thread, the clipboard watcher process, the cross-process model download lock, the smoke test and the memory-speed pool. Use when the user asks about thread safety, cancellation or races, or a change touches TranslationEngine, TranslatorModel, UiMain, SingleInstance, DoubleCopy, ModelDownload or SystemCheck.
+description: Review lingosmash concurrent code: the single llama thread and its queue, coroutine cancellation at the token boundary, the window's state from background threads, the single-instance socket thread, the clipboard watcher process, the cross-process model download lock, the smoke test and the memory-speed pool. Use when the user asks about thread safety, cancellation or races, or a change touches TranslationEngine, TranslatorModel, TranslatorApp, TranslatorWindows, SmokeTest, SingleInstance, DoubleCopy, ModelDownload or SystemCheck.
 ---
 
 # Concurrency review
@@ -21,7 +21,9 @@ timing bugs pass them.
 | `ui/DoubleCopy` | A `wl-paste --watch` child process and its reader thread; destroyed by a shutdown hook. |
 | `ModelDownload` | One download per model across processes: an OS lock (`FileChannel.lock`) on a lock file next to the `.part`; the file is deleted in `finally`, the lock dies with its process. |
 | `SystemCheck.bandwidth` | A fixed pool of N threads reading one array, shut down in `finally`. |
-| `UiMain` smoke test | Its own daemon thread waits for `Ready`, translates, then `exitProcess`. |
+| `ui/TranslatorApp` | One loop, keyed on `Unit`, takes every `Request` from the channel on the UI thread: later starts, the tray, the clipboard watcher and an update only send. |
+| `ui/TranslatorWindows` | Which window shows and the text that waits for a model: snapshot state, written on the UI thread only. `PopupFrame` is what other threads may read of the popup (atomics). |
+| `ui/SmokeTest` | Its own daemon thread waits for `Ready`, translates, then `exitProcess`. |
 
 ## Checks
 

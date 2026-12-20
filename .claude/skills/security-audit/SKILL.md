@@ -41,9 +41,9 @@ matters is what it **runs**, what it **sends**, and what **other local users or 
       says the text travels unencrypted then. The API key comes from `LINGOSMASH_SERVER_KEY` (not an
       option: it would show in the process list), is sent only as `Authorization: Bearer`, and appears in
       no message, log line or `toString()`.
-- [ ] Nothing logs the text itself: `-v` reports lengths and counts (`TranslatorModel`, `UiMain`), never
-      content. An error message that quotes a server answer is cut short and comes from the server, not
-      from the user's text.
+- [ ] Nothing logs the text itself: `-v` reports lengths and counts (`TranslatorModel`,
+      `TranslatorWindows`), never content. An error message that quotes a server answer is cut short and
+      comes from the server, not from the user's text.
 
 ### Local controls
 - [ ] The single-instance socket (`SingleInstance`) lives in `$XDG_RUNTIME_DIR` (per user, mode 0700).
