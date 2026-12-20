@@ -1,7 +1,7 @@
 # The window in the website's languages: design
 
-Status: decided by the owner on 2026-12-20 (section 7); built on the branch `interface-languages`, steps 1 to 3
-of the plan (section 6) in one pull request. The website (step 4) follows in a pull request of its own.
+Status: decided by the owner on 2026-12-20 (section 7). Steps 1 to 3 of the plan (section 6) are built, on the
+branch `interface-languages`, for one pull request; the website (step 4) follows in a pull request of its own.
 
 ## What the user sees
 

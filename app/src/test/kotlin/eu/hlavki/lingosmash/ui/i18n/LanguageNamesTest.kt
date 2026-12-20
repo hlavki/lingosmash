@@ -1,0 +1,43 @@
+package eu.hlavki.lingosmash.ui.i18n
+
+import eu.hlavki.lingosmash.Languages
+import eu.hlavki.lingosmash.ui.languagesFound
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** The names of the models' languages in the window's languages, and the lists that show them. */
+class LanguageNamesTest {
+    @Test
+    fun `every language of both models has a name in every table`() {
+        val codes = (Languages.HYMT3.all + Languages.TRANSLATEGEMMA.all).map { it.code }.toSet()
+        for (language in InterfaceLanguage.entries - InterfaceLanguage.ENGLISH) {
+            val table = javaClass.getResourceAsStream("language-names-${language.code}.tsv")!!.bufferedReader().readLines()
+                .filter { it.isNotBlank() }.associate { line -> line.substringBefore('\t') to line.substringAfter('\t') }
+            val missing = codes.filter { table[it].isNullOrBlank() }
+            // a language added to a model's table: run app/scripts/LanguageNames.java again
+            assertTrue(missing.isEmpty(), "${language.name} has no name for ${missing.joinToString()}")
+        }
+    }
+
+    @Test
+    fun `a name stands small in a sentence and with a capital in a list, and English keeps the model's`() {
+        val german = Languages.HYMT3.resolve("de")
+        assertEquals("nemčina", Slovak.languageName(german))
+        assertEquals("Nemčina", Slovak.languageTitle(german))
+        assertEquals("Deutsch", German.languageTitle(german))
+        assertEquals("allemand", French.languageName(german))
+        assertEquals("tysk", Norwegian.languageName(german))
+        assertEquals(german.name, English.languageName(german))
+    }
+
+    @Test
+    fun `a list finds names without their accents and by their English, and sorts an accent by its letter`() {
+        assertEquals(listOf("cs"), languagesFound(Languages.HYMT3, Slovak, "cestina").map { it.code })
+        assertEquals(listOf("de"), languagesFound(Languages.HYMT3, Slovak, "German").map { it.code })
+        assertEquals(listOf("de"), languagesFound(Languages.HYMT3, Slovak, "de").map { it.code })
+        val names = languagesFound(Languages.HYMT3, Slovak, "").map { Slovak.languageTitle(it) }
+        assertTrue(names.indexOf("Čeština") in names.indexOf("Cebuánčina") + 1..<names.indexOf("Dánčina"), names.toString())
+        assertEquals("Afrikánčina", names.first())
+    }
+}

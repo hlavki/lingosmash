@@ -1,8 +1,14 @@
 package eu.hlavki.lingosmash.ui.i18n
 
+import eu.hlavki.lingosmash.Language
+
 /** The window in German, addressing the user as the website does (du). */
 object German : Texts {
     override val decimalSeparator = ','
+
+    private val names = LanguageNames("de")
+
+    override fun languageName(language: Language) = names.of(language)
 
     override fun tokensPerSecond(perSecond: Double, digits: Int) = "${decimal(perSecond, digits)} Tokens/s"
 
