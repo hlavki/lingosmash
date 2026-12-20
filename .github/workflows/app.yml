@@ -288,8 +288,8 @@ jobs:
               [ "$here" = "$there" ]
           done
       # A LingoSmash server of this commit in front of that llama-server: through it, --server grpc://, the
-      # command line must name the model and give the same text as the llama-server gives directly. It is what
-      # proves the client in the shaded jar.
+      # command line must name the model and give the same text as the llama-server gives directly, and the
+      # window must pass its smoke test. It is what proves the client in the shaded jar.
       - uses: actions/download-artifact@v8
         with:
           name: lingosmash-server-jar
@@ -312,6 +312,10 @@ jobs:
               echo "LingoSmash server: $through"
               [ "$direct" = "$through" ]
           done
+          # and the window's smoke test through it
+          SKIKO_RENDER_API=SOFTWARE xvfb-run -a lingosmash-linux-x86_64/lingosmash-ui \
+              --smoke-test "$PWD/window-server.txt" --server grpc://127.0.0.1:8070 -v || { cat window-server.txt; exit 1; }
+          cat window-server.txt
       # the update, end to end: this build, offered as 99.0.0 by a web server on localhost with a signed
       # update.json, installs itself over an unpacked copy of itself and runs (app/scripts/update-smoke.sh)
       - name: Update
