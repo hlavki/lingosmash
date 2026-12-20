@@ -53,5 +53,9 @@ echo "translation: $translation"
 jq -e -s 'last | .done.complete' <<< "$answer" > /dev/null || die "the translation was not complete"
 grep -q -i 'tag\|morgen' <<< "$translation" || die "not the German expected"
 [ "$(grep -c . <<< "$translation")" -eq 2 ] || die "two paragraphs were expected"
+# a request's token limit: of its three wishes the one whose effect a real model shows for certain
+answer="$(grpcurl -d '{"text":"Dobrý deň, ako sa máte?","target_language":"de","max_tokens":2}' \
+    127.0.0.1:8070 lingosmash.v1.TranslationService/Translate)"
+jq -e -s 'last | .done.complete != true' <<< "$answer" > /dev/null || die "max_tokens 2 did not cut the translation"
 curl -fs http://127.0.0.1:8070/q/metrics | grep '^lingosmash_translations_total'
 echo "end-to-end.sh: ok ($kind)"

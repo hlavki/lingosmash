@@ -145,6 +145,14 @@ in [`../app`](../app/README.md)):
   text for. A translation does not tell, so the model is asked once more after it (core's
   `LanguageQuestion`), which a client pays for only when it asks; `GetServerInfo` says whether the model can
   tell (Hy-MT3 7B).
+- **`no_context`**: every paragraph on its own. Without it a model that takes background (Hy-MT3) reads a
+  paragraph with the text before it, as the app does unless `--no-context`.
+- **`max_tokens`**: the most tokens of one paragraph's translation, as `--max-tokens`. 0 is the app's default
+  (8 times the paragraph's tokens, at least 128), negative is INVALID_ARGUMENT, and it is never more than the
+  context has left; `TranslationDone.complete` tells a translation that was cut.
+- **`join_wrapped_lines`**: the lines of prose that a PDF, a terminal or an e-mail wrapped are joined, and a word
+  hyphenated at a line end is put together (core's `WrappedLines`, what the window does with copied text),
+  before anything else reads the text: its length, its paragraphs, the watch for a copy, the language question.
 
 ## Scaling
 
@@ -187,11 +195,12 @@ fake llama-servers with several slots and words that take their time: paragraphs
 limit and in order, half the slots by default, two llama-servers sharing the work and one that is down left
 out, a caller that goes away closing every answer; `SecondLanguageTest` has a fake that gives back text
 already in the target, as the models do; a paragraph too long for the fake's context is INVALID_ARGUMENT
-without its words (`TranslationServiceTest`).
+without its words; a request that turns the context off, one whose token limit the fake stops at, and one whose
+wrapped lines are joined before the watch for a copy (`TranslationServiceTest`).
 `.github/workflows/server.yml` runs them on every change of `server/`, `core/` or `proto/`, and then
 translates through the packaged server for real (`scripts/end-to-end.sh`): a llama-server of the app's
 llama.cpp release with the small model and two slots, the server as a jar and as its container image, two
-paragraphs on both slots at once, and grpcurl.
+paragraphs on both slots at once, a translation cut at `max_tokens`, and grpcurl.
 
 ## Not done yet
 

@@ -81,6 +81,53 @@ class TranslationServiceTest {
     }
 
     @Test
+    fun `a request can turn the context off, and every paragraph is then translated on its own`() {
+        val text = "Dr. Anna Novak called.\n\nWhat came before?"
+        fun answer(noContext: Boolean) = client.translate(
+            TranslateRequest.newBuilder().setText(text).setTargetLanguage("de").setNoContext(noContext).build(),
+        ).collect().asList().await().atMost(Duration.ofSeconds(20)).filter { it.hasText() }.joinToString("") { it.text }
+        assertEquals("[German] Dr. Anna Novak called.\n\nbefore: Dr. Anna Novak called.", answer(noContext = false))
+        assertEquals("[German] Dr. Anna Novak called.\n\nbefore: nothing", answer(noContext = true))
+    }
+
+    @Test
+    fun `the request's token limit cuts a paragraph short, and the summary says so`() {
+        fun request(limit: Int) =
+            TranslateRequest.newBuilder().setText("Good morning, how are you?").setTargetLanguage("de").setMaxTokens(limit).build()
+        val cut = client.translate(request(2)).collect().asList().await().atMost(Duration.ofSeconds(20))
+        assertEquals("[German] Good", cut.filter { it.hasText() }.joinToString("") { it.text })
+        assertFalse(cut.last().done.complete, "the summary tells the cut")
+        assertEquals(2, cut.last().done.generatedTokens)
+        val roomy = client.translate(request(100)).collect().asList().await().atMost(Duration.ofSeconds(20))
+        assertTrue(roomy.last().done.complete)
+        assertEquals(Status.Code.INVALID_ARGUMENT, failure { client.translate(request(-1)).collect().asList().await().indefinitely() })
+    }
+
+    @Test
+    fun `copied text has its wrapped lines joined when the request says so, before the watch for a copy`() {
+        val wrapped = "The meeting has been moved to next Tuesday because the\nconference room is being renovated."
+        fun request(text: String, join: Boolean) = TranslateRequest.newBuilder().setText(text).setTargetLanguage("de")
+            .setSecondLanguage("en").setJoinWrappedLines(join).build()
+        fun answer(text: String, join: Boolean) =
+            client.translate(request(text, join)).collect().asList().await().atMost(Duration.ofSeconds(20))
+        fun translation(responses: List<TranslateResponse>) = responses.filter { it.hasText() }.joinToString("") { it.text }
+        assertEquals("[German] $wrapped", translation(answer(wrapped, join = false)))
+        assertEquals(
+            "[German] The meeting has been moved to next Tuesday because the conference room is being renovated.",
+            translation(answer(wrapped, join = true)),
+        )
+        // Text already in the target, a word of its first six hyphenated at a line end: the model gives back the
+        // joined text, and the watch sees the copy only when it read the joined text too.
+        val german = "German: Die Generalversammlungsvorbereitungsbe-\nsprechung wurde auf Dienstag verschoben, weil der Raum renoviert wird."
+        val joined = answer(german, join = true)
+        assertEquals("en", joined.last().done.language, translation(joined))
+        assertEquals(
+            "[English] German: Die Generalversammlungsvorbereitungsbesprechung wurde auf Dienstag verschoben, weil der Raum renoviert wird.",
+            translation(joined),
+        )
+    }
+
+    @Test
     fun `the form of address reaches a model that takes it`() {
         val request = TranslateRequest.newBuilder().setText("Can you send it?").setTargetLanguage("de")
         fun answer(formality: Formality) = client.translate(request.setFormality(formality).build())
