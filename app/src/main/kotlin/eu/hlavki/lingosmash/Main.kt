@@ -59,7 +59,7 @@ private fun runCommand(args: Array<String>, stdin: InputStream, rawStdout: Outpu
             options.info -> when (val url = LlamaServer.urlOf(options.server, options.model)) {
                 null -> printInfo(out, loadLlama(options), Locations.model(options.model), options.cpuOnly)
                 else -> if (LingoSmashServer.isNamedBy(url)) {
-                    LingoSmashServer(url, LlamaServer.keyOf()).use { printServerInfo(out, it) }
+                    lingoSmashServer(url, options).use { printServerInfo(out, it) }
                 } else {
                     LlamaServer(url, LlamaServer.keyOf()).use { printServerInfo(out, it) }
                 }
@@ -131,11 +131,7 @@ private fun translate(options: Options, stdin: InputStream, stdout: OutputStream
 
     LlamaServer.urlOf(options.server, options.model)?.let { url ->
         if (LingoSmashServer.isNamedBy(url)) {
-            // known before any call, so a usage error whether the server answers or not
-            if (options.profile != null) {
-                throw usageError("--profile is for a model here or a llama-server: a LingoSmash server prompts its model itself")
-            }
-            LingoSmashServer(url, LlamaServer.keyOf()).use { server -> translate(server, text, options, stdout, stderr) }
+            lingoSmashServer(url, options).use { server -> translate(server, text, options, stdout, stderr) }
         } else {
             LlamaServer(url, LlamaServer.keyOf()).use { server ->
                 translate(server, serverProfile(server, options), text, options, stdout, stderr)
@@ -186,6 +182,18 @@ private fun translate(generator: Generator, profile: Profile, text: String, opti
 }
 
 /**
+ * The LingoSmash server at [url], for --info, --list-languages and a translation. `--profile` is refused before any
+ * call, whether the server answers or not: the server prompts its model itself, so a profile chosen here would be
+ * ignored without a word.
+ */
+private fun lingoSmashServer(url: String, options: Options): LingoSmashServer {
+    if (options.profile != null) {
+        throw usageError("--profile is for a model here or a llama-server: a LingoSmash server prompts its model itself")
+    }
+    return LingoSmashServer(url, LlamaServer.keyOf())
+}
+
+/**
  * Translates [text] on a LingoSmash server, which prompts its model itself: the wishes travel as the request's
  * fields, and each piece goes to [stdout] as it arrives.
  */
@@ -222,7 +230,7 @@ private fun listLanguages(options: Options, out: PrintStream) {
     // A known model's profile is known without the model; another model has to be loaded to tell.
     LlamaServer.urlOf(options.server, options.model)?.let { url ->
         val profile = when {
-            LingoSmashServer.isNamedBy(url) -> LingoSmashServer(url, LlamaServer.keyOf()).use { it.profile }
+            LingoSmashServer.isNamedBy(url) -> lingoSmashServer(url, options).use { it.profile }
             else -> options.profile ?: LlamaServer(url, LlamaServer.keyOf()).use { serverProfile(it, options) }
         }
         profile.languages.all.forEach { out.println("${it.code.padEnd(12)}${it.name}") }
