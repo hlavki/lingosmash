@@ -53,7 +53,7 @@ import eu.hlavki.lingosmash.ui.i18n.WindowLanguage
  * As high as the longer page, so that the dialog keeps its size from tab to tab; a page that needs more (a small
  * window) scrolls.
  */
-private val PAGE_HEIGHT = 300.dp
+private val PAGE_HEIGHT = 340.dp
 
 /**
  * The settings, in two pages ([SettingsPage]): how translations are made, what Ctrl+C+C opens and whether new
