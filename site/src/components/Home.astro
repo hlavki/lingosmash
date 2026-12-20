@@ -142,7 +142,8 @@ lingosmash --server http://your-server:8080 --to de "Dobrý deň"</code></pre>
           <p>{t.server.api.text}</p>
           <pre><code>docker run -d -p 8070:8070 \
   -e LINGOSMASH_LLAMA_SERVER_URL=http://your-server:8080 \
-  {serverImage}</code></pre>
+  {serverImage}
+lingosmash-ui --server grpc://your-server:8070</code></pre>
           <p class="note" set:html={fill(t.server.api.note, { readme: `<a href="${repo}/blob/main/server/README.md">server/README.md</a>` })} />
         </li>
       </ol>

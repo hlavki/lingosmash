@@ -99,7 +99,7 @@ const sk: Texts = {
     title: 'Spustite si vlastný server',
     lead: 'Jeden stroj s GPU prekladá pre všetky počítače vo vašej sieti. Beží na ňom <code>llama-server</code> z llama.cpp s modelom, aplikácie mu posielajú svoje texty a tie zostávajú vo vašej sieti.',
     callout:
-      '<strong>Ešte v plienkach.</strong> Serverová časť je nová a jej používateľské rozhranie ešte nie je hotové: zatiaľ sa nastavuje príkazmi nižšie, aplikácia nájde server, len keď ju spustíte s <code>--server</code>, a prekladové API z kroku 3 ešte nepoužíva.',
+      '<strong>Ešte v plienkach.</strong> Serverová časť je nová a jej používateľské rozhranie ešte nie je hotové: zatiaľ sa nastavuje príkazmi nižšie a aplikácie nájdu server, len keď ich spustíte s <code>--server</code>.',
     model: {
       title: 'Server s modelom',
       text: 'Na tom stroji raz spustite LingoSmash: stiahne model do <code>~/.local/share/lingosmash/models</code> (zoznam vypíše <code>lingosmash --models</code>). Potom s ním spustite kontajner priamo od llama.cpp:',
@@ -111,9 +111,9 @@ const sk: Texts = {
       note: 'Kľúč zadajte v premennej prostredia <code>LINGOSMASH_SERVER_KEY=...</code>. Rovnaký model prekladá rovnako ako priamo na počítači.',
     },
     api: {
-      title: 'Prekladové API, ak ho potrebujete',
-      text: 'Vašim vlastným programom posiela server LingoSmash preklady priebežne cez gRPC, s API kľúčmi, limitom požiadaviek, kontrolou stavu a metrikami. Prácu si môže deliť viac inštancií llama-server za ním.',
-      note: 'Nasadenie, konfigurácia a súbor compose: {readme}.',
+      title: 'Kľúče a limity, ak ich potrebujete',
+      text: 'Server LingoSmash stojí pred serverom s modelom a pridáva API kľúče, limit požiadaviek, kontrolu stavu a metriky. Prácu si za ním môže deliť viac inštancií llama-server. Aplikácie sa k nemu pripájajú rovnako ako k serveru s modelom a vaše vlastné programy od neho dostávajú preklady cez gRPC.',
+      note: 'S kľúčom: <code>LINGOSMASH_SERVER_KEY=...</code>, ako vyššie. Preklady sú rovnaké ako zo servera s modelom. Nasadenie, konfigurácia a súbor compose: {readme}.',
     },
   },
   download: {

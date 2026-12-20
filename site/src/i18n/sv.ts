@@ -99,7 +99,7 @@ const sv: Texts = {
     title: 'Kör din egen server',
     lead: 'En maskin med GPU översätter åt alla datorer i ditt nätverk. Den kör <code>llama-server</code> från llama.cpp med modellen; apparna skickar sin text dit, och texten stannar i ditt nätverk.',
     callout:
-      '<strong>Tidigt skede.</strong> Serverdelen är ny och dess användargränssnitt är inte klart än: tills vidare ställs den in med kommandona nedan, appen hittar servern bara när den startas med <code>--server</code>, och appen använder ännu inte översättnings-API:t i steg 3.',
+      '<strong>Tidigt skede.</strong> Serverdelen är ny och dess användargränssnitt är inte klart än: tills vidare ställs den in med kommandona nedan, och apparna hittar en server bara när de startas med <code>--server</code>.',
     model: {
       title: 'Modellservern',
       text: 'Kör LingoSmash en gång på den maskinen: den laddar ner modellen till <code>~/.local/share/lingosmash/models</code> (<code>lingosmash --models</code> listar dem). Starta den sedan i llama.cpp:s egen container:',
@@ -111,9 +111,9 @@ const sv: Texts = {
       note: 'Med en nyckel: <code>LINGOSMASH_SERVER_KEY=...</code> som miljövariabel. Samma modell ger samma översättningar som på datorn själv.',
     },
     api: {
-      title: 'Ett översättnings-API, om du behöver ett',
-      text: 'För dina egna program strömmar LingoSmash-servern översättningar över gRPC, med API-nycklar, anropsbegränsning, hälsokontroller och mätvärden; flera instanser av llama-server bakom den delar på arbetet.',
-      note: 'Installation, konfiguration och en compose-fil: {readme}.',
+      title: 'Nycklar och gränser, om du behöver dem',
+      text: 'LingoSmash-servern står framför modellservern med API-nycklar, anropsbegränsning, hälsokontroller och mätvärden, och flera instanser av llama-server bakom den delar på arbetet. Apparna ansluter till den precis som till modellservern; dina egna program får dess översättningar över gRPC.',
+      note: 'Med en nyckel: <code>LINGOSMASH_SERVER_KEY=...</code>, som ovan. Samma översättningar som från modellservern. Installation, konfiguration och en compose-fil: {readme}.',
     },
   },
   download: {
