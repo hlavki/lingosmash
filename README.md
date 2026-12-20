@@ -133,7 +133,7 @@ flowchart TB
 | [`site/`](site/README.md) | The website, built with Astro and published on GitHub Pages |
 | [`branding/`](branding/README.md) | The brand kit: logo, symbol, app icon, colours and the guide; the app and the website take their artwork from here |
 | `.github/` | The workflows, one per part, each running only when its files change |
-| `.claude/skills/` | The review and working rules used with Claude Code |
+| `CLAUDE.md`, `.claude/skills/` | The working rules and review checklists used with Claude Code |
 
 ## Building from source
 
@@ -188,8 +188,8 @@ Issues and pull requests are very welcome, small ones included. A few things tha
 - `app/README.md` changes together with the behaviour it describes.
 - Pull requests get an automatic first review as a comment; a maintainer has the last word.
 
-If you work with Claude Code, the skills in `.claude/skills/` hold the project's review checklists and
-conventions.
+If you work with Claude Code, `CLAUDE.md` and the skills in `.claude/skills/` hold the project's conventions
+and review checklists.
 
 ## Support
 
