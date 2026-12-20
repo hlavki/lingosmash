@@ -1,0 +1,316 @@
+package eu.hlavki.lingosmash.ui
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.ApplicationScope
+import androidx.compose.ui.window.Tray
+import androidx.compose.ui.window.isTraySupported
+import eu.hlavki.lingosmash.KnownModel
+import eu.hlavki.lingosmash.Locations
+import eu.hlavki.lingosmash.ModelChoice
+import eu.hlavki.lingosmash.Verdict
+import eu.hlavki.lingosmash.WrappedLines
+import eu.hlavki.lingosmash.version
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import java.util.Locale
+import kotlin.time.Duration.Companion.milliseconds
+
+/** What the window is asked to do from outside: by later starts of the program, by the tray and by the clipboard. */
+internal sealed interface Request {
+    data object Show : Request
+    data object Clipboard : Request
+    data object Quit : Request
+
+    /** The tray's "Check for updates…". */
+    data object CheckForUpdates : Request
+
+    /** A text copied twice in a row. */
+    class Translate(val text: String) : Request
+}
+
+/**
+ * The translator on the screen: the icon in the tray, the window and the popup of Ctrl+C+C, around the one
+ * model the [engine] has loaded. It answers the [requests] from its start, also during the first download.
+ *
+ * [memory] is [settings] where the window remembers what is chosen, and null in a smoke test, which starts from
+ * the defaults and leaves nothing behind. [inUse] is the known model the window starts with, when the models
+ * folder is to be looked at for what it could do without. [nativeTray] is the tray of the system's own; where
+ * there is none, Compose's takes its place.
+ */
+@Composable
+internal fun ApplicationScope.TranslatorApp(
+    options: UiOptions,
+    engine: TranslationEngine,
+    requests: ReceiveChannel<Request>,
+    settings: WindowSettings,
+    memory: WindowSettings?,
+    selfUpdate: SelfUpdate,
+    inUse: KnownModel?,
+    nativeTray: NativeTray?,
+    trayActions: TrayActions,
+    popupFrame: PopupFrame,
+    scale: Float,
+    log: (String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val dark = rememberDark(options.theme)
+    val state by engine.state.collectAsState()
+    val fit by engine.fit.collectAsState()
+
+    val model = rememberTranslatorModel(state, engine, scope, memory, log)
+    // for what is made once and lives on (the windows' requests, the settings' callbacks): the model of the
+    // latest composition
+    val currentModel by rememberUpdatedState(model)
+    val windows = remember { TranslatorWindows(options.hidden, model = { currentModel }, popupFrame, scope, log) }
+
+    // the offer to free space, when the models folder has something to free that the user did not keep before
+    var freeSpace by remember { mutableStateOf<FreeSpace?>(null) }
+    LaunchedEffect(Unit) { freeSpace = inUse?.let { freeSpaceOffer(it, settings, scope, log) } }
+
+    val updates = remember { selfUpdate.notice(scope, settings) }
+    LaunchedEffect(Unit) { selfUpdate.finishOrSweep() }
+    LaunchedEffect(Unit) { updates.watch() }
+    // the question whether to look for new versions: once the translator is ready, after the offer to free space
+    LaunchedEffect(Unit) {
+        engine.state.first { it is EngineState.Ready }
+        snapshotFlow { freeSpace?.shown == true }.first { !it }
+        delay(1_500.milliseconds)
+        updates.askIfNeeded()
+    }
+
+    val menu = remember { windowMenu(scope, engine, settings, memory, translator = { currentModel }, log) }
+
+    fun quit() {
+        // the icon goes first: on Windows one left behind stays until the mouse passes over it
+        nativeTray?.close()
+        engine.close()
+        // the libraries are unloaded at exit: not while the engine thread is still inside them
+        engine.awaitClosed(5)
+        exitApplication()
+    }
+
+    // Keyed on Unit: the requests are answered from the start to the end, whatever else changes.
+    LaunchedEffect(Unit) {
+        for (request in requests) {
+            when (request) {
+                Request.Show -> windows.show()
+                Request.Clipboard -> windows.translateClipboard()
+                Request.CheckForUpdates -> {
+                    // what the check found is said in the window
+                    windows.show()
+                    updates.checkNow()
+                }
+
+                Request.Quit -> quit()
+                is Request.Translate ->
+                    if (menu.doubleCopyPopup) windows.translateInPopup(request.text) else windows.translate(request.text)
+            }
+            log("request: ${request::class.simpleName}")
+        }
+    }
+    LaunchedEffect(model) { model?.let(windows::modelReady) }
+    LaunchedEffect(fit) {
+        fit?.let {
+            val speed = it.tokensPerSecond?.let { speed -> ", about %.0f tokens/s".format(Locale.ROOT, speed) } ?: ""
+            log("fit of ${it.model.id} here: ${it.fit}$speed")
+        }
+    }
+
+    // with the system's own tray there is no second one
+    if (nativeTray == null && isTraySupported) ComposeTray(options.trayIcon, trayActions, onClick = windows::show)
+
+    TranslatorWindow(windows, hidesToTray = nativeTray != null || isTraySupported, quit = ::quit, scale = scale, dark = dark) {
+        // Read here, in the window's own composition: when the model is ready, the window can be drawn before
+        // `model` above has been made for the new state. For that frame it shows the loading screen.
+        WindowContent(
+            state, model, fit, menu, updates, freeSpace,
+            download = engine::download,
+            keep = { alternative, asked ->
+                log("keeps ${alternative.file.fileName} instead of downloading ${asked.id}")
+                alternative.known?.let { memory?.model = it }
+                engine.use(alternative)
+            },
+        )
+    }
+
+    PopupWindow(windows, popupFrame, model, scale = scale, dark = dark, memory = memory, log = log)
+}
+
+/**
+ * What the windows show of the model the engine has ready, made anew for every [state] that has one; null while
+ * none is ready. Its languages are the ones chosen last ([memory]), and it tells [memory] of every other choice.
+ */
+@Composable
+private fun rememberTranslatorModel(
+    state: EngineState,
+    engine: Engine,
+    scope: CoroutineScope,
+    memory: WindowSettings?,
+    log: (String) -> Unit,
+): TranslatorModel? {
+    // the target language chosen last, as it was at the start: a later model begins with it as well
+    val rememberedTarget = remember { memory?.targetLanguage }
+    return remember(state) {
+        (state as? EngineState.Ready)?.let { ready ->
+            log("ready: ${ready.modelName}, ${ready.device}")
+            TranslatorModel(
+                engine, ready.profile.languages, ready.profile.needsSource, scope,
+                log = log,
+                remembered = rememberedTarget,
+                onTargetChosen = { language -> memory?.targetLanguage = language.code },
+                rememberedSecond = memory?.secondLanguage,
+                onSecondChosen = { language -> memory?.secondLanguage = language.code },
+            )
+        }
+    }
+}
+
+/** Whether the windows are drawn dark: `--theme`, where that is the system's, the desktop's choice at the start. */
+@Composable
+private fun rememberDark(theme: Theme): Boolean {
+    val systemDark = isSystemInDarkTheme()
+    return remember {
+        when (theme) {
+            Theme.LIGHT -> false
+            Theme.DARK -> true
+            Theme.SYSTEM -> Brand.prefersDark(fallback = systemDark)
+        }
+    }
+}
+
+/** The window's menu and settings, joined to the engine and to what the window remembers. */
+private fun windowMenu(
+    scope: CoroutineScope,
+    engine: TranslationEngine,
+    settings: WindowSettings,
+    memory: WindowSettings?,
+    translator: () -> TranslatorModel?,
+    log: (String) -> Unit,
+) = WindowMenu(
+    scope, engine.local, engine::models, engine::check,
+    choose = { known ->
+        log("model chosen in the settings: ${known.id}")
+        settings.model = known
+        engine.use(Locations.model(known.id))
+    },
+    version = version(),
+    // what Ctrl+C+C shows, as chosen last in the settings (a smoke test: the popup)
+    doubleCopyPopup = memory?.doubleCopyPopup ?: true,
+    removeModel = engine::removeModel,
+    formality = engine.formality,
+    onFormality = { choice ->
+        log("addresses the reader: ${choice?.id ?: "as the model chooses"}")
+        engine.formality = choice
+        memory?.formality = choice
+        translator()?.retranslate()
+    },
+    onDoubleCopyPopup = { popup ->
+        log("Ctrl+C+C opens ${if (popup) "the popup" else "the window"}")
+        memory?.doubleCopyPopup = popup
+    },
+)
+
+/**
+ * Compose's icon in the tray, with the menu AWT draws: where the system has none of its own for the window
+ * ([startNativeTray]). [kind] is `--tray-icon`.
+ */
+@Composable
+private fun ApplicationScope.ComposeTray(kind: TrayIcon, actions: TrayActions, onClick: () -> Unit) {
+    val density = LocalDensity.current
+    val systemDark = isSystemInDarkTheme()
+    // the transparent symbol; in one colour it follows the desktop's theme, not --theme: white on a dark
+    // desktop, ink on a light one
+    val icon = remember {
+        when (kind) {
+            TrayIcon.MONO -> Brand.monochromeSymbol(density, dark = Brand.prefersDark(fallback = systemDark))
+            TrayIcon.COLOR -> Brand.symbol(density)
+        }
+    }
+    Tray(
+        icon = icon,
+        tooltip = "LingoSmash",
+        onAction = onClick,
+        menu = {
+            for ((label, action) in trayMenu(actions)) {
+                if (label == null) Separator() else Item(label, onClick = action)
+            }
+        },
+    )
+}
+
+/**
+ * What the window shows: the screen that the engine's [state] calls for, and on every one of them, also while a
+ * model downloads or when it could not start, the menu button (another model can be chosen there) and the
+ * dialogs. [download] and [keep] are the answers to the question before a download: yes, or the model that is
+ * already here instead of the one asked about.
+ */
+@Composable
+private fun WindowContent(
+    state: EngineState,
+    model: TranslatorModel?,
+    fit: Verdict?,
+    menu: WindowMenu,
+    updates: UpdateNotice,
+    freeSpace: FreeSpace?,
+    download: () -> Unit,
+    keep: (alternative: ModelChoice, asked: KnownModel) -> Unit,
+) {
+    val ready = state as? EngineState.Ready
+    Box(Modifier.fillMaxSize()) {
+        when {
+            state is EngineState.Failed -> FailedScreen(state.message)
+            state is EngineState.AskDownload -> AskDownloadScreen(
+                state.model,
+                state.verdict,
+                state.folder.toString(),
+                alternative = state.alternative?.let { it.known?.title ?: it.file.fileName.toString() },
+                download = download,
+                keep = { state.alternative?.let { keep(it, state.model) } },
+                chooseAnother = { menu.showSettings(SettingsPage.MODELS) },
+            )
+
+            state is EngineState.Downloading -> DownloadScreen(state.progress)
+            ready == null || model == null -> LoadingScreen()
+            else -> TranslatorScreen(
+                model,
+                status = "${ready.modelName}  ·  ${ready.device}",
+                copy = ::copyToClipboard,
+                paste = { clipboardText()?.let(WrappedLines::join) },
+                note = FitAdvice.statusNote(fit?.takeIf { it.model == ready.known }),
+                showNote = menu::showCheck,
+                update = updates.status,
+                showUpdate = updates::statusClicked,
+            )
+        }
+        MenuButton(menu, Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 10.dp), updates)
+        // the dialogs the settings lead to come after them, and so lie over them
+        SettingsDialog(
+            menu, ready?.known, updates,
+            translator = model, formality = ready?.profile?.takesHints == true,
+        )
+        CheckDialog(menu, ready?.known)
+        AboutDialog(menu)
+        RemoveModelDialog(menu)
+        FreeSpaceDialog(freeSpace)
+        UpdateDialogs(updates, ::openInBrowser)
+    }
+}

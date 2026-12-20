@@ -459,8 +459,11 @@ The sources are in `src/main/kotlin/eu/hlavki/lingosmash/ui`: `TranslationEngine
 thread, a translation as a cancellable coroutine), `TranslatorModel.kt` (what the window shows, without
 drawing; `TranslatorModelTest` drives it with a fake engine), `TranslatorScreen.kt` (the Compose screen),
 `WindowMenu.kt` (the menu, the check and about dialogs, and the advice they give), `SettingsDialog.kt` (the
-settings), `WindowSettings.kt` (what is remembered), `UiMain.kt` (options, tray, window), `Brand.kt`, `SingleInstance.kt`, `DoubleCopy.kt`,
-`DesktopScale.kt`.
+settings), `WindowSettings.kt` (what is remembered), `UiMain.kt` (the start: what ends before there is a window, and
+what the window is made of), `UiOptions.kt` (the command line), `TranslatorApp.kt` (tray, window and popup put
+together, and the requests they answer), `TranslatorWindows.kt` (which of the two windows shows, and the windows
+themselves), `SelfUpdate.kt` (the window's steps of an update), `SmokeTest.kt`, `Brand.kt`, `SingleInstance.kt`,
+`DoubleCopy.kt`, `DesktopScale.kt`.
 
 Compose is built with Maven here, which its makers do not support; what it took is in `pom.xml`: Google's
 repository for the androidx artifacts, the `-desktop` artifacts named directly (through the plain names Maven
