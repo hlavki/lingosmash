@@ -63,7 +63,7 @@ Inside `app/`, three packages:
 - [ ] Paths come from `Locations`, a model's facts from `KnownModel`, calibration from `SystemCheck`: new
       code asks them, and does not build the path or repeat the number.
 - [ ] An interface has two sides or a test's fake: `Generator` (here, a llama-server), `Engine` (the real
-      one, `FakeEngine`), `NativeTray` (Linux, Windows). Not one for a class with a single implementation.
+      one, `FakeEngine`), `TranslationSide` (a generator, a LingoSmash server), `NativeTray` (Linux, Windows). Not one for a class with a single implementation.
 
 ### The window's shape
 

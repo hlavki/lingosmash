@@ -1,8 +1,6 @@
 package eu.hlavki.lingosmash.ui
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
@@ -15,12 +13,11 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 import eu.hlavki.lingosmash.Context
 import eu.hlavki.lingosmash.Failure
-import eu.hlavki.lingosmash.Generator
 import eu.hlavki.lingosmash.Formality
 import eu.hlavki.lingosmash.KnownModel
 import eu.hlavki.lingosmash.Language
-import eu.hlavki.lingosmash.LanguageQuestion
 import eu.hlavki.lingosmash.DownloadProgress
+import eu.hlavki.lingosmash.LingoSmashServer
 import eu.hlavki.lingosmash.LlamaServer
 import eu.hlavki.lingosmash.LocalGenerator
 import eu.hlavki.lingosmash.Locations
@@ -31,12 +28,9 @@ import eu.hlavki.lingosmash.ModelDownload
 import eu.hlavki.lingosmash.ModelStore
 import eu.hlavki.lingosmash.NativeLibs
 import eu.hlavki.lingosmash.Profile
-import eu.hlavki.lingosmash.RoutedTranslator
 import eu.hlavki.lingosmash.SystemCheck
 import eu.hlavki.lingosmash.Verdict
 import eu.hlavki.lingosmash.ffi.llama_h
-import java.io.ByteArrayOutputStream
-import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.Executors
@@ -88,7 +82,7 @@ sealed interface EngineState {
 
     /**
      * [device] says where the model computes, for the status line; [known] is the known model loaded (null for
-     * a file of the user's, and for a llama-server's model).
+     * a file of the user's, and for a server's model).
      */
     class Ready(val profile: Profile, val modelName: String, val device: String, val known: KnownModel? = null) : EngineState
 
@@ -106,7 +100,9 @@ sealed interface EngineState {
 /**
  * llama.cpp with a model that stays loaded, for as long as the window (or its tray icon) lives. The command
  * line loads the model for every run; here it is loaded once, in the background, and every translation
- * reuses it. With [server], a llama-server's URL, the model is the server's, and nothing is loaded here.
+ * reuses it. With [server], the model is a server's, and nothing is loaded here: a llama-server's (`http://`),
+ * which gets the prompts this engine makes, or a LingoSmash server's (`grpc://`), which gets the text and its
+ * wishes ([TranslationSide]).
  *
  * One thread makes all calls into llama.cpp, as in Main.kt and for the same reasons: its 512 MB stack, and
  * one team of libgomp workers. Requests wait in its queue.
@@ -171,13 +167,14 @@ class TranslationEngine(
     private var machine: Machine? = null
     private var librariesLoaded = false
 
-    // Used by the engine thread only; generator also by translate()'s abort from the window's thread.
+    // Used by the engine thread only; side also by translate()'s abort from the window's thread.
     private var model: Model? = null
     private var context: Context? = null
     private var llamaServer: LlamaServer? = null
+    private var lingoSmashServer: LingoSmashServer? = null
 
     @Volatile
-    private var generator: Generator? = null
+    private var side: TranslationSide? = null
     private var profile: Profile? = null
 
     /** close() was called: the translation under way stops at its next piece, no new one starts. */
@@ -234,14 +231,14 @@ class TranslationEngine(
     fun use(choice: ModelChoice, approved: Boolean = false) {
         check(local) { "the model is the llama-server's" }
         if (closing.get()) return
-        generator?.abort()
+        side?.abort()
         switches.incrementAndGet()
         // a question about downloading the model it replaces is over
         asking = null
         executor.execute {
             switches.decrementAndGet()
             if (closing.get()) return@execute
-            generator = null
+            side = null
             profile = null
             context?.close()
             context = null
@@ -305,12 +302,18 @@ class TranslationEngine(
         SystemCheck.machine(Locations.modelsDir(), threads, cpuOnly, librariesLoaded).also { machine = it }
 
     private fun connect(server: String, serverKey: String?): EngineState {
+        if (LingoSmashServer.isNamedBy(server)) {
+            val connected = LingoSmashServer(server, serverKey).also { lingoSmashServer = it }
+            profile = connected.profile
+            side = ByLingoSmashServer(connected, closing)
+            return EngineState.Ready(connected.profile, connected.modelName, "LingoSmash server ${connected.url.authority}")
+        }
         val connected = LlamaServer(server, serverKey).also { llamaServer = it }
         profile = connected.profile ?: throw Failure(
             "unsupported model ${connected.modelName} on the llama-server at ${connected.url}: " +
                     "its chat template is not that of a known profile (${Profile.ids})",
         )
-        generator = connected
+        side = OverGenerator(connected, profile!!, closing)
         return EngineState.Ready(profile!!, connected.modelName, "llama-server ${connected.url.authority}")
     }
 
@@ -345,7 +348,7 @@ class TranslationEngine(
         val profile = Profile.detect(model.chatTemplate)
             ?: throw Failure("unsupported model $modelFile: its chat template is not that of a known profile (${Profile.ids})")
         this.profile = profile
-        context = model.newContext(contextSize, threads).also { generator = LocalGenerator(model, it) }
+        context = model.newContext(contextSize, threads).also { side = OverGenerator(LocalGenerator(model, it), profile, closing) }
         loaded = choice
         return EngineState.Ready(profile, modelFile.fileName.toString(), device(cpuOnly), known)
     }
@@ -353,13 +356,13 @@ class TranslationEngine(
     override suspend fun translate(text: String, source: Language?, target: Language, second: Language?, onText: (String) -> Unit): Translated =
         coroutineScope {
             // A llama-server's answer can stall where llama.cpp here would reach its next token: when this
-            // translation is cancelled, the answer is closed at once (Generator.abort), from the caller's thread.
+            // translation is cancelled, the answer is closed at once (TranslationSide.abort), from the caller's thread.
             var finished = false
             val abortWhenCancelled = launch(start = CoroutineStart.UNDISPATCHED) {
                 try {
                     awaitCancellation()
                 } finally {
-                    if (!finished) generator?.abort()
+                    if (!finished) side?.abort()
                 }
             }
             try {
@@ -378,59 +381,24 @@ class TranslationEngine(
     private suspend fun translateOnEngine(
         text: String, source: Language?, target: Language, second: Language?, onText: (String) -> Unit,
     ): Translated = withContext(dispatcher) {
-        val generator = generator ?: throw Failure("the model is not loaded")
-        val translator = RoutedTranslator(
-            cancellable(generator, coroutineContext.job), profile!!, source, target, second, formality = formality, context = true,
-        )
-        // The translator writes the answer token by token, each time whole characters.
-        val answer = object : OutputStream() {
-            val bytes = ByteArrayOutputStream()
-
-            override fun write(byte: Int) = write(byteArrayOf(byte.toByte()), 0, 1)
-
-            override fun write(buffer: ByteArray, offset: Int, length: Int) {
-                bytes.write(buffer, offset, length)
-                onText(text())
-            }
-
-            fun text(): String = bytes.toString(Charsets.UTF_8).trimEnd()
-        }
-        val routed = translator.translateParagraphs(text, answer)
-        Translated(
-            answer.text(), routed.complete, routed.translator.generatedTokens, (System.nanoTime() - routed.started) / 1e9,
-            routed.language, routed.textWasIn,
-        )
+        val side = side ?: throw Failure("the model is not loaded")
+        side.translate(text, source, target, second, formality, coroutineContext.job, onText)
     }
 
     override suspend fun languageOf(text: String): Language? = withContext(dispatcher) {
-        val generator = generator ?: return@withContext null
-        // a few tokens; nobody waits for them once the text has changed
-        LanguageQuestion(cancellable(generator, coroutineContext.job), profile!!).ask(text)
-    }
-
-    /**
-     * [generator], noticing at every token that nobody waits for [job]'s work any more: the text has changed, or
-     * the window closes. At every token, and not where the answer is written: the first words of a translation
-     * that may copy the text are held back ([RoutedTranslator]).
-     */
-    private fun cancellable(generator: Generator, job: Job): Generator = object : Generator by generator {
-        override fun generate(prompt: IntArray, maxNewTokens: Int, onText: (String) -> Unit) =
-            generator.generate(prompt, maxNewTokens) {
-                job.ensureActive()
-                if (closing.get()) throw CancellationException("the window closes")
-                onText(it)
-            }
+        side?.languageOf(text, coroutineContext.job)
     }
 
     /** Frees the model, after the translation under way stops at its next piece. The engine cannot be used afterwards. */
     override fun close() {
         if (!closing.compareAndSet(false, true)) return
         asking = null
-        generator?.abort()
+        side?.abort()
         executor.execute {
             context?.close()
             model?.close()
             llamaServer?.close()
+            lingoSmashServer?.close()
         }
         executor.shutdown()
     }

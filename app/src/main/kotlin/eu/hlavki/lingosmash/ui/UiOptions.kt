@@ -76,7 +76,8 @@ class UiOptions {
     @Option(
         names = ["--server"], paramLabel = "URL",
         description = [
-            "translate with the model of a llama-server (llama.cpp's) at URL, e.g. http://host:8080",
+            "translate with the model of a server: a llama-server (llama.cpp's) at http://host:8080, or a LingoSmash",
+            "server at grpc://host:8070",
             "(default: \$LINGOSMASH_SERVER when no --model is given; its API key in \$LINGOSMASH_SERVER_KEY)",
         ],
     )

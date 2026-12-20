@@ -83,7 +83,7 @@ object French : Texts {
     override val noDiskSpace = "Pas assez d’espace libre sur le disque"
     override fun slowOnThisComputer(tokensPerSecond: Double?) = "Lent sur cet ordinateur" + about(tokensPerSecond)
     override val tooBigForMemory = "Trop gros pour la mémoire de cet ordinateur"
-    override val serverRunsModel = "Le modèle tourne sur le llama-server$NB: cet ordinateur ne lui envoie que le texte."
+    override val serverRunsModel = "Le modèle tourne sur le serveur$NB: cet ordinateur ne lui envoie que le texte."
     override fun alsoRunsWellHere(model: String) = "$model fonctionnerait bien aussi sur cet ordinateur."
     override fun bestRunsWell(model: String, chooseIt: Boolean) =
         "$model, le meilleur des modèles, fonctionne bien ici${if (chooseIt) "$NB: choisissez-le dans les paramètres" else ""}."
@@ -116,7 +116,7 @@ object French : Texts {
     override val thisWindow = "Cette fenêtre"
     override val lookDaily = "Chercher les nouvelles versions chaque jour"
     override val asksGitHubDaily = "Interroge GitHub une fois par jour"
-    override val serversModel = "Le modèle du llama-server"
+    override val serversModel = "Le modèle du serveur"
     override val serverChooses = "Lancé avec --server$NB: le serveur le choisit"
     override val checkingComputer = "Vérification de cet ordinateur…"
     override fun onThisComputer(size: String) = "$size sur cet ordinateur"

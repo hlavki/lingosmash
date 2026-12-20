@@ -1,7 +1,7 @@
 # The app as a client of the LingoSmash server: design
 
-Status: decided by the owner on 20 December 2026 ("Decisions", before the questions); step 1 of the plan is
-being built.
+Status: decided by the owner on 20 December 2026 ("Decisions", before the questions). Steps 1 to 3 of the plan
+are built (#12, #13 and the window's pull request); step 4, the website, waits for the release that carries them.
 Written against `main` at 30c8e30, where `./mvnw -pl app -am verify`, in a checkout without llama.cpp's
 libraries and without models, reports `Tests run: 80` for `core/` and `Tests run: 245, Skipped: 34` for `app/`,
 and makes a command line's jar of 2,758,356 bytes and a window's of 38,739,162.

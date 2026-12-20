@@ -476,7 +476,8 @@ them without a display.
   with 0 or 1: the check of a packaged window, which on Windows has no console to report to.
 
 The sources are in `src/main/kotlin/eu/hlavki/lingosmash/ui`: `TranslationEngine.kt` (the loaded model on its own
-thread, a translation as a cancellable coroutine), `TranslatorModel.kt` (what the window shows, without
+thread, a translation as a cancellable coroutine), `TranslationSide.kt` (how it translates: over a generator, or
+by a LingoSmash server), `TranslatorModel.kt` (what the window shows, without
 drawing; `TranslatorModelTest` drives it with a fake engine), `TranslatorScreen.kt` (the Compose screen),
 `WindowMenu.kt` (the menu, the check and about dialogs, and the advice they give), `SettingsDialog.kt` (the
 settings), `WindowSettings.kt` (what is remembered), `UiMain.kt` (the start: what ends before there is a window, and
@@ -575,8 +576,16 @@ contract's classes generated from `../proto/lingosmash/v1/translator.proto` at b
 server's build gets its protoc). protobuf reads memory through `sun.misc.Unsafe`, which Java 24 and later warn
 about on standard error unless it is allowed: every launcher passes `--sun-misc-unsafe-memory-access=allow`.
 `LingoSmashServerTest` and `LingoSmashServerCliTest` run against `FakeLingoSmashServer`, a gRPC server of
-grpc-okhttp's own. The window does not translate through a LingoSmash server yet (step 3 of
-`../docs/design/app-as-server-client.md`).
+grpc-okhttp's own.
+
+The window takes the same address (`./lingosmash-ui --server grpc://other:8070`). Its engine then has no model
+of its own and no prompts to make: one call per translation, with the text, the form of address, the second
+language and, while the source is detected, the question which language it is in, all answered by the server
+(`TranslationSide.kt`: `OverGenerator` for a model here or a llama-server, `ByLingoSmashServer` for this). The
+status line names the server ("LingoSmash server other:8070"), and the note's time is the window's own, from the
+request to the last piece, a stopped copy and the server's question included. A new text cancels the call, and
+the server stops its llama-servers. `LingoSmashEngineTest` drives the engine against the fake; the build on
+GitHub runs the window's smoke test through a real server.
 
 ## Distribution
 
@@ -712,11 +721,11 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 403 tests: 86 in `../core` (languages, prompts,
+`./mvnw -pl app -am verify` (in the repository root) runs 408 tests: 86 in `../core` (languages, prompts,
 paragraph splitting, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 317 in 43 classes here. Of those, most need nothing either (options, log filter,
+which need nothing, and 322 in 44 classes here. Of those, most need nothing either (options, log filter,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
-the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
+the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
 the libraries and the three models. What is missing is skipped, not failed: before the split into `../core`,
 without libraries Maven reported `Tests run: 162, Failures: 0, Errors: 0, Skipped: 30`, without models
@@ -805,6 +814,6 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   and Linux only.
 - Translation quality was not assessed beyond the few texts above.
 - The window's texts in the seven languages besides English were not read by native speakers.
-- The window does not translate through a LingoSmash server yet; the native executables were not built with its
-  client (grpc-java), and may not carry it.
+- The native executables were not built with a LingoSmash server's client (grpc-java), and may not carry it;
+  the window's settings have no place for a server's address and key (`--server`, `$LINGOSMASH_SERVER`).
 - The scripts that made `oracle.json` and `layouts.tsv` belong to the research, not to this project.

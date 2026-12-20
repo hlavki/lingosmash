@@ -96,7 +96,7 @@ class FitAdviceTest {
     fun `with a llama-server the advice says where the model runs`() {
         val advice = FitAdvice.advice(verdicts(Fit.SLOW, Fit.GOOD), null, local = false)
         assertEquals(
-            "The model runs on the llama-server: this computer only sends it the text. Hy-MT3 1.8B would also run well on this computer.",
+            "The model runs on the server: this computer only sends it the text. Hy-MT3 1.8B would also run well on this computer.",
             advice
         )
     }
@@ -379,7 +379,7 @@ class WindowMenuScreenTest {
             }
         }
         openSettings("Models")
-        onNodeWithText("The llama-server's model").assertExists()
+        onNodeWithText("The server's model").assertExists()
         onNodeWithText("Hy-MT3 7B").assertDoesNotExist()
     }
 

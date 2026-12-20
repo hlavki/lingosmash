@@ -70,7 +70,7 @@ object English : Texts {
     override val noDiskSpace = "Not enough free disk space for it"
     override fun slowOnThisComputer(tokensPerSecond: Double?) = "Slow on this computer" + about(tokensPerSecond)
     override val tooBigForMemory = "Too big for this computer's memory"
-    override val serverRunsModel = "The model runs on the llama-server: this computer only sends it the text."
+    override val serverRunsModel = "The model runs on the server: this computer only sends it the text."
     override fun alsoRunsWellHere(model: String) = "$model would also run well on this computer."
     override fun bestRunsWell(model: String, chooseIt: Boolean) =
         "$model, the best of the models, runs well here${if (chooseIt) ": choose it in the settings" else ""}."
@@ -102,7 +102,7 @@ object English : Texts {
     override val thisWindow = "This window"
     override val lookDaily = "Look for new versions daily"
     override val asksGitHubDaily = "Asks GitHub once a day"
-    override val serversModel = "The llama-server's model"
+    override val serversModel = "The server's model"
     override val serverChooses = "Started with --server: the server chooses it"
     override val checkingComputer = "Checking this computer…"
     override fun onThisComputer(size: String) = "$size on this computer"
