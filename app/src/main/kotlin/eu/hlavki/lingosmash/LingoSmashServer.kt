@@ -210,7 +210,7 @@ class LingoSmashServer(url: String, private val apiKey: String? = null) : AutoCl
 
         /**
          * The address with its port: 8070 for grpc://, 443 for grpcs://. A path is a usage error: a gRPC method has
-         * its own, and nothing can go in front of it.
+         * its own, and nothing can go in front of it. So is a port no connection can have, which [URI] lets through.
          */
         fun parse(url: String): URI {
             val uri = try {
@@ -219,7 +219,7 @@ class LingoSmashServer(url: String, private val apiKey: String? = null) : AutoCl
                 null
             }
             val scheme = uri?.scheme?.lowercase()
-            if (uri == null || scheme !in setOf("grpc", "grpcs") || uri.host == null ||
+            if (uri == null || scheme !in setOf("grpc", "grpcs") || uri.host == null || (uri.port != -1 && uri.port !in 1..65535) ||
                 uri.path.orEmpty().trimEnd('/').isNotEmpty() || uri.query != null || uri.fragment != null || uri.userInfo != null
             ) {
                 throw usageError("--server takes a LingoSmash server as grpc://host:8070 or grpcs://host, without a path, not \"$url\"")

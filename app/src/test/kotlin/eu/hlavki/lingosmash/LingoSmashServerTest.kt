@@ -132,14 +132,14 @@ class LingoSmashServerTest {
     }
 
     @Test
-    fun `an address names a LingoSmash server by its scheme, with its ports, and a path is a usage error`() {
+    fun `an address names a LingoSmash server by its scheme, with its ports, and a path or no port is a usage error`() {
         assertTrue(LingoSmashServer.isNamedBy("grpc://host:8070"))
         assertTrue(LingoSmashServer.isNamedBy(" GRPCS://host"))
         assertFalse(LingoSmashServer.isNamedBy("http://host:8080"))
         assertEquals("grpc://host:8070", LingoSmashServer.parse("grpc://host").toString())
         assertEquals("grpcs://host:443", LingoSmashServer.parse("grpcs://host").toString())
         assertEquals("grpc://host:9000", LingoSmashServer.parse("grpc://host:9000/").toString())
-        for (wrong in listOf("grpc://host:8070/lingosmash", "grpc://", "grpc://host?x=1", "grpc://user@host")) {
+        for (wrong in listOf("grpc://host:8070/lingosmash", "grpc://", "grpc://host?x=1", "grpc://user@host", "grpc://host:99999", "grpc://host:0")) {
             assertEquals(2, assertFailsWith<Failure>(wrong) { LingoSmashServer.parse(wrong) }.exitCode, wrong)
         }
     }

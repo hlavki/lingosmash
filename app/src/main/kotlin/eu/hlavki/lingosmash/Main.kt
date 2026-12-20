@@ -131,6 +131,10 @@ private fun translate(options: Options, stdin: InputStream, stdout: OutputStream
 
     LlamaServer.urlOf(options.server, options.model)?.let { url ->
         if (LingoSmashServer.isNamedBy(url)) {
+            // known before any call, so a usage error whether the server answers or not
+            if (options.profile != null) {
+                throw usageError("--profile is for a model here or a llama-server: a LingoSmash server prompts its model itself")
+            }
             LingoSmashServer(url, LlamaServer.keyOf()).use { server -> translate(server, text, options, stdout, stderr) }
         } else {
             LlamaServer(url, LlamaServer.keyOf()).use { server ->
@@ -186,9 +190,6 @@ private fun translate(generator: Generator, profile: Profile, text: String, opti
  * fields, and each piece goes to [stdout] as it arrives.
  */
 private fun translate(server: LingoSmashServer, text: String, options: Options, stdout: OutputStream, stderr: PrintStream) {
-    if (options.profile != null) {
-        throw usageError("--profile is for a model here or a llama-server: a LingoSmash server prompts its model itself")
-    }
     val wishes = wishesOf(server.profile, options)
     val asked = System.nanoTime()
     var firstPiece: Long? = null
