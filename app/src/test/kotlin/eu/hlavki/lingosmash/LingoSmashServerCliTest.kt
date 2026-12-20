@@ -54,6 +54,8 @@ class LingoSmashServerCliTest {
     @Test
     fun `what cannot be asked is a usage error, what the server refuses a failure in its words, a cut a warning`() {
         assertEquals(2, lingosmash("--server", fake.url, "--profile", "hymt3-7b", "--to", "sk", "Hi").status)
+        // known before any call: a server that is not there changes nothing
+        assertEquals(2, lingosmash("--server", "grpc://127.0.0.1:1", "--profile", "hymt3-7b", "--to", "sk", "Hi").status)
         assertEquals(2, lingosmash("--server", "grpc://host/a/path", "--to", "sk", "Hi").status)
         fake.failWith = Status.INVALID_ARGUMENT.withDescription("paragraph 1 makes a prompt of 5012 tokens")
         val refused = lingosmash("--server", fake.url, "--to", "sk", "Hi")
