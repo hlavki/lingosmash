@@ -23,7 +23,8 @@ service TranslationService {
 }
 
 message TranslateRequest {
-  // The text to translate.
+  // The text to translate. Its paragraphs (the parts between blank lines) are translated in order; one too long
+  // for the model's context ends the call with INVALID_ARGUMENT when its turn comes, after the ones before it.
   string text = 1;
   // The language to translate into: a code ("de", "pt-BR") or an English name ("German").
   string target_language = 2;

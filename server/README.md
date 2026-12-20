@@ -122,6 +122,12 @@ llama-server's chat template (`/props`); its languages are core's tables. Every 
 llama-server restarted with another model is noticed. Run against a real llama-server with Hy-MT3 1.8B, the
 server gave the same German as `lingosmash --server`.
 
+A paragraph too long for the model's context (a slot's: the llama-server's `-c` divided by its `-np`) ends the
+call with INVALID_ARGUMENT, which names the paragraph by its number and gives the two token counts, none of its
+words: it is the request's fault, and a second try would not mend it. The paragraphs before it have reached the
+client by then; each is checked when its turn comes, so that no caller waits for the whole text to be tokenized
+before its first words. What the llama-server could not do (unreachable, an error of its own) is UNAVAILABLE.
+
 A request can say more than the text and its target, each as the app has it (see "How translations are made"
 in [`../app`](../app/README.md)):
 
@@ -180,7 +186,8 @@ paragraphs, the API keys and the rate limit switched on, the rate limiter's arit
 fake llama-servers with several slots and words that take their time: paragraphs at the same time up to the
 limit and in order, half the slots by default, two llama-servers sharing the work and one that is down left
 out, a caller that goes away closing every answer; `SecondLanguageTest` has a fake that gives back text
-already in the target, as the models do.
+already in the target, as the models do; a paragraph too long for the fake's context is INVALID_ARGUMENT
+without its words (`TranslationServiceTest`).
 `.github/workflows/server.yml` runs them on every change of `server/`, `core/` or `proto/`, and then
 translates through the packaged server for real (`scripts/end-to-end.sh`): a llama-server of the app's
 llama.cpp release with the small model and two slots, the server as a jar and as its container image, two

@@ -8,8 +8,9 @@ import java.nio.file.NoSuchFileException
 /**
  * An error meant for the user. The program prints "lingosmash: <message>" on stderr and exits with [exitCode]:
  * 1 when the run failed (libraries, model, download, llama-server, a paragraph too long), 2 for a usage error.
+ * Open for the failures a caller tells apart ([ParagraphTooLong]).
  */
-class Failure(message: String, val exitCode: Int = 1) : RuntimeException(message)
+open class Failure(message: String, val exitCode: Int = 1) : RuntimeException(message)
 
 /** A [Failure] for a command line that makes no sense: exit code 2. */
 fun usageError(message: String) = Failure(message, exitCode = 2)

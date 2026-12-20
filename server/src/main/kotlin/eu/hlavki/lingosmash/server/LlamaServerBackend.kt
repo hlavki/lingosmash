@@ -5,6 +5,7 @@ import eu.hlavki.lingosmash.Formality
 import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.LanguageQuestion
 import eu.hlavki.lingosmash.LlamaServer
+import eu.hlavki.lingosmash.ParagraphTooLong
 import eu.hlavki.lingosmash.Paragraphs
 import eu.hlavki.lingosmash.Profile
 import eu.hlavki.lingosmash.SameLanguage
@@ -30,6 +31,12 @@ import eu.hlavki.lingosmash.splitParagraphs
 
 /** Something the llama-server did not do: unreachable, an error, a model that is not a translation model. */
 class BackendException(message: String) : RuntimeException(message)
+
+/**
+ * What a request asked that the model cannot do, whatever the llama-servers' state: a paragraph too long for its
+ * context. The client's to change, not to try again; told without the text, which is the user's.
+ */
+class RequestException(message: String) : RuntimeException(message)
 
 /** A piece of a translation as it is made; the last one is [Done]. */
 sealed interface Piece {
@@ -232,7 +239,7 @@ class LlamaServerBackend(private val config: ServerConfig) {
                 }
                 if (done) break
             }
-            output.failure?.let { throw it }
+            output.failure?.let { throw if (it is ParagraphTooLong) tooLong(i, it) else it }
             generated += output.generatedTokens
             complete = complete && output.complete
         }
@@ -243,6 +250,12 @@ class LlamaServerBackend(private val config: ServerConfig) {
         }
         return Delivered.All(complete, generated)
     }
+
+    /** Paragraph [i] (from 0) was too long: its number as a reader counts, and the numbers, none of its words. */
+    private fun tooLong(i: Int, e: ParagraphTooLong) = RequestException(
+        "paragraph ${i + 1} makes a prompt of ${e.promptTokens} tokens, too long for the model's context of " +
+                "${e.contextSize}: shorten it",
+    )
 
     /**
      * One translation of a text's [paragraphs] into [target] on the backends: [start] puts every paragraph to

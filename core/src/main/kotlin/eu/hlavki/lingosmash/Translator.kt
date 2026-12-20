@@ -15,6 +15,13 @@ private const val MAX_PARAGRAPH_LENGTH = 1_000_000
 private const val BACKGROUND = 1_000
 
 /**
+ * A paragraph whose prompt, [promptTokens] long, leaves no room for an answer in the context of [contextSize]
+ * tokens: the text's fault, which no second try mends. The command line and the window tell it as any [Failure];
+ * the server tells its client so, by the numbers and without the text.
+ */
+class ParagraphTooLong(message: String, val promptTokens: Int, val contextSize: Int) : Failure(message)
+
+/**
  * Translates with a model, loaded here or in a llama-server ([generator]): builds the prompt, lets the model
  * continue it token by token and writes the answer while it is being generated.
  */
@@ -69,10 +76,10 @@ class Translator(
      */
     fun prompt(text: String, background: String? = null): Prompt {
         val trimmed = text.trim()
-        fun tooLong(why: String) = Failure("the paragraph starting with \"${trimmed.lineSequence().first().take(40)}\" $why")
+        fun tooLong(why: String) = "the paragraph starting with \"${trimmed.lineSequence().first().take(40)}\" $why"
 
         if (trimmed.length > MAX_PARAGRAPH_LENGTH) {
-            throw tooLong("has ${trimmed.length} characters, more than the limit of $MAX_PARAGRAPH_LENGTH: shorten it")
+            throw Failure(tooLong("has ${trimmed.length} characters, more than the limit of $MAX_PARAGRAPH_LENGTH: shorten it"))
         }
         val textTokens = generator.tokenize(trimmed, addSpecial = false, parseSpecial = false)
         val contextSize = generator.contextSize
@@ -83,9 +90,13 @@ class Translator(
         val tokens = withBackground ?: (prefix + textTokens + suffix)
         // Checked here, not left to llama.cpp: the context must have room for the prompt and some answer.
         if (tokens.size + 16 > contextSize) {
-            throw tooLong(
-                "makes a prompt of ${tokens.size} tokens, too long for the context of $contextSize tokens: " +
-                        "shorten it or raise --ctx (of the llama-server: its -c divided by its -np)",
+            throw ParagraphTooLong(
+                tooLong(
+                    "makes a prompt of ${tokens.size} tokens, too long for the context of $contextSize tokens: " +
+                            "shorten it or raise --ctx (of the llama-server: its -c divided by its -np)",
+                ),
+                promptTokens = tokens.size,
+                contextSize = contextSize,
             )
         }
         // The limit is there to stop a model that has started to repeat itself. A translation can need

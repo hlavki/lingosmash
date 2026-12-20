@@ -85,6 +85,7 @@ class TranslationGrpcService(
             .onCancellation().invoke { count("cancelled") }
             .onFailure().invoke { _ -> count("failed") }
             .onFailure(BackendException::class.java).transform { unavailable(it as BackendException) }
+            .onFailure(RequestException::class.java).transform { invalid(it.message.orEmpty()) }
     }
 
     @Blocking
