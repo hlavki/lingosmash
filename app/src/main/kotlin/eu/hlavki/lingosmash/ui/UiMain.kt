@@ -9,6 +9,9 @@ import eu.hlavki.lingosmash.ModelStore
 import eu.hlavki.lingosmash.NativeLog
 import eu.hlavki.lingosmash.Options.Companion.countsArePositive
 import eu.hlavki.lingosmash.describe
+import eu.hlavki.lingosmash.ui.i18n.InterfaceLanguage
+import eu.hlavki.lingosmash.ui.i18n.Texts
+import eu.hlavki.lingosmash.ui.i18n.WindowLanguage
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.SendChannel
 import picocli.CommandLine
@@ -126,6 +129,7 @@ private fun runWindow(options: UiOptions, server: String?, instance: SingleInsta
 
     val settings = WindowSettings()
     val memory = settings.takeIf { !options.isSmokeTest }
+    val language = windowLanguage(memory, ::log)
     val selfUpdate = SelfUpdate(options, ::log, quit = { requests.trySend(Request.Quit) })
 
     // files of earlier versions whose replacement is there are not used any more
@@ -150,7 +154,7 @@ private fun runWindow(options: UiOptions, server: String?, instance: SingleInsta
     val popupFrame = PopupFrame()
     val trayClicks = AtomicInteger()
     val trayActions = trayActions(requests, trayClicks, checksForUpdates = selfUpdate.active)
-    val nativeTray = startSystemTray(options, trayActions, ::log)
+    val nativeTray = startSystemTray(options, trayActions, texts = { language.texts }, ::log)
 
     options.smokeTest?.let { file ->
         val checks = buildList<() -> String?> {
@@ -168,6 +172,7 @@ private fun runWindow(options: UiOptions, server: String?, instance: SingleInsta
             settings = settings,
             memory = memory,
             selfUpdate = selfUpdate,
+            language = language,
             // The models folder is looked at once, at the start, for models it could do without: only when the
             // window uses one of the catalog's own models, not a llama-server's or a file of the user's.
             inUse = startChoice.known.takeIf { server == null && !options.isSmokeTest },
@@ -178,6 +183,22 @@ private fun runWindow(options: UiOptions, server: String?, instance: SingleInsta
             log = ::log,
         )
     }
+}
+
+/**
+ * The language the window speaks: the one chosen last in the settings ([memory]; a smoke test has none), else the
+ * system's. A later choice is remembered.
+ */
+private fun windowLanguage(memory: WindowSettings?, log: (String) -> Unit): WindowLanguage {
+    val language = WindowLanguage(
+        chosen = memory?.interfaceLanguage?.let(InterfaceLanguage::byCode),
+        onChosen = { chosen ->
+            log("interface language chosen: ${chosen?.code ?: "the system's"}")
+            memory?.interfaceLanguage = chosen?.code
+        },
+    )
+    log("interface language: ${language.current.code}${if (language.chosen == null) ", the system's" else ""}")
+    return language
 }
 
 /**
@@ -223,7 +244,7 @@ private fun trayActions(requests: SendChannel<Request>, clicks: AtomicInteger, c
  * Compose's tray takes its place. Not in a smoke test unless it asks: the icon would come and go on the desktop
  * of whoever runs it.
  */
-private fun startSystemTray(options: UiOptions, actions: TrayActions, log: (String) -> Unit): NativeTray? {
+private fun startSystemTray(options: UiOptions, actions: TrayActions, texts: () -> Texts, log: (String) -> Unit): NativeTray? {
     if (options.isSmokeTest && !options.smokeTestTray) return null
     val windows = System.getProperty("os.name").startsWith("Windows")
     // AWT first: on Windows it sets how the process scales for the display, which the tray's menu follows
@@ -235,5 +256,5 @@ private fun startSystemTray(options: UiOptions, actions: TrayActions, log: (Stri
         windows -> WindowsTray.taskbarIsDark()
         else -> Brand.prefersDark(fallback = false)
     }
-    return startNativeTray(kind, panelDark, actions, log)?.also { log("tray: the system's own") }
+    return startNativeTray(kind, panelDark, actions, texts, log)?.also { log("tray: the system's own") }
 }

@@ -78,7 +78,7 @@ import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.Languages
 import eu.hlavki.lingosmash.ui.i18n.LocalTexts
 
-private val LanguageStyle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+internal val LanguageStyle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
 
 /** The brand's light or dark interface (Brand.kt). */
 @Composable

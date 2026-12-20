@@ -5,10 +5,10 @@ import eu.hlavki.lingosmash.Language
 import java.util.Locale
 
 /**
- * Every text of the window, its dialogs, the popup and the tray's menu, in one language. [English] is the source,
- * as `site/src/i18n/en.ts` is the website's, and every other language implements the same members: a text missing
- * in one does not compile. A text with something in it is a function, so that each language words the whole
- * sentence, in its own order and with its own plurals.
+ * Every text of the window, its dialogs, the popup and the tray's menu, in one language ([InterfaceLanguage]).
+ * [English] is the source, as `site/src/i18n/en.ts` is the website's, and every other language implements the
+ * same members: a text missing in one does not compile. A text with something in it is a function, so that each
+ * language words the whole sentence, in its own order and with its own plurals.
  *
  * Not here: what the window passes on from the code it shares with the command line (a Failure's message, the
  * system check's problems, a device's name, the labels of the files it could free). It stays English.
@@ -107,6 +107,11 @@ interface Texts {
     val settings: String
     val general: String
     val models: String
+    val interfaceLanguage: String
+    /** The interface language that follows the system's: the first entry of the setting's list. */
+    val systemDefault: String
+    /** The setting's line under its name: Default is the system's language, [language] (in its own name). */
+    fun followsSystem(language: String): String
     val formOfAddress: String
     val formOfAddressExample: String
     val modelsChoice: String

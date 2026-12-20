@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,9 +29,12 @@ import eu.hlavki.lingosmash.Verdict
 import eu.hlavki.lingosmash.WrappedLines
 import eu.hlavki.lingosmash.version
 import eu.hlavki.lingosmash.ui.i18n.LocalTexts
+import eu.hlavki.lingosmash.ui.i18n.Texts
+import eu.hlavki.lingosmash.ui.i18n.WindowLanguage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
@@ -55,7 +59,7 @@ internal sealed interface Request {
  * [memory] is [settings] where the window remembers what is chosen, and null in a smoke test, which starts from
  * the defaults and leaves nothing behind. [inUse] is the known model the window starts with, when the models
  * folder is to be looked at for what it could do without. [nativeTray] is the tray of the system's own; where
- * there is none, Compose's takes its place.
+ * there is none, Compose's takes its place. All of it speaks [language], and follows when it changes.
  */
 @Composable
 internal fun ApplicationScope.TranslatorApp(
@@ -65,6 +69,7 @@ internal fun ApplicationScope.TranslatorApp(
     settings: WindowSettings,
     memory: WindowSettings?,
     selfUpdate: SelfUpdate,
+    language: WindowLanguage,
     inUse: KnownModel?,
     nativeTray: NativeTray?,
     trayActions: TrayActions,
@@ -77,7 +82,8 @@ internal fun ApplicationScope.TranslatorApp(
     val state by engine.state.collectAsState()
     val fit by engine.fit.collectAsState()
 
-    val model = rememberTranslatorModel(state, engine, scope, memory, log)
+    val texts = { language.texts }
+    val model = rememberTranslatorModel(state, engine, scope, memory, texts, log)
     // for what is made once and lives on (the windows' requests, the settings' callbacks): the model of the
     // latest composition
     val currentModel by rememberUpdatedState(model)
@@ -87,7 +93,7 @@ internal fun ApplicationScope.TranslatorApp(
     var freeSpace by remember { mutableStateOf<FreeSpace?>(null) }
     LaunchedEffect(Unit) { freeSpace = inUse?.let { freeSpaceOffer(it, settings, scope, log) } }
 
-    val updates = remember { selfUpdate.notice(scope, settings) }
+    val updates = remember { selfUpdate.notice(scope, settings, texts) }
     LaunchedEffect(Unit) { selfUpdate.finishOrSweep() }
     LaunchedEffect(Unit) { updates.watch() }
     // the question whether to look for new versions: once the translator is ready, after the offer to free space
@@ -98,7 +104,9 @@ internal fun ApplicationScope.TranslatorApp(
         updates.askIfNeeded()
     }
 
-    val menu = remember { windowMenu(scope, engine, settings, memory, translator = { currentModel }, log) }
+    val menu = remember { windowMenu(scope, engine, settings, memory, language, translator = { currentModel }, log) }
+    // the tray of the system's own asks for its words; told when they change
+    LaunchedEffect(Unit) { snapshotFlow { language.current }.drop(1).collect { nativeTray?.relabel() } }
 
     fun quit() {
         // the icon goes first: on Windows one left behind stays until the mouse passes over it
@@ -136,24 +144,26 @@ internal fun ApplicationScope.TranslatorApp(
         }
     }
 
-    // with the system's own tray there is no second one
-    if (nativeTray == null && isTraySupported) ComposeTray(options.trayIcon, trayActions, onClick = windows::show)
+    CompositionLocalProvider(LocalTexts provides language.texts) {
+        // with the system's own tray there is no second one
+        if (nativeTray == null && isTraySupported) ComposeTray(options.trayIcon, trayActions, onClick = windows::show)
 
-    TranslatorWindow(windows, hidesToTray = nativeTray != null || isTraySupported, quit = ::quit, scale = scale, dark = dark) {
-        // Read here, in the window's own composition: when the model is ready, the window can be drawn before
-        // `model` above has been made for the new state. For that frame it shows the loading screen.
-        WindowContent(
-            state, model, fit, menu, updates, freeSpace,
-            download = engine::download,
-            keep = { alternative, asked ->
-                log("keeps ${alternative.file.fileName} instead of downloading ${asked.id}")
-                alternative.known?.let { memory?.model = it }
-                engine.use(alternative)
-            },
-        )
+        TranslatorWindow(windows, hidesToTray = nativeTray != null || isTraySupported, quit = ::quit, scale = scale, dark = dark) {
+            // Read here, in the window's own composition: when the model is ready, the window can be drawn before
+            // `model` above has been made for the new state. For that frame it shows the loading screen.
+            WindowContent(
+                state, model, fit, menu, updates, freeSpace,
+                download = engine::download,
+                keep = { alternative, asked ->
+                    log("keeps ${alternative.file.fileName} instead of downloading ${asked.id}")
+                    alternative.known?.let { memory?.model = it }
+                    engine.use(alternative)
+                },
+            )
+        }
+
+        PopupWindow(windows, popupFrame, model, scale = scale, dark = dark, memory = memory, log = log)
     }
-
-    PopupWindow(windows, popupFrame, model, scale = scale, dark = dark, memory = memory, log = log)
 }
 
 /**
@@ -166,6 +176,7 @@ private fun rememberTranslatorModel(
     engine: Engine,
     scope: CoroutineScope,
     memory: WindowSettings?,
+    texts: () -> Texts,
     log: (String) -> Unit,
 ): TranslatorModel? {
     // the target language chosen last, as it was at the start: a later model begins with it as well
@@ -180,6 +191,7 @@ private fun rememberTranslatorModel(
                 onTargetChosen = { language -> memory?.targetLanguage = language.code },
                 rememberedSecond = memory?.secondLanguage,
                 onSecondChosen = { language -> memory?.secondLanguage = language.code },
+                texts = texts,
             )
         }
     }
@@ -204,6 +216,7 @@ private fun windowMenu(
     engine: TranslationEngine,
     settings: WindowSettings,
     memory: WindowSettings?,
+    language: WindowLanguage,
     translator: () -> TranslatorModel?,
     log: (String) -> Unit,
 ) = WindowMenu(
@@ -228,6 +241,7 @@ private fun windowMenu(
         log("Ctrl+C+C opens ${if (popup) "the popup" else "the window"}")
         memory?.doubleCopyPopup = popup
     },
+    language = language,
 )
 
 /**

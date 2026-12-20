@@ -1,0 +1,166 @@
+package eu.hlavki.lingosmash.ui.i18n
+
+/** The window in Czech, addressing the user as the website does (vy). */
+object Czech : Texts {
+    override val decimalSeparator = ','
+
+    override fun tokensPerSecond(perSecond: Double, digits: Int) = "${decimal(perSecond, digits)} tokenů/s"
+
+    override val loadingModel = "Načítá se model…"
+    override fun checkingModel(model: String) = "Kontroluje se $model"
+    override fun downloadingModel(model: String) = "Stahuje se $model"
+    override fun checked(percent: Long) = "Zkontrolováno: $percent %"
+    override fun downloaded(done: Long, total: Long, bytesPerSecond: Double) =
+        "${decimal(done / 1e9)} z ${gigabytes(total)}, ${megabytesPerSecond(bytesPerSecond)}"
+    override fun keptForLaterStarts(licence: String) = "Stane se to jednou: model ($licence) zůstane pro všechna další spuštění."
+    override fun askDownload(model: String) = "Stáhnout $model?"
+    override fun aboutDownload(size: String, licence: String, folder: String) =
+        "LingoSmash překládá modelem, který běží na tomto počítači. Stáhne se jednou: $size z Hugging Face " +
+                "(licence $licence) do složky $folder. Potom už překlad internet nepotřebuje."
+    override fun download(size: String) = "Stáhnout $size"
+    override fun keepUsing(model: String) = "Dál používat $model"
+    override val chooseAnotherModel = "Vybrat jiný model"
+    override val cannotStart = "Překladač nelze spustit"
+
+    override val typeOrPaste = "Napište nebo vložte text k překladu"
+    override val paste = "Vložit"
+    override val clear = "Vymazat"
+    override fun characters(count: Int) = "$count " + when (count) {
+        1 -> "znak"
+        in 2..4 -> "znaky"
+        else -> "znaků"
+    }
+    override val copy = "Kopírovat"
+    override val swapLanguages = "Prohodit jazyky"
+    override val detectLanguage = "Rozpoznat jazyk"
+    override fun detected(language: String) = "$language · rozpoznáno"
+    override val noLanguageMatches = "Žádný jazyk neodpovídá"
+    override val search = "Hledat"
+    override fun alreadyIn(target: String, second: String) = "Už je to $target, proto $second"
+    override val cutShort = "zkráceno na limitu tokenů"
+    override fun unexpectedError(message: String) = "neočekávaná chyba: $message"
+    override fun details(note: String) = "$note (podrobnosti)"
+
+    override val menu = "Nabídka"
+    override val settingsItem = "Nastavení…"
+    override val checkForUpdatesItem = "Zkontrolovat aktualizace…"
+    override val aboutItem = "O aplikaci LingoSmash"
+    override val close = "Zavřít"
+    override val thisComputer = "Tento počítač"
+    override val measuring = "Měří se paměť, disk a rychlost…"
+    override val computerNotMeasured = "Kontrola nedokázala změřit tento počítač."
+    override val processor = "Procesor"
+    override fun threads(cpu: String, cores: Int) = "$cpu, vlákna: $cores"
+    override val memory = "Paměť"
+    override fun memoryFree(total: String, free: String) = "$total, nyní volných $free"
+    override val graphics = "Grafika"
+    override val noUsableGraphics = "žádná, kterou llama.cpp umí použít"
+    override val graphicsUnknown = "neznámá (llama.cpp není načtena)"
+    override fun graphicsCard(name: String, integrated: Boolean) = "$name, ${if (integrated) "integrovaná" else "s vlastní pamětí"}"
+    override val disk = "Disk"
+    override val freeSpaceUnknown = "volné místo není známo"
+    override fun freeForModels(size: String) = "$size volných pro modely"
+    override fun onDevice(device: String) = "na $device"
+    override val descriptor = "Překládání na počítači, bez zádrhelů"
+    override val licence = "Svobodný software pod licencí GNU Affero General Public License, verze 3 nebo novější."
+    override fun sourceCode(url: String) = "Zdrojový kód: $url"
+    override val builtOn =
+        "Postaveno na llama.cpp (MIT). Modely: Hy-MT3 od Tencentu (Apache-2.0), TranslateGemma od Googlu (Gemma Terms of Use)."
+
+    override fun runsWellHere(tokensPerSecond: Double?) = "Běží tu dobře" + about(tokensPerSecond)
+    override fun slowHere(tokensPerSecond: Double?) = "Běží tu pomalu" + about(tokensPerSecond)
+    override val tooSlow = "Na tento počítač je příliš pomalý"
+    override val needsMoreMemory = "Potřebuje víc paměti, než má tento počítač"
+    override val noDiskSpace = "Není pro něj dost volného místa na disku"
+    override fun slowOnThisComputer(tokensPerSecond: Double?) = "Na tomto počítači pomalý" + about(tokensPerSecond)
+    override val tooBigForMemory = "Na paměť tohoto počítače je příliš velký"
+    override val serverRunsModel = "Model běží na llama-serveru: tento počítač mu jen posílá text."
+    override fun alsoRunsWellHere(model: String) = "I $model by na tomto počítači běžel dobře."
+    override fun bestRunsWell(model: String, chooseIt: Boolean) =
+        "$model, nejlepší z modelů, tu běží dobře${if (chooseIt) ": vyberte ho v nastavení" else ""}."
+    override fun runsWell(model: String, chooseIt: Boolean) = "$model tu běží dobře${if (chooseIt) ": vyberte ho v nastavení" else ""}."
+    override fun betterButSlow(model: String) = "$model překládá lépe, ale na tomto počítači pomalu."
+    override val modelsRunSlowly = "Modely tu běží pomalu."
+    override val computerTooSmall = "Tento počítač je na modely příliš slabý."
+    override val elsewhere = "Za tento počítač může překládat rychlejší počítač ve vaší síti: spusťte na něm llama-server " +
+            "s modelem a tady LingoSmash s --server http://TEN-POCITAC:8080. Text zůstane ve vaší síti."
+
+    private fun about(tokensPerSecond: Double?) = tokensPerSecond?.let { ", přibližně ${tokensPerSecond(it)}" } ?: ""
+
+    override val settings = "Nastavení"
+    override val general = "Obecné"
+    override val models = "Modely"
+    override val interfaceLanguage = "Jazyk rozhraní"
+    override val systemDefault = "Výchozí"
+    override fun followsSystem(language: String) = "Výchozí je jazyk systému: $language"
+    override val formOfAddress = "Oslovení"
+    override val formOfAddressExample = "Vykání nebo tykání, německy Sie nebo du"
+    override val modelsChoice = "Podle modelu"
+    override val formal = "Vykání"
+    override val informal = "Tykání"
+    override fun textAlreadyIn(language: String) = "Text už v cílovém jazyce ($language)"
+    override val goesIntoThisLanguage = "Přeloží se místo toho do tohoto jazyka"
+    override val doubleCopyOpens = "Ctrl+C+C otevře"
+    override val copyTwice = "Text zkopírovaný dvakrát se přeloží"
+    override val aPopup = "Okénko"
+    override val thisWindow = "Toto okno"
+    override val lookDaily = "Denně hledat nové verze"
+    override val asksGitHubDaily = "Jednou denně se zeptá GitHubu"
+    override val serversModel = "Model llama-serveru"
+    override val serverChooses = "Spuštěno s --server: model vybírá server"
+    override val checkingComputer = "Kontroluje se tento počítač…"
+    override fun onThisComputer(size: String) = "$size na tomto počítači"
+    override val checkThisComputer = "Zkontrolovat tento počítač…"
+    override fun downloadOf(size: String) = "ke stažení $size"
+    override val asksForSource = "chce zdrojový jazyk"
+    override fun remove(size: String) = "Odstranit $size"
+
+    override val removeItem = "Odstranit"
+    override val keepIt = "Ponechat"
+    override fun removeQuestion(model: String) = "Odstranit $model?"
+    override fun removeExplained(freed: String, size: String) =
+        "Uvolní se $freed. Když ho znovu vyberete, znovu se stáhne ($size)."
+    override fun removed(model: String, freed: String) = "Odstraněn $model: uvolnilo se $freed"
+    override val notRemoved = "Model se nepodařilo odstranit"
+    override val keepThem = "Ponechat"
+    override fun freeQuestion(size: String) = "Uvolnit $size?"
+    override val freeExplained = "Tyto modely jsou na tomto počítači a překladač je teď nepoužívá. Odstraněný model se znovu " +
+            "stáhne, když ho vyberete."
+
+    override val translating = "Překládá se…"
+    override val openInWindow = "Otevřít v okně"
+    override val resize = "Změnit velikost"
+
+    override fun updateFailed(why: String) = "Aktualizace selhala: $why"
+    override fun stillThisVersion(current: String) = "Stále je to LingoSmash $current."
+    override fun available(version: String, current: String) = "Je k dispozici LingoSmash $version, toto je $current."
+    override val noBuildHere = "Pro tento počítač nemá sestavení."
+    override fun cannotUpdateItself(obstacle: String) = "Tato kopie se nedokáže aktualizovat sama: $obstacle."
+    override fun latestVersion(current: String) = "LingoSmash $current je nejnovější verze."
+    override fun checkFailed(message: String) = "Nepodařilo se zjistit, zda je k dispozici nová verze: $message."
+    override val noVersionToCompare = "Toto sestavení nemá verzi k porovnání."
+    override val lookingForUpdate = "Hledá se aktualizace…"
+    override val noUpdateFound = "Žádná aktualizace se nenašla"
+    override fun cannotInstallHere(version: String) = "LingoSmash $version se tu nedokáže nainstalovat sám: stáhněte ho z jeho stránky"
+    override fun checkingUpdate(version: String, percent: Long) = "Ověřuje se LingoSmash $version… $percent %"
+    override fun downloadingUpdate(version: String, percent: Long) = "Stahuje se LingoSmash $version… $percent %"
+    override val restarting = "Restartuje se…"
+    override fun updateTo(version: String) = "Aktualizovat na LingoSmash $version"
+    override fun versionAvailable(version: String) = "Je k dispozici LingoSmash $version"
+    override fun updatedTo(version: String) = "Aktualizováno na LingoSmash $version · Co je nového"
+    override fun alsoOnItsPage(version: String) = "LingoSmash $version lze stáhnout i z jeho stránky."
+    override val checkDaily = "Kontrolovat denně"
+    override val no = "Ne"
+    override val lookForNewVersions = "Hledat nové verze?"
+    override val lookQuestion = "LingoSmash se může jednou denně zeptat GitHubu, zda je k dispozici nová verze, a říct vám " +
+            "to tady. Požadavek obsahuje jen název a verzi programu; to, co překládáte, zůstává na tomto počítači. Dá se to " +
+            "změnit v nastavení."
+    override val updateAndRestart = "Aktualizovat a restartovat"
+    override val openDownloadPage = "Otevřít stránku ke stažení"
+    override val notNow = "Teď ne"
+    override val updates = "Aktualizace"
+
+    override val openTranslator = "Otevřít překladač"
+    override val translateClipboard = "Přeložit schránku"
+    override val quit = "Ukončit"
+}

@@ -13,7 +13,10 @@ import org.freedesktop.dbus.interfaces.Properties
 import org.freedesktop.dbus.messages.DBusSignal
 import org.freedesktop.dbus.types.UInt32
 import org.freedesktop.dbus.types.Variant
+import eu.hlavki.lingosmash.ui.i18n.English
+import eu.hlavki.lingosmash.ui.i18n.Texts
 import java.awt.image.BufferedImage
+import java.util.concurrent.atomic.AtomicLong
 
 // The D-Bus interfaces of a tray icon: KDE's StatusNotifierItem (which GNOME's AppIndicator extension speaks as
 // well) and Canonical's dbusmenu for its menu. The names of the methods are D-Bus's.
@@ -28,6 +31,9 @@ interface StatusNotifierItem : DBusInterface {
     fun ContextMenu(x: Int, y: Int)
 
     fun Scroll(delta: Int, orientation: String)
+
+    /** Sent when the tooltip changes: the window speaks another language. */
+    class NewToolTip(path: String) : DBusSignal(path)
 }
 
 @Suppress("FunctionName")
@@ -55,7 +61,7 @@ interface DBusMenu : DBusInterface {
     /** The entries to update, and the ids it does not know. */
     fun AboutToShowGroup(ids: List<Int>): DBusPair<List<Int>, List<Int>>
 
-    /** Never sent: the menu does not change. Declared so that the interface is complete for its clients. */
+    /** Sent when the menu's words change: the window speaks another language. The desktop asks for the layout again. */
     class LayoutUpdated(path: String, val revision: UInt32, val parent: Int) : DBusSignal(path, revision, parent)
 }
 
@@ -104,10 +110,16 @@ class MenuEvent(
  * StatusNotifierWatcher (Plasma's, or GNOME's AppIndicator extension), with a dbusmenu that the desktop draws
  * itself, in its own style and scale. A watcher that starts again (Plasma restarted) gets it registered anew.
  */
-class LinuxTray private constructor(private val connection: DBusConnection, private val name: String) : NativeTray {
+class LinuxTray private constructor(private val connection: DBusConnection, private val name: String, private val menu: Menu) :
+    NativeTray {
 
     override fun simulateClick() {
         connection.getRemoteObject(name, ITEM_PATH, StatusNotifierItem::class.java).Activate(0, 0)
+    }
+
+    override fun relabel() {
+        connection.sendMessage(DBusMenu.LayoutUpdated(MENU_PATH, menu.relabel(), 0))
+        connection.sendMessage(StatusNotifierItem.NewToolTip(ITEM_PATH))
     }
 
     override fun close() {
@@ -116,7 +128,8 @@ class LinuxTray private constructor(private val connection: DBusConnection, priv
     }
 
     /** The item's properties, as the specification names them; its methods do what the window's tray did. */
-    private class Item(private val image: (Int) -> BufferedImage, private val actions: TrayActions) : StatusNotifierItem, Properties {
+    private class Item(private val image: (Int) -> BufferedImage, private val actions: TrayActions, private val texts: () -> Texts) :
+        StatusNotifierItem, Properties {
         private val pixmaps by lazy { variant(ICON_SIZES.map { pixmap(image(it)) }, "a(iiay)") }
 
         private fun properties(): Map<String, Variant<*>> = mapOf(
@@ -133,7 +146,7 @@ class LinuxTray private constructor(private val connection: DBusConnection, priv
             "AttentionIconName" to Variant(""),
             "AttentionIconPixmap" to variant(emptyList<Pixmap>(), "a(iiay)"),
             "AttentionMovieName" to Variant(""),
-            "ToolTip" to Variant(ToolTip("", emptyList(), "LingoSmash", "Desktop translation, without the friction")),
+            "ToolTip" to Variant(ToolTip("", emptyList(), "LingoSmash", texts().descriptor)),
             "ItemIsMenu" to Variant(false),
             "Menu" to Variant(DBusPath(MENU_PATH)),
         )
@@ -159,9 +172,18 @@ class LinuxTray private constructor(private val connection: DBusConnection, priv
         override fun <A : Any?> Set(interfaceName: String, propertyName: String, value: A) {}
     }
 
-    /** The menu: the entries of [trayMenu] under a root, which the desktop shows as its submenu. */
-    private class Menu(actions: TrayActions) : DBusMenu, Properties {
-        private val entries = trayMenu(actions)
+    /**
+     * The menu: the entries of [trayMenu] under a root, which the desktop shows as its submenu, in the language of
+     * [texts] when the desktop asks. The entries are the same in every language; only their words change, and
+     * with them the layout's revision.
+     */
+    private class Menu(private val actions: TrayActions, private val texts: () -> Texts) : DBusMenu, Properties {
+        private val revision = AtomicLong(1)
+
+        private val entries get() = trayMenu(actions, texts())
+
+        /** The words changed: the next revision of the layout. */
+        fun relabel() = UInt32(revision.incrementAndGet())
 
         private fun entry(id: Int): MenuItem {
             val (label, _) = entries[id - 1]
@@ -181,7 +203,7 @@ class LinuxTray private constructor(private val connection: DBusConnection, priv
         override fun getObjectPath() = MENU_PATH
 
         override fun GetLayout(parentId: Int, recursionDepth: Int, propertyNames: List<String>): DBusPair<UInt32, MenuItem> =
-            DBusPair(REVISION, if (parentId == 0 || !known(parentId)) root(recursionDepth) else entry(parentId))
+            DBusPair(UInt32(revision.get()), if (parentId == 0 || !known(parentId)) root(recursionDepth) else entry(parentId))
 
         override fun GetGroupProperties(ids: List<Int>, propertyNames: List<String>): List<MenuItemProperties> =
             ids.filter(::known).map { id -> MenuItemProperties(id, if (id == 0) root(0).properties else entry(id).properties) }
@@ -222,25 +244,26 @@ class LinuxTray private constructor(private val connection: DBusConnection, priv
         const val MENU_PATH = "/MenuBar"
         private const val STATUS_NOTIFIER_ITEM = "org.kde.StatusNotifierItem"
         private const val WATCHER = "org.kde.StatusNotifierWatcher"
-        private val REVISION = UInt32(1)
-
         /** The sizes the desktop chooses from; Plasma's panel takes 22 to 32 pixels at a scale of 1. */
         private val ICON_SIZES = listOf(16, 22, 24, 32, 48, 64)
 
         /**
          * Connects to the session bus (or [busAddress]), takes a bus name of the specification's form, exports
          * the item and its menu, and registers it with the watcher. Throws when there is no session bus or no
-         * watcher: the caller falls back to Compose's tray.
+         * watcher: the caller falls back to Compose's tray. Its words are those of [texts] when the desktop asks.
          */
-        fun start(image: (Int) -> BufferedImage, actions: TrayActions, busAddress: String? = null): LinuxTray {
+        fun start(
+            image: (Int) -> BufferedImage, actions: TrayActions, busAddress: String? = null, texts: () -> Texts = { English },
+        ): LinuxTray {
             val connection =
                 (if (busAddress != null) DBusConnectionBuilder.forAddress(busAddress) else DBusConnectionBuilder.forSessionBus())
                     .withShared(false).build()
             try {
                 val name = "org.kde.StatusNotifierItem-${ProcessHandle.current().pid()}-1"
                 connection.requestBusName(name)
-                connection.exportObject(ITEM_PATH, Item(image, actions))
-                connection.exportObject(MENU_PATH, Menu(actions))
+                val menu = Menu(actions, texts)
+                connection.exportObject(ITEM_PATH, Item(image, actions, texts))
+                connection.exportObject(MENU_PATH, menu)
                 fun register() = connection.getRemoteObject(WATCHER, "/StatusNotifierWatcher", StatusNotifierWatcher::class.java)
                     .RegisterStatusNotifierItem(name)
                 register()
@@ -253,7 +276,7 @@ class LinuxTray private constructor(private val connection: DBusConnection, priv
                         }
                     }
                 }
-                return LinuxTray(connection, name)
+                return LinuxTray(connection, name, menu)
             } catch (e: Exception) {
                 connection.close()
                 throw e

@@ -11,6 +11,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.Languages
+import eu.hlavki.lingosmash.ui.i18n.InterfaceLanguage
+import eu.hlavki.lingosmash.ui.i18n.WindowLanguage
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -456,5 +458,20 @@ class TranslatorModelTest {
         assertEquals("", empty.text)
         Thread.sleep(150)
         assertEquals(asked, engine.requests.size, "nothing to translate")
+    }
+
+    @Test
+    fun `the note follows a change of the interface language, also once it is shown`() {
+        val language = WindowLanguage(system = InterfaceLanguage.ENGLISH)
+        val model = TranslatorModel(
+            FakeEngine(already = setOf("sk")), languages, needsSource = false, scope, typingPause = 0, texts = { language.texts },
+        ).also { it.chooseTarget(slovak) }
+        model.replace("Ďakujem za vaše pochopenie.")
+        await("the translation") { model.redirected != null && !model.busy }
+        assertContains(model.note, "Already Slovak, so English · ")
+        assertContains(model.note, " tokens/s")
+        language.choose(InterfaceLanguage.SLOVAK)
+        assertTrue(model.note.startsWith("Už je to "), model.note)
+        assertTrue(Regex("\\d+,\\d s, \\d+,\\d tokenov/s").containsMatchIn(model.note), model.note)
     }
 }

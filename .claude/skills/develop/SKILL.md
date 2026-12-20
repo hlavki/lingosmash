@@ -95,7 +95,7 @@ own edits, untracked folders) stays out of the commits and stays where it is.
 | a test | the counts in `app/README.md`, "Tests" |
 | a measured number that changed (a size, a speed, a time) | "Measured" and wherever else the README repeats it |
 | something that is now done, or deliberately not | "Not done" |
-| a text users read | `branding/README.md`'s voice; on the website, `site/src/i18n/en.ts` first and every language after it |
+| a text users read | `branding/README.md`'s voice; on the website, `site/src/i18n/en.ts` first and every language after it; in the window, a member of `Texts`, `English.kt` first and every language after it (`app/.../ui/i18n/`) |
 | a decision the READMEs did not make | the design note, and the README section that should now say it |
 
 ## 6. Verify: all of it, on the final code

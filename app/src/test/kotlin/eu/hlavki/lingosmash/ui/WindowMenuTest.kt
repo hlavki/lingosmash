@@ -1,5 +1,6 @@
 package eu.hlavki.lingosmash.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -22,6 +23,9 @@ import eu.hlavki.lingosmash.Release
 import eu.hlavki.lingosmash.UpdateCheck
 import eu.hlavki.lingosmash.Verdict
 import eu.hlavki.lingosmash.Version
+import eu.hlavki.lingosmash.ui.i18n.InterfaceLanguage
+import eu.hlavki.lingosmash.ui.i18n.LocalTexts
+import eu.hlavki.lingosmash.ui.i18n.WindowLanguage
 import java.nio.file.Path
 import java.util.prefs.Preferences
 import kotlin.test.Test
@@ -274,6 +278,42 @@ class WindowMenuScreenTest {
     }
 
     @Test
+    fun `the settings choose the interface language, which the dialog speaks at once, and Default goes back`() = runComposeUiTest {
+        val language = WindowLanguage(system = InterfaceLanguage.ENGLISH)
+        val menu = WindowMenu(
+            scope, true, options = { emptyList() }, measure = { error("not measured") }, choose = {}, version = "1",
+            language = language,
+        )
+        setContent {
+            TranslatorTheme {
+                CompositionLocalProvider(LocalTexts provides language.texts) {
+                    MenuButton(menu)
+                    SettingsDialog(menu, current = null)
+                }
+            }
+        }
+        openSettings()
+        onNodeWithText("Interface language").assertExists()
+        onNodeWithText("Default follows the system: English").assertExists()
+        onNodeWithText("Default").performClick()
+        waitForIdle()
+        onNodeWithText("Slovenčina").performClick()
+        waitForIdle()
+        assertEquals(InterfaceLanguage.SLOVAK, language.chosen)
+        onNodeWithText("Nastavenia").assertExists()
+        onNodeWithText("Jazyk rozhrania").assertExists()
+        onNodeWithText("Predvolený je jazyk systému: English").assertExists()
+        assertEquals(SettingsPage.GENERAL, menu.settings, "a choice leaves the settings open")
+
+        onNodeWithText("Slovenčina").performClick()
+        waitForIdle()
+        onNodeWithText("Predvolený").performClick()
+        waitForIdle()
+        assertNull(language.chosen)
+        onNodeWithText("Settings").assertExists()
+    }
+
+    @Test
     fun `the settings choose the form of address, the second language and the daily look for versions`() = runComposeUiTest {
         val addressed = mutableListOf<Formality?>()
         val menu = WindowMenu(
@@ -501,6 +541,18 @@ class WindowSettingsTest {
         assertEquals(eu.hlavki.lingosmash.Formality.FORMAL, WindowSettings { store }.formality)
         settings.formality = null
         assertNull(store.values["formality"])
+    }
+
+    @Test
+    fun `the interface language is remembered, and Default leaves no entry`() {
+        val store = MemoryPreferences()
+        val settings = WindowSettings { store }
+        assertNull(settings.interfaceLanguage)
+        settings.interfaceLanguage = "sv"
+        assertEquals("sv", store.values["interfaceLanguage"])
+        assertEquals("sv", WindowSettings { store }.interfaceLanguage)
+        settings.interfaceLanguage = null
+        assertNull(store.values["interfaceLanguage"])
     }
 
     @Test

@@ -7,6 +7,8 @@ import androidx.compose.ui.test.runComposeUiTest
 import eu.hlavki.lingosmash.Release
 import eu.hlavki.lingosmash.UpdateCheck
 import eu.hlavki.lingosmash.Version
+import eu.hlavki.lingosmash.ui.i18n.InterfaceLanguage
+import eu.hlavki.lingosmash.ui.i18n.WindowLanguage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
@@ -180,5 +182,20 @@ class UpdateNoticeTest {
         onNodeWithText("Open the download page").performClick()
         assertEquals("https://github.com/hlavki/lingosmash/releases/tag/app/v0.3.0", opened)
         assertNull(updates.outcome)
+    }
+
+    @Test
+    fun `what it says follows a change of the interface language`() {
+        val language = WindowLanguage(system = InterfaceLanguage.ENGLISH)
+        val updates = UpdateNotice(
+            CoroutineScope(Dispatchers.Unconfined), Version.parse("0.2.1"), settings, true,
+            check = { answer }, now = { clock }, texts = { language.texts },
+        )
+        updates.checkNow()
+        assertEquals("LingoSmash 0.3.0 is available", updates.status)
+        assertEquals("LingoSmash 0.3.0 is available; this is 0.2.1. It has no build for this computer.", updates.outcome)
+        language.choose(InterfaceLanguage.GERMAN)
+        assertEquals("LingoSmash 0.3.0 ist verfügbar", updates.status)
+        assertEquals("LingoSmash 0.3.0 ist verfügbar, dies ist 0.2.1. Für diesen Computer gibt es keinen Build.", updates.outcome)
     }
 }

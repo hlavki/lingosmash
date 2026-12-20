@@ -43,7 +43,10 @@ fun `a server that cannot be reached is a failure, not an exception`() {
   its texts short: the JUnit thread has a 1 MB stack.
 - **The window without a display.** Screens render with `ImageComposeScene` (`ScreenshotTest` writes
   `target/ui-screens/*.png`, readable with the Read tool); behaviour is driven against `FakeEngine`, not a
-  model. A real window is the smoke test's job (`verify`).
+  model. A real window is the smoke test's job (`verify`). A test that provides no `LocalTexts`, and a state
+  class made without its `texts`, read English whatever the system's language: the tests say the same on
+  every machine. `TextsTest` calls every member of `Texts` in every language by reflection, so a new text is
+  covered without a new test.
 - **Platform cases as data.** `Locations.modelsDir(env, os)`, `WindowsCommandLine`, `LlamaServer.urlOf(…, env)`
   take the environment and OS as parameters so that Windows and macOS cases run on Linux.
 - **Metadata as a test.** `NativeImageMetadataTest` derives the downcall shapes from the bindings; a failure
