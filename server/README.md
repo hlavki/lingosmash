@@ -126,7 +126,9 @@ A paragraph too long for the model's context (a slot's: the llama-server's `-c` 
 call with INVALID_ARGUMENT, which names the paragraph by its number and gives the two token counts, none of its
 words: it is the request's fault, and a second try would not mend it. The paragraphs before it have reached the
 client by then; each is checked when its turn comes, so that no caller waits for the whole text to be tokenized
-before its first words. What the llama-server could not do (unreachable, an error of its own) is UNAVAILABLE.
+before its first words. What the llama-servers could not do (none reachable, an error of their own, a model
+that is no translation model) is UNAVAILABLE, in the server's own words: which llama-server it was, its address
+and what it answered are in the server's log, as a warning, and not in what a client reads.
 
 A request can say more than the text and its target, each as the app has it (see "How translations are made"
 in [`../app`](../app/README.md)):
@@ -196,7 +198,8 @@ limit and in order, half the slots by default, two llama-servers sharing the wor
 out, a caller that goes away closing every answer; `SecondLanguageTest` has a fake that gives back text
 already in the target, as the models do; a paragraph too long for the fake's context is INVALID_ARGUMENT
 without its words; a request that turns the context off, one whose token limit the fake stops at, and one whose
-wrapped lines are joined before the watch for a copy (`TranslationServiceTest`).
+wrapped lines are joined before the watch for a copy; an unavailable llama-server told without its address or
+its answer (`TranslationServiceTest`, `ScalingTest`).
 `.github/workflows/server.yml` runs them on every change of `server/`, `core/` or `proto/`, and then
 translates through the packaged server for real (`scripts/end-to-end.sh`): a llama-server of the app's
 llama.cpp release with the small model and two slots, the server as a jar and as its container image, two

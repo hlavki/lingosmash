@@ -89,6 +89,17 @@ class ScalingTest {
             .await().atMost(Duration.ofSeconds(30))
         assertTrue((failure.single() as Piece.Text).text.startsWith("failed: "))
     }
+
+    @Test
+    fun `no llama-server at all is told the client without its address, and the log with it`() {
+        val down = fake().also { it.stop() }
+        val failure = backend(listOf(down.url)).translate("Hello.", null, german, Profile.HYMT3_7B)
+            .collect().asList().await().let { runCatching { it.atMost(Duration.ofSeconds(30)) }.exceptionOrNull() }
+        val unavailable = failure as? BackendException ?: error("not a BackendException: $failure")
+        assertEquals("no llama-server behind this server can translate now", unavailable.message)
+        val address = down.url.removePrefix("http://")
+        assertTrue(address in unavailable.detail.orEmpty(), "the operator learns which one: ${unavailable.detail}")
+    }
 }
 
 /** A backend over the llama-servers at [urls], translating [parallel] paragraphs at a time (0: half their slots). */

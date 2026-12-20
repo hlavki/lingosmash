@@ -30,8 +30,12 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ConcurrentHashMap
 import eu.hlavki.lingosmash.splitParagraphs
 
-/** Something the llama-server did not do: unreachable, an error, a model that is not a translation model. */
-class BackendException(message: String) : RuntimeException(message)
+/**
+ * Something the llama-servers did not do: unreachable, an error, a model that is not a translation model. Its
+ * message is the client's, in the server's own words: no llama-server's address, nothing a llama-server said, no
+ * name of the server's configuration. [detail] says all of it, for the server's log.
+ */
+class BackendException(message: String, val detail: String? = null) : RuntimeException(message)
 
 /**
  * What a request asked that the model cannot do, whatever the llama-servers' state: a paragraph too long for its
@@ -83,7 +87,9 @@ class LlamaServerBackend(private val config: ServerConfig) {
     private val health = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(5)).build()
 
     private fun LlamaServer.translationProfile(): Profile =
-        profile ?: throw BackendException("the llama-server's model $modelName is not one of the known translation models (${Profile.ids})")
+        profile ?: throw BackendException(
+            "the server's model is not one of the translation models it knows (${Profile.ids})", detail = "the model $modelName",
+        )
 
     /** The model of the llama-servers, asked for now (of the least busy one; the others must run the same). */
     fun model(): Model = backends.connect().use { Model(it.server.modelName, it.server.translationProfile()) }
@@ -171,7 +177,8 @@ class LlamaServerBackend(private val config: ServerConfig) {
             }
         } catch (e: Exception) {
             running.get()?.stop()
-            if (!emitter.isCancelled) emitter.fail(if (e is Failure) BackendException(e.message.orEmpty()) else e)
+            val failure = if (e is Failure) BackendException("the llama-server failed during the translation", e.message) else e
+            if (!emitter.isCancelled) emitter.fail(failure)
         }
     }.runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
 
