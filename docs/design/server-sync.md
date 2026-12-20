@@ -1,8 +1,9 @@
 # The server in step with the app: design
 
-Status: decided by the owner on 20 December 2026 (the last section); step 1 of the plan is being built. Written
-the same day against `main` at 55ab626, where `./mvnw -pl server -am verify` reports `Tests run: 75` for `core/`
-and `Tests run: 25` for `server/`, none failed, none skipped.
+Status: decided by the owner on 20 December 2026 (the last section). Step 1 of the plan is merged (#7), step 2
+is in pull request #8, and step 3 builds on it. Written the same day against `main` at 55ab626, where
+`./mvnw -pl server -am verify` reports `Tests run: 75` for `core/` and `Tests run: 25` for `server/`, none failed,
+none skipped.
 
 The owner's words: "update server to use same features as app. As far I remember there were some features not
 implemented yet. Just sync it with app. Maybe question if it won't be better to use more parts as core."

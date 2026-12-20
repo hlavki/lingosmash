@@ -9,6 +9,7 @@ import eu.hlavki.lingosmash.ParagraphTooLong
 import eu.hlavki.lingosmash.Paragraphs
 import eu.hlavki.lingosmash.Profile
 import eu.hlavki.lingosmash.SameLanguage
+import eu.hlavki.lingosmash.SecondLanguage
 import eu.hlavki.lingosmash.Translator
 import eu.hlavki.lingosmash.Utf8Decoder
 import io.smallrye.mutiny.Multi
@@ -68,9 +69,9 @@ sealed interface Piece {
  * it is written, the others when their turn comes.
  *
  * A text that already is in the target language goes into a second language when the caller names one, as in
- * the app's window: the models give such text back word for word, so the first words of the translation are
- * held back until they tell ([SameLanguage]); on a copy the translation stops and starts again into the second
- * language.
+ * the app's window and by the same rule ([SecondLanguage]): the models give such text back word for word, so the
+ * first words of a watched translation are held back until they tell ([SameLanguage]); on a copy the translation
+ * stops and starts again into the second language.
  */
 @ApplicationScoped
 class LlamaServerBackend(private val config: ServerConfig) {
@@ -130,11 +131,10 @@ class LlamaServerBackend(private val config: ServerConfig) {
         val running = AtomicReference<Pass?>()
         emitter.onTermination { running.get()?.stop() }
         try {
-            val other = second?.takeIf { it.code != target.code }
-            var into = if (other != null && source?.code == target.code) other else target
-            // A source given to a model that would detect it says the text is not in the target: a copy is then
-            // the model's mistake. What a model that needs a source was given may be only the client's default.
-            var watched = text.takeIf { other != null && into === target && (source == null || profile.needsSource) }
+            // where a text already in the target goes: core's rule, which the window follows too
+            val route = SecondLanguage(source, target, second, profile.needsSource)
+            var into = route.first
+            var watched = text.takeIf { route.watched }
             while (true) {
                 val pass = Pass(paragraphs, source, into, profile, formality, context, maxTokens)
                 running.set(pass)
@@ -154,18 +154,14 @@ class LlamaServerBackend(private val config: ServerConfig) {
                     Delivered.Copied -> {
                         // the text already is in the target: once more, into the second language
                         pass.stop()
-                        into = other!!
+                        into = route.afterCopy
                         watched = null
                     }
 
                     is Delivered.All -> {
                         // A text that came back as a copy was in the target; else the model is asked, now that
                         // the client has its translation.
-                        val found = when {
-                            !detect || source != null -> null
-                            into !== target -> target
-                            else -> languageOf(text, profile)
-                        }
+                        val found = if (!detect || source != null) null else route.textWasIn(into) ?: languageOf(text, profile)
                         val seconds = (System.nanoTime() - started) / 1e9
                         emitter.emit(Piece.Done(delivered.complete, delivered.generatedTokens, seconds, into, found))
                         emitter.complete()

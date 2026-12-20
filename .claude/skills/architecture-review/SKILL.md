@@ -44,7 +44,8 @@ Inside `app/`, three packages:
 - [ ] A dependency the command line uses is in the `cli` shade's `artifactSet` (`app/pom.xml`): missing
       there, it compiles, passes the tests and fails only in the packaged jar (`NoClassDefFoundError`).
 - [ ] How a model is asked did not move out of `core/`: a prompt, a marker, a language table or a rule about
-      paragraphs in `app/` or `server/` is a second place for a fact (`Profile`, `Languages`, `Translator`).
+      paragraphs in `app/` or `server/` is a second place for a fact (`Profile`, `Languages`, `Translator`,
+      `SecondLanguage`).
 - [ ] The contract changes in `proto/`, never in generated code, and the server maps its types to core's at
       its edge (`TranslationGrpcService`), not through the code.
 - [ ] Artwork and colours come from `branding/`; the app and the website carry no copy.
