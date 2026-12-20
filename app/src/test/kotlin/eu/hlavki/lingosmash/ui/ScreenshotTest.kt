@@ -121,9 +121,11 @@ class ScreenshotTest {
         val translation = "Schôdza bola presunutá na budúci utorok, pretože sa rekonštruuje konferenčná miestnosť.\n\n" +
                 "Ďakujem za vaše pochopenie."
         val recorded = object : Engine {
-            override suspend fun translate(text: String, source: Language?, target: Language, onText: (String) -> Unit): Translated {
+            override suspend fun translate(
+                text: String, source: Language?, target: Language, second: Language?, onText: (String) -> Unit,
+            ): Translated {
                 onText(translation)
-                return Translated(translation, complete = true, generatedTokens = 50, seconds = 6.54)
+                return Translated(translation, complete = true, generatedTokens = 50, seconds = 6.54, language = target)
             }
         }
         val model = TranslatorModel(recorded, Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
@@ -143,9 +145,11 @@ class ScreenshotTest {
     fun `the site's popup, light and dark`() {
         val translation = "Schôdza bola presunutá na budúci utorok, pretože sa rekonštruuje konferenčná miestnosť."
         val recorded = object : Engine {
-            override suspend fun translate(text: String, source: Language?, target: Language, onText: (String) -> Unit): Translated {
+            override suspend fun translate(
+                text: String, source: Language?, target: Language, second: Language?, onText: (String) -> Unit,
+            ): Translated {
                 onText(translation)
-                return Translated(translation, complete = true, generatedTokens = 26, seconds = 1.31)
+                return Translated(translation, complete = true, generatedTokens = 26, seconds = 1.31, language = target)
             }
         }
         val model = TranslatorModel(recorded, Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)

@@ -46,9 +46,11 @@ class TranslationPopupTest {
         val held = CompletableDeferred<Unit>()
         val fake = FakeEngine()
         val engine = object : Engine {
-            override suspend fun translate(text: String, source: Language?, target: Language, onText: (String) -> Unit): Translated {
+            override suspend fun translate(
+                text: String, source: Language?, target: Language, second: Language?, onText: (String) -> Unit,
+            ): Translated {
                 if (text == "Thank you") held.await()
-                return fake.translate(text, source, target, onText)
+                return fake.translate(text, source, target, second, onText)
             }
         }
         val model = TranslatorModel(engine, Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)

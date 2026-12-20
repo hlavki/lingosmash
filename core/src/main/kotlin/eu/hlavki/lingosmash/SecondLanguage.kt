@@ -5,7 +5,8 @@ package eu.hlavki.lingosmash
  * (docs/research/desktop-translators.md, "Text already in the target, measured"), and it goes into the [second]
  * language instead. A text whose [source] is the target goes there at once; any other is translated into the
  * target, its first words watched for a copy ([SameLanguage]), which then goes into the second language after
- * all. It decides and translates nothing itself: the window and the server do that, each in its own way.
+ * all. It decides and translates nothing itself: the window's engine does that through [RoutedTranslator], the
+ * server in its own way, its paragraphs at the same time.
  */
 class SecondLanguage(source: Language?, private val target: Language, second: Language?, needsSource: Boolean) {
     /** The second language; none when there is none, or it is the target. */

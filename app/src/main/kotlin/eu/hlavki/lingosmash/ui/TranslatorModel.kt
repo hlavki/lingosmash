@@ -9,15 +9,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.Languages
-import eu.hlavki.lingosmash.SameLanguage
-import eu.hlavki.lingosmash.SecondLanguage
 import eu.hlavki.lingosmash.ui.i18n.English
 import eu.hlavki.lingosmash.ui.i18n.Texts
 import java.util.Locale
@@ -70,8 +67,8 @@ class TranslatorModel(
     /**
      * Where text goes that already is in the [target] language, as Easydict and Pot do it: English, or for a
      * target of English the system's language. The models give such text back word for word; that is noticed
-     * after a few words of the stream ([SameLanguage]), and the text is translated into this language instead,
-     * by the rule the server follows too ([eu.hlavki.lingosmash.SecondLanguage]).
+     * after a few words of the stream, and the text is translated into this language instead: the engine follows
+     * core's rule ([eu.hlavki.lingosmash.SecondLanguage]), as the server does.
      */
     var second by mutableStateOf(rememberedSecond?.let(languages::find))
         private set
@@ -248,15 +245,9 @@ class TranslatorModel(
         delay(after)
         job.whileCurrent { busy = true }
         try {
-            // where a text already in the target goes: core's rule, which the server follows too
-            val route = SecondLanguage(from, to, secondFor(to), needsSource)
-            var into = route.first
-            var result = translateNoticingCopies(request, from, into, watch = route.watched, show)
-            if (result == null) {
-                // the model copied the text back: it already is in the target language
-                into = route.afterCopy
-                result = engine.translate(request, from, into, show)
-            }
+            // a text already in the target goes into the second language: the engine follows core's rule
+            val result = engine.translate(request, from, to, secondFor(to), show)
+            val into = result.language
             job.whileCurrent {
                 redirected = into.takeIf { it != to }
                 translation = result.text
@@ -275,7 +266,7 @@ class TranslatorModel(
             if (from == null) {
                 // A text that came back as a copy was in the target. Else the model is asked: the translation
                 // stands already, and its language follows.
-                val named = route.textWasIn(into) ?: languageOf(request)
+                val named = result.textWasIn ?: languageOf(request)
                 job.whileCurrent { detected = named }
             }
         } catch (e: CancellationException) {
@@ -305,39 +296,6 @@ class TranslatorModel(
         null
     }
 
-    /**
-     * Translates [request] into [to] and gives [show] the translation as it comes; with [watch] the stream is
-     * watched for a copy of the text, and on one the translation stops and null is returned. Until the first
-     * words tell, nothing new is shown.
-     */
-    private suspend fun translateNoticingCopies(
-        request: String, from: Language?, to: Language, watch: Boolean, show: (String) -> Unit,
-    ): Translated? {
-        if (!watch) return engine.translate(request, from, to, show)
-        var copying = false
-        return try {
-            coroutineScope {
-                val attempt = coroutineContext.job
-                val result = engine.translate(request, from, to) { partial ->
-                    when (SameLanguage.copies(request, partial)) {
-                        true -> {
-                            copying = true
-                            attempt.cancel()
-                        }
-
-                        false -> show(partial)
-                        null -> {} // too early to tell
-                    }
-                }
-                // a short text can end before its first words told
-                if (SameLanguage.copies(request, result.text, finished = true) == true) null else result
-            }
-        } catch (e: CancellationException) {
-            currentCoroutineContext().ensureActive() // the user moved on: that cancellation wins
-            if (!copying) throw e
-            null
-        }
-    }
 }
 
 /** How a translation ended: what [TranslatorModel.note] says of it, worded in the window's language when it is read. */

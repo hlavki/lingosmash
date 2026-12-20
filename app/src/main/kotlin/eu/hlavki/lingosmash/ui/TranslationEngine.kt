@@ -2,6 +2,7 @@ package eu.hlavki.lingosmash.ui
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
@@ -30,8 +31,8 @@ import eu.hlavki.lingosmash.ModelDownload
 import eu.hlavki.lingosmash.ModelStore
 import eu.hlavki.lingosmash.NativeLibs
 import eu.hlavki.lingosmash.Profile
+import eu.hlavki.lingosmash.RoutedTranslator
 import eu.hlavki.lingosmash.SystemCheck
-import eu.hlavki.lingosmash.Translator
 import eu.hlavki.lingosmash.Verdict
 import eu.hlavki.lingosmash.ffi.llama_h
 import java.io.ByteArrayOutputStream
@@ -47,16 +48,30 @@ import java.util.concurrent.atomic.AtomicInteger
 /** The computer as measured, and how each known model would run on it ([SystemCheck]). */
 class CheckResult(val machine: Machine, val verdicts: List<Verdict>, val librariesLoaded: Boolean)
 
-/** A finished translation. [complete] is false when the token limit cut it short. */
-class Translated(val text: String, val complete: Boolean, val generatedTokens: Int, val seconds: Double)
+/**
+ * A finished translation. [complete] is false when the token limit cut it short; [seconds] and [generatedTokens]
+ * are those of the translation shown. [language] is the one it is in: the target, or the second language for a
+ * text that already was in the target. [textWasIn] is what the text was in where the translation told (the
+ * target, for one that went into the second language); null: [Engine.languageOf] may know.
+ */
+class Translated(
+    val text: String,
+    val complete: Boolean,
+    val generatedTokens: Int,
+    val seconds: Double,
+    val language: Language,
+    val textWasIn: Language? = null,
+)
 
 /** What the window needs from the engine; the tests put a fake in its place. */
 interface Engine {
     /**
-     * Translates [text]. [onText] gets the translation so far after every token, on the engine's thread.
-     * Cancelling the calling coroutine stops the work at the next token.
+     * Translates [text] into [target], or into [second] when the text already is in the target (core's
+     * [eu.hlavki.lingosmash.SecondLanguage]). [onText] gets the translation so far after every token, on the
+     * engine's thread; of a copy of the text it gets nothing. Cancelling the calling coroutine stops the work at
+     * the next token.
      */
-    suspend fun translate(text: String, source: Language?, target: Language, onText: (String) -> Unit): Translated
+    suspend fun translate(text: String, source: Language?, target: Language, second: Language? = null, onText: (String) -> Unit): Translated
 
     /**
      * The language of [text] as the model names it when asked, or null: a model that cannot tell, or an answer
@@ -335,7 +350,7 @@ class TranslationEngine(
         return EngineState.Ready(profile, modelFile.fileName.toString(), device(cpuOnly), known)
     }
 
-    override suspend fun translate(text: String, source: Language?, target: Language, onText: (String) -> Unit): Translated =
+    override suspend fun translate(text: String, source: Language?, target: Language, second: Language?, onText: (String) -> Unit): Translated =
         coroutineScope {
             // A llama-server's answer can stall where llama.cpp here would reach its next token: when this
             // translation is cancelled, the answer is closed at once (Generator.abort), from the caller's thread.
@@ -348,7 +363,7 @@ class TranslationEngine(
                 }
             }
             try {
-                translateOnEngine(text, source, target, onText)
+                translateOnEngine(text, source, target, second, onText)
             } catch (e: Exception) {
                 // A cancelled translation ends as cancelled, not with the error its aborted answer threw
                 // (an exception otherwise wins over the cancellation).
@@ -360,45 +375,51 @@ class TranslationEngine(
             }
         }
 
-    private suspend fun translateOnEngine(text: String, source: Language?, target: Language, onText: (String) -> Unit): Translated =
-        withContext(dispatcher) {
-            val generator = generator ?: throw Failure("the model is not loaded")
-            val job = coroutineContext.job
-            val started = System.nanoTime()
-            val translator = Translator(generator, profile!!, source, target, formality = formality, context = true)
-            // The translator writes the answer token by token, each time whole characters.
-            val answer = object : OutputStream() {
-                val bytes = ByteArrayOutputStream()
+    private suspend fun translateOnEngine(
+        text: String, source: Language?, target: Language, second: Language?, onText: (String) -> Unit,
+    ): Translated = withContext(dispatcher) {
+        val generator = generator ?: throw Failure("the model is not loaded")
+        val translator = RoutedTranslator(
+            cancellable(generator, coroutineContext.job), profile!!, source, target, second, formality = formality, context = true,
+        )
+        // The translator writes the answer token by token, each time whole characters.
+        val answer = object : OutputStream() {
+            val bytes = ByteArrayOutputStream()
 
-                override fun write(byte: Int) = write(byteArrayOf(byte.toByte()), 0, 1)
+            override fun write(byte: Int) = write(byteArrayOf(byte.toByte()), 0, 1)
 
-                override fun write(buffer: ByteArray, offset: Int, length: Int) {
-                    // The place to notice that nobody waits for this translation any more: the text has changed,
-                    // or the window closes.
-                    job.ensureActive()
-                    if (closing.get()) throw CancellationException("the window closes")
-                    bytes.write(buffer, offset, length)
-                    onText(text())
-                }
-
-                fun text(): String = bytes.toString(Charsets.UTF_8).trimEnd()
+            override fun write(buffer: ByteArray, offset: Int, length: Int) {
+                bytes.write(buffer, offset, length)
+                onText(text())
             }
-            val complete = translator.translateParagraphs(text, answer)
-            Translated(answer.text(), complete, translator.generatedTokens, (System.nanoTime() - started) / 1e9)
+
+            fun text(): String = bytes.toString(Charsets.UTF_8).trimEnd()
         }
+        val routed = translator.translateParagraphs(text, answer)
+        Translated(
+            answer.text(), routed.complete, routed.translator.generatedTokens, (System.nanoTime() - routed.started) / 1e9,
+            routed.language, routed.textWasIn,
+        )
+    }
 
     override suspend fun languageOf(text: String): Language? = withContext(dispatcher) {
         val generator = generator ?: return@withContext null
-        val job = coroutineContext.job
         // a few tokens; nobody waits for them once the text has changed
-        val asked = object : Generator by generator {
-            override fun generate(prompt: IntArray, maxNewTokens: Int, onText: (String) -> Unit) =
-                generator.generate(prompt, maxNewTokens) {
-                    job.ensureActive()
-                    onText(it)
-                }
-        }
-        LanguageQuestion(asked, profile!!).ask(text)
+        LanguageQuestion(cancellable(generator, coroutineContext.job), profile!!).ask(text)
+    }
+
+    /**
+     * [generator], noticing at every token that nobody waits for [job]'s work any more: the text has changed, or
+     * the window closes. At every token, and not where the answer is written: the first words of a translation
+     * that may copy the text are held back ([RoutedTranslator]).
+     */
+    private fun cancellable(generator: Generator, job: Job): Generator = object : Generator by generator {
+        override fun generate(prompt: IntArray, maxNewTokens: Int, onText: (String) -> Unit) =
+            generator.generate(prompt, maxNewTokens) {
+                job.ensureActive()
+                if (closing.get()) throw CancellationException("the window closes")
+                onText(it)
+            }
     }
 
     /** Frees the model, after the translation under way stops at its next piece. The engine cannot be used afterwards. */

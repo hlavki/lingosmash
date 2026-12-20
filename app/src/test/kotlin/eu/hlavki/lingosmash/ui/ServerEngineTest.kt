@@ -86,4 +86,18 @@ class ServerEngineTest {
             assertContains(failed.message, "cannot reach the llama-server")
         }
     }
+
+    @Test
+    fun `a source that is the target goes into the second language, and the translation says so`() = runBlocking {
+        engine().use { engine ->
+            engine.state.first { it is EngineState.Ready }
+            val slovak = Languages.HYMT3.resolve("sk")
+            val english = Languages.HYMT3.resolve("en")
+            val result = engine.translate("Dobré ráno", slovak, slovak, second = english) {}
+            assertEquals(english, result.language)
+            assertEquals(slovak, result.textWasIn, "it was in the target, as its source said")
+            val prompts = fake.calls.filter { it.path == "/tokenize" }.mapNotNull { it.body?.optString("content") }
+            assertTrue(prompts.any { "into English" in it } && prompts.none { "into Slovak" in it }, prompts.toString())
+        }
+    }
 }
