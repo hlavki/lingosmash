@@ -14,6 +14,7 @@ import eu.hlavki.lingosmash.Version
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The window's side of new versions: the question whether to look for them (once, at the first start), the
@@ -126,10 +127,10 @@ class UpdateNotice(
     /** The daily check: a minute after the start, then whenever a day has passed since the last one. */
     suspend fun watch(firstDelay: Long = 60_000, every: Long = 3_600_000) {
         if (!active || current == null) return
-        delay(firstDelay)
+        delay(firstDelay.milliseconds)
         while (true) {
             checkIfDue()
-            delay(every)
+            delay(every.milliseconds)
         }
     }
 
