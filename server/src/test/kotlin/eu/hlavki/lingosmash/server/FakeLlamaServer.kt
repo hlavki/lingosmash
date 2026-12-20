@@ -13,7 +13,9 @@ import java.net.InetSocketAddress
  * of the text that its background tells are named too: "[German formal from Slovak] Dobré ráno". A text that
  * says which language it is in ("German: Guten Morgen") is given back unchanged when that is the target, as the
  * real models give back text that already is in the target. Asked which language a text is in, it names the
- * one the text says, else English. A text with "fail" in it gets an error in the middle of the answer.
+ * one the text says, else English. A text with "fail" in it gets an error in the middle of the answer. A paragraph
+ * that asks "What came before?" is answered with the background it was given, "before: nothing" without one. An
+ * answer longer than the request's n_predict, a word a token, stops there, as llama-server's does.
  *
  * Its JSON is its own few lines: it runs beside Quarkus, where Vert.x's JSON cannot load.
  */
@@ -62,16 +64,20 @@ class FakeLlamaServer(
             val last = runs.lastOrNull { it.isNotEmpty() }.orEmpty().toIntArray()
             val text = String(last, 0, last.size)
             val language = Regex("into ([A-Za-z ]+?)[.,] ").find(special)?.groupValues?.get(1) ?: "?"
-            val background = runs.dropLast(1).joinToString("\n") { String(it.toIntArray(), 0, it.size) }
+            val background = runs.filter { it.isNotEmpty() }.dropLast(1).joinToString("\n") { String(it.toIntArray(), 0, it.size) }
             val from = Regex("The source text is in ([A-Za-z ]+)\\.").find(background)?.groupValues?.get(1)
             val style = Regex("conform to \\[([a-z]+)]").find(special)?.groupValues?.get(1)
             val translated = "[$language${style?.let { " $it" }.orEmpty()}${from?.let { " from $it" }.orEmpty()}] $text"
             val named = Regex("^([A-Z][a-z]+): ").find(text)?.groupValues?.get(1) ?: "English"
-            val words = when {
+            val before = background.replace(Regex("\\s*The source text is in [A-Za-z ]+\\."), "").trim().ifEmpty { "nothing" }
+            val answer = when {
                 "What language is" in special -> listOf(named)
+                text == "What came before?" -> "before: $before".split(" ")
                 text.startsWith("$language: ") -> text.split(" ")
                 else -> translated.split(" ")
             }
+            val limit = Regex("\"n_predict\"\\s*:\\s*(\\d+)").find(request)?.groupValues?.get(1)?.toInt() ?: Int.MAX_VALUE
+            val words = answer.take(limit)
             exchange.responseHeaders.add("Content-Type", "text/event-stream")
             exchange.sendResponseHeaders(200, 0)
             answers.incrementAndGet()
@@ -87,7 +93,8 @@ class FakeLlamaServer(
                         out.write("data: {\"content\":${quote(if (i == 0) word else " $word")},\"stop\":false}\n\n")
                         out.flush()
                     }
-                    out.write("data: {\"content\":\"\",\"stop\":true,\"stop_type\":\"eos\",\"tokens_predicted\":${words.size}}\n\n")
+                    val stop = if (words.size < answer.size) "limit" else "eos"
+                    out.write("data: {\"content\":\"\",\"stop\":true,\"stop_type\":\"$stop\",\"tokens_predicted\":${words.size}}\n\n")
                 }
             } catch (_: java.io.IOException) {
                 // the client went away: as llama-server, stop the answer

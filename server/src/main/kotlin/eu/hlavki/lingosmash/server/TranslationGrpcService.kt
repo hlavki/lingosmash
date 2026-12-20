@@ -9,6 +9,7 @@ import eu.hlavki.lingosmash.api.v1.TranslateResponse
 import eu.hlavki.lingosmash.api.v1.TranslationDone
 import eu.hlavki.lingosmash.api.v1.TranslationService
 import eu.hlavki.lingosmash.Formality
+import eu.hlavki.lingosmash.WrappedLines
 import io.grpc.Status
 import io.micrometer.core.instrument.MeterRegistry
 import io.quarkus.grpc.GrpcService
@@ -37,8 +38,10 @@ class TranslationGrpcService(
         } catch (e: BackendException) {
             return Multi.createFrom().failure(unavailable(e))
         }
-        val text = request.text.trim()
+        // joined first: the length, the paragraphs, the watch for a copy and the language question all read it so
+        val text = (if (request.joinWrappedLines) WrappedLines.join(request.text) else request.text).trim()
         if (text.isEmpty()) return Multi.createFrom().failure(invalid("the text is empty"))
+        if (request.maxTokens < 0) return Multi.createFrom().failure(invalid("max_tokens is ${request.maxTokens}: 0 or more"))
         if (text.length > MAX_TEXT_LENGTH) return Multi.createFrom()
             .failure(invalid("the text has ${text.length} characters, more than $MAX_TEXT_LENGTH"))
         val target = profile.languages.find(request.targetLanguage)
@@ -67,7 +70,11 @@ class TranslationGrpcService(
                 ?: return Multi.createFrom()
                     .failure(invalid("unknown second language \"${request.secondLanguage}\" (ListLanguages lists them)"))
         }
-        return backend.translate(text, source, target, profile, formality, second, request.detectSourceLanguage)
+        return backend.translate(
+            text, source, target, profile, formality, second, request.detectSourceLanguage,
+            context = !request.noContext,
+            maxTokens = request.maxTokens.takeIf { it > 0 },
+        )
             .map { piece ->
                 when (piece) {
                     is Piece.Text -> TranslateResponse.newBuilder().setText(piece.text).build()

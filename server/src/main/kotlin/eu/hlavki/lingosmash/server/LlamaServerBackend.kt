@@ -110,7 +110,9 @@ class LlamaServerBackend(private val config: ServerConfig) {
      *
      * [formality] is how the reader is addressed (for a model that takes it), [second] where the text goes when it
      * already is in [target]: at once when [source] says so, else when the translation's first words are the text's.
-     * With [detect] and no [source], [Piece.Done] names the language the model took the text for.
+     * With [detect] and no [source], [Piece.Done] names the language the model took the text for. With [context], a
+     * model that takes background reads a paragraph with the text before it; [maxTokens] limits each paragraph's
+     * translation, null: from its length.
      */
     fun translate(
         text: String,
@@ -120,6 +122,8 @@ class LlamaServerBackend(private val config: ServerConfig) {
         formality: Formality? = null,
         second: Language? = null,
         detect: Boolean = false,
+        context: Boolean = true,
+        maxTokens: Int? = null,
     ): Multi<Piece> = Multi.createFrom().emitter<Piece> { emitter ->
         val started = System.nanoTime()
         val paragraphs = splitParagraphs(text)
@@ -132,7 +136,7 @@ class LlamaServerBackend(private val config: ServerConfig) {
             // the model's mistake. What a model that needs a source was given may be only the client's default.
             var watched = text.takeIf { other != null && into === target && (source == null || profile.needsSource) }
             while (true) {
-                val pass = Pass(paragraphs, source, into, profile, formality)
+                val pass = Pass(paragraphs, source, into, profile, formality, context, maxTokens)
                 running.set(pass)
                 val delivered = try {
                     pass.start()
@@ -267,6 +271,8 @@ class LlamaServerBackend(private val config: ServerConfig) {
         private val target: Language,
         private val profile: Profile,
         private val formality: Formality?,
+        private val context: Boolean,
+        private val maxTokens: Int?,
     ) {
         val outputs = List(paragraphs.texts.size) { Output() }
         private val workers = Executors.newVirtualThreadPerTaskExecutor()
@@ -317,7 +323,8 @@ class LlamaServerBackend(private val config: ServerConfig) {
 
         /** Translates paragraph [i] over [server] into [output]. */
         private fun translateParagraph(server: LlamaServer, i: Int, output: Output) {
-            val translator = Translator(server, profile, source, target, formality = formality, context = true)
+            val translator =
+                Translator(server, profile, source, target, maxTokens = maxTokens, formality = formality, context = context)
             val decoder = Utf8Decoder()
             // the translator writes the answer as UTF-8, a piece at a time, without the whitespace around it
             val pieces = object : OutputStream() {

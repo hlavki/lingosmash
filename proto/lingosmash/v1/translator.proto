@@ -43,6 +43,18 @@ message TranslateRequest {
   // so the model is asked once more after it, which takes a moment; only with no source_language, and only a
   // model that can tell (see GetServerInfoResponse).
   bool detect_source_language = 6;
+  // Whether every paragraph is translated on its own. Without it, a model that takes background information
+  // (the models that take formality) reads a paragraph with the text before it, so that "the doctor" after
+  // "Dr. Anna Novak" is a woman; the other models translate each paragraph on its own anyway.
+  bool no_context = 7;
+  // The most tokens the translation of one paragraph may have. 0: from the length of the paragraph (8 times its
+  // tokens, at least 128); negative is INVALID_ARGUMENT. Never more than the model's context has left, and only
+  // for a model that does not end its answer before; TranslationDone.complete tells a translation that was cut.
+  int32 max_tokens = 8;
+  // Whether the text was copied from a layout that wraps its lines (a PDF, a terminal, an e-mail): the lines of
+  // prose are joined before the text is translated, and a word hyphenated at a line end is put together. Short
+  // lines, lists and code stay as they are.
+  bool join_wrapped_lines = 9;
 }
 
 enum Formality {
