@@ -31,7 +31,7 @@ const cs: Texts = {
     steps: [
       '<strong>Zkopírujte jakýkoli text dvakrát.</strong> V prohlížeči, v PDF, v e-mailu, v chatu: stiskněte dvakrát <kbd>Ctrl</kbd>+<kbd>C</kbd> (na Macu <kbd>Cmd</kbd>+<kbd>C</kbd>+<kbd>C</kbd>).',
       '<strong>Přečtěte si překlad.</strong> Malé okénko u kurzoru myši ho ukazuje průběžně, jak vzniká, v jazyce, který jste zvolili naposledy.',
-      '<strong>Zkopírujte ho nebo pokračujte.</strong> Jedním kliknutím ho zkopírujete; <em>Open in window</em> ho přenese do okna; <kbd>Esc</kbd> nebo kliknutí jinam ho zavře.',
+      '<strong>Zkopírujte ho nebo pokračujte.</strong> Jedním kliknutím ho zkopírujete; <em>Otevřít v okně</em> ho přenese do okna; <kbd>Esc</kbd> nebo kliknutí jinam ho zavře.',
     ],
     note: 'Žádnou zkratku nenastavujete, do jiných aplikací nic neinstalujete. Na Linuxu potřebuje relaci Wayland a wl-clipboard.',
     alt: 'Okénko Ctrl+C+C: slovenský překlad s tlačítky Copy a Open in window',

@@ -31,7 +31,7 @@ const de: Texts = {
     steps: [
       '<strong>Kopiere einen beliebigen Text zweimal.</strong> Im Browser, in einem PDF, einer E-Mail oder einem Chat: Drücke zweimal <kbd>Strg</kbd>+<kbd>C</kbd> (auf dem Mac <kbd>Cmd</kbd>+<kbd>C</kbd>+<kbd>C</kbd>).',
       '<strong>Lies die Übersetzung.</strong> Ein kleines Pop-up zeigt sie am Mauszeiger, während sie entsteht – in der Sprache, die du zuletzt gewählt hast.',
-      '<strong>Kopiere sie oder mach weiter.</strong> Ein Klick kopiert sie; mit <em>Open in window</em> geht es im Fenster weiter; <kbd>Esc</kbd> oder ein Klick daneben schließt das Pop-up.',
+      '<strong>Kopiere sie oder mach weiter.</strong> Ein Klick kopiert sie; mit <em>Im Fenster öffnen</em> geht es im Fenster weiter; <kbd>Esc</kbd> oder ein Klick daneben schließt das Pop-up.',
     ],
     note: 'Du richtest kein Tastenkürzel ein und installierst nichts in anderen Apps. Unter Linux braucht es eine Wayland-Sitzung und wl-clipboard.',
     alt: 'Das Pop-up von Strg+C+C: eine slowakische Übersetzung mit den Schaltflächen Copy und Open in window',

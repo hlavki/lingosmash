@@ -31,7 +31,7 @@ const sv: Texts = {
     steps: [
       '<strong>Kopiera valfri text två gånger.</strong> I en webbläsare, en PDF, ett mejl, en chatt: tryck <kbd>Ctrl</kbd>+<kbd>C</kbd> två gånger (<kbd>Cmd</kbd>+<kbd>C</kbd>+<kbd>C</kbd> på Mac).',
       '<strong>Läs översättningen.</strong> Ett litet popupfönster visar den vid muspekaren medan den skrivs fram, på det språk du valde senast.',
-      '<strong>Kopiera den, eller gå vidare.</strong> Ett klick kopierar den; <em>Open in window</em> tar den vidare; <kbd>Esc</kbd> eller ett klick utanför stänger den.',
+      '<strong>Kopiera den, eller gå vidare.</strong> Ett klick kopierar den; <em>Öppna i fönstret</em> tar den vidare; <kbd>Esc</kbd> eller ett klick utanför stänger den.',
     ],
     note: 'Inget kortkommando att ställa in, inget att installera i andra appar. På Linux behövs en Wayland-session och wl-clipboard.',
     alt: 'Popupfönstret för Ctrl+C+C: en slovakisk översättning, med knapparna Copy och Open in window',

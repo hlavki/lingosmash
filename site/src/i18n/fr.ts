@@ -31,7 +31,7 @@ const fr: Texts = {
     steps: [
       '<strong>Copiez deux fois n’importe quel texte.</strong> Dans un navigateur, un PDF, un e-mail, une messagerie : appuyez deux fois sur <kbd>Ctrl</kbd>+<kbd>C</kbd> (<kbd>Cmd</kbd>+<kbd>C</kbd>+<kbd>C</kbd> sur Mac).',
       '<strong>Lisez la traduction.</strong> Une petite fenêtre l’affiche près de la souris, à mesure qu’elle s’écrit, dans la dernière langue que vous avez choisie.',
-      '<strong>Copiez-la, ou poursuivez.</strong> Un clic la copie ; <em>Open in window</em> la reprend dans la fenêtre ; <kbd>Esc</kbd> ou un clic ailleurs la ferme.',
+      '<strong>Copiez-la, ou poursuivez.</strong> Un clic la copie ; <em>Ouvrir dans la fenêtre</em> la reprend dans la fenêtre ; <kbd>Esc</kbd> ou un clic ailleurs la ferme.',
     ],
     note: 'Aucun raccourci à configurer, rien à installer dans les autres applications. Sous Linux, il faut une session Wayland et wl-clipboard.',
     alt: 'La petite fenêtre de Ctrl+C+C : une traduction en slovaque, avec Copy et Open in window',
