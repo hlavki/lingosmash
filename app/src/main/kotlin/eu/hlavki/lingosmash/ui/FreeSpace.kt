@@ -20,9 +20,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.Freeable
+import eu.hlavki.lingosmash.KnownModel
+import eu.hlavki.lingosmash.Locations
+import eu.hlavki.lingosmash.ModelStore
 import eu.hlavki.lingosmash.describe
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The window's offer at its start to free space: [items] that could go from the models folder, all of them chosen
@@ -74,6 +79,26 @@ class FreeSpace(
         keep(items)
         shown = false
     }
+}
+
+/**
+ * The offer for a window that translates with [inUse]: what the models folder could do without, looked up once.
+ * Null when there is nothing, or nothing but what the user chose to keep before ([WindowSettings.keptFiles]).
+ */
+internal suspend fun freeSpaceOffer(inUse: KnownModel, settings: WindowSettings, scope: CoroutineScope, log: (String) -> Unit): FreeSpace? {
+    val dir = Locations.modelsDir()
+    val items = withContext(Dispatchers.IO) { ModelStore.freeable(dir, inUse) }
+    val kept = settings.keptFiles
+    if (items.all { it.file.fileName.toString() in kept }) return null
+    log("could free: ${items.joinToString { "${it.file.fileName} (${it.bytes} bytes)" }}")
+    return FreeSpace(
+        items, scope,
+        remove = { chosen ->
+            withContext(Dispatchers.IO) { ModelStore.free(chosen, dir) }
+                .also { log("freed $it bytes: ${chosen.joinToString { item -> item.file.fileName.toString() }}") }
+        },
+        keep = { left -> settings.keptFiles = left.map { it.file.fileName.toString() }.toSet() },
+    )
 }
 
 @Composable

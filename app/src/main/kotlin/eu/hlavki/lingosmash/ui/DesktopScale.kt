@@ -8,7 +8,7 @@ import java.util.concurrent.TimeUnit
  * Under KDE Plasma on Wayland, X11 programs (Java's window is one) get the screen at full resolution and the
  * desktop's scale as the X resource Xft.dpi (153 for a scale of 1.6). Java ignores it, and OpenJDK accepts
  * only whole numbers for `sun.java2d.uiScale` on Linux, so the window would be drawn at 1.0: small text.
- * The window therefore scales its content by this factor itself (UiMain.kt).
+ * The window therefore scales its content by this factor itself (TranslatorWindows.kt).
  *
  * 1 when Java already scales (`sun.java2d.uiScale` or `GDK_SCALE` is set), off Linux, and without Xft.dpi.
  */

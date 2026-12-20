@@ -167,7 +167,7 @@ class ScreenInteractionTest {
     }
 }
 
-/** The window scales its content with LocalDensity (UiMain.kt): the language list must scale with it. */
+/** The window scales its content with LocalDensity (TranslatorWindows.kt): the language list must scale with it. */
 @OptIn(ExperimentalTestApi::class)
 class ScaledScreenTest {
     private fun heights(scale: Float): Pair<Float, Float> {
