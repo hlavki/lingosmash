@@ -1,7 +1,9 @@
 # The window in the website's languages: design
 
-Status: decided by the owner on 2026-12-20 (section 7). Steps 1 to 3 of the plan (section 6) are built, on the
-branch `interface-languages`, for one pull request; the website (step 4) follows in a pull request of its own.
+Status: built, all four steps of the plan (section 6), decided by the owner on 2026-12-20 (section 7). The
+window's steps came in pull request #5, the website's in #6, both merged on 2026-12-20. Where the build
+differs from this note (the tray's menu on Windows, made at each opening; the language list's root collation
+and accent-free search), the sections say so or `app/README.md` does.
 
 ## What the user sees
 
