@@ -1,9 +1,9 @@
 # The app as a client of the LingoSmash server: design
 
-Status: decided by the owner on 20 December 2026 ("Decisions", before the questions). Steps 1 to 3 of the plan
-are built and on `main` (#12, #13, #14); step 4, the website, waits for the release that carries them. Still
-open: the window's settings for a server's address and key (question 5), and the native executables with
-grpc-java.
+Status: decided by the owner on 20 December 2026 ("Decisions", before the questions). All four steps are built
+and on `main` (#12, #13, #14, #15), with a warning for a server older than its contract (#16), and released the
+same day as app 0.7.0 and server 0.5.0. Still open: the window's settings for a server's address and key
+(question 5), and the native executables with grpc-java.
 Written against `main` at 30c8e30, where `./mvnw -pl app -am verify`, in a checkout without llama.cpp's
 libraries and without models, reports `Tests run: 80` for `core/` and `Tests run: 245, Skipped: 34` for `app/`,
 and makes a command line's jar of 2,758,356 bytes and a window's of 38,739,162.
