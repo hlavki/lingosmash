@@ -156,12 +156,13 @@ class LingoSmashServer(
                     val seconds = e.seconds ?: pause.also { pause = (pause * 2).coerceAtMost(LONGEST_PAUSE_SECONDS) }
                     val since = if (e.seconds != null) started else unanswered ?: now.also { unanswered = it }
                     val limit = if (e.seconds != null) Duration.ofSeconds(FIRST_ANSWER_SECONDS) else patience
-                    if (now - since + TimeUnit.SECONDS.toNanos(seconds.toLong()) > limit.toNanos()) throw e
+                    val left = limit.toMillis() - TimeUnit.NANOSECONDS.toMillis(now - since)
+                    if (seconds * 1000L > left) throw e
                     if (hasPieces) (onRestart ?: throw e)()
                     onRetry(e.message.orEmpty(), seconds)
-                    // not everybody who was sent away in the same moment comes back in the same moment
-                    val spread = Random.nextLong(seconds * 250L)
-                    if (underWay.aborted.await(seconds * 1000L + spread, TimeUnit.MILLISECONDS)) throw givenUp()
+                    // not everybody who was sent away in the same moment comes back in the same moment, nor after the limit
+                    val wait = (seconds * 1000L + Random.nextLong(seconds * 250L)).coerceAtMost(left)
+                    if (underWay.aborted.await(wait, TimeUnit.MILLISECONDS)) throw givenUp()
                     // gRPC waits longer and longer by itself before it connects again; the pause was ours
                     channel.resetConnectBackoff()
                 }
