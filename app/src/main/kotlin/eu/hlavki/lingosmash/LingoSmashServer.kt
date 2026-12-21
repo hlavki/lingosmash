@@ -180,9 +180,9 @@ class LingoSmashServer(url: String, private val apiKey: String? = null) : AutoCl
 
                 Status.Code.INVALID_ARGUMENT -> "the LingoSmash server at $url refuses the request: $said"
                 Status.Code.UNAUTHENTICATED -> if (apiKey == null) {
-                    "the LingoSmash server at $url wants an API key: give it in \$LINGOSMASH_SERVER_KEY"
+                    "the LingoSmash server at $url wants an API key: give it in \$LINGOSMASH_SERVER_KEY or the window's settings"
                 } else {
-                    "the LingoSmash server at $url does not take the API key in \$LINGOSMASH_SERVER_KEY"
+                    "the LingoSmash server at $url does not take the API key of \$LINGOSMASH_SERVER_KEY or the window's settings"
                 }
 
                 Status.Code.RESOURCE_EXHAUSTED -> "the LingoSmash server at $url: too many requests: try again in a minute"

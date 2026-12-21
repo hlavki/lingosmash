@@ -17,6 +17,21 @@ class WindowSettings(private val node: () -> Preferences = { Preferences.userRoo
         get() = read(null) { get(MODEL, null)?.let(KnownModel::byId) }
         set(value) = write { if (value == null) remove(MODEL) else put(MODEL, value.id) }
 
+    /** The address of the server connected last in the settings, or null; kept while this computer translates. */
+    var server: String?
+        get() = read(null) { get(SERVER, null) }
+        set(value) = write { if (value == null) remove(SERVER) else put(SERVER, value) }
+
+    /** The API key of [server], in clear text as everything here, or null. */
+    var serverKey: String?
+        get() = read(null) { get(SERVER_KEY, null) }
+        set(value) = write { if (value == null) remove(SERVER_KEY) else put(SERVER_KEY, value) }
+
+    /** Whether the window translates with [server]; else with a model on this computer. */
+    var serverInUse: Boolean
+        get() = read(false) { getBoolean(SERVER_IN_USE, false) }
+        set(value) = write { putBoolean(SERVER_IN_USE, value) }
+
     /** The code of the target language chosen last, in the window or the popup, or null. */
     var targetLanguage: String?
         get() = read(null) { get(TARGET_LANGUAGE, null) }
@@ -97,6 +112,9 @@ class WindowSettings(private val node: () -> Preferences = { Preferences.userRoo
 
     private companion object {
         const val MODEL = "model"
+        const val SERVER = "server"
+        const val SERVER_KEY = "serverKey"
+        const val SERVER_IN_USE = "serverInUse"
         const val DOUBLE_COPY_POPUP = "doubleCopyPopup"
         const val TARGET_LANGUAGE = "targetLanguage"
         const val POPUP_SIZE = "popupSize"

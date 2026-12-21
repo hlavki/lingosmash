@@ -51,7 +51,6 @@ class LingoSmashEngineTest {
             assertEquals(Profile.HYMT3_7B, ready.profile)
             assertEquals("Hy-MT3-7B-IQ2.gguf", ready.modelName)
             assertEquals("LingoSmash server ${fake.url.removePrefix("grpc://")}", ready.device)
-            assertEquals(false, engine.local)
             val pieces = CopyOnWriteArrayList<String>()
             val result = engine.translate("Good morning", null, slovak) { pieces += it }
             assertEquals("[Slovak] Good morning", result.text)

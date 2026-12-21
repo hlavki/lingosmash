@@ -86,7 +86,7 @@ object German : Texts {
     override val modelsRunSlowly = "Die Modelle laufen hier langsam."
     override val computerTooSmall = "Dieser Computer ist zu klein für die Modelle."
     override val elsewhere = "Ein schnellerer Computer in deinem Netzwerk kann für diesen übersetzen: Starte dort llama-server " +
-            "mit dem Modell und hier LingoSmash mit --server http://DER-COMPUTER:8080. Der Text bleibt in deinem Netzwerk."
+            "mit dem Modell und gib hier in den Einstellungen seine Adresse ein. Der Text bleibt in deinem Netzwerk."
 
     private fun about(tokensPerSecond: Double?) = tokensPerSecond?.let { ", etwa ${tokensPerSecond(it)}" } ?: ""
 
@@ -109,9 +109,17 @@ object German : Texts {
     override val thisWindow = "Dieses Fenster"
     override val lookDaily = "Täglich nach neuen Versionen suchen"
     override val asksGitHubDaily = "Fragt GitHub einmal am Tag"
-    override val serversModel = "Das Modell des Servers"
+    override val translateWith = "Übersetzen mit"
+    override val aServer = "Ein Server"
+    override val serverAddress = "Adresse"
+    override val serverKey = "API-Schlüssel, falls nötig"
+    override val connect = "Verbinden"
+    override val connecting = "Verbindung wird aufgebaut…"
+    override fun connectedTo(model: String) = "Verbunden: $model"
+    override val noServerAddress = "Gib eine Adresse wie http://host:8080 oder grpc://host:8070 ein."
+    override val serverNotReached = "Der Server ist nicht erreichbar."
+    override val serverGetsText = "Der Text, den du übersetzt, geht an diesen Server. Nur https:// und grpcs:// verschlüsseln ihn unterwegs."
     override val serverOutdated = "Der Server ist veraltet: Manche Einstellungen wirken nicht"
-    override val serverChooses = "Mit --server gestartet: Der Server wählt es"
     override val checkingComputer = "Dieser Computer wird geprüft…"
     override fun onThisComputer(size: String) = "$size auf diesem Computer"
     override val checkThisComputer = "Diesen Computer prüfen…"

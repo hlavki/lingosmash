@@ -1,5 +1,6 @@
 package eu.hlavki.lingosmash.ui
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -112,7 +113,7 @@ sealed interface EngineState {
  * one team of libgomp workers. Requests wait in its queue.
  *
  * Once a known model is loaded, the engine checks how it fits this computer ([fit]); [use] loads another model
- * in its place.
+ * in its place, and [useServer] puts a server there.
  */
 class TranslationEngine(
     private val libDir: Path,
@@ -120,7 +121,7 @@ class TranslationEngine(
     private val cpuOnly: Boolean,
     private val threads: Int,
     private val contextSize: Int,
-    private val server: String? = null,
+    server: String? = null,
     serverKey: String? = null,
     /** Whether a model that is to be downloaded is checked first: too big or too slow for this computer, it is not. */
     private val checkFirst: Boolean = true,
@@ -163,9 +164,6 @@ class TranslationEngine(
      */
     val fit: StateFlow<Verdict?> get() = mutableFit
 
-    /** Whether the model is loaded here, and [use] can change it; false with a llama-server. */
-    val local: Boolean get() = server == null
-
     /** The computer as measured last, on the engine thread; measuring takes about half a second. */
     @Volatile
     private var machine: Machine? = null
@@ -174,12 +172,10 @@ class TranslationEngine(
     // Used by the engine thread only; side also by translate()'s abort from the window's thread.
     private var model: Model? = null
     private var context: Context? = null
-    private var llamaServer: LlamaServer? = null
-    private var lingoSmashServer: LingoSmashServer? = null
+    private var server: AutoCloseable? = null
 
     @Volatile
     private var side: TranslationSide? = null
-    private var profile: Profile? = null
 
     /** close() was called: the translation under way stops at its next piece, no new one starts. */
     private val closing = AtomicBoolean(false)
@@ -192,7 +188,7 @@ class TranslationEngine(
 
     init {
         executor.execute {
-            start { if (server != null) connect(server, serverKey) else load(choice) }
+            start { if (server != null) install(connect(server, serverKey)) else load(choice) }
         }
     }
 
@@ -230,28 +226,63 @@ class TranslationEngine(
 
     /**
      * Loads [choice] in place of the current model: the translation under way stops, the window shows the
-     * loading (or the first download) and then the new model. Only for a model loaded here ([local]).
+     * loading (or the first download) and then the new model. In place of a server as well.
      */
     fun use(choice: ModelChoice, approved: Boolean = false) {
-        check(local) { "the model is the llama-server's" }
-        if (closing.get()) return
+        replace { load(choice, approved) }
+    }
+
+    /**
+     * Translates with the server at [address] in place of what translates now. The server is asked first, on a
+     * thread of its own: one that does not answer is a [Failure] here and changes nothing. Cancelled, it changes
+     * nothing either.
+     */
+    suspend fun useServer(address: String, key: String?) {
+        var connection: Connection? = null
+        try {
+            withContext(Dispatchers.IO) { connection = connect(address, key) }
+        } catch (e: CancellationException) {
+            connection?.client?.close()
+            throw e
+        }
+        val connected = connection!!
+        if (!replace(otherwise = connected.client::close) { install(connected) }) connected.client.close()
+    }
+
+    /**
+     * Frees the current model or server and makes [next] on the engine thread; the translation under way stops.
+     * False when the window is closing already, and [otherwise] is called when it closes before [next]'s turn.
+     */
+    private fun replace(otherwise: () -> Unit = {}, next: () -> EngineState): Boolean {
+        if (closing.get()) return false
         side?.abort()
         switches.incrementAndGet()
         // a question about downloading the model it replaces is over
         asking = null
-        executor.execute {
-            switches.decrementAndGet()
-            if (closing.get()) return@execute
-            side = null
-            profile = null
-            context?.close()
-            context = null
-            model?.close()
-            model = null
-            mutableFit.value = null
-            mutableState.value = EngineState.Loading
-            start { load(choice, approved) }
+        try {
+            executor.execute {
+                switches.decrementAndGet()
+                if (closing.get()) return@execute otherwise()
+                side = null
+                free()
+                mutableFit.value = null
+                mutableState.value = EngineState.Loading
+                start(next)
+            }
+        } catch (_: RejectedExecutionException) {
+            return false // the window is closing
         }
+        return true
+    }
+
+    /** Frees the model, or gives up the connection to the server. On the engine thread. */
+    private fun free() {
+        context?.close()
+        context = null
+        model?.close()
+        model = null
+        server?.close()
+        server = null
     }
 
     /**
@@ -305,22 +336,38 @@ class TranslationEngine(
     private fun measure(): Machine =
         SystemCheck.machine(Locations.modelsDir(), threads, cpuOnly, librariesLoaded).also { machine = it }
 
-    private fun connect(server: String, serverKey: String?): EngineState {
-        if (LingoSmashServer.isNamedBy(server)) {
-            val connected = LingoSmashServer(server, serverKey).also { lingoSmashServer = it }
-            profile = connected.profile
-            side = ByLingoSmashServer(connected, closing)
-            return EngineState.Ready(
-                connected.profile, connected.modelName, "LingoSmash server ${connected.url.authority}", serverOutdated = connected.isOutdated,
+    /** A server that has answered: its [client], and what translates over it. */
+    private class Connection(val client: AutoCloseable, val side: TranslationSide, val state: EngineState.Ready)
+
+    /** Asks the server at [address] what it runs. Changes nothing here, so any thread may call it. */
+    private fun connect(address: String, key: String?): Connection {
+        if (LingoSmashServer.isNamedBy(address)) {
+            val server = LingoSmashServer(address, key)
+            return Connection(
+                server, ByLingoSmashServer(server, closing),
+                EngineState.Ready(server.profile, server.modelName, "LingoSmash server ${server.url.authority}", serverOutdated = server.isOutdated),
             )
         }
-        val connected = LlamaServer(server, serverKey).also { llamaServer = it }
-        profile = connected.profile ?: throw Failure(
-            "unsupported model ${connected.modelName} on the llama-server at ${connected.url}: " +
-                    "its chat template is not that of a known profile (${Profile.ids})",
+        val server = LlamaServer(address, key)
+        val profile = server.profile
+        if (profile == null) {
+            server.close()
+            throw Failure(
+                "unsupported model ${server.modelName} on the llama-server at ${server.url}: " +
+                        "its chat template is not that of a known profile (${Profile.ids})",
+            )
+        }
+        return Connection(
+            server, OverGenerator(server, profile, closing),
+            EngineState.Ready(profile, server.modelName, "llama-server ${server.url.authority}"),
         )
-        side = OverGenerator(connected, profile!!, closing)
-        return EngineState.Ready(profile!!, connected.modelName, "llama-server ${connected.url.authority}")
+    }
+
+    /** Makes [connection] what translates. On the engine thread. */
+    private fun install(connection: Connection): EngineState {
+        server = connection.client
+        side = connection.side
+        return connection.state
     }
 
     /** Loads [choice], downloading it first; [approved]: the user said yes to the download already. */
@@ -353,7 +400,6 @@ class TranslationEngine(
         val model = Model.load(modelFile, cpuOnly).also { this.model = it }
         val profile = Profile.detect(model.chatTemplate)
             ?: throw Failure("unsupported model $modelFile: its chat template is not that of a known profile (${Profile.ids})")
-        this.profile = profile
         context = model.newContext(contextSize, threads).also { side = OverGenerator(LocalGenerator(model, it), profile, closing) }
         loaded = choice
         return EngineState.Ready(profile, modelFile.fileName.toString(), device(cpuOnly), known)
@@ -401,10 +447,7 @@ class TranslationEngine(
         asking = null
         side?.abort()
         executor.execute {
-            context?.close()
-            model?.close()
-            llamaServer?.close()
-            lingoSmashServer?.close()
+            free()
         }
         executor.shutdown()
     }

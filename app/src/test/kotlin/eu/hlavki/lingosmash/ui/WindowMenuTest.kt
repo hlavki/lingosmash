@@ -1,6 +1,8 @@
 package eu.hlavki.lingosmash.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -86,7 +88,7 @@ class FitAdviceTest {
     fun `on a computer where nothing runs well the advice is another computer of one's own network`() {
         val slow = FitAdvice.advice(verdicts(Fit.SLOW, Fit.SLOW), null, local = true)
         assertTrue(slow.startsWith("The models run slowly here. "), slow)
-        assertContains(slow, "--server http://")
+        assertContains(slow, "enter its address in the settings")
         val small = FitAdvice.advice(verdicts(Fit.NO_MEMORY, Fit.TOO_SLOW), null, local = true)
         assertTrue(small.startsWith("This computer is too small for the models. "), small)
         assertContains(small, "The text stays in your network.")
@@ -108,7 +110,7 @@ class WindowMenuScreenTest {
     private val scope = CoroutineScope(Dispatchers.Unconfined)
 
     private fun menu(chosen: MutableList<KnownModel> = mutableListOf(), local: Boolean = true) = WindowMenu(
-        scope, local,
+        scope, ServerSettings(scope, inUse = !local),
         options = {
             listOf(
                 ModelOption(verdict(KnownModel.HYMT3_7B, Fit.SLOW, 6.0), downloaded = true),
@@ -214,7 +216,7 @@ class WindowMenuScreenTest {
             ModelOption(verdict(KnownModel.TRANSLATEGEMMA_12B, Fit.SLOW), downloaded = true, stored = 7_300_794_112),
         )
         val menu = WindowMenu(
-            scope, true, options = { stored }, measure = { error("not measured") }, choose = {}, version = "1",
+            scope, ServerSettings(scope), options = { stored }, measure = { error("not measured") }, choose = {}, version = "1",
             removeModel = { model ->
                 removedModels += model
                 stored = stored.filter { it.verdict.model != model }
@@ -254,7 +256,7 @@ class WindowMenuScreenTest {
     fun `the settings choose what Ctrl+C+C opens`() = runComposeUiTest {
         val chosen = mutableListOf<Boolean>()
         val menu = WindowMenu(
-            scope, true, options = { emptyList() }, measure = { error("not measured") }, choose = {}, version = "1",
+            scope, ServerSettings(scope), options = { emptyList() }, measure = { error("not measured") }, choose = {}, version = "1",
             doubleCopyPopup = true, onDoubleCopyPopup = { chosen += it },
         )
         setContent {
@@ -281,7 +283,7 @@ class WindowMenuScreenTest {
     fun `the settings choose the interface language, which the dialog speaks at once, and Default goes back`() = runComposeUiTest {
         val language = WindowLanguage(system = InterfaceLanguage.ENGLISH)
         val menu = WindowMenu(
-            scope, true, options = { emptyList() }, measure = { error("not measured") }, choose = {}, version = "1",
+            scope, ServerSettings(scope), options = { emptyList() }, measure = { error("not measured") }, choose = {}, version = "1",
             language = language,
         )
         setContent {
@@ -317,7 +319,7 @@ class WindowMenuScreenTest {
     fun `the settings choose the form of address, the second language and the daily look for versions`() = runComposeUiTest {
         val addressed = mutableListOf<Formality?>()
         val menu = WindowMenu(
-            scope, true, options = { emptyList() }, measure = { error("not measured") }, choose = {}, version = "1",
+            scope, ServerSettings(scope), options = { emptyList() }, measure = { error("not measured") }, choose = {}, version = "1",
             onFormality = { addressed += it },
         )
         val translator = translator().also { it.chooseTarget(Languages.HYMT3.resolve("sk")) }
@@ -370,7 +372,7 @@ class WindowMenuScreenTest {
     }
 
     @Test
-    fun `with a llama-server the settings have no models to choose`() = runComposeUiTest {
+    fun `with a server the settings show its form and no models to choose`() = runComposeUiTest {
         val menu = menu(local = false)
         setContent {
             TranslatorTheme {
@@ -379,7 +381,7 @@ class WindowMenuScreenTest {
             }
         }
         openSettings("Models")
-        onNodeWithText("The server's model").assertExists()
+        onNodeWithText("Address").assertExists()
         onNodeWithText("Hy-MT3 7B").assertDoesNotExist()
     }
 
@@ -396,7 +398,8 @@ class WindowMenuScreenTest {
         openSettings("Models")
         onNodeWithText("Check this computer…").performClick()
         waitForIdle()
-        onNodeWithText("This computer").assertExists()
+        // the check's title, and the choice in the settings below it
+        onAllNodesWithText("This computer").assertCountEquals(2)
         onNodeWithText("Test CPU, 8 threads").assertExists()
         onNodeWithText("Test iGPU, integrated").assertExists()
         onNodeWithText("Runs well here, about 25 tokens/s · on the CPU: Test CPU").assertExists()
@@ -541,6 +544,23 @@ class WindowSettingsTest {
         assertEquals(eu.hlavki.lingosmash.Formality.FORMAL, WindowSettings { store }.formality)
         settings.formality = null
         assertNull(store.values["formality"])
+    }
+
+    @Test
+    fun `the server is remembered while this computer translates, and its key can be none`() {
+        val store = MemoryPreferences()
+        val settings = WindowSettings { store }
+        assertNull(settings.server)
+        assertFalse(settings.serverInUse)
+        settings.server = "grpc://host:8070"
+        settings.serverKey = "k"
+        settings.serverInUse = true
+        assertEquals("grpc://host:8070", WindowSettings { store }.server)
+        assertEquals("k", WindowSettings { store }.serverKey)
+        settings.serverInUse = false
+        settings.serverKey = null
+        assertEquals("grpc://host:8070", settings.server)
+        assertNull(store.values["serverKey"])
     }
 
     @Test

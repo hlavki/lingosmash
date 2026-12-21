@@ -79,10 +79,10 @@ class LingoSmashServerTest {
             LingoSmashServer(guarded.url, "s3cret").use { it.translate("Hi", null, slovak) {} }
             assertEquals("Bearer s3cret", guarded.authorizations.last())
             val wrong = assertFailsWith<Failure> { LingoSmashServer(guarded.url, "wrong") }
-            assertEquals("the LingoSmash server at ${guarded.url} does not take the API key in \$LINGOSMASH_SERVER_KEY", wrong.message)
+            assertEquals("the LingoSmash server at ${guarded.url} does not take the API key of \$LINGOSMASH_SERVER_KEY or the window's settings", wrong.message)
             assertFalse("wrong" in wrong.message!!.substringBefore("does not"), wrong.message)
             val none = assertFailsWith<Failure> { LingoSmashServer(guarded.url) }
-            assertEquals("the LingoSmash server at ${guarded.url} wants an API key: give it in \$LINGOSMASH_SERVER_KEY", none.message)
+            assertEquals("the LingoSmash server at ${guarded.url} wants an API key: give it in \$LINGOSMASH_SERVER_KEY or the window's settings", none.message)
         }
     }
 

@@ -1,5 +1,8 @@
 package eu.hlavki.lingosmash.ui
 
+import androidx.compose.foundation.LocalScrollbarStyle
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -7,24 +10,31 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -39,9 +49,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import eu.hlavki.lingosmash.Formality
 import eu.hlavki.lingosmash.KnownModel
@@ -53,12 +69,13 @@ import eu.hlavki.lingosmash.ui.i18n.WindowLanguage
  * As high as the longer page, so that the dialog keeps its size from tab to tab; a page that needs more (a small
  * window) scrolls.
  */
-private val PAGE_HEIGHT = 340.dp
+private val PAGE_HEIGHT = 364.dp
 
 /**
  * The settings, in two pages ([SettingsPage]): how translations are made, what Ctrl+C+C opens and whether new
- * versions are looked for; and the models, with how each would run on this computer. A choice counts at once:
- * there is nothing to save, only Close.
+ * versions are looked for; and where translations are made, by a model here, with how each would run on this
+ * computer, or by a server. A choice counts at once, a server once it has answered: there is nothing to save, only
+ * Close.
  */
 @Composable
 fun SettingsDialog(
@@ -70,6 +87,8 @@ fun SettingsDialog(
     translator: TranslatorModel? = null,
     /** Whether the loaded model takes a form of address (Hy-MT3). */
     formality: Boolean = false,
+    /** The model of the server in use, once it has answered; else null. */
+    serverModel: String? = null,
 ) {
     val page = menu.settings ?: return
     val texts = LocalTexts.current
@@ -80,15 +99,49 @@ fun SettingsDialog(
         text = {
             Column {
                 PageTabs(page, menu::showPage)
-                Column(Modifier.fillMaxWidth().height(PAGE_HEIGHT).verticalScroll(rememberScrollState())) {
+                ScrollingPage(page) {
                     when (page) {
                         SettingsPage.GENERAL -> GeneralPage(menu, updates, translator, formality)
-                        SettingsPage.MODELS -> ModelsPage(menu, current)
+                        SettingsPage.MODELS -> ModelsPage(menu, current, serverModel)
                     }
                 }
             }
         },
     )
+}
+
+/**
+ * A page of the settings, [PAGE_HEIGHT] high, from its top whenever another [page] is shown. One that is longer
+ * says so: a scrollbar that stays in view, and an edge that fades where there is more.
+ */
+@Composable
+private fun ScrollingPage(page: SettingsPage, content: @Composable () -> Unit) {
+    val scroll = remember(page) { ScrollState(0) }
+    Box(Modifier.fillMaxWidth().height(PAGE_HEIGHT)) {
+        // the scrollbar's room is kept on every page, so that nothing moves when it comes
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(end = 16.dp)) { content() }
+        if (scroll.canScrollBackward) Fade(Modifier.align(Alignment.TopCenter), up = true)
+        if (scroll.canScrollForward) Fade(Modifier.align(Alignment.BottomCenter), up = false)
+        if (scroll.canScrollBackward || scroll.canScrollForward) {
+            VerticalScrollbar(
+                rememberScrollbarAdapter(scroll),
+                Modifier.align(Alignment.CenterEnd).fillMaxHeight().testTag("scrollbar"),
+                style = LocalScrollbarStyle.current.copy(
+                    thickness = 8.dp,
+                    unhoverColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    hoverColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+            )
+        }
+    }
+}
+
+/** The edge of a page that goes on behind it: into the dialog's own colour, [up] or down. */
+@Composable
+private fun Fade(modifier: Modifier, up: Boolean) {
+    val solid = AlertDialogDefaults.containerColor
+    val colors = listOf(solid.copy(alpha = 0f), solid)
+    Box(modifier.fillMaxWidth().padding(end = 16.dp).height(28.dp).background(Brush.verticalGradient(if (up) colors.reversed() else colors)))
 }
 
 /** The pages' names in a row, the one shown underlined in the interaction colour, over a line across the dialog. */
@@ -182,13 +235,71 @@ private fun GeneralPage(menu: WindowMenu, updates: UpdateNotice?, translator: Tr
     }
 }
 
+/** Where translations are made, and below it what belongs to the choice: the models here, or the server's address. */
 @Composable
-private fun ModelsPage(menu: WindowMenu, current: KnownModel?) {
+private fun ModelsPage(menu: WindowMenu, current: KnownModel?, serverModel: String?) {
     val texts = LocalTexts.current
-    if (!menu.local) {
-        Setting(texts.serversModel, texts.serverChooses) {}
-        return
+    val server = menu.server
+    Setting(texts.translateWith, details = null, minHeight = 56.dp) {
+        Segments(server.shown, listOf(false to texts.thisComputer, true to texts.aServer)) { chosen ->
+            if (chosen) server.chooseServer() else server.chooseThisComputer()
+        }
     }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+    if (server.shown) ServerForm(server, serverModel) else LocalModels(menu, current)
+}
+
+/**
+ * The server's address and API key, and Connect, which Enter does as well. Below them what came of it: the
+ * [model] of the server in use, or why it did not connect.
+ */
+@Composable
+private fun ServerForm(server: ServerSettings, model: String?) = Column(Modifier.padding(top = 12.dp)) {
+    val texts = LocalTexts.current
+    val connected = model != null && server.inUse && !server.edited
+    val enter = KeyboardActions(onDone = { if (!connected) server.connect() })
+    val done = KeyboardOptions(imeAction = ImeAction.Done, autoCorrectEnabled = false)
+    OutlinedTextField(
+        server.address, server::type, Modifier.fillMaxWidth(),
+        label = { Text(texts.serverAddress) },
+        placeholder = { Text("http://host:8080") },
+        isError = server.failure is ServerSettings.Problem.NoAddress,
+        singleLine = true, keyboardOptions = done, keyboardActions = enter,
+    )
+    OutlinedTextField(
+        server.key, server::typeKey, Modifier.fillMaxWidth().padding(top = 8.dp),
+        label = { Text(texts.serverKey) },
+        visualTransformation = PasswordVisualTransformation(),
+        singleLine = true, keyboardOptions = done.copy(keyboardType = KeyboardType.Password), keyboardActions = enter,
+    )
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        ServerStatus(server, model.takeIf { connected }, Modifier.weight(1f).padding(end = 12.dp))
+        Button(
+            onClick = server::connect,
+            enabled = !connected && !server.connecting && server.address.isNotBlank(),
+            shape = RoundedCornerShape(8.dp),
+        ) { Text(texts.connect) }
+    }
+    Text(texts.serverGetsText, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** Beside Connect: connecting, connected and to which [model], or the problem. */
+@Composable
+private fun ServerStatus(server: ServerSettings, model: String?, modifier: Modifier) {
+    val texts = LocalTexts.current
+    val colors = MaterialTheme.colorScheme
+    val (text, color) = when (val failure = server.failure) {
+        ServerSettings.Problem.NoAddress -> texts.noServerAddress to colors.error
+        is ServerSettings.Problem.Refused -> (failure.message ?: texts.serverNotReached) to colors.error
+        null -> (if (server.connecting) texts.connecting else model?.let(texts::connectedTo).orEmpty()) to colors.primary
+    }
+    Text(text, modifier, style = MaterialTheme.typography.labelMedium, color = color)
+}
+
+/** The models of this computer, and what they take on its disk. */
+@Composable
+private fun LocalModels(menu: WindowMenu, current: KnownModel?) {
+    val texts = LocalTexts.current
     val models = menu.models
     if (models == null) {
         Row(Modifier.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -292,8 +403,14 @@ private fun InterfaceLanguagePicker(language: WindowLanguage) {
 
 /** One setting: what it is on the left, with a line that explains it, and its control on the right. */
 @Composable
-private fun Setting(title: String, details: String?, modifier: Modifier = Modifier, control: @Composable () -> Unit) = Row(
-    modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 8.dp),
+private fun Setting(
+    title: String,
+    details: String?,
+    modifier: Modifier = Modifier,
+    minHeight: Dp = 64.dp,
+    control: @Composable () -> Unit,
+) = Row(
+    modifier.fillMaxWidth().heightIn(min = minHeight).padding(vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
     Column(Modifier.weight(1f).padding(end = 16.dp)) {

@@ -78,14 +78,25 @@ private fun parseOptions(args: Array<String>): UiOptions? {
  * llama-server's, or a LingoSmash server's (`grpc://`); null: the model is loaded here. One that is no such address
  * ends the program.
  */
-private fun serverOf(options: UiOptions): String? = try {
-    LlamaServer.urlOf(options.server, options.model)?.also { url ->
+private fun serverOf(options: UiOptions): ServerAddress? = try {
+    LlamaServer.urlOf(options.server, options.model)?.let { url ->
         if (LingoSmashServer.isNamedBy(url)) LingoSmashServer.parse(url) else LlamaServer.parse(url)
+        ServerAddress(url, LlamaServer.keyOf())
     }
 } catch (e: Failure) {
     System.err.println("lingosmash-ui: ${e.message} (see --help)")
     exitProcess(e.exitCode)
 }
+
+/** A server to translate with, and its API key where it wants one. */
+internal class ServerAddress(val url: String, val key: String?)
+
+/** Whether the command line or the environment names a model for this start. */
+private fun namesModel(options: UiOptions): Boolean = options.model != null || !System.getenv("LINGOSMASH_MODEL").isNullOrEmpty()
+
+/** The server the settings chose last, or null: this computer translates, or [options] name a model for this start. */
+private fun rememberedServer(options: UiOptions, memory: WindowSettings?): ServerAddress? =
+    memory?.takeIf { it.serverInUse && !namesModel(options) }?.let { chosen -> chosen.server?.let { ServerAddress(it, chosen.serverKey) } }
 
 /**
  * Whether this start is done: a window that is already running took its request, or it was `--quit` and there
@@ -116,7 +127,7 @@ private fun requestOf(word: String): Request = when (word) {
  * model, the tray) and draws it until it is quit. A smoke test takes the model it is given and the defaults,
  * and neither the socket of a running window ([instance] is null) nor, unless it asks, the clipboard and the tray.
  */
-private fun runWindow(options: UiOptions, server: String?, instance: SingleInstance?) {
+private fun runWindow(options: UiOptions, givenServer: ServerAddress?, instance: SingleInstance?) {
     NativeLog.verbose = options.verbose
     fun log(message: String) {
         if (options.verbose) System.err.println("lingosmash-ui: $message")
@@ -140,6 +151,7 @@ private fun runWindow(options: UiOptions, server: String?, instance: SingleInsta
     if (!options.isSmokeTest) {
         ModelStore.removeReplaced(Locations.modelsDir()).forEach { log("removed $it, an earlier version, no longer used") }
     }
+    val server = givenServer ?: rememberedServer(options, memory)
     val startChoice = startChoice(options, server, memory, ::log)
     val engine = TranslationEngine(
         libDir = Locations.libDir(options.libDir),
@@ -147,8 +159,8 @@ private fun runWindow(options: UiOptions, server: String?, instance: SingleInsta
         cpuOnly = options.cpuOnly,
         threads = options.threads,
         contextSize = options.contextSize,
-        server = server,
-        serverKey = LlamaServer.keyOf(),
+        server = server?.url,
+        serverKey = server?.key,
         checkFirst = !options.noCheck,
         askBeforeDownload = !options.isSmokeTest,
     )
@@ -177,6 +189,7 @@ private fun runWindow(options: UiOptions, server: String?, instance: SingleInsta
             memory = memory,
             selfUpdate = selfUpdate,
             language = language,
+            server = server,
             // The models folder is looked at once, at the start, for models it could do without: only when the
             // window uses one of the catalog's own models, not a llama-server's or a file of the user's.
             inUse = startChoice.known.takeIf { server == null && !options.isSmokeTest },
@@ -210,8 +223,8 @@ private fun windowLanguage(memory: WindowSettings?, log: (String) -> Unit): Wind
  * the last time ([memory]; a smoke test has none), else the default. With a llama-server ([server]) the model is
  * the server's, and what was chosen last is not looked at.
  */
-private fun startChoice(options: UiOptions, server: String?, memory: WindowSettings?, log: (String) -> Unit): ModelChoice {
-    val isGiven = server != null || options.model != null || !System.getenv("LINGOSMASH_MODEL").isNullOrEmpty()
+private fun startChoice(options: UiOptions, server: ServerAddress?, memory: WindowSettings?, log: (String) -> Unit): ModelChoice {
+    val isGiven = server != null || namesModel(options)
     val chosenLast = if (isGiven) null else memory?.model
     chosenLast?.let { log("the model chosen last: ${it.id}") }
     return Locations.model(options.model ?: chosenLast?.id)

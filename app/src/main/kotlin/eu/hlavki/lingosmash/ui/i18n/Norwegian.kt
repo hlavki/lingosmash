@@ -86,7 +86,7 @@ object Norwegian : Texts {
     override val modelsRunSlowly = "Modellene kjører tregt her."
     override val computerTooSmall = "Denne datamaskinen er for liten for modellene."
     override val elsewhere = "En raskere datamaskin i nettverket ditt kan oversette for denne: start llama-server der med " +
-            "modellen, og LingoSmash her med --server http://DEN-MASKINEN:8080. Teksten blir i nettverket ditt."
+            "modellen, og skriv inn adressen her i innstillingene. Teksten blir i nettverket ditt."
 
     private fun about(tokensPerSecond: Double?) = tokensPerSecond?.let { ", omtrent ${tokensPerSecond(it)}" } ?: ""
 
@@ -109,9 +109,17 @@ object Norwegian : Texts {
     override val thisWindow = "Dette vinduet"
     override val lookDaily = "Se etter nye versjoner daglig"
     override val asksGitHubDaily = "Spør GitHub én gang om dagen"
-    override val serversModel = "Modellen til serveren"
+    override val translateWith = "Oversett med"
+    override val aServer = "En server"
+    override val serverAddress = "Adresse"
+    override val serverKey = "API-nøkkel, hvis den kreves"
+    override val connect = "Koble til"
+    override val connecting = "Kobler til…"
+    override fun connectedTo(model: String) = "Tilkoblet: $model"
+    override val noServerAddress = "Skriv inn en adresse som http://host:8080 eller grpc://host:8070."
+    override val serverNotReached = "Kunne ikke nå serveren."
+    override val serverGetsText = "Teksten du oversetter, sendes til denne serveren. Bare https:// og grpcs:// krypterer den på veien."
     override val serverOutdated = "Serveren er utdatert: noen innstillinger har ingen virkning"
-    override val serverChooses = "Startet med --server: serveren velger den"
     override val checkingComputer = "Kontrollerer denne datamaskinen…"
     override fun onThisComputer(size: String) = "$size på denne datamaskinen"
     override val checkThisComputer = "Kontroller denne datamaskinen…"

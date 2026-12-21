@@ -89,7 +89,7 @@ object Slovak : Texts {
     override val modelsRunSlowly = "Modely tu bežia pomaly."
     override val computerTooSmall = "Tento počítač je na modely príliš slabý."
     override val elsewhere = "Za tento počítač môže prekladať rýchlejší počítač vo vašej sieti: spustite na ňom llama-server " +
-            "s modelom a tu LingoSmash s --server http://TEN-POCITAC:8080. Text zostane vo vašej sieti."
+            "s modelom a tu v nastaveniach zadajte jeho adresu. Text zostane vo vašej sieti."
 
     private fun about(tokensPerSecond: Double?) = tokensPerSecond?.let { ", približne ${tokensPerSecond(it)}" } ?: ""
 
@@ -112,9 +112,17 @@ object Slovak : Texts {
     override val thisWindow = "Toto okno"
     override val lookDaily = "Denne hľadať nové verzie"
     override val asksGitHubDaily = "Raz denne sa opýta GitHubu"
-    override val serversModel = "Model servera"
+    override val translateWith = "Prekladať pomocou"
+    override val aServer = "Server"
+    override val serverAddress = "Adresa"
+    override val serverKey = "Kľúč API, ak ho server žiada"
+    override val connect = "Pripojiť"
+    override val connecting = "Pripája sa…"
+    override fun connectedTo(model: String) = "Pripojené: $model"
+    override val noServerAddress = "Zadajte adresu, napríklad http://host:8080 alebo grpc://host:8070."
+    override val serverNotReached = "Server je nedostupný."
+    override val serverGetsText = "Text, ktorý prekladáte, sa posiela na tento server. Cestou ho šifrujú len https:// a grpcs://."
     override val serverOutdated = "Server je zastaraný: niektoré nastavenia nemajú účinok"
-    override val serverChooses = "Spustené s --server: model vyberá server"
     override val checkingComputer = "Kontroluje sa tento počítač…"
     override fun onThisComputer(size: String) = "$size na tomto počítači"
     override val checkThisComputer = "Skontrolovať tento počítač…"

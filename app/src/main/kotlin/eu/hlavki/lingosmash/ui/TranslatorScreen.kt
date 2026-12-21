@@ -189,14 +189,19 @@ fun AskDownloadScreen(
     }
 }
 
-/** The translator could not start: libraries, model, download, the check before it, a llama-server. */
+/**
+ * The translator could not start: libraries, model, download, the check before it, a server. The way on is in the
+ * settings ([openSettings]): another model, another server, this computer in place of a server.
+ */
 @Composable
-fun FailedScreen(message: String) = Centered {
+fun FailedScreen(message: String, openSettings: () -> Unit) = Centered {
     Symbol(64.dp)
     Spacer(Modifier.height(24.dp))
     Text(LocalTexts.current.cannotStart, style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(8.dp))
     SelectionContainer { Text(message, color = MaterialTheme.colorScheme.error) }
+    Spacer(Modifier.height(16.dp))
+    TextButton(onClick = openSettings) { Text(LocalTexts.current.settingsItem) }
 }
 
 @Composable
