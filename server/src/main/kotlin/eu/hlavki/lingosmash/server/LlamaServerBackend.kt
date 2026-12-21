@@ -149,10 +149,13 @@ class LlamaServerBackend(private val config: ServerConfig) {
         val paragraphs = splitParagraphs(text)
         val running = AtomicReference<Pass?>()
         val request = Any()
+        val asking = AtomicReference<Thread?>()
         val sign = clock.scheduleWithFixedDelay({ if (line.isWaiting(request)) emitter.emit(Piece.Waiting) }, 1, SIGN_SECONDS, TimeUnit.SECONDS)
         emitter.onTermination {
             sign.cancel(false)
             running.get()?.stop()
+            // a client that went away while its text's language is asked for gives that place in line up as well
+            asking.get()?.interrupt()
         }
         try {
             line.enter(request)
@@ -186,7 +189,7 @@ class LlamaServerBackend(private val config: ServerConfig) {
                     is Delivered.All -> {
                         // A text that came back as a copy was in the target; else the model is asked, now that
                         // the client has its translation.
-                        val found = if (!detect || source != null) null else route.textWasIn(into) ?: languageOf(text, profile, request)
+                        val found = if (!detect || source != null) null else route.textWasIn(into) ?: languageOf(text, profile, request, asking, emitter::isCancelled)
                         val seconds = (System.nanoTime() - started) / 1e9
                         emitter.emit(Piece.Done(delivered.complete, delivered.generatedTokens, seconds, into, found))
                         emitter.complete()
@@ -208,12 +211,23 @@ class LlamaServerBackend(private val config: ServerConfig) {
      * What the model names as the language of [text], or null: a model that cannot tell, an answer that is no
      * language, or a llama-server that failed. The translation is out by then, and stays a translation.
      */
-    private fun languageOf(text: String, profile: Profile, request: Any): Language? {
+    private fun languageOf(
+        text: String,
+        profile: Profile,
+        request: Any,
+        asking: AtomicReference<Thread?>,
+        gone: () -> Boolean,
+    ): Language? {
         if (profile.languageQuestion() == null) return null
+        asking.set(Thread.currentThread())
         return try {
-            line.turn(request) { backends.connect(profile).use { LanguageQuestion(it.server, profile).ask(text) } }
+            // set first, then looked at: a client that goes away in between is seen by one of the two
+            if (gone()) return null
+            line.turn(request, paragraph = false) { backends.connect(profile).use { LanguageQuestion(it.server, profile).ask(text) } }
         } catch (_: Exception) {
             null
+        } finally {
+            asking.set(null)
         }
     }
 

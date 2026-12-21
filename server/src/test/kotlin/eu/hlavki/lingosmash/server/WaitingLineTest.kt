@@ -87,6 +87,15 @@ class WaitingLineTest {
     }
 
     @Test
+    fun `only paragraphs tell how long a paragraph takes`() {
+        val line = line(slots = 1)
+        repeat(40) { line.turn("text") { clock.addAndGet(20_000_000_000) } }
+        repeat(40) { line.turn("text", paragraph = false) { clock.addAndGet(1_000_000) } }
+        line.enter("first")
+        assertEquals(20.0, line.expectedWait, 0.1)
+    }
+
+    @Test
     fun `without a limit everybody is let in`() {
         val line = line(slots = 1)
         repeat(1000) { line.enter(it) }

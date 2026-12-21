@@ -63,8 +63,11 @@ class WaitingLine(
     /** Whether a paragraph of [request] waits for its turn. */
     fun isWaiting(request: Any): Boolean = synchronized(lock) { request in waiting }
 
-    /** Does [work] for [request] when its turn comes, on this thread; interrupting the thread gives the place up. */
-    fun <T> turn(request: Any, work: () -> T): T {
+    /**
+     * Does [work] for [request] when its turn comes, on this thread; interrupting the thread gives the place up.
+     * [paragraph]: its time tells how long a paragraph takes; other work takes a slot and tells nothing.
+     */
+    fun <T> turn(request: Any, paragraph: Boolean = true, work: () -> T): T {
         val place = Place()
         synchronized(lock) {
             arriving -= request
@@ -84,7 +87,7 @@ class WaitingLine(
         } finally {
             synchronized(lock) {
                 // one that was cancelled or failed says nothing about how long a paragraph takes
-                if (done) average += ((now() - started) / 1e9 - average) * WEIGHT
+                if (done && paragraph) average += ((now() - started) / 1e9 - average) * WEIGHT
                 working--
                 next()
             }
