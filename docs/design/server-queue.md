@@ -47,7 +47,8 @@ A translation is whole only with its `TranslationDone`; a stream that ends witho
   up to 15 s later for a minute when the server said nothing or cannot be reached. A server that is not there when
   the program starts is still told at once.
 - **A translation that broke off in the middle starts again in the window**, which can take its words back. The
-  command line has printed them: it ends with exit code 1, as before.
+  command line has printed them: it ends with exit code 1, as before. It starts again three times at most: it may be
+  the text itself that brings the server down.
 
 ## Refused
 

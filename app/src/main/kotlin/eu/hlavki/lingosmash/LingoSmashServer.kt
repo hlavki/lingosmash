@@ -104,7 +104,8 @@ class LingoSmashServer(
      * No text is lost to a server that is busy, or that stops and starts again: the request is sent again, when the
      * server said to come back or a little later each time, for ten minutes and for [patience]. [onRetry] is told
      * why, and in how many seconds. A translation that broke off in the middle starts again only with [onRestart],
-     * which forgets the pieces so far; without it, that is a failure.
+     * which forgets the pieces so far, and not for ever: it may be the text that brings the server down. Without
+     * [onRestart], that is a failure.
      */
     fun translate(
         text: String,
@@ -140,6 +141,7 @@ class LingoSmashServer(
         val started = System.nanoTime()
         var pause = 1
         var unanswered: Long? = null
+        var restarts = 0
         try {
             while (true) {
                 var hasPieces = false
@@ -158,7 +160,10 @@ class LingoSmashServer(
                     val limit = if (e.seconds != null) Duration.ofSeconds(FIRST_ANSWER_SECONDS) else patience
                     val left = limit.toMillis() - TimeUnit.NANOSECONDS.toMillis(now - since)
                     if (seconds * 1000L > left) throw e
-                    if (hasPieces) (onRestart ?: throw e)()
+                    if (hasPieces) {
+                        if (onRestart == null || ++restarts > MOST_RESTARTS) throw e
+                        onRestart()
+                    }
                     onRetry(e.message.orEmpty(), seconds)
                     // not everybody who was sent away in the same moment comes back in the same moment, nor after the limit
                     val wait = (seconds * 1000L + Random.nextLong(seconds * 250L)).coerceAtMost(left)
@@ -291,6 +296,9 @@ class LingoSmashServer(
         private const val IDLE_SECONDS = 120L
 
         private const val LONGEST_PAUSE_SECONDS = 15
+
+        /** How often a translation that broke off in the middle starts again. */
+        private const val MOST_RESTARTS = 3
 
         /** When a client that was sent away may come back, in seconds (`proto/`, Translate). */
         private val RETRY_AFTER: Metadata.Key<String> = Metadata.Key.of("lingosmash-retry-after", Metadata.ASCII_STRING_MARSHALLER)
