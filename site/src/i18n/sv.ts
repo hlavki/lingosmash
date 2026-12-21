@@ -107,7 +107,7 @@ const sv: Texts = {
     },
     apps: {
       title: 'Apparna',
-      text: 'Anslut appen till servern på varje dator, antingen via det grafiska gränssnittet eller via kommandoraden:',
+      text: 'Starta appen med serverns adress på varje dator, som fönster eller på kommandoraden:',
       note: 'Om servern kräver en nyckel anger du den med miljövariabeln <code>LINGOSMASH_SERVER_KEY=...</code>. Samma modell ger samma översättningar som när du kör den lokalt.',
     },
     api: {

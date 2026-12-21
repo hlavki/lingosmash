@@ -107,7 +107,7 @@ const no: Texts = {
     },
     apps: {
       title: 'Appene',
-      text: 'Koble appen til serveren på hver datamaskin via det grafiske grensesnittet eller kommandolinjen:',
+      text: 'Start appen med serverens adresse på hver datamaskin, som vindu eller på kommandolinjen:',
       note: 'Hvis serveren krever en nøkkel, angir du den med miljøvariabelen <code>LINGOSMASH_SERVER_KEY=...</code>. Samme modell gir de samme oversettelsene som når du kjører den lokalt.',
     },
     api: {

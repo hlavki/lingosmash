@@ -107,7 +107,7 @@ const sk: Texts = {
     },
     apps: {
       title: 'Aplikácie',
-      text: 'Na každom počítači pripojte aplikáciu k serveru cez grafické rozhranie alebo príkazový riadok:',
+      text: 'Na každom počítači spustite aplikáciu s adresou servera, v okne alebo v príkazovom riadku:',
       note: 'Ak server vyžaduje kľúč, nastavte premennú prostredia <code>LINGOSMASH_SERVER_KEY=...</code>. Ten istý model poskytne rovnaké preklady ako pri spustení priamo na počítači.',
     },
     api: {

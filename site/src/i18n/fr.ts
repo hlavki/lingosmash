@@ -107,7 +107,7 @@ const fr: Texts = {
     },
     apps: {
       title: 'Les applications',
-      text: 'Sur chaque ordinateur, connectez l’application au serveur depuis l’interface graphique ou la ligne de commande :',
+      text: 'Sur chaque ordinateur, lancez l’application avec l’adresse du serveur, en fenêtre ou en ligne de commande :',
       note: 'Avec une clé : <code>LINGOSMASH_SERVER_KEY=...</code> dans l’environnement. Le même modèle donne les mêmes traductions que sur l’ordinateur lui-même.',
     },
     api: {

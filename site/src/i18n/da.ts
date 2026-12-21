@@ -107,7 +107,7 @@ const da: Texts = {
     },
     apps: {
       title: 'Programmerne',
-      text: 'Opret forbindelse til serveren fra hver computer via programmets grafiske brugerflade eller kommandolinjen:',
+      text: 'Start programmet med serverens adresse på hver computer, som vindue eller på kommandolinjen:',
       note: 'Med en nøgle: <code>LINGOSMASH_SERVER_KEY=...</code> som miljøvariabel. Den samme model giver de samme oversættelser som på selve computeren.',
     },
     api: {
