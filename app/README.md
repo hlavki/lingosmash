@@ -327,6 +327,11 @@ chosen after reading what NextAI Translator, Pot and Easydict do around their mo
   its fence, or with an explanation after it. A quoted paragraph (`>` before every line) is translated
   without its markers and gets them back line by line (`Quote.kt`). Formatting that is not in the text as
   characters (bold or a list copied from a web page) does not arrive: the clipboard is read as plain text.
+- **Lines left out.** Now and then a model ends its answer before the last lines of a paragraph: of eight
+  sentences on eight lines, French into German, Hy-MT3 7B translated seven. So an answer with fewer lines than its
+  paragraph is given back to the model to go on from (`Translator.kt`). It then wrote the missing sentence; for
+  prose wrapped over 6 to 8 lines, which it had joined into one, it added nothing (six language pairs). That
+  costs a joined paragraph one more prompt. A line left out in the middle of an answer is not found this way.
 - **Copied text** (Ctrl+C+C, `--clipboard`, Paste) has its lines joined where a PDF or a terminal wrapped
   prose (`WrappedLines.kt`, as Pot's option does): paragraphs of several long lines without list markers become
   one line each, and a word hyphenated at a line end is put together; a quote wrapped by an e-mail is joined
@@ -729,8 +734,8 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 412 tests: 86 in `../core` (languages, prompts,
-paragraph splitting, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
+`./mvnw -pl app -am verify` (in the repository root) runs 419 tests: 93 in `../core` (languages, prompts,
+paragraph splitting, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
 which need nothing, and 326 in 44 classes here. Of those, most need nothing either (options, log filter,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours

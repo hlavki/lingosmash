@@ -8,7 +8,8 @@ both translate the same way:
 - **`Languages.kt`** with `hymt3-languages.tsv` and `translategemma-languages.tsv`: the models' languages, by
   code or English name.
 - **`Translator.kt`**, `Paragraphs.kt`, `TrimmedOutput.kt`, `Utf8Decoder.kt`: the prompt in three parts (the
-  text without special tokens), the limits, paragraph by paragraph, the answer as it is made.
+  text without special tokens), the limits, paragraph by paragraph, the answer as it is made, and the
+  lines a model left out at its end.
 - **`LanguageQuestion.kt`**: asks a model which language a text is in, for the detected source.
 - **`SecondLanguage.kt`**, `SameLanguage.kt`: where a text goes that already is in the target language. The
   models give it back word for word; `SameLanguage` sees that in the first words of a translation, and
@@ -29,7 +30,7 @@ library), because the server's Quarkus platform brings Kotlin 2.4, whose compile
 whose library runs them; the app builds it with its own Kotlin 2.5.
 
 ```bash
-./mvnw -pl core verify          # in the repository root: its 86 tests, which need nothing
+./mvnw -pl core verify          # in the repository root: its 93 tests, which need nothing
 ```
 
 Its test jar carries the fake llama-server and the recorded prompts (`Oracle`, `oracle.json`) to the app's
