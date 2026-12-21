@@ -1,5 +1,6 @@
 package eu.hlavki.lingosmash.ui
 
+import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.FakeLlamaServer
 import eu.hlavki.lingosmash.Languages
 import eu.hlavki.lingosmash.Locations
@@ -19,7 +20,10 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /** The window's engine with a llama-server ([FakeLlamaServer]): no libraries, no model here. */
@@ -85,6 +89,37 @@ class ServerEngineTest {
             val failed = assertIs<EngineState.Failed>(engine.state.first { it != EngineState.Loading })
             assertContains(failed.message, "cannot reach the llama-server")
         }
+    }
+
+    @Test
+    fun `the settings put another server in its place, and one that does not answer changes nothing`() = runBlocking {
+        FakeLlamaServer().use { other ->
+            other.answer = listOf("Iné")
+            engine().use { engine ->
+                val first = engine.state.first { it is EngineState.Ready }
+                assertFailsWith<Failure> { engine.useServer("http://127.0.0.1:1", null) }
+                assertSame(first, engine.state.value)
+                assertEquals("Dobré ráno", engine.translate("Good morning", null, Languages.HYMT3.resolve("sk")) {}.text)
+
+                engine.useServer(other.url, null)
+                val device = "llama-server ${other.url.removePrefix("http://")}"
+                engine.state.first { it is EngineState.Ready && it.device == device }
+                assertEquals("Iné", engine.translate("Other", null, Languages.HYMT3.resolve("sk")) {}.text)
+            }
+        }
+    }
+
+    @Test
+    fun `a model of this computer takes a server's place`() = runBlocking {
+        engine().use { engine ->
+            engine.state.first { it is EngineState.Ready }
+            engine.use(ModelChoice(Locations.home.resolve("models/no-such-model.gguf"), null))
+            // there is no library here to load it with: what it says is no longer the server's
+            val failed = assertIs<EngineState.Failed>(engine.state.first { it is EngineState.Failed })
+            assertFalse("llama-server" in failed.message, failed.message)
+            assertFailsWith<Failure> { engine.translate("Good morning", null, Languages.HYMT3.resolve("sk")) {} }
+        }
+        Unit
     }
 
     @Test

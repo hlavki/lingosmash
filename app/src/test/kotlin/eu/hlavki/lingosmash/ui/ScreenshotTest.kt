@@ -170,8 +170,8 @@ class ScreenshotTest {
     }
 
     /** The window's menu: models as this computer would run them (all but one downloaded), and the check of the computer. */
-    private fun menu() = WindowMenu(
-        CoroutineScope(Dispatchers.Unconfined), local = true,
+    private fun menu(server: ServerSettings = ServerSettings(CoroutineScope(Dispatchers.Unconfined))) = WindowMenu(
+        CoroutineScope(Dispatchers.Unconfined), server,
         options = {
             checkResult.verdicts.map { verdict ->
                 val here = verdict.model != KnownModel.TRANSLATEGEMMA_4B
@@ -253,6 +253,23 @@ class ScreenshotTest {
                     TranslatorScreen(model, status, copy = {}, paste = { null })
                 }
             }
+        }
+        // a server in place of this computer, connected, and one that did not answer
+        for (dark in listOf(false, true)) {
+            val server = ServerSettings(CoroutineScope(Dispatchers.Unconfined), address = "grpc://other:8070", key = "secret-key", inUse = true)
+            val menu = menu(server).also { it.showSettings(SettingsPage.MODELS) }
+            draw(if (dark) "settings-server-dark" else "settings-server", dark) {
+                SettingsDialog(menu, current = null, serverModel = "Hy-MT3-7B-Q4_K_M.gguf")
+            }
+        }
+        draw("settings-server-failed") {
+            val server = ServerSettings(
+                CoroutineScope(Dispatchers.Unconfined), address = "http://other:8080",
+                connectTo = { _, _ -> throw eu.hlavki.lingosmash.Failure("cannot reach the llama-server at http://other:8080/: connection refused") },
+            )
+            server.chooseServer()
+            server.connect()
+            SettingsDialog(menu(server).also { it.showSettings(SettingsPage.MODELS) }, current = null)
         }
         // the question before a removal, over the settings it was asked from
         draw("settings-remove") {
@@ -366,7 +383,7 @@ class ScreenshotTest {
     fun `loading and failure`() {
         draw("loading") { LoadingScreen() }
         draw("loading-dark", dark = true) { LoadingScreen() }
-        draw("failed") { FailedScreen("model file not found: /data/models/my-model.gguf") }
+        draw("failed") { FailedScreen("model file not found: /data/models/my-model.gguf") {} }
     }
 
     @Test

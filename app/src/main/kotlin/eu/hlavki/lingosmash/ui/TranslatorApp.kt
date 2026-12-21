@@ -57,7 +57,8 @@ internal sealed interface Request {
  * model the [engine] has loaded. It answers the [requests] from its start, also during the first download.
  *
  * [memory] is [settings] where the window remembers what is chosen, and null in a smoke test, which starts from
- * the defaults and leaves nothing behind. [inUse] is the known model the window starts with, when the models
+ * the defaults and leaves nothing behind. [server] is the one the engine started with, null for this computer.
+ * [inUse] is the known model the window starts with, when the models
  * folder is to be looked at for what it could do without. [nativeTray] is the tray of the system's own; where
  * there is none, Compose's takes its place. All of it speaks [language], and follows when it changes.
  */
@@ -70,6 +71,7 @@ internal fun ApplicationScope.TranslatorApp(
     memory: WindowSettings?,
     selfUpdate: SelfUpdate,
     language: WindowLanguage,
+    server: ServerAddress?,
     inUse: KnownModel?,
     nativeTray: NativeTray?,
     trayActions: TrayActions,
@@ -104,7 +106,12 @@ internal fun ApplicationScope.TranslatorApp(
         updates.askIfNeeded()
     }
 
-    val menu = remember { windowMenu(scope, engine, settings, memory, language, translator = { currentModel }, log) }
+    val menu = remember {
+        windowMenu(
+            scope, serverSettings(scope, server, engine, memory, log), engine, settings, memory, language,
+            translator = { currentModel }, log,
+        )
+    }
     // the tray of the system's own asks for its words; told when they change
     LaunchedEffect(Unit) { snapshotFlow { language.current }.drop(1).collect { nativeTray?.relabel() } }
 
@@ -210,9 +217,39 @@ private fun rememberDark(theme: Theme): Boolean {
     }
 }
 
+/**
+ * Where the window translates, joined to the engine and to what the window remembers: it starts with [server], or
+ * with this computer, and with the address connected last in the form.
+ */
+private fun serverSettings(
+    scope: CoroutineScope,
+    server: ServerAddress?,
+    engine: TranslationEngine,
+    memory: WindowSettings?,
+    log: (String) -> Unit,
+) = ServerSettings(
+    scope,
+    address = server?.url ?: memory?.server.orEmpty(),
+    key = (if (server != null) server.key else memory?.serverKey).orEmpty(),
+    inUse = server != null,
+    connectTo = { address, key ->
+        engine.useServer(address, key)
+        log("server chosen in the settings: $address")
+        memory?.server = address
+        memory?.serverKey = key
+        memory?.serverInUse = true
+    },
+    leave = {
+        log("this computer chosen in the settings")
+        memory?.serverInUse = false
+        engine.use(Locations.model(memory?.model?.id))
+    },
+)
+
 /** The window's menu and settings, joined to the engine and to what the window remembers. */
 private fun windowMenu(
     scope: CoroutineScope,
+    server: ServerSettings,
     engine: TranslationEngine,
     settings: WindowSettings,
     memory: WindowSettings?,
@@ -220,7 +257,7 @@ private fun windowMenu(
     translator: () -> TranslatorModel?,
     log: (String) -> Unit,
 ) = WindowMenu(
-    scope, engine.local, engine::models, engine::check,
+    scope, server, engine::models, engine::check,
     choose = { known ->
         log("model chosen in the settings: ${known.id}")
         settings.model = known
@@ -293,7 +330,7 @@ private fun WindowContent(
     val ready = state as? EngineState.Ready
     Box(Modifier.fillMaxSize()) {
         when {
-            state is EngineState.Failed -> FailedScreen(state.message)
+            state is EngineState.Failed -> FailedScreen(state.message, openSettings = { menu.showSettings(SettingsPage.MODELS) })
             state is EngineState.AskDownload -> AskDownloadScreen(
                 state.model,
                 state.verdict,
@@ -321,7 +358,7 @@ private fun WindowContent(
         MenuButton(menu, Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 10.dp), updates)
         // the dialogs the settings lead to come after them, and so lie over them
         SettingsDialog(
-            menu, ready?.known, updates,
+            menu, ready?.known, updates, serverModel = ready?.modelName?.takeUnless { menu.local },
             translator = model, formality = ready?.profile?.takesHints == true,
         )
         CheckDialog(menu, ready?.known)

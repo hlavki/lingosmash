@@ -382,17 +382,27 @@ them without a display.
   preferences: `~/.java/.userPrefs` on Linux, the registry on Windows), and there is nothing to save. *General*
   has one row per setting: the interface language (see Languages), the form of address (Hy-MT3 only), the
   language for text that already is in the target, what Ctrl+C+C opens (a popup or the window), and whether to look for new versions daily (in a
-  distribution). *Models* lists the models with how each would run on this computer ("Runs well here, about 17
+  distribution). *Models* begins with where translations are made, on this computer or by a server (below), and
+  lists the models with how each would run on this computer ("Runs well here, about 17
   tokens/s", "Slow here", "Needs more memory than this computer has"), whether it still has to be downloaded,
   and Remove with the space it frees at every downloaded one but the one loaded. Another model is loaded in
   place of the current one at a click, downloaded first if needed; a download under way for the model it
   replaces stops (what arrived is kept), and the new model takes over the text and the languages. A model that
   cannot run here cannot be chosen. The model chosen is used at the next start, unless `--model`,
   `$LINGOSMASH_MODEL` or a llama-server decides; so is the target language chosen last, in the window or the
-  popup (at the first start it is the system's language). With `--server` the page names the server's model
-  and offers none. **Check this computer**, under the models, shows the measurements of `lingosmash --check`
+  popup (at the first start it is the system's language). **Check this computer**, under the models, shows the measurements of `lingosmash --check`
   and what to do: the best model that runs well here, else a faster computer in one's own network running
   llama-server (see "A llama-server").
+  A page longer than the dialog shows a scrollbar that stays in view and fades at the edge where it goes on.
+- **A server in the settings.** *Models*, *Translate with: A server* asks for an address, as `--server` takes it,
+  and the API key if the server wants one (`ServerSettings.kt`). Connect asks the server first: only one that
+  answers takes the place of what translates now, and else the page says why not. *This computer* goes back to the
+  model chosen last, at once. The window starts with the server again, unless `--server`, `--model` or their
+  variables name something else for that start; one that does not answer then leaves the window with the reason
+  and a button to the settings. Address and key are kept with the other settings, **the key in clear text**: on
+  Linux in a folder only the user can open (`~/.java/.userPrefs`, mode 0700), on Windows in the user's registry,
+  on macOS in the user's preferences. A key that must not be stored goes into `$LINGOSMASH_SERVER_KEY`, with
+  `--server`. The command line does not read the window's settings.
 - **Languages.** The window, its dialogs, the popup and the tray's menu speak the website's eight languages:
   English, French, German, Slovak, Czech, Swedish, Danish and Norwegian (Bokmål). *Default*, the first entry of
   *Interface language* in the settings, is the system's language (on Linux from `LC_ALL`, `LC_MESSAGES` or
@@ -485,7 +495,7 @@ thread, a translation as a cancellable coroutine), `TranslationSide.kt` (how it 
 by a LingoSmash server), `TranslatorModel.kt` (what the window shows, without
 drawing; `TranslatorModelTest` drives it with a fake engine), `TranslatorScreen.kt` (the Compose screen),
 `WindowMenu.kt` (the menu, the check and about dialogs, and the advice they give), `SettingsDialog.kt` (the
-settings), `WindowSettings.kt` (what is remembered), `UiMain.kt` (the start: what ends before there is a window, and
+settings), `ServerSettings.kt` (this computer or a server, as they choose it), `WindowSettings.kt` (what is remembered), `UiMain.kt` (the start: what ends before there is a window, and
 what the window is made of), `UiOptions.kt` (the command line), `TranslatorApp.kt` (tray, window and popup put
 together, and the requests they answer), `TranslatorWindows.kt` (which of the two windows shows, and the windows
 themselves), `SelfUpdate.kt` (the window's steps of an update), `SmokeTest.kt`, `Brand.kt`, `SingleInstance.kt`,
@@ -734,9 +744,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 420 tests: 94 in `../core` (languages, prompts,
+`./mvnw -pl app -am verify` (in the repository root) runs 433 tests: 94 in `../core` (languages, prompts,
 paragraph splitting, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 326 in 44 classes here. Of those, most need nothing either (options, log filter,
+which need nothing, and 339 in 45 classes here. Of those, most need nothing either (options, log filter,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
@@ -827,6 +837,6 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   and Linux only.
 - Translation quality was not assessed beyond the few texts above.
 - The window's texts in the seven languages besides English were not read by native speakers.
-- The native executables were not built with a LingoSmash server's client (grpc-java), and may not carry it;
-  the window's settings have no place for a server's address and key (`--server`, `$LINGOSMASH_SERVER`).
+- The native executables were not built with a LingoSmash server's client (grpc-java), and may not carry it.
+- A server's API key is stored in clear text, not in the system's keyring.
 - The scripts that made `oracle.json` and `layouts.tsv` belong to the research, not to this project.

@@ -2,8 +2,9 @@
 
 Status: decided by the owner on 20 December 2026 ("Decisions", before the questions). All four steps are built
 and on `main` (#12, #13, #14, #15), with a warning for a server older than its contract (#16), and released the
-same day as app 0.7.0 and server 0.5.0. Still open: the window's settings for a server's address and key
-(question 5), and the native executables with grpc-java.
+same day as app 0.7.0 and server 0.5.0. The window's settings for a server's address and
+key (question 5) came on 21 December 2026 ("The window's settings"). Still open: the native executables with
+grpc-java.
 Written against `main` at 30c8e30, where `./mvnw -pl app -am verify`, in a checkout without llama.cpp's
 libraries and without models, reports `Tests run: 80` for `core/` and `Tests run: 245, Skipped: 34` for `app/`,
 and makes a command line's jar of 2,758,356 bytes and a window's of 38,739,162.
@@ -56,7 +57,7 @@ kind of address.
 - **The programs grow.** The command line's jar goes from 2.8 MB to about 8.5 MB, the window's from 38.7 MB to
   about 44.5 MB (sums of the jars' sizes, not built). `app/README.md`, "What it proves", says "one 2.6 MB jar"
   today: that sentence changes.
-- **No place in the window's settings yet.** A server is named at the start, as a llama-server is (question 5).
+- **No place in the window's settings in these steps.** It came after them ("The window's settings").
 
 Not in scope: anything in `proto/` or in the server's code. The contract has every field the app needs.
 
@@ -499,11 +500,24 @@ which is the owner's: the website describes what can be downloaded.
 
 No step tags or releases anything.
 
+## The window's settings
+
+What question 5 asked for. The *Models* page begins with *Translate with*: this computer, or a server. This
+computer shows the models as before; a server shows its address, its key and Connect.
+
+- **One form for both kinds of server**, since the address tells them apart (section 1).
+- **The server is asked before anything is given up** (`TranslationEngine.useServer`): a mistyped address leaves
+  the loaded model as it is. Choosing "A server" alone therefore changes nothing; choosing "This computer" counts
+  at once, as every other setting.
+- **The key is kept with the other settings, in clear text**, as proposed. Measured on Linux: Java writes the file
+  with mode 0644, not 0600 as question 5 says; what keeps others out is its folder, `~/.java/.userPrefs`, 0700.
+- **`--server`, `--model` and their variables decide for their start**, over what is remembered.
+
+Refused: a third page for the server (the two choices exclude each other, so they belong to one question), and
+guessing `http://` or `grpc://` from a bare `host:port` (it could try the wrong protocol).
+
 ## Not here
 
-- **A place in the window's settings for the address and the key** (question 5). It needs the engine to
-  change sides while it runs (`TranslationEngine.use` changes models only, and `local` is fixed at the start),
-  new texts in eight languages, and a decision on where a key is kept.
 - **Trying again by itself.** The server's bucket refills by one request a second at the default; a window
   whose last request was refused shows the server's sentence until the next key. If teams meet that, the
   window can wait two seconds and ask once more while the text is still the one shown.
@@ -541,7 +555,8 @@ The owner answered on 20 December 2026:
    executables cannot carry grpc-java, and "Not done" says so (questions 3 and 4).
 4. The four steps in the plan's order, built now, each merged when its checks are green; the website's waits
    for the release that carries steps 2 and 3 (questions 6 and 7, with `RoutedTranslator` in `core/`).
-5. Not yet answered: the window's settings for an address and a key (question 5), and the two sentences for
+5. The window's settings for an address and a key: asked for on 21 December 2026 (question 5). Not yet answered:
+   the two sentences for
    `server/README.md` (question 8); the jar sizes are measured again in step 2, as the plan has it.
 
 ## Questions for the owner, as they were asked

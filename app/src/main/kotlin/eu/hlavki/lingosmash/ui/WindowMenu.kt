@@ -66,8 +66,8 @@ enum class SettingsPage { GENERAL, MODELS }
  */
 class WindowMenu(
     private val scope: CoroutineScope,
-    /** Whether the model is loaded here and can be changed; false with a llama-server. */
-    val local: Boolean,
+    /** Where translations are made: here, or by a server. */
+    val server: ServerSettings,
     private val options: suspend () -> List<ModelOption>,
     private val measure: suspend () -> CheckResult,
     private val choose: (KnownModel) -> Unit,
@@ -90,6 +90,9 @@ class WindowMenu(
     val language: WindowLanguage = WindowLanguage(system = InterfaceLanguage.ENGLISH),
 ) {
     private fun texts(): Texts = language.texts
+
+    /** Whether the model is loaded here; false with a server. */
+    val local: Boolean get() = !server.inUse
 
     /** How translations address the reader (Hy-MT3's style); null: as the model chooses. */
     var formality by mutableStateOf(formality)

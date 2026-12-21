@@ -128,9 +128,19 @@ interface Texts {
     val thisWindow: String
     val lookDaily: String
     val asksGitHubDaily: String
-    val serversModel: String
+    val translateWith: String
+    val aServer: String
+    val serverAddress: String
+    val serverKey: String
+    val connect: String
+    val connecting: String
+    /** The server in use has answered; [model] is what it runs. */
+    fun connectedTo(model: String): String
+    val noServerAddress: String
+    val serverNotReached: String
+    /** Under the server's form: where the text goes, and which addresses protect it on the way. */
+    val serverGetsText: String
     val serverOutdated: String
-    val serverChooses: String
     val checkingComputer: String
     fun onThisComputer(size: String): String
     val checkThisComputer: String

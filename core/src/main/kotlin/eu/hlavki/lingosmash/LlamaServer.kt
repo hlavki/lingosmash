@@ -169,7 +169,7 @@ class LlamaServer(url: String, private val apiKey: String? = null) : Generator, 
         }
         throw Failure(
             when (status) {
-                401, 403 -> "the llama-server at $url refuses the request ($status): give its API key in \$LINGOSMASH_SERVER_KEY"
+                401, 403 -> "the llama-server at $url refuses the request ($status): give its API key in \$LINGOSMASH_SERVER_KEY or the window's settings"
                 404 -> "the server at $url has no ${request.uri().path}: is it a llama-server of llama.cpp?"
                 else -> "the llama-server at $url answered $status: ${errorMessage(body)}"
             },
