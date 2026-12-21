@@ -71,9 +71,10 @@ object Swedish : Texts {
 
     override fun runsWellHere(tokensPerSecond: Double?) = "Fungerar bra här" + about(tokensPerSecond)
     override fun slowHere(tokensPerSecond: Double?) = "Långsam här" + about(tokensPerSecond)
-    override val tooSlow = "För långsam för den här datorn"
+    override fun tooSlow(tokensPerSecond: Double?) = "För långsam för den här datorn" + about(tokensPerSecond)
     override val needsMoreMemory = "Behöver mer minne än den här datorn har"
     override val noDiskSpace = "Inte tillräckligt med ledigt diskutrymme för den"
+    override fun needed(size: String) = "$size krävs"
     override fun slowOnThisComputer(tokensPerSecond: Double?) = "Långsam på den här datorn" + about(tokensPerSecond)
     override val tooBigForMemory = "För stor för den här datorns minne"
     override val serverRunsModel = "Modellen körs på servern: den här datorn skickar bara texten till den."

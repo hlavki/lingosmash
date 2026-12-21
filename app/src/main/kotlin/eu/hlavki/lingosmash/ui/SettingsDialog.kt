@@ -1,8 +1,6 @@
 package eu.hlavki.lingosmash.ui
 
-import androidx.compose.foundation.LocalScrollbarStyle
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -10,24 +8,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -49,9 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -112,37 +103,11 @@ fun SettingsDialog(
 
 /**
  * A page of the settings, [PAGE_HEIGHT] high, from its top whenever another [page] is shown. One that is longer
- * says so: a scrollbar that stays in view, and an edge that fades where there is more.
+ * says so ([Scrolling]).
  */
 @Composable
-private fun ScrollingPage(page: SettingsPage, content: @Composable () -> Unit) {
-    val scroll = remember(page) { ScrollState(0) }
-    Box(Modifier.fillMaxWidth().height(PAGE_HEIGHT)) {
-        // the scrollbar's room is kept on every page, so that nothing moves when it comes
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(end = 16.dp)) { content() }
-        if (scroll.canScrollBackward) Fade(Modifier.align(Alignment.TopCenter), up = true)
-        if (scroll.canScrollForward) Fade(Modifier.align(Alignment.BottomCenter), up = false)
-        if (scroll.canScrollBackward || scroll.canScrollForward) {
-            VerticalScrollbar(
-                rememberScrollbarAdapter(scroll),
-                Modifier.align(Alignment.CenterEnd).fillMaxHeight().testTag("scrollbar"),
-                style = LocalScrollbarStyle.current.copy(
-                    thickness = 8.dp,
-                    unhoverColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                    hoverColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                ),
-            )
-        }
-    }
-}
-
-/** The edge of a page that goes on behind it: into the dialog's own colour, [up] or down. */
-@Composable
-private fun Fade(modifier: Modifier, up: Boolean) {
-    val solid = AlertDialogDefaults.containerColor
-    val colors = listOf(solid.copy(alpha = 0f), solid)
-    Box(modifier.fillMaxWidth().padding(end = 16.dp).height(28.dp).background(Brush.verticalGradient(if (up) colors.reversed() else colors)))
-}
+private fun ScrollingPage(page: SettingsPage, content: @Composable () -> Unit) =
+    Scrolling(remember(page) { ScrollState(0) }, Modifier.height(PAGE_HEIGHT), content)
 
 /** The pages' names in a row, the one shown underlined in the interaction colour, over a line across the dialog. */
 @Composable

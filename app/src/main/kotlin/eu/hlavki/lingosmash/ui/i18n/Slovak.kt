@@ -10,7 +10,13 @@ object Slovak : Texts {
 
     override fun languageName(language: Language) = names.of(language)
 
-    override fun tokensPerSecond(perSecond: Double, digits: Int) = "${decimal(perSecond, digits)} tokenov/s"
+    override fun tokensPerSecond(perSecond: Double, digits: Int) = decimal(perSecond, digits).let { number ->
+        "$number " + when (number) {
+            "1" -> "token"
+            "2", "3", "4" -> "tokeny"
+            else -> "tokenov"
+        } + "/s"
+    }
 
     override val loadingModel = "Načítava sa model…"
     override fun checkingModel(model: String) = "Kontroluje sa $model"
@@ -75,9 +81,10 @@ object Slovak : Texts {
 
     override fun runsWellHere(tokensPerSecond: Double?) = "Beží tu dobre" + about(tokensPerSecond)
     override fun slowHere(tokensPerSecond: Double?) = "Beží tu pomaly" + about(tokensPerSecond)
-    override val tooSlow = "Na tento počítač je príliš pomalý"
+    override fun tooSlow(tokensPerSecond: Double?) = "Na tento počítač je príliš pomalý" + about(tokensPerSecond)
     override val needsMoreMemory = "Potrebuje viac pamäte, než má tento počítač"
     override val noDiskSpace = "Nie je preň dosť voľného miesta na disku"
+    override fun needed(size: String) = "treba $size"
     override fun slowOnThisComputer(tokensPerSecond: Double?) = "Na tomto počítači pomalý" + about(tokensPerSecond)
     override val tooBigForMemory = "Na pamäť tohto počítača je príliš veľký"
     override val serverRunsModel = "Model beží na serveri: tento počítač mu len posiela text."

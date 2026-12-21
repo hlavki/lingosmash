@@ -10,8 +10,8 @@ import java.util.Locale
  * same members: a text missing in one does not compile. A text with something in it is a function, so that each
  * language words the whole sentence, in its own order and with its own plurals.
  *
- * Not here: what the window passes on from the code it shares with the command line (a Failure's message, the
- * system check's problems, a device's name, the labels of the files it could free). It stays English.
+ * Not here: what the window passes on from the code it shares with the command line (a Failure's message, a
+ * device's name, the labels of the files it could free). It stays English.
  */
 interface Texts {
     /** Between a number's whole part and its fraction: a point in English. */
@@ -91,9 +91,11 @@ interface Texts {
     // how a model fits this computer
     fun runsWellHere(tokensPerSecond: Double?): String
     fun slowHere(tokensPerSecond: Double?): String
-    val tooSlow: String
+    fun tooSlow(tokensPerSecond: Double?): String
     val needsMoreMemory: String
     val noDiskSpace: String
+    /** How much memory or disk space a model that has too little of it needs. */
+    fun needed(size: String): String
     fun slowOnThisComputer(tokensPerSecond: Double?): String
     val tooBigForMemory: String
     val serverRunsModel: String

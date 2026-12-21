@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -32,9 +31,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -266,7 +269,7 @@ object FitAdvice {
     fun summary(verdict: Verdict, texts: Texts = English): String = when (verdict.fit) {
         Fit.GOOD -> texts.runsWellHere(verdict.tokensPerSecond)
         Fit.SLOW -> texts.slowHere(verdict.tokensPerSecond)
-        Fit.TOO_SLOW -> texts.tooSlow
+        Fit.TOO_SLOW -> texts.tooSlow(verdict.tokensPerSecond)
         Fit.NO_MEMORY -> texts.needsMoreMemory
         Fit.NO_DISK -> texts.noDiskSpace
     }
@@ -278,7 +281,7 @@ object FitAdvice {
     fun statusNote(verdict: Verdict?, texts: Texts = English): StatusNote? = when (verdict?.fit) {
         null, Fit.GOOD -> null
         Fit.SLOW -> StatusNote(texts.slowOnThisComputer(verdict.tokensPerSecond), severe = false)
-        Fit.TOO_SLOW -> StatusNote(texts.tooSlow, severe = true)
+        Fit.TOO_SLOW -> StatusNote(texts.tooSlow(verdict.tokensPerSecond), severe = true)
         Fit.NO_MEMORY -> StatusNote(texts.tooBigForMemory, severe = true)
         Fit.NO_DISK -> null // a loaded model is on the disk already
     }
@@ -385,18 +388,17 @@ fun CheckDialog(menu: WindowMenu, current: KnownModel?) {
         text = {
             val check = menu.check
             when {
-                check != null -> SelectionContainer {
-                    Column(
-                        Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        CheckFacts(check)
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (verdict in check.verdicts) {
-                                ItemText(verdict.model.title, verdictLine(verdict, texts), bold = verdict.model == current)
+                check != null -> Scrolling(rememberScrollState(), Modifier.heightIn(max = 460.dp)) {
+                    SelectionContainer {
+                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            CheckFacts(check)
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                for (verdict in check.verdicts) {
+                                    ItemText(verdict.model.title, verdictLine(verdict, texts), bold = verdict.model == current)
+                                }
                             }
+                            Text(FitAdvice.advice(check.verdicts, current, menu.local, texts), style = MaterialTheme.typography.bodyMedium)
                         }
-                        Text(FitAdvice.advice(check.verdicts, current, menu.local, texts), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
 
@@ -415,10 +417,12 @@ fun CheckDialog(menu: WindowMenu, current: KnownModel?) {
 private fun CheckFacts(check: CheckResult) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
     val texts = LocalTexts.current
     val machine = check.machine
+    val labelStyle = MaterialTheme.typography.labelLarge
+    val labelWidth = widestOf(listOf(texts.processor, texts.memory, texts.graphics, texts.disk), labelStyle) + 16.dp
 
     @Composable
     fun fact(label: String, value: String) = Row {
-        Text(label, Modifier.width(92.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, Modifier.width(labelWidth), style = labelStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyMedium)
     }
     fact(texts.processor, texts.threads(machine.cpu, machine.cores))
@@ -433,10 +437,22 @@ private fun CheckFacts(check: CheckResult) = Column(verticalArrangement = Arrang
     )
 }
 
-private fun verdictLine(verdict: Verdict, texts: Texts): String = buildList {
-    add(FitAdvice.summary(verdict, texts))
-    if (verdict.fit.usable) add(texts.onDevice(verdict.device)) else verdict.problem?.let { add(it) }
-}.joinToString(" · ")
+/** The width of the widest of [labels] on one line: a column has the room its language needs. */
+@Composable
+private fun widestOf(labels: List<String>, style: TextStyle): Dp {
+    val measurer = rememberTextMeasurer()
+    return with(LocalDensity.current) { labels.maxOf { measurer.measure(it, style, maxLines = 1).size.width }.toDp() }
+}
+
+private fun verdictLine(verdict: Verdict, texts: Texts): String = listOfNotNull(
+    FitAdvice.summary(verdict, texts),
+    when (verdict.fit) {
+        Fit.GOOD, Fit.SLOW -> texts.onDevice(verdict.device)
+        Fit.TOO_SLOW -> null
+        Fit.NO_MEMORY -> verdict.needed?.let { texts.needed(texts.gibibytes(it)) }
+        Fit.NO_DISK -> verdict.needed?.let { texts.needed(texts.gigabytes(it)) }
+    },
+).joinToString(" · ")
 
 /** The question before a model is removed: its space, and that it downloads again. */
 @Composable
