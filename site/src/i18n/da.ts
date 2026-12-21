@@ -3,9 +3,9 @@ import type { Texts } from './en';
 /** The site's texts in Danish (see en.ts). */
 const da: Texts = {
   meta: {
-    title: 'LingoSmash: oversættelse på skrivebordet, uden besvær',
+    title: 'LingoSmash: oversæt på computeren uden besvær',
     description:
-      'Kopiér en tekst to gange, Ctrl+C+C, i ethvert program, og oversættelsen vises ved musen. LingoSmash kører offline på din computer og opdaterer sig selv. Windows, macOS og Linux. Gratis og open source.',
+      'Kopiér tekst to gange (Ctrl+C+C) i ethvert program. Se oversættelsen ved musemarkøren. LingoSmash kører offline på din computer og holder sig selv opdateret. Windows, macOS, Linux. Gratis og open source.',
   },
   nav: {
     label: 'Hovedmenu',
@@ -21,7 +21,7 @@ const da: Texts = {
   hero: {
     eyebrow: 'Gratis og open source · Windows · macOS · Linux',
     title: 'Smadr sprogbarrieren.',
-    lead: 'Kopiér en tekst to gange, <kbd>Ctrl</kbd>+<kbd>C</kbd>+<kbd>C</kbd>, i ethvert program, og oversættelsen dukker op ved musen. LingoSmash kører på din egen computer, holder sig selv opdateret og virker uden internet.',
+    lead: 'Kopiér en tekst to gange (<kbd>Ctrl</kbd>+<kbd>C</kbd>+<kbd>C</kbd>) i et hvilket som helst program, og se oversættelsen ved musemarkøren. LingoSmash kører på din egen computer, holder sig selv opdateret og virker uden internet.',
     download: 'Hent',
     source: 'Kildekoden på GitHub',
     alt: 'LingoSmash-vinduet: en engelsk tekst til venstre, dens slovakiske oversættelse til højre',
@@ -29,24 +29,24 @@ const da: Texts = {
   copy: {
     title: 'Kopiér to gange. Læs.',
     steps: [
-      '<strong>Kopiér hvilken som helst tekst to gange.</strong> I en browser, en PDF, en e-mail, en chat: tryk <kbd>Ctrl</kbd>+<kbd>C</kbd> to gange (<kbd>Cmd</kbd>+<kbd>C</kbd>+<kbd>C</kbd> på en Mac).',
-      '<strong>Læs oversættelsen.</strong> Et lille pop op-vindue ved musen viser den på det sprog, du valgte sidst, efterhånden som den bliver skrevet.',
-      '<strong>Kopiér den, eller arbejd videre.</strong> Ét klik kopierer den; <em>Åbn i vinduet</em> tager den videre; <kbd>Esc</kbd> eller et klik et andet sted lukker den.',
+      '<strong>Kopiér en hvilken som helst tekst to gange.</strong> I en browser, en PDF, en e-mail eller en chat skal du trykke to gange på <kbd>Ctrl</kbd>+<kbd>C</kbd> (på en Mac <kbd>Cmd</kbd>+<kbd>C</kbd>+<kbd>C</kbd>).',
+      '<strong>Læs oversættelsen.</strong> Oversættelsen vises løbende i et lille pop op-vindue ved musemarkøren. Den er på det sprog, du sidst valgte.',
+      '<strong>Kopiér den, eller arbejd videre.</strong> Du kopierer oversættelsen med ét klik. Vælg <em>Åbn i vinduet</em> for at se den i hovedvinduet. Luk pop op-vinduet med <kbd>Esc</kbd> eller ved at klikke uden for det.',
     ],
     note: 'Ingen genvej at sætte op, intet at installere i andre programmer. På Linux kræver det en Wayland-session og wl-clipboard.',
     alt: 'Pop op-vinduet til Ctrl+C+C: en slovakisk oversættelse med Copy og Open in window',
   },
   modes: {
     title: 'To måder at køre det på. Begge offline.',
-    lead: 'Når modellen først er hentet, har LingoSmash ikke brug for internettet: intet, du oversætter, forlader din computer eller dit netværk.',
+    lead: 'Når du har hentet modellen, behøver LingoSmash ingen internetforbindelse. Når du oversætter lokalt, bliver teksten på din computer. Bruger du din egen server, bliver teksten på dit netværk.',
     local: {
       title: 'På din computer',
-      text: 'Programmet, llama.cpp og modellen på én maskine. Modellen kører på maskinens GPU, eller på CPU’en, hvis der ikke er nogen. Træk netværksstikket ud, og den oversætter stadig.',
-      note: 'Intet at sætte op: start <code>lingosmash</code> eller vinduet, og den første oversættelse henter modellen.',
+      text: 'Programmet, llama.cpp og modellen kører på samme computer. Modellen bruger computerens GPU. Hvis computeren ikke har en GPU, bruger modellen CPU’en. Du kan fortsætte med at oversætte, selv om du kobler computeren fra netværket.',
+      note: 'Du behøver ikke at konfigurere noget. Start <code>lingosmash</code>, eller åbn programmets vindue. LingoSmash henter modellen, første gang du oversætter.',
     },
     server: {
       title: 'På din egen server',
-      text: 'Programmet på hver computer, modellen på én kraftig maskine i dit netværk, i <code>llama-server</code> fra llama.cpp. Små bærbare får oversættelser fra den store model, og teksten bliver i dit netværk.',
+      text: 'Programmet kører på hver computer. Modellen kører i <code>llama-server</code> fra llama.cpp på én kraftig computer på dit netværk. Så kan du bruge den store model selv på en lille bærbar computer. Teksten bliver på dit netværk.',
       note: 'Start programmet med <code>lingosmash --server http://your-server:8080</code>. Den samme model giver de samme oversættelser som på selve computeren.',
     },
   },
@@ -65,15 +65,15 @@ const da: Texts = {
     items: [
       {
         title: 'Holder sig selv opdateret',
-        text: 'Én gang om dagen ser LingoSmash efter en ny version, hvis du vil. Ét klik henter den, kontrollerer den mod den signerede udgivelse, installerer den og genstarter. Starter den nye version ikke, kommer den gamle tilbage.',
+        text: 'Hvis du vil, søger LingoSmash efter en ny version én gang om dagen. Med ét klik får du LingoSmash til at hente den nye version, kontrollere den mod den signerede udgivelse, installere den og genstarte. Hvis den nye version ikke starter, gendannes den gamle.',
       },
       {
         title: 'Windows, macOS og Linux',
         text: 'Ét program på alle tre, med et ikon i systembakken. Et skrivebordsprogram, ikke en webside i et vindue: ingen browsermotor indeni. GPU’en via Vulkan, eller Metal på en Mac.',
       },
       {
-        title: 'Læser i sammenhæng',
-        text: 'Hvert afsnit oversættes sammen med teksten før det, så lægen bliver »han« eller »hun«, som teksten siger. Formel eller uformel tiltale, du vælger (begge dele med Hy-MT3, standardmodellen). Tekst, der allerede er på dit sprog, oversættes til et andet.',
+        title: 'Tager højde for konteksten',
+        text: 'Når LingoSmash oversætter et afsnit, tager programmet højde for teksten før afsnittet. Det fremgår for eksempel af sammenhængen, om »the doctor« er en mand eller en kvinde. Du kan også vælge mellem formel og uformel tiltale. Både konteksten og tiltalen kræver standardmodellen Hy-MT3. Tekst, der allerede er på dit sprog, oversættes til et andet sprog.',
       },
       {
         title: 'Oversæt, mens du skriver',
@@ -81,11 +81,11 @@ const da: Texts = {
       },
       {
         title: 'Din tekst bliver hos dig',
-        text: 'Ingen konto, ingen sky. Modellen kører på din computer eller på din egen server: intet andet ser, hvad du oversætter.',
+        text: 'Ingen konto, ingen cloudtjeneste. Modellen kører på din computer eller på din egen server. Det, du oversætter, sendes ikke andre steder hen.',
       },
       {
         title: 'Åbne modeller',
-        text: 'Hy-MT3 fra Tencent (7B, eller 1.8B til mindre maskiner) eller TranslateGemma, kørt af llama.cpp. LingoSmash tjekker først din computer og fortæller, hvilken der kører godt.',
+        text: 'Du kan vælge mellem Hy-MT3 fra Tencent (7B eller 1.8B til mindre kraftige computere) og TranslateGemma. Begge modeller kører med llama.cpp. LingoSmash tjekker først din computer og viser, hvilken model der fungerer godt på den.',
       },
     ],
   },
@@ -97,28 +97,28 @@ const da: Texts = {
   },
   server: {
     title: 'Kør din egen server',
-    lead: 'Én maskine med en GPU oversætter for alle computere i dit netværk. Den kører <code>llama-server</code> fra llama.cpp med modellen; programmerne sender den deres tekst, og teksten bliver i dit netværk.',
+    lead: 'Én computer med en GPU oversætter for alle computere på dit netværk. Den kører <code>llama-server</code> fra llama.cpp med modellen. Programmerne sender teksten til serveren, og teksten bliver på dit netværk.',
     callout:
-      '<strong>Stadig i støbeskeen.</strong> Serverdelen er ny, og dens brugerflade er ikke klar endnu: indtil videre sættes den op med kommandoerne nedenfor, og programmerne finder kun en server, når de startes med <code>--server</code>.',
+      '<strong>Stadig i støbeskeen.</strong> Serverdelen er ny, og brugerfladen er ikke klar endnu. Indtil videre konfigurerer du serverdelen med kommandoerne nedenfor. Programmerne finder kun en server, hvis du starter dem med <code>--server</code>.',
     model: {
       title: 'Modelserveren',
-      text: 'Kør LingoSmash én gang på den maskine: det henter modellen til <code>~/.local/share/lingosmash/models</code> (<code>lingosmash --models</code> viser modellerne). Start derefter containeren fra llama.cpp med den:',
+      text: 'Kør LingoSmash én gang på den computer. Programmet henter modellen til <code>~/.local/share/lingosmash/models</code>. Kommandoen <code>lingosmash --models</code> viser listen over modeller. Start derefter containeren fra llama.cpp med den hentede model:',
       note: '<code>-np 4</code>: fire oversættelser ad gangen. På en GPU: imaget <code>:server-vulkan</code> med <code>--device /dev/dri</code> (Intel, AMD) eller <code>:server-cuda</code> med <code>--gpus all</code> (NVIDIA) og <code>-ngl 99</code>. Med <code>--api-key</code> kræver serveren en nøgle.',
     },
     apps: {
       title: 'Programmerne',
-      text: 'Peg vinduet eller kommandolinjen mod den, på hver computer:',
+      text: 'Opret forbindelse til serveren fra hver computer via programmets grafiske brugerflade eller kommandolinjen:',
       note: 'Med en nøgle: <code>LINGOSMASH_SERVER_KEY=...</code> som miljøvariabel. Den samme model giver de samme oversættelser som på selve computeren.',
     },
     api: {
       title: 'Nøgler og grænser, hvis du har brug for dem',
-      text: 'LingoSmash-serveren står foran modelserveren med API-nøgler, hastighedsbegrænsning, sundhedstjek og målinger, og flere llama-servere bag den deler arbejdet. Programmerne forbinder sig til den, som de forbinder sig til modelserveren; dine egne programmer får dens oversættelser over gRPC.',
+      text: 'LingoSmash-serveren fungerer som mellemled mellem programmerne og modelserveren. Den håndterer API-nøgler, begrænser antallet af forespørgsler pr. tidsenhed og tilbyder statuskontroller og målinger. Den kan fordele arbejdet mellem flere instanser af llama-server. Programmerne opretter forbindelse til den på samme måde som til modelserveren. Dine egne programmer kan hente oversættelser fra den via gRPC.',
       note: 'Med en nøgle: <code>LINGOSMASH_SERVER_KEY=...</code>, som ovenfor. De samme oversættelser som fra modelserveren. Opsætning, konfiguration og en compose-fil: {readme}.',
     },
   },
   download: {
     title: 'Hent LingoSmash',
-    lead: 'Pak ud og kør: intet installationsprogram, ingen Java at installere. Den første oversættelse henter modellen (5,1 GB; 1,3–7,3 GB for de andre) én gang, når du har sagt ja. Derefter holder LingoSmash sig selv opdateret.',
+    lead: 'Pak ud og kør. Du behøver hverken et installationsprogram eller en separat installation af Java. Første gang du oversætter, spørger LingoSmash, om du vil hente modellen. Den hentes kun én gang (5,1 GB for standardmodellen, 1,3–7,3 GB for de andre). Derefter holder LingoSmash sig selv opdateret.',
     linux: 'x86-64, glibc 2.34 eller nyere: Ubuntu 22.04, Debian 12, Fedora og andre.',
     windows: 'x64. <code>lingosmash.exe</code> til kommandolinjen, <code>lingosmash-ui.exe</code> til vinduet.',
     macos: 'Apple silicon, GPU’en via Metal. Åbn <code>LingoSmash.app</code>.',
@@ -127,7 +127,7 @@ const da: Texts = {
   },
   start: {
     title: 'Kom i gang',
-    lead: 'I en terminal, i den udpakkede mappe. På Windows udelader du <code>./</code>, på macOS åbner du <code>LingoSmash.app</code> for at få vinduet.',
+    lead: 'Åbn en terminal i den udpakkede mappe. I Windows udelader du <code>./</code>. I macOS åbner du <code>LingoSmash.app</code> for at få vist programmets vindue.',
     check: '# kører modellerne godt her?',
     translate: '# oversæt',
     window: '# vinduet',

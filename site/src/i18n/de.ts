@@ -5,7 +5,7 @@ const de: Texts = {
   meta: {
     title: 'LingoSmash: Übersetzen am Desktop, ohne Umwege',
     description:
-      'Kopiere in jeder App einen Text zweimal, Strg+C+C, und die Übersetzung erscheint am Mauszeiger. Läuft offline auf deinem Computer, hält sich aktuell. Windows, macOS, Linux. Kostenlos und Open Source.',
+      'Kopiere in jeder App einen Text zweimal (Strg+C+C), und die Übersetzung erscheint am Mauszeiger. LingoSmash läuft offline auf deinem Computer und hält sich aktuell. Windows, macOS, Linux. Kostenlos und Open Source.',
   },
   nav: {
     label: 'Hauptnavigation',
@@ -31,22 +31,22 @@ const de: Texts = {
     steps: [
       '<strong>Kopiere einen beliebigen Text zweimal.</strong> Im Browser, in einem PDF, einer E-Mail oder einem Chat: Drücke zweimal <kbd>Strg</kbd>+<kbd>C</kbd> (auf dem Mac <kbd>Cmd</kbd>+<kbd>C</kbd>+<kbd>C</kbd>).',
       '<strong>Lies die Übersetzung.</strong> Ein kleines Pop-up zeigt sie am Mauszeiger, während sie entsteht – in der Sprache, die du zuletzt gewählt hast.',
-      '<strong>Kopiere sie oder mach weiter.</strong> Ein Klick kopiert sie; mit <em>Im Fenster öffnen</em> geht es im Fenster weiter; <kbd>Esc</kbd> oder ein Klick daneben schließt das Pop-up.',
+      '<strong>Kopiere sie oder mach weiter.</strong> Ein Klick kopiert die Übersetzung. Wähle <em>Im Fenster öffnen</em>, um sie im Hauptfenster anzuzeigen. Mit <kbd>Esc</kbd> oder einem Klick außerhalb schließt du das Pop-up.',
     ],
-    note: 'Du richtest kein Tastenkürzel ein und installierst nichts in anderen Apps. Unter Linux braucht es eine Wayland-Sitzung und wl-clipboard.',
+    note: 'Du musst weder ein Tastenkürzel einrichten noch etwas in anderen Apps installieren. Unter Linux brauchst du eine Wayland-Sitzung und wl-clipboard.',
     alt: 'Das Pop-up von Strg+C+C: eine slowakische Übersetzung mit den Schaltflächen Copy und Open in window',
   },
   modes: {
     title: 'Zwei Betriebsarten. Beide offline.',
-    lead: 'Ist das Modell einmal heruntergeladen, braucht LingoSmash kein Internet: Nichts, was du übersetzt, verlässt deinen Computer oder dein Netzwerk.',
+    lead: 'Nach dem Herunterladen des Modells braucht LingoSmash kein Internet mehr. Beim lokalen Übersetzen bleibt dein Text auf deinem Computer. Mit einem eigenen Server bleibt er in deinem Netzwerk.',
     local: {
       title: 'Auf deinem Computer',
-      text: 'Die App, llama.cpp und das Modell auf einem Rechner. Das Modell nutzt dessen GPU oder, wenn keine da ist, die CPU. Zieh den Netzwerkstecker – es übersetzt weiter.',
-      note: 'Du musst nichts einrichten: Starte <code>lingosmash</code> oder das Fenster, und beim ersten Übersetzen lädt es das Modell herunter.',
+      text: 'Die App, llama.cpp und das Modell laufen auf demselben Computer. Das Modell nutzt die GPU oder, falls der Computer keine hat, die CPU. Auch ohne Netzwerkverbindung kannst du weiter übersetzen.',
+      note: 'Du musst nichts einrichten. Starte <code>lingosmash</code> oder öffne das Programmfenster. Bei der ersten Übersetzung lädt LingoSmash das Modell herunter.',
     },
     server: {
       title: 'Auf deinem eigenen Server',
-      text: 'Die App auf jedem Computer, das Modell auf einem starken Rechner in deinem Netzwerk, im <code>llama-server</code> von llama.cpp. Kleine Laptops bekommen so die Übersetzungen des großen Modells, und der Text bleibt in deinem Netzwerk.',
+      text: 'Die App läuft auf jedem Computer. Auf einem leistungsstarken Computer in deinem Netzwerk läuft das Modell im <code>llama-server</code> von llama.cpp. So kannst du das große Modell auch auf einem kleinen Laptop nutzen. Dein Text bleibt in deinem Netzwerk.',
       note: 'Starte die App mit <code>lingosmash --server http://your-server:8080</code>. Dasselbe Modell liefert dieselben Übersetzungen wie direkt auf dem Computer.',
     },
   },
@@ -65,19 +65,19 @@ const de: Texts = {
     items: [
       {
         title: 'Hält sich selbst aktuell',
-        text: 'Wenn du willst, sucht LingoSmash einmal am Tag nach einer neuen Version. Ein Klick lädt sie herunter, prüft sie anhand des signierten Releases, installiert sie und startet neu. Startet die neue Version nicht, kommt die alte zurück.',
+        text: 'Wenn du möchtest, sucht LingoSmash einmal täglich nach einer neuen Version. Nach einem Klick lädt LingoSmash das Update herunter, prüft es anhand des signierten Releases, installiert es und startet neu. Falls die neue Version nicht startet, wird die vorherige wiederhergestellt.',
       },
       {
         title: 'Windows, macOS und Linux',
         text: 'Eine App für alle drei, mit einem Symbol in der Systemleiste. Ein Desktop-Programm, keine Webseite im Fenster: Es steckt keine Browser-Engine darin. Die GPU nutzt es über Vulkan, auf dem Mac über Metal.',
       },
       {
-        title: 'Liest im Zusammenhang',
+        title: 'Berücksichtigt den Kontext',
         text: 'Jeder Absatz wird zusammen mit dem Text davor übersetzt. So wird aus „the doctor“ ein Arzt oder eine Ärztin, je nachdem, was der Text sagt. Siezen oder duzen, wie du willst (beides mit Hy-MT3, dem Standardmodell). Steht ein Text schon in deiner Sprache, übersetzt LingoSmash ihn in eine zweite.',
       },
       {
         title: 'Übersetzt, während du tippst',
-        text: 'Zwei Felder, über hundert Sprachen, und die Übersetzung entsteht, während du schreibst. Bei Text aus einem PDF werden zerrissene Zeilen zuerst wieder zusammengefügt.',
+        text: 'Zwei Textfelder, über hundert Sprachen. Die Übersetzung erscheint, während du schreibst. Bei kopiertem Text aus einer PDF-Datei entfernt LingoSmash zuerst störende Zeilenumbrüche.',
       },
       {
         title: 'Dein Text bleibt bei dir',
@@ -85,7 +85,7 @@ const de: Texts = {
       },
       {
         title: 'Offene Modelle',
-        text: 'Hy-MT3 von Tencent (7B, oder 1.8B für kleinere Rechner) oder TranslateGemma, ausgeführt von llama.cpp. LingoSmash prüft zuerst deinen Computer und sagt dir, welches davon gut läuft.',
+        text: 'Du hast die Wahl zwischen Hy-MT3 von Tencent (7B oder 1.8B für schwächere Computer) und TranslateGemma. Beide Modelle laufen mit llama.cpp. LingoSmash prüft zuerst deinen Computer und sagt dir, welches Modell darauf gut läuft.',
       },
     ],
   },
@@ -102,23 +102,23 @@ const de: Texts = {
       '<strong>Noch ganz am Anfang.</strong> Der Serverteil ist neu und seine Oberfläche noch nicht fertig: Vorerst richtest du ihn mit den Befehlen unten ein, und die Apps finden einen Server nur, wenn sie mit <code>--server</code> gestartet werden.',
     model: {
       title: 'Der Modellserver',
-      text: 'Starte LingoSmash einmal auf diesem Rechner: Es lädt das Modell nach <code>~/.local/share/lingosmash/models</code> herunter (<code>lingosmash --models</code> zeigt die Modelle an). Dann starte damit den Container, den llama.cpp selbst bereitstellt:',
+      text: 'Starte LingoSmash einmal auf diesem Rechner. Das Programm lädt das Modell in den Ordner <code>~/.local/share/lingosmash/models</code> herunter. Mit <code>lingosmash --models</code> zeigst du die verfügbaren Modelle an. Starte dann den Container von llama.cpp mit dem heruntergeladenen Modell:',
       note: '<code>-np 4</code>: vier Übersetzungen gleichzeitig. Auf einer GPU: das Image <code>:server-vulkan</code> mit <code>--device /dev/dri</code> (Intel, AMD) oder <code>:server-cuda</code> mit <code>--gpus all</code> (NVIDIA), dazu <code>-ngl 99</code>. Mit <code>--api-key</code> verlangt der Server einen Schlüssel.',
     },
     apps: {
       title: 'Die Apps',
-      text: 'Auf jedem Computer verbindest du das Fenster oder die Kommandozeile damit:',
+      text: 'So verbindest du die grafische Oberfläche oder die Kommandozeile auf jedem Computer mit dem Server:',
       note: 'Mit Schlüssel: <code>LINGOSMASH_SERVER_KEY=...</code> als Umgebungsvariable. Dasselbe Modell liefert dieselben Übersetzungen wie direkt auf dem Computer.',
     },
     api: {
       title: 'Schlüssel und Limits, falls du sie brauchst',
-      text: 'Der LingoSmash-Server steht vor dem Modellserver, mit API-Schlüsseln, Ratenbegrenzung, Health-Checks und Metriken, und mehrere llama-server-Instanzen dahinter teilen sich die Arbeit. Die Apps verbinden sich mit ihm wie mit dem Modellserver; deine eigenen Programme bekommen seine Übersetzungen über gRPC.',
+      text: 'Der LingoSmash-Server ist dem Modellserver vorgeschaltet. Er unterstützt API-Schlüssel, begrenzt die Zahl der Anfragen pro Zeiteinheit und bietet Health-Checks und Metriken. Er kann die Arbeit auf mehrere llama-server-Instanzen verteilen. Die Apps verbinden sich mit ihm genauso wie mit dem Modellserver. Deine eigenen Programme rufen Übersetzungen über gRPC ab.',
       note: 'Mit Schlüssel: <code>LINGOSMASH_SERVER_KEY=...</code>, wie oben. Dieselben Übersetzungen wie vom Modellserver. Einrichtung, Konfiguration und eine Compose-Datei: {readme}.',
     },
   },
   download: {
     title: 'Download',
-    lead: 'Entpacken und starten: kein Installationsprogramm, kein Java nötig. Beim ersten Übersetzen lädt LingoSmash das Modell einmalig herunter (5,1 GB; die anderen 1,3 bis 7,3 GB), nachdem es dich gefragt hat. Danach hält es sich selbst aktuell.',
+    lead: 'Entpacken und starten. Du brauchst kein Installationsprogramm und musst Java nicht installieren. Bei der ersten Übersetzung fragt dich LingoSmash, ob es das Modell herunterladen soll. Der Download ist nur einmal nötig (5,1 GB, bei den anderen Modellen 1,3 bis 7,3 GB). Danach hält sich LingoSmash selbst aktuell.',
     linux: 'x86-64, glibc 2.34 oder neuer: Ubuntu 22.04, Debian 12, Fedora und andere.',
     windows: 'x64. <code>lingosmash.exe</code> für die Kommandozeile, <code>lingosmash-ui.exe</code> für das Fenster.',
     macos: 'Apple silicon, die GPU über Metal. Öffne <code>LingoSmash.app</code>.',
@@ -127,7 +127,7 @@ const de: Texts = {
   },
   start: {
     title: 'Los geht’s',
-    lead: 'Im Terminal, im entpackten Ordner. Unter Windows lässt du das <code>./</code> weg, unter macOS öffnest du für das Fenster <code>LingoSmash.app</code>.',
+    lead: 'Öffne ein Terminal im entpackten Ordner. Unter Windows lässt du <code>./</code> weg. Unter macOS startest du die grafische Oberfläche mit <code>LingoSmash.app</code>.',
     check: '# laufen die Modelle hier gut?',
     translate: '# übersetzen',
     window: '# das Fenster',
