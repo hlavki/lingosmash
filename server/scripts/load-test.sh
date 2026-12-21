@@ -25,11 +25,8 @@ server="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 corpus="https://huggingface.co/datasets/google/wmt24pp/resolve/fd7405c06494bc66a57b25f55d217a72f96e60dc"
 files=()
 while read -r sha256 file; do
-    if [ ! -f "$out/$file" ]; then
-        curl -fsSL -o "$out/$file.part" "$corpus/$file"
-        echo "$sha256  $out/$file.part" | sha256sum -c --quiet || die "$file is not the file expected"
-        mv "$out/$file.part" "$out/$file"
-    fi
+    [ -f "$out/$file" ] || curl -fsSL -o "$out/$file" "$corpus/$file"
+    echo "$sha256  $out/$file" | sha256sum -c --quiet || die "$out/$file is not the file expected: remove it"
     files+=("$out/$file")
 done << 'EOF'
 dc4b5e84e7bbb3a0ddd31846c83be2214456f5f3637a3301b1d762396a9bb98f en-sk_SK.jsonl

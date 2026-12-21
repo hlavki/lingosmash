@@ -78,8 +78,9 @@ class LoadGenerator(private val texts: List<LoadText>, private val translate: (L
                     if (index >= texts.size) continue
                     outcomes += outcome
                     if (left.decrementAndGet() == 0) {
-                        finished.set(System.nanoTime())
+                        // the pieces first: one that comes in between is left out, and adds no speed
                         piecesThen.set(pieces.get())
+                        finished.set(System.nanoTime())
                     }
                 }
             }

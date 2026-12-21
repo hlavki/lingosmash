@@ -57,7 +57,8 @@ in translation. A closed loop: every client asks again at once. Times are median
 - **Clients beyond the slots add waiting, not speed**: they wait in the llama-server's queue, which has no limit
   and tells nobody how long it is.
 - **A translation can change with what else is in the batch**: "Changed" counts the texts, of 32, that were not
-  word for word the one made alone with `-np 4`. Ten other wordings of eight texts in all, most of them one word for
+  word for word the one made alone with `-np 4`, compared afterwards from the results' files (the script itself
+  compares within one run). Ten other wordings of eight texts in all, most of them one word for
   a synonym (*gewaltigen* and *großen*); once a grammatical gender changed (*Die Feueranwenderin* and
   *Der Feueranwender*). Quality was not scored.
 
