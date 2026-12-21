@@ -6,6 +6,7 @@ import eu.hlavki.lingosmash.api.v1.TranslateRequest
 import eu.hlavki.lingosmash.api.v1.TranslateResponse
 import eu.hlavki.lingosmash.api.v1.TranslationDone
 import eu.hlavki.lingosmash.api.v1.TranslationServiceGrpc
+import eu.hlavki.lingosmash.api.v1.Waiting
 import io.grpc.InsecureServerCredentials
 import io.grpc.Metadata
 import io.grpc.Server
@@ -17,6 +18,7 @@ import io.grpc.Status
 import io.grpc.okhttp.OkHttpServerBuilder
 import io.grpc.stub.ServerCallStreamObserver
 import io.grpc.stub.StreamObserver
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 
@@ -37,6 +39,14 @@ class FakeLingoSmashServer(
     /** What every call to Translate ends with instead of a translation, or null. */
     @Volatile
     var failWith: Status? = null
+
+    /**
+     * What the next calls to Translate end with, one each, before one is translated: a status, the seconds after
+     * which to come back (null: not said), and how many pieces are sent before.
+     */
+    val refusals = ConcurrentLinkedQueue<Refusal>()
+
+    class Refusal(val status: Status, val retryAfter: Int? = null, val pieces: Int = 0)
 
     /**
      * Answers GetServerInfo as server 0.4.0 did, before the contract had more than the text and its languages: a
@@ -71,15 +81,24 @@ class FakeLingoSmashServer(
             requests += request
             (answer as ServerCallStreamObserver<TranslateResponse>).setOnCancelHandler { cancelled.countDown() }
             failWith?.let { return answer.onError(it.asRuntimeException()) }
+            val refusal = refusals.poll()
             val target = languages.find(request.targetLanguage)!!
             val second = request.secondLanguage.takeIf(String::isNotEmpty)?.let(languages::find)
             val into = if (second != null && request.text.startsWith("${target.name}: ")) second else target
             val words = "[${into.name}] ${request.text}".split(" ")
             val sent = if (request.maxTokens > 0) words.take(request.maxTokens) else words
+            // waiting for its turn, as the server says every few seconds
+            answer.onNext(TranslateResponse.newBuilder().setWaiting(Waiting.getDefaultInstance()).build())
             for ((i, word) in sent.withIndex()) {
+                if (i == refusal?.pieces) break
                 if (pieceDelay > 0) Thread.sleep(pieceDelay)
                 if (answer.isCancelled) return
                 answer.onNext(TranslateResponse.newBuilder().setText(if (i == 0) word else " $word").build())
+            }
+            if (refusal != null) {
+                val trailers = Metadata()
+                refusal.retryAfter?.let { trailers.put(RETRY_AFTER, it.toString()) }
+                return answer.onError(refusal.status.asRuntimeException(trailers))
             }
             val done = TranslationDone.newBuilder().setComplete(sent.size == words.size).setGeneratedTokens(sent.size)
                 .setSeconds(0.5).setLanguage(into.code)
@@ -115,6 +134,7 @@ class FakeLingoSmashServer(
     }
 
     private companion object {
+        val RETRY_AFTER: Metadata.Key<String> = Metadata.Key.of("lingosmash-retry-after", Metadata.ASCII_STRING_MARSHALLER)
         val AUTHORIZATION: Metadata.Key<String> = Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER)
     }
 }

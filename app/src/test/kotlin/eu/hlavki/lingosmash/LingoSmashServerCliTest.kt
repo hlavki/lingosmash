@@ -80,6 +80,10 @@ class LingoSmashServerCliTest {
         assertEquals(1, refused.status)
         assertContains(refused.err, "refuses the request: paragraph 1 makes a prompt of 5012 tokens")
         fake.failWith = null
+        fake.refusals += FakeLingoSmashServer.Refusal(Status.UNAVAILABLE.withDescription("too many translations are waiting"), retryAfter = 1)
+        val waited = lingosmash("--server", fake.url, "--to", "sk", "Hi")
+        assertEquals("[Slovak] Hi\n", waited.out)
+        assertContains(waited.err, "too many translations are waiting; trying again in 1 s")
         val cut = lingosmash("--server", fake.url, "--to", "sk", "--max-tokens", "2", "one two three")
         assertEquals(0, cut.status, cut.err)
         assertEquals("[Slovak] one\n", cut.out)

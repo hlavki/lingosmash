@@ -7,6 +7,7 @@ import eu.hlavki.lingosmash.Locations
 import eu.hlavki.lingosmash.ModelChoice
 import eu.hlavki.lingosmash.Profile
 import eu.hlavki.lingosmash.api.v1.Formality as ApiFormality
+import io.grpc.Status
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
@@ -70,6 +71,17 @@ class LingoSmashEngineTest {
             val request = fake.requests.single()
             assertEquals("en", request.secondLanguage)
             assertTrue(request.detectSourceLanguage)
+        }
+    }
+
+    @Test
+    fun `a translation that breaks off is made anew in the window, with no word twice`() = runBlocking {
+        engine().use { engine ->
+            connected(engine)
+            fake.refusals += FakeLingoSmashServer.Refusal(Status.UNAVAILABLE.withDescription("stopping"), pieces = 2)
+            val result = engine.translate("Good morning", null, slovak) {}
+            assertEquals("[Slovak] Good morning", result.text)
+            assertEquals(2, fake.requests.size)
         }
     }
 

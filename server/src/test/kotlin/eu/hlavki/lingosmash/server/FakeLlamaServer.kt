@@ -19,7 +19,7 @@ import java.net.InetSocketAddress
  *
  * Its JSON is its own few lines: it runs beside Quarkus, where Vert.x's JSON cannot load.
  */
-class FakeLlamaServer(
+open class FakeLlamaServer(
     /** Its slots, as its /props tells them. */
     private val slots: Int = 1,
     /** A pause before each word of an answer, so that answers overlap. */
@@ -31,6 +31,9 @@ class FakeLlamaServer(
     val active = java.util.concurrent.atomic.AtomicInteger()
     val mostActive = java.util.concurrent.atomic.AtomicInteger()
     val answers = java.util.concurrent.atomic.AtomicInteger()
+
+    /** So many of the next answers fail before their first word. */
+    val failures = java.util.concurrent.atomic.AtomicInteger()
 
     /** Where it listens, once started. */
     val url: String get() = "http://127.0.0.1:${server.address.port}"
@@ -84,6 +87,10 @@ class FakeLlamaServer(
             mostActive.accumulateAndGet(active.incrementAndGet(), ::maxOf)
             try {
                 exchange.responseBody.bufferedWriter().use { out ->
+                    if (failures.getAndUpdate { (it - 1).coerceAtLeast(0) } > 0) {
+                        out.write("error: {\"code\":500,\"message\":\"the model fell over\"}\n\n")
+                        return@use
+                    }
                     words.forEachIndexed { i, word ->
                         if (pausePerWord > 0) Thread.sleep(pausePerWord)
                         if (i == 2 && "fail" in text) {

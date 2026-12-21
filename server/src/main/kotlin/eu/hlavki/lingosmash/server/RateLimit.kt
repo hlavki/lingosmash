@@ -12,6 +12,12 @@ import jakarta.enterprise.inject.spi.Prioritized
 import java.net.InetSocketAddress
 import java.util.HexFormat
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.ceil
+
+/** Tells a client that was sent away when to come back (`proto/`, TranslationService). */
+internal fun retryAfter(seconds: Int) = Metadata().apply {
+    put(Metadata.Key.of("lingosmash-retry-after", Metadata.ASCII_STRING_MARSHALLER), seconds.toString())
+}
 
 /**
  * At most [perMinute] requests a minute for each caller, as a token bucket: full at the start, refilled
@@ -22,6 +28,9 @@ class RateLimiter(private val perMinute: Int, private val now: () -> Long = Syst
     private class Bucket(var tokens: Double, var updated: Long)
 
     private val buckets = ConcurrentHashMap<String, Bucket>()
+
+    /** How long a caller at its limit waits for one request more. */
+    val secondsPerRequest: Int get() = ceil(60.0 / perMinute.coerceAtLeast(1)).toInt()
 
     /** Whether [caller] may make a request now; if so, it is counted. */
     fun allow(caller: String): Boolean {
@@ -65,7 +74,7 @@ class RateLimitInterceptor(config: ServerConfig) : ServerInterceptor, Prioritize
             ?: "address:" + ((call.attributes.get(Grpc.TRANSPORT_ATTR_REMOTE_ADDR) as? InetSocketAddress)?.address?.hostAddress
                 ?: "unknown")
         if (!limiter.allow(caller)) {
-            call.close(Status.RESOURCE_EXHAUSTED.withDescription("too many requests: try again in a minute"), Metadata())
+            call.close(Status.RESOURCE_EXHAUSTED.withDescription("too many requests: try again in a minute"), retryAfter(limiter.secondsPerRequest))
             return object : ServerCall.Listener<Q>() {}
         }
         return next.startCall(call, headers)

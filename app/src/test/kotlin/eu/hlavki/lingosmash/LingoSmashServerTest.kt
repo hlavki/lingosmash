@@ -2,7 +2,9 @@ package eu.hlavki.lingosmash
 
 import eu.hlavki.lingosmash.api.v1.Formality as ApiFormality
 import io.grpc.Status
+import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest
@@ -95,7 +97,7 @@ class LingoSmashServerTest {
 
     @Test
     fun `the server's refusals read as sentences, with its own words`() {
-        LingoSmashServer(fake.url).use { server ->
+        LingoSmashServer(fake.url, patience = Duration.ZERO).use { server ->
             fun refusal(status: Status): String {
                 fake.failWith = status
                 return assertFailsWith<Failure> { server.translate("Hi", null, slovak) {} }.message!!
@@ -113,6 +115,77 @@ class LingoSmashServerTest {
                 refusal(Status.RESOURCE_EXHAUSTED.withDescription("too many requests: 60 a minute")),
             )
             assertEquals("the server at ${fake.url} is no LingoSmash server this version can talk to", refusal(Status.UNIMPLEMENTED))
+        }
+    }
+
+    @Test
+    fun `sent away by a busy server, it comes back when it was told to`() {
+        fake.refusals += FakeLingoSmashServer.Refusal(Status.UNAVAILABLE.withDescription("too many translations are waiting"), retryAfter = 1)
+        fake.refusals += FakeLingoSmashServer.Refusal(Status.RESOURCE_EXHAUSTED.withDescription("too many requests: 60 a minute"), retryAfter = 1)
+        // no patience with a server that is gone: this one is there
+        LingoSmashServer(fake.url, patience = Duration.ZERO).use { server ->
+            val retries = mutableListOf<String>()
+            val text = StringBuilder()
+            val done = server.translate("Good morning", null, slovak, onRetry = { why, seconds -> retries += "$why, $seconds" }) { text.append(it) }
+            assertEquals("[Slovak] Good morning", text.toString())
+            assertTrue(done.complete)
+            assertEquals(
+                listOf(
+                    "the LingoSmash server at ${fake.url}: too many translations are waiting, 1",
+                    "the LingoSmash server at ${fake.url}: too many requests, 1",
+                ),
+                retries,
+            )
+            assertEquals(3, fake.requests.size)
+            assertEquals(1, fake.requests.toSet().size, "the same request each time")
+        }
+    }
+
+    @Test
+    fun `a server that stops and starts again gets the text again, for as long as patience lasts`() {
+        repeat(2) { fake.refusals += FakeLingoSmashServer.Refusal(Status.UNAVAILABLE.withDescription("stopping")) }
+        LingoSmashServer(fake.url).use { server ->
+            val waits = mutableListOf<Int>()
+            assertTrue(server.translate("Hi", null, slovak, onRetry = { _, seconds -> waits += seconds }) {}.complete)
+            assertEquals(listOf(1, 2), waits, "a little later each time")
+        }
+        fake.failWith = Status.UNAVAILABLE.withDescription("no llama-server behind this server can translate now")
+        LingoSmashServer(fake.url, patience = Duration.ofSeconds(2)).use { server ->
+            fake.requests.clear()
+            val failure = assertFailsWith<Failure> { server.translate("Hi", null, slovak) {} }
+            assertContains(failure.message!!, "no llama-server behind this server can translate now")
+            assertEquals(2, fake.requests.size)
+        }
+    }
+
+    @Test
+    fun `a translation that broke off is no translation, it starts again where that is wanted`() {
+        fun breakOff() { fake.refusals += FakeLingoSmashServer.Refusal(Status.UNAVAILABLE.withDescription("stopping"), pieces = 2) }
+        LingoSmashServer(fake.url).use { server ->
+            breakOff()
+            val text = StringBuilder()
+            server.translate("Good morning", null, slovak, onRestart = text::clear) { text.append(it) }
+            assertEquals("[Slovak] Good morning", text.toString(), "no word twice")
+            breakOff()
+            assertFailsWith<Failure>("printed words cannot be taken back") { server.translate("Good morning", null, slovak) {} }
+        }
+    }
+
+    @Test
+    fun `abort ends the wait for a busy server`() {
+        fake.refusals += FakeLingoSmashServer.Refusal(Status.UNAVAILABLE, retryAfter = 60)
+        LingoSmashServer(fake.url).use { server ->
+            val waiting = CountDownLatch(1)
+            var outcome: Throwable? = null
+            val translating = thread {
+                outcome = runCatching { server.translate("Hi", null, slovak, onRetry = { _, _ -> waiting.countDown() }) {} }.exceptionOrNull()
+            }
+            assertTrue(waiting.await(5, TimeUnit.SECONDS))
+            server.abort()
+            translating.join(5_000)
+            assertFalse(translating.isAlive)
+            assertTrue(outcome is Failure, "$outcome")
+            assertEquals(1, fake.requests.size, "not sent again")
         }
     }
 

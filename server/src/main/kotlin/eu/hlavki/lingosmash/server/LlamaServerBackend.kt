@@ -13,7 +13,6 @@ import eu.hlavki.lingosmash.SecondLanguage
 import eu.hlavki.lingosmash.Translator
 import eu.hlavki.lingosmash.Utf8Decoder
 import io.smallrye.mutiny.Multi
-import io.smallrye.mutiny.infrastructure.Infrastructure
 import io.smallrye.mutiny.subscription.MultiEmitter
 import jakarta.enterprise.context.ApplicationScoped
 import java.io.IOException
@@ -28,7 +27,9 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.Semaphore
 import java.util.concurrent.Executors
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import eu.hlavki.lingosmash.splitParagraphs
+import org.jboss.logging.Logger
 
 /**
  * Something the llama-servers did not do: unreachable, an error, a model that is not a translation model. Its
@@ -46,6 +47,9 @@ class RequestException(message: String) : RuntimeException(message)
 /** A piece of a translation as it is made; the last one is [Done]. */
 sealed interface Piece {
     data class Text(val text: String) : Piece
+
+    /** Nothing new: a paragraph waits for its turn. Now and then, so that a client knows it is not forgotten. */
+    data object Waiting : Piece
 
     /**
      * [language] is the one the translation is in: the target, or the second language for text already in the
@@ -72,6 +76,9 @@ sealed interface Piece {
  * as its background, so none waits for another's translation. The client gets them in order: the first as
  * it is written, the others when their turn comes.
  *
+ * What the llama-servers have no slot for waits in line ([WaitingLine]). A paragraph whose llama-server fails before
+ * the client had any of it is translated once more, by another one where there is one.
+ *
  * A text that already is in the target language goes into a second language when the caller names one, as in
  * the app's window and by the same rule ([SecondLanguage]): the models give such text back word for word, so the
  * first words of a watched translation are held back until they tell ([SameLanguage]); on a copy the translation
@@ -83,6 +90,12 @@ class LlamaServerBackend(private val config: ServerConfig) {
     class Model(val name: String, val profile: Profile)
 
     private val backends = Backends(config.llamaServer().url(), config.llamaServer().apiKey().orElse(null))
+
+    /** What waits for the llama-servers' slots. */
+    val line = WaitingLine({ backends.slots }, Duration.ofSeconds(config.queue().maxWaitSeconds().toLong()))
+
+    private val requests = Executors.newVirtualThreadPerTaskExecutor()
+    private val clock = Executors.newSingleThreadScheduledExecutor { Thread(it, "waiting").apply { isDaemon = true } }
 
     private val health = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(5)).build()
 
@@ -135,14 +148,20 @@ class LlamaServerBackend(private val config: ServerConfig) {
         val started = System.nanoTime()
         val paragraphs = splitParagraphs(text)
         val running = AtomicReference<Pass?>()
-        emitter.onTermination { running.get()?.stop() }
+        val request = Any()
+        val sign = clock.scheduleWithFixedDelay({ if (line.isWaiting(request)) emitter.emit(Piece.Waiting) }, 1, SIGN_SECONDS, TimeUnit.SECONDS)
+        emitter.onTermination {
+            sign.cancel(false)
+            running.get()?.stop()
+        }
         try {
+            line.enter(request)
             // where a text already in the target goes: core's rule, which the window follows too
             val route = SecondLanguage(source, target, second, profile.needsSource)
             var into = route.first
             var watched = text.takeIf { route.watched }
             while (true) {
-                val pass = Pass(paragraphs, source, into, profile, formality, context, maxTokens)
+                val pass = Pass(request, paragraphs, source, into, profile, formality, context, maxTokens)
                 running.set(pass)
                 val delivered = try {
                     pass.start()
@@ -167,7 +186,7 @@ class LlamaServerBackend(private val config: ServerConfig) {
                     is Delivered.All -> {
                         // A text that came back as a copy was in the target; else the model is asked, now that
                         // the client has its translation.
-                        val found = if (!detect || source != null) null else route.textWasIn(into) ?: languageOf(text, profile)
+                        val found = if (!detect || source != null) null else route.textWasIn(into) ?: languageOf(text, profile, request)
                         val seconds = (System.nanoTime() - started) / 1e9
                         emitter.emit(Piece.Done(delivered.complete, delivered.generatedTokens, seconds, into, found))
                         emitter.complete()
@@ -179,17 +198,20 @@ class LlamaServerBackend(private val config: ServerConfig) {
             running.get()?.stop()
             val failure = if (e is Failure) BackendException("the llama-server failed during the translation", e.message) else e
             if (!emitter.isCancelled) emitter.fail(failure)
+        } finally {
+            sign.cancel(false)
+            line.leave(request)
         }
-    }.runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+    }.runSubscriptionOn(requests) // a thread for each that waits: Quarkus's workers would run out
 
     /**
      * What the model names as the language of [text], or null: a model that cannot tell, an answer that is no
      * language, or a llama-server that failed. The translation is out by then, and stays a translation.
      */
-    private fun languageOf(text: String, profile: Profile): Language? {
+    private fun languageOf(text: String, profile: Profile, request: Any): Language? {
         if (profile.languageQuestion() == null) return null
         return try {
-            backends.connect(profile).use { LanguageQuestion(it.server, profile).ask(text) }
+            line.turn(request) { backends.connect(profile).use { LanguageQuestion(it.server, profile).ask(text) } }
         } catch (_: Exception) {
             null
         }
@@ -269,6 +291,7 @@ class LlamaServerBackend(private val config: ServerConfig) {
      * work, [outputs] has what each wrote so far, [stop] ends it early.
      */
     private inner class Pass(
+        private val request: Any,
         private val paragraphs: Paragraphs,
         private val source: Language?,
         private val target: Language,
@@ -294,13 +317,13 @@ class LlamaServerBackend(private val config: ServerConfig) {
                         return@execute
                     }
                     try {
-                        if (cancelled.get()) throw BackendException("cancelled")
-                        backends.connect(profile).use { lease ->
-                            leases += lease
+                        line.turn(request) {
                             try {
-                                translateParagraph(lease.server, i, output)
-                            } finally {
-                                leases -= lease
+                                translateParagraph(i, output)
+                            } catch (e: Failure) {
+                                if (e is ParagraphTooLong || cancelled.get() || !output.restart()) throw e
+                                log.warnf("a paragraph is translated once more: %s", e.message)
+                                translateParagraph(i, output)
                             }
                         }
                     } catch (e: Exception) {
@@ -324,6 +347,19 @@ class LlamaServerBackend(private val config: ServerConfig) {
         /** No more work is taken; what runs goes on to its end. */
         fun close() = workers.shutdown()
 
+        /** Translates paragraph [i] on the least busy llama-server into [output]. */
+        private fun translateParagraph(i: Int, output: Output) {
+            if (cancelled.get()) throw BackendException("cancelled")
+            backends.connect(profile).use { lease ->
+                leases += lease
+                try {
+                    translateParagraph(lease.server, i, output)
+                } finally {
+                    leases -= lease
+                }
+            }
+        }
+
         /** Translates paragraph [i] over [server] into [output]. */
         private fun translateParagraph(server: LlamaServer, i: Int, output: Output) {
             val translator =
@@ -344,10 +380,20 @@ class LlamaServerBackend(private val config: ServerConfig) {
         }
     }
 
+    private companion object {
+        /** Seconds between two signs that a request still waits; clients give a silent call up after 120. */
+        const val SIGN_SECONDS = 5L
+
+        val log: Logger = Logger.getLogger(LlamaServerBackend::class.java)
+    }
+
     /** A paragraph's translation as it comes: its pieces, then done, or a failure. */
     private class Output {
         private val pieces = mutableListOf<String>()
         private var done = false
+
+        /** Whether [await] has given pieces away: the client may have them. */
+        private var read = false
         var failure: Exception? = null
             private set
         var complete = true
@@ -363,6 +409,13 @@ class LlamaServerBackend(private val config: ServerConfig) {
                 pieces += piece
                 lock.notifyAll()
             }
+        }
+
+        /** Forgets what was written, to write it again; false when it is too late for that. */
+        fun restart(): Boolean = synchronized(lock) {
+            if (read || done) return@synchronized false
+            pieces.clear()
+            true
         }
 
         fun finish(complete: Boolean, tokens: Int) = synchronized(lock) {
@@ -382,6 +435,7 @@ class LlamaServerBackend(private val config: ServerConfig) {
         /** The pieces from [from] on, waiting until there is one or the paragraph is done; and whether it is. */
         fun await(from: Int): Pair<List<String>, Boolean> = synchronized(lock) {
             while (pieces.size <= from && !done) lock.wait()
+            if (pieces.size > from) read = true
             pieces.subList(from, pieces.size).toList() to (done && pieces.size >= from)
         }
     }

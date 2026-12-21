@@ -12,9 +12,12 @@ import io.grpc.okhttp.OkHttpChannelBuilder
 import io.grpc.stub.MetadataUtils
 import java.net.URI
 import java.net.URISyntaxException
+import java.time.Duration
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
+import kotlin.random.Random
 import eu.hlavki.lingosmash.api.v1.Formality as ApiFormality
 
 /**
@@ -24,7 +27,12 @@ import eu.hlavki.lingosmash.api.v1.Formality as ApiFormality
  * server runs; its calls block on the thread that makes them; [abort] ends the call under way from another
  * thread; [close] gives the connection up. Nothing it reports carries the text or the key.
  */
-class LingoSmashServer(url: String, private val apiKey: String? = null) : AutoCloseable {
+class LingoSmashServer(
+    url: String,
+    private val apiKey: String? = null,
+    /** How long a translation goes on trying a server that cannot be reached any more, or cannot translate. */
+    private val patience: Duration = Duration.ofSeconds(60),
+) : AutoCloseable {
     val url: URI = parse(url)
 
     private val channel: ManagedChannel = OkHttpChannelBuilder.forAddress(this.url.host, this.url.port).let {
@@ -77,14 +85,26 @@ class LingoSmashServer(url: String, private val apiKey: String? = null) : AutoCl
      */
     class Done(val complete: Boolean, val generatedTokens: Int, val language: Language, val source: Language?)
 
-    /** The call under way, for [abort]. */
+    /** A translation under way, with its call or between two of them, for [abort]. */
+    private class UnderWay {
+        val aborted = CountDownLatch(1)
+
+        @Volatile
+        var call: Context.CancellableContext? = null
+    }
+
     @Volatile
-    private var running: Context.CancellableContext? = null
+    private var running: UnderWay? = null
 
     /**
      * Translates [text] into [target], or into [second] when the text already is in the target, with the wishes
      * of the command line and the window. [onPiece] gets each piece of the translation as it arrives, on this
      * thread; an exception from it ends the call. A call that sends nothing for a while is given up.
+     *
+     * No text is lost to a server that is busy, or that stops and starts again: the request is sent again, when the
+     * server said to come back or a little later each time, for ten minutes and for [patience]. [onRetry] is told
+     * why, and in how many seconds. A translation that broke off in the middle starts again only with [onRestart],
+     * which forgets the pieces so far; without it, that is a failure.
      */
     fun translate(
         text: String,
@@ -95,6 +115,8 @@ class LingoSmashServer(url: String, private val apiKey: String? = null) : AutoCl
         context: Boolean = true,
         maxTokens: Int? = null,
         detectSource: Boolean = false,
+        onRetry: (why: String, seconds: Int) -> Unit = { _, _ -> },
+        onRestart: (() -> Unit)? = null,
         onPiece: (String) -> Unit,
     ): Done {
         val request = TranslateRequest.newBuilder()
@@ -113,9 +135,48 @@ class LingoSmashServer(url: String, private val apiKey: String? = null) : AutoCl
             .setMaxTokens(maxTokens ?: 0)
             .setDetectSourceLanguage(detectSource && source == null)
             .build()
+        val underWay = UnderWay()
+        running = underWay
+        val started = System.nanoTime()
+        var pause = 1
+        var unanswered: Long? = null
+        try {
+            while (true) {
+                var hasPieces = false
+                try {
+                    return translate(request, target, underWay) { piece ->
+                        hasPieces = true
+                        onPiece(piece)
+                    }
+                } catch (e: ComeBack) {
+                    val now = System.nanoTime()
+                    // a server that answers is there: its trouble before that is over
+                    if (e.seconds != null || hasPieces) unanswered = null
+                    if (unanswered == null) pause = 1
+                    val seconds = e.seconds ?: pause.also { pause = (pause * 2).coerceAtMost(LONGEST_PAUSE_SECONDS) }
+                    val since = if (e.seconds != null) started else unanswered ?: now.also { unanswered = it }
+                    val limit = if (e.seconds != null) Duration.ofSeconds(FIRST_ANSWER_SECONDS) else patience
+                    if (now - since + TimeUnit.SECONDS.toNanos(seconds.toLong()) > limit.toNanos()) throw e
+                    if (hasPieces) (onRestart ?: throw e)()
+                    onRetry(e.message.orEmpty(), seconds)
+                    // not everybody who was sent away in the same moment comes back in the same moment
+                    val spread = Random.nextLong(seconds * 250L)
+                    if (underWay.aborted.await(seconds * 1000L + spread, TimeUnit.MILLISECONDS)) throw givenUp()
+                    // gRPC waits longer and longer by itself before it connects again; the pause was ours
+                    channel.resetConnectBackoff()
+                }
+            }
+        } finally {
+            running = null
+        }
+    }
+
+    /** One call to Translate. */
+    private fun translate(request: TranslateRequest, target: Language, underWay: UnderWay, onPiece: (String) -> Unit): Done {
         // the call belongs to this context: cancelling it (abort, the watchdog, the end of this function) ends the call
         val cancellable = Context.current().withCancellation()
-        running = cancellable
+        underWay.call = cancellable
+        if (underWay.aborted.count == 0L) throw givenUp()
         var idle: ScheduledFuture<*>? = null
         fun waitFor(seconds: Long) {
             idle?.cancel(false)
@@ -140,11 +201,11 @@ class LingoSmashServer(url: String, private val apiKey: String? = null) : AutoCl
                         }
                     }
                 }
-                done ?: throw Failure("the LingoSmash server at $url ended its answer without finishing it")
+                done ?: throw ComeBack("the LingoSmash server at $url ended its answer without finishing it", null)
             }
         } finally {
             idle?.cancel(false)
-            running = null
+            underWay.call = null
             // an exception from onPiece, or a failure: the server's work for this call stops too
             cancellable.cancel(null)
         }
@@ -152,7 +213,10 @@ class LingoSmashServer(url: String, private val apiKey: String? = null) : AutoCl
 
     /** Ends the call under way, from another thread: nobody waits for it any more. */
     fun abort() {
-        running?.cancel(Aborted())
+        running?.let {
+            it.aborted.countDown()
+            it.call?.cancel(Aborted())
+        }
     }
 
     override fun close() {
@@ -163,20 +227,29 @@ class LingoSmashServer(url: String, private val apiKey: String? = null) : AutoCl
     private fun <T> call(context: Context.CancellableContext? = null, block: () -> T): T = try {
         block()
     } catch (e: StatusRuntimeException) {
-        throw failureOf(e.status, context?.cancellationCause())
+        throw failureOf(e, context?.cancellationCause())
     }
 
-    private fun failureOf(status: Status, cancelled: Throwable?): Failure {
+    private fun failureOf(e: StatusRuntimeException, cancelled: Throwable?): Failure {
+        val status = e.status
         val said = status.description?.take(200).orEmpty()
+        val comeBack = e.trailers?.get(RETRY_AFTER)?.toIntOrNull()?.coerceIn(1, 600)
+        if (status.code == Status.Code.RESOURCE_EXHAUSTED && comeBack != null) {
+            return ComeBack("the LingoSmash server at $url: too many requests", comeBack)
+        }
+        if (status.code == Status.Code.UNAVAILABLE) {
+            return ComeBack(
+                status.cause?.let { "cannot reach the LingoSmash server at $url: ${it.message ?: "connection refused"}" }
+                    ?: "the LingoSmash server at $url: $said",
+                comeBack,
+            )
+        }
         return Failure(
             when (status.code) {
                 Status.Code.CANCELLED -> when (cancelled) {
                     is GaveUp -> "the LingoSmash server at $url sent nothing for ${cancelled.seconds} s; gave it up"
-                    else -> "the call to the LingoSmash server at $url was given up"
+                    else -> return givenUp()
                 }
-
-                Status.Code.UNAVAILABLE -> status.cause?.let { "cannot reach the LingoSmash server at $url: ${it.message ?: "connection refused"}" }
-                    ?: "the LingoSmash server at $url: $said"
 
                 Status.Code.INVALID_ARGUMENT -> "the LingoSmash server at $url refuses the request: $said"
                 Status.Code.UNAUTHENTICATED -> if (apiKey == null) {
@@ -192,6 +265,11 @@ class LingoSmashServer(url: String, private val apiKey: String? = null) : AutoCl
             },
         )
     }
+
+    private fun givenUp() = Failure("the call to the LingoSmash server at $url was given up")
+
+    /** The server cannot translate now; the same request may do later: in [seconds], when the server said so. */
+    private class ComeBack(message: String, val seconds: Int?) : Failure(message)
 
     /** Why a call was cancelled: nothing came for [seconds]. */
     private class GaveUp(val seconds: Long) : RuntimeException(null, null, false, false)
@@ -210,6 +288,11 @@ class LingoSmashServer(url: String, private val apiKey: String? = null) : AutoCl
         /** The first piece can take as long as a model's load on the server, then each the next as llama-server's. */
         private const val FIRST_ANSWER_SECONDS = 600L
         private const val IDLE_SECONDS = 120L
+
+        private const val LONGEST_PAUSE_SECONDS = 15
+
+        /** When a client that was sent away may come back, in seconds (`proto/`, Translate). */
+        private val RETRY_AFTER: Metadata.Key<String> = Metadata.Key.of("lingosmash-retry-after", Metadata.ASCII_STRING_MARSHALLER)
 
         private val AUTHORIZATION: Metadata.Key<String> = Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER)
 

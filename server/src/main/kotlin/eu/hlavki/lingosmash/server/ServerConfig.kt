@@ -14,6 +14,8 @@ interface ServerConfig {
 
     fun rateLimit(): RateLimit
 
+    fun queue(): Queue
+
     interface LlamaServer {
         /**
          * The llama-servers that translate, comma-separated, e.g. http://localhost:8080: a request goes to the
@@ -41,5 +43,11 @@ interface ServerConfig {
         /** Requests per minute and caller; 0: no limit. */
         @WithDefault("60")
         fun perMinute(): Int
+    }
+
+    interface Queue {
+        /** A request that would wait longer than this for its first words is refused as busy; 0: none is. */
+        @WithDefault("30")
+        fun maxWaitSeconds(): Int
     }
 }
