@@ -68,7 +68,8 @@ class Translator(
     var firstTokenAt: Long? = null
         private set
 
-    class Prompt(val tokens: IntArray, val maxNewTokens: Int)
+    /** A prompt as [tokens], the most tokens its answer may have, and how many [lines] the text in it has. */
+    class Prompt(val tokens: IntArray, val maxNewTokens: Int, val lines: Int)
 
     /**
      * The whole prompt for [text] as tokens, with [background] (the text before it) when there is one and it
@@ -102,7 +103,7 @@ class Translator(
         // The limit is there to stop a model that has started to repeat itself. A translation can need
         // several times the tokens of its source (Chinese to Slovak was seen to take 5.3 times), so: 8 times.
         val limit = maxTokens ?: maxOf(128, 8 * textTokens.size)
-        return Prompt(tokens, minOf(limit, contextSize - tokens.size))
+        return Prompt(tokens, minOf(limit, contextSize - tokens.size), lines = trimmed.lines().size)
     }
 
     /**
@@ -182,21 +183,53 @@ class Translator(
         }
     }
 
+    /**
+     * Writes the answer to [prompt] to [out]; false when the token limit ended it. Now and then a model ends its
+     * answer before the last lines of a paragraph. So one with fewer lines than its text is given back to the
+     * model to go on from: it then writes what it left out, or nothing when it had only joined the lines.
+     */
     private fun generate(prompt: Prompt, out: OutputStream): Boolean {
         val answer = TrimmedOutput(out)
+        val written = StringBuilder()
+        var tokens = prompt.tokens
+        var left = prompt.maxNewTokens
+        while (true) {
+            val before = written.trimEnd().length
+            val generated = generate(tokens, left) { text ->
+                written.append(text)
+                answer.write(text)
+            }
+            if (!generated.complete) return false
+            left -= generated.tokens
+            val soFar = written.trim()
+            // nothing yet, or nothing more: the model is done
+            if (soFar.isEmpty() || written.trimEnd().length == before || soFar.lines().size >= prompt.lines) return true
+            tokens = prompt.tokens + generator.tokenize("$soFar\n", addSpecial = false, parseSpecial = false)
+            left = minOf(left, generator.contextSize - tokens.size)
+            if (left <= 0) return true
+            // the line end the model goes on after; TrimmedOutput drops it when nothing follows
+            if (written.length == written.trimEnd().length) {
+                written.append('\n')
+                answer.write("\n")
+            }
+        }
+    }
+
+    /** One answer of the model, to [tokens], counted and timed for --stats. */
+    private fun generate(tokens: IntArray, maxNewTokens: Int, onText: (String) -> Unit): Generated {
         // The generation is timed from its first piece, after the prompt has been evaluated.
         var firstPiece: Long? = null
-        val generated = generator.generate(prompt.tokens, prompt.maxNewTokens) { text ->
+        val generated = generator.generate(tokens, maxNewTokens) { text ->
             val now = System.nanoTime()
             firstPiece = firstPiece ?: now
             firstTokenAt = firstTokenAt ?: now
-            answer.write(text)
+            onText(text)
         }
         val now = System.nanoTime()
         firstTokenAt = firstTokenAt ?: now
-        promptTokens += prompt.tokens.size
+        promptTokens += tokens.size
         generatedTokens += generated.tokens
         generationNanos += now - (firstPiece ?: now)
-        return generated.complete
+        return generated
     }
 }

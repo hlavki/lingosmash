@@ -15,7 +15,10 @@ class KeptFormattingTest {
         override fun tokenize(text: String, addSpecial: Boolean, parseSpecial: Boolean): IntArray = text.codePoints().toArray()
 
         override fun generate(prompt: IntArray, maxNewTokens: Int, onText: (String) -> Unit): Generated {
-            prompts += String(prompt, 0, prompt.size)
+            val asked = String(prompt, 0, prompt.size)
+            // asked to go on after its answer, it has nothing to add, as a model that joined the lines
+            if (asked.endsWith(answer.joinToString("") + "\n")) return Generated(0, complete = true)
+            prompts += asked
             answer.forEach(onText)
             return Generated(answer.size, complete = true)
         }
