@@ -85,8 +85,8 @@ object Danish : Texts {
     override fun betterButSlow(model: String) = "$model oversætter bedre, men langsomt på denne computer."
     override val modelsRunSlowly = "Modellerne kører langsomt her."
     override val computerTooSmall = "Denne computer er for lille til modellerne."
-    override val elsewhere = "En hurtigere computer i dit netværk kan oversætte for denne: start llama-server der med modellen " +
-            "og indtast dens adresse her i indstillingerne. Teksten bliver i dit netværk."
+    override val elsewhere = "En hurtigere computer på dit netværk kan stå for oversættelsen. Start llama-server med modellen på " +
+            "den computer, og indtast serverens adresse her i indstillingerne. Teksten bliver på dit netværk."
 
     private fun about(tokensPerSecond: Double?) = tokensPerSecond?.let { ", omkring ${tokensPerSecond(it)}" } ?: ""
 
@@ -118,7 +118,8 @@ object Danish : Texts {
     override fun connectedTo(model: String) = "Forbundet: $model"
     override val noServerAddress = "Indtast en adresse som http://host:8080 eller grpc://host:8070."
     override val serverNotReached = "Serveren kunne ikke nås."
-    override val serverGetsText = "Teksten, du oversætter, sendes til denne server. Kun https:// og grpcs:// krypterer den undervejs."
+    override val serverGetsText = "Teksten, du oversætter, sendes til denne server. Overførslen er kun krypteret, hvis adressen " +
+            "begynder med https:// eller grpcs://."
     override val serverOutdated = "Serveren er forældet: nogle indstillinger har ingen virkning"
     override val checkingComputer = "Kontrollerer denne computer…"
     override fun onThisComputer(size: String) = "$size på denne computer"

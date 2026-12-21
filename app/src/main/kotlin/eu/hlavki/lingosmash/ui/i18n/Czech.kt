@@ -88,8 +88,8 @@ object Czech : Texts {
     override fun betterButSlow(model: String) = "$model překládá lépe, ale na tomto počítači pomalu."
     override val modelsRunSlowly = "Modely tu běží pomalu."
     override val computerTooSmall = "Tento počítač je na modely příliš slabý."
-    override val elsewhere = "Za tento počítač může překládat rychlejší počítač ve vaší síti: spusťte na něm llama-server " +
-            "s modelem a tady v nastavení zadejte jeho adresu. Text zůstane ve vaší síti."
+    override val elsewhere = "Překládání může převzít rychlejší počítač ve vaší síti. Spusťte na něm llama-server s modelem a " +
+            "tady v nastavení zadejte adresu serveru. Text zůstane ve vaší síti."
 
     private fun about(tokensPerSecond: Double?) = tokensPerSecond?.let { ", přibližně ${tokensPerSecond(it)}" } ?: ""
 
@@ -112,16 +112,17 @@ object Czech : Texts {
     override val thisWindow = "Toto okno"
     override val lookDaily = "Denně hledat nové verze"
     override val asksGitHubDaily = "Jednou denně se zeptá GitHubu"
-    override val translateWith = "Překládat pomocí"
+    override val translateWith = "Překládat bude"
     override val aServer = "Server"
     override val serverAddress = "Adresa"
-    override val serverKey = "Klíč API, pokud ho server žádá"
+    override val serverKey = "Klíč API, pokud ho server vyžaduje"
     override val connect = "Připojit"
     override val connecting = "Připojuje se…"
     override fun connectedTo(model: String) = "Připojeno: $model"
     override val noServerAddress = "Zadejte adresu, například http://host:8080 nebo grpc://host:8070."
     override val serverNotReached = "Server je nedostupný."
-    override val serverGetsText = "Text, který překládáte, se posílá na tento server. Cestou ho šifrují jen https:// a grpcs://."
+    override val serverGetsText = "Text, který překládáte, se posílá na tento server. Při přenosu se šifruje jen tehdy, když adresa " +
+            "začíná na https:// nebo grpcs://."
     override val serverOutdated = "Server je zastaralý: některá nastavení nemají účinek"
     override val checkingComputer = "Kontroluje se tento počítač…"
     override fun onThisComputer(size: String) = "$size na tomto počítači"
