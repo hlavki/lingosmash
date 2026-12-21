@@ -186,10 +186,24 @@ On top of that the server:
   They must run the same model.
 
 So: more slots on one llama-server (`-np`, with `-c` grown to match: each slot needs the context of a
-paragraph and its answer, 2048 tokens are plenty) until its GPU is busy, then more llama-servers. Whether
-vLLM or SGLang would serve many more requests at once on one GPU is read, and its measurement planned, in
-[`../docs/research/model-servers-at-scale.md`](../docs/research/model-servers-at-scale.md); nothing of it is
-measured yet.
+paragraph and its answer, 2048 tokens are plenty) until its GPU is busy, then more llama-servers. Through this
+server, with texts of 34 words on average and clients that ask again at once, the integrated GPU above was busy
+at about eight slots:
+
+| `-np` | Clients at once | Tokens/s in all | Tokens/s per request (median) | First word, median and 95 % |
+|---|---|---|---|---|
+| 4 | 1 | 15.6 | 16.2 | 0.4 s, 0.5 s |
+| 4 | 4 | 44.1 | 11.9 | 0.6 s, 1.0 s |
+| 8 | 8 | 57.7 | 7.7 | 0.7 s, 2.6 s |
+| 8 | 32 | 57.9 | 7.7 | 21.7 s, 45.8 s |
+| 16 | 16 | 58.3 | 4.0 | 1.2 s, 6.0 s |
+
+More clients than slots add waiting and no speed. Under load, 1 to 5 of 32 translations were not word for word
+the ones made alone, mostly by one synonym: llama.cpp does not promise the same numbers for another batch.
+`scripts/load-test.sh` measures this on any computer; all of its runs are in
+[`../docs/research/model-servers-at-scale.md`](../docs/research/model-servers-at-scale.md), "Measured on 21
+December 2026". Whether vLLM or SGLang would serve many more requests at once on one GPU is read, and its
+measurement planned, in the same note; neither is measured yet.
 
 ## Tests
 
@@ -200,7 +214,8 @@ fake llama-servers with several slots and words that take their time: paragraphs
 limit and in order, half the slots by default, two llama-servers sharing the work and one that is down left
 out, a caller that goes away closing every answer; `SecondLanguageTest` has a fake that gives back text
 already in the target, as the models do; a paragraph too long for the fake's context is INVALID_ARGUMENT
-without its words; a request that turns the context off, one whose token limit the fake stops at, and one whose
+without its words; `LoadGeneratorTest` has the load test's counting; a request that turns the context off, one
+whose token limit the fake stops at, and one whose
 wrapped lines are joined before the watch for a copy; an unavailable llama-server told without its address or
 its answer (`TranslationServiceTest`, `ScalingTest`).
 `.github/workflows/server.yml` runs them on every change of `server/`, `core/` or `proto/`, and then

@@ -1,11 +1,11 @@
 # llama-server, vLLM and SGLang: what runs the model when 10 to 1000 requests arrive at once
 
-December 2026. Nothing here is measured yet. Read on 20 December 2026: a thesis and three articles that compare
-the engines, a paper on llama.cpp's KV cache, the documentation and sources of llama.cpp b13368, vLLM v0.35.0
-and SGLang v1.0.0, and Hy-MT3's model cards and files on Hugging Face. Counted: the two corpora proposed
-below. The one measurement of our own is the table in `server/README.md`, "Scaling": four requests on an
-integrated GPU. This note says what the reading gives, what a second engine would change for LingoSmash, and
-how to measure it, so that the plan can be run later and decide.
+December 2026. Read on 20 December 2026: a thesis and three articles that compare the engines, a paper on
+llama.cpp's KV cache, the documentation and sources of llama.cpp b13368, vLLM v0.35.0 and SGLang v1.0.0, and
+Hy-MT3's model cards and files on Hugging Face. Counted: the two corpora proposed below. Measured, on an
+integrated GPU only: llama-server with up to 32 clients, on 21 December 2026. vLLM and SGLang are not measured,
+nor is any discrete GPU. This note says what the reading gives, what a second engine would change for
+LingoSmash, and how to measure it, so that the plan can be run later and decide.
 
 ## The question
 
@@ -30,8 +30,40 @@ request.
 | `-np 4` | 1 | 15.6 | 16.0 |
 | `-np 4` | 4 (in one batch) | 43.3 | 11.7 |
 
-Four slots made 2.7 times the tokens of one, and each request lost a third of its speed. Nothing was run above
-four requests, and nothing on a discrete GPU (`app/README.md`, "Not done").
+Four slots made 2.7 times the tokens of one, and each request lost a third of its speed. Nothing was run on a
+discrete GPU (`app/README.md`, "Not done").
+
+### Measured on 21 December 2026
+
+Through the LingoSmash server, with `server/scripts/load-test.sh`: llama-server b13368 with Vulkan and
+Hy-MT3 7B Q4_K_M on the same integrated GPU, 2048 tokens of context a slot. The texts are 32 segments of WMT24++
+drawn at random with a fixed seed from English into Slovak, German, Czech and French, 102 tokens each on average
+in translation. A closed loop: every client asks again at once. Times are median and 95 %.
+
+| `-np` | Clients | Tokens/s in all | Per request | First word | Whole text | Changed |
+|---|---|---|---|---|---|---|
+| 4 | 1 | 15.6 | 16.2 | 0.40 s, 0.49 s | 7.4 s, 13.5 s | |
+| 4 | 4 | 44.1 | 11.9 | 0.62 s, 1.04 s | 10.0 s, 17.7 s | 2 |
+| 4 | 8 | 44.0 | 11.8 | 8.81 s, 14.12 s | 16.8 s, 29.1 s | 4 |
+| 4 | 16 | 45.6 | 12.2 | 23.01 s, 30.07 s | 26.3 s, 45.5 s | 4 |
+| 8 | 8 | 57.7 | 7.7 | 0.72 s, 2.64 s | 14.9 s, 30.2 s | 3 |
+| 8 | 16 | 58.4 | 8.0 | 11.04 s, 17.88 s | 22.3 s, 40.1 s | 4 |
+| 8 | 32 | 57.9 | 7.7 | 21.66 s, 45.83 s | 35.3 s, 62.7 s | 1 |
+| 16 | 16 | 58.3 | 4.0 | 1.16 s, 6.03 s | 31.0 s, 59.1 s | 5 |
+| 16 | 32 | 63.7 | 4.3 | 4.69 s, 32.31 s | 35.0 s, 70.9 s | 4 |
+
+- **This GPU is busy at about eight slots.** Sixteen made as much, up to a tenth more, at half the speed for each
+  request. No request failed.
+- **Clients beyond the slots add waiting, not speed**: they wait in the llama-server's queue, which has no limit
+  and tells nobody how long it is.
+- **A translation can change with what else is in the batch**: "Changed" counts the texts, of 32, that were not
+  word for word the one made alone with `-np 4`. Ten other wordings of eight texts in all, most of them one word for
+  a synonym (*gewaltigen* and *großen*); once a grammatical gender changed (*Die Feueranwenderin* and
+  *Der Feueranwender*). Quality was not scored.
+
+This is less than the plan below asks of this computer: each point once, not three times, 32 texts, no `-np 1`,
+no open loop, and only through the server, so what the server itself adds was not separated. With 32 texts the
+95 % is the second slowest.
 
 ## What was read
 
@@ -139,8 +171,8 @@ That is an expectation: the plan measures it. One more thing to record there: wh
 that is no longer sure on any of the three. vLLM says so: what else is in the batch can change a result,
 unless batch invariance is on, and then only "on the same hardware and the same vLLM version". llama.cpp
 does not promise the same numbers for different batch sizes either, which is why core already turns off the
-reuse of an earlier prompt on llama-server. Whether four slots have ever changed a word of ours was not
-looked at. The plan counts, for every engine, the translations that differ between a request alone and the
+reuse of an earlier prompt on llama-server. Four slots do change a word of ours now and then ("Measured on
+21 December 2026"). The plan counts, for every engine, the translations that differ between a request alone and the
 same request under load.
 
 ### The server's code
@@ -379,7 +411,8 @@ reason: where llama-server is as good there, the small installation keeps its on
    its BF16 weights need the 80 GB card. Whether LingoSmash wants that model is a question before the one
    about its engine.
 4. **The load generator.** Recommended: ours, in Kotlin, in the server module's test sources, with a script
-   beside `end-to-end.sh`; `vllm bench serve` as a check of it, sacrebleu from outside the repository.
+   beside `end-to-end.sh`; `vllm bench serve` as a check of it, sacrebleu from outside the repository. Agreed on
+   21 December 2026 and built for the layer through the LingoSmash server: `LoadGenerator`, `load-test.sh`.
 5. **The criterion's numbers.** Recommended as stated: twice the tokens/s at 100 requests on 24 GB, an equal
    or better p95, chrF++ within 1 point, a first token within 2 s and 10 tokens/s per request at p95.
 6. **May a server's translation differ from the app's?** A second backend's would, word for word, and under
@@ -394,6 +427,6 @@ reason: where llama-server is as good there, the small installation keeps its on
 - That the tokenizer the two engines load gives the ids of the GGUF files' vocabulary, and what their
   `/tokenize` makes of a marker inside a text.
 - That llama-server takes `-np` in the hundreds.
-- How often an answer of llama-server or of SGLang changes with what else is in the batch.
+- How often an answer of SGLang changes with what else is in the batch, and one of llama-server on another GPU.
 - That vLLM's Intel build runs on the Arc B390.
 - ComputingForGeeks' numbers are one author's and were taken as published.
