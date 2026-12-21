@@ -5,7 +5,7 @@ const cs: Texts = {
   meta: {
     title: 'LingoSmash: překládání na počítači, bez zádrhelů',
     description:
-      'Zkopírujte text dvakrát, Ctrl+C+C, v jakékoli aplikaci a u kurzoru se objeví překlad. LingoSmash běží offline na vašem počítači a sám se aktualizuje. Pro Windows, macOS i Linux, zdarma a open source.',
+      'V jakékoli aplikaci dvakrát zkopírujte text (Ctrl+C+C). U kurzoru myši se zobrazí překlad. LingoSmash běží offline na vašem počítači a sám se aktualizuje. Windows, macOS i Linux. Zdarma a open source.',
   },
   nav: {
     label: 'Hlavní',
@@ -21,7 +21,7 @@ const cs: Texts = {
   hero: {
     eyebrow: 'Zdarma a open source · Windows · macOS · Linux',
     title: 'Rozbijte jazykové bariéry.',
-    lead: 'Zkopírujte text dvakrát, <kbd>Ctrl</kbd>+<kbd>C</kbd>+<kbd>C</kbd>, v jakékoli aplikaci a u kurzoru myši se objeví jeho překlad. LingoSmash běží na vašem vlastním počítači, sám se aktualizuje a funguje bez internetu.',
+    lead: 'V jakékoli aplikaci dvakrát zkopírujte text (<kbd>Ctrl</kbd>+<kbd>C</kbd>+<kbd>C</kbd>). U kurzoru myši se zobrazí překlad. LingoSmash běží na vašem počítači, sám se aktualizuje a funguje bez internetu.',
     download: 'Stáhnout',
     source: 'Zdrojový kód na GitHubu',
     alt: 'Okno LingoSmash: vlevo anglický text, vpravo jeho slovenský překlad',
@@ -30,23 +30,23 @@ const cs: Texts = {
     title: 'Zkopírujte dvakrát. Čtěte.',
     steps: [
       '<strong>Zkopírujte jakýkoli text dvakrát.</strong> V prohlížeči, v PDF, v e-mailu, v chatu: stiskněte dvakrát <kbd>Ctrl</kbd>+<kbd>C</kbd> (na Macu <kbd>Cmd</kbd>+<kbd>C</kbd>+<kbd>C</kbd>).',
-      '<strong>Přečtěte si překlad.</strong> Malé okénko u kurzoru myši ho ukazuje průběžně, jak vzniká, v jazyce, který jste zvolili naposledy.',
-      '<strong>Zkopírujte ho nebo pokračujte.</strong> Jedním kliknutím ho zkopírujete; <em>Otevřít v okně</em> ho přenese do okna; <kbd>Esc</kbd> nebo kliknutí jinam ho zavře.',
+      '<strong>Přečtěte si překlad.</strong> Překlad se postupně zobrazuje v malém okénku u kurzoru myši. Je v jazyce, který jste vybrali naposledy.',
+      '<strong>Zkopírujte ho nebo pokračujte.</strong> Překlad zkopírujete jedním kliknutím. Tlačítkem <em>Otevřít v okně</em> ho zobrazíte v hlavním okně. Okénko zavřete klávesou <kbd>Esc</kbd> nebo kliknutím mimo něj.',
     ],
-    note: 'Žádnou zkratku nenastavujete, do jiných aplikací nic neinstalujete. Na Linuxu potřebuje relaci Wayland a wl-clipboard.',
+    note: 'Nemusíte nastavovat žádnou klávesovou zkratku ani nic instalovat do jiných aplikací. V systému Linux potřebujete relaci Wayland a wl-clipboard.',
     alt: 'Okénko Ctrl+C+C: slovenský překlad s tlačítky Copy a Open in window',
   },
   modes: {
     title: 'Dva způsoby, jak ho spustit. Oba offline.',
-    lead: 'Jakmile je model stažený, LingoSmash internet nepotřebuje: nic z toho, co překládáte, neopustí váš počítač ani vaši síť.',
+    lead: 'Po stažení modelu už LingoSmash nepotřebuje internet. Při lokálním překladu zůstává text ve vašem počítači. Pokud používáte vlastní server, text zůstává ve vaší síti.',
     local: {
       title: 'Na vašem počítači',
-      text: 'Aplikace, llama.cpp a model na jednom stroji. Model běží na jeho GPU, a pokud tam GPU není, tak na CPU. Odpojte síť: překládá dál.',
-      note: 'Není co nastavovat: spusťte <code>lingosmash</code> nebo okno a první překlad stáhne model.',
+      text: 'Aplikace, llama.cpp i model jsou na jednom počítači. Model využívá GPU. Pokud počítač GPU nemá, model využívá CPU. Překládat můžete dál, i když počítač odpojíte od sítě.',
+      note: 'Nemusíte nic nastavovat. Spusťte <code>lingosmash</code> nebo otevřete okno aplikace. Při prvním překladu se stáhne model.',
     },
     server: {
       title: 'Na vlastním serveru',
-      text: 'Aplikace na každém počítači, model na jednom výkonném stroji ve vaší síti, v serveru <code>llama-server</code> z llama.cpp. I malé notebooky tak dostanou překlady velkého modelu a text zůstane ve vaší síti.',
+      text: 'Aplikace běží na každém počítači. Na jednom výkonném počítači ve vaší síti běží <code>llama-server</code> z llama.cpp s modelem. Velký model tak můžete používat i na malém notebooku a text zůstane ve vaší síti.',
       note: 'Aplikaci spustíte příkazem <code>lingosmash --server http://your-server:8080</code>. Stejný model dává stejné překlady jako přímo na počítači.',
     },
   },
@@ -65,19 +65,19 @@ const cs: Texts = {
     items: [
       {
         title: 'Aktualizuje se sám',
-        text: 'Jednou denně hledá novou verzi, pokud to povolíte. Jedním kliknutím ji stáhne, ověří, že odpovídá podepsanému vydání, nainstaluje ji a restartuje se. Pokud se nová verze nespustí, vrátí se ta stará.',
+        text: 'Pokud to povolíte, LingoSmash jednou denně zkontroluje, jestli je k dispozici nová verze. Stačí jedno kliknutí a LingoSmash ji stáhne, ověří, že odpovídá podepsanému vydání, nainstaluje ji a restartuje se. Pokud se nová verze nespustí, obnoví se předchozí.',
       },
       {
         title: 'Windows, macOS a Linux',
         text: 'Jedna aplikace na všech třech, s ikonou v systémové liště. Klasický program pro počítač, ne webová stránka v okně: nemá v sobě žádné jádro prohlížeče. GPU přes Vulkan, na Macu přes Metal.',
       },
       {
-        title: 'Čte v souvislostech',
+        title: 'Překládá podle kontextu',
         text: 'Každý odstavec překládá i s textem před ním, takže z „the doctor“ je lékař nebo lékařka podle toho, co říká text. Vykání nebo tykání, jak chcete (obojí s výchozím modelem Hy-MT3). Text, který už je ve vašem jazyce, přeloží do druhého jazyka.',
       },
       {
         title: 'Překlad během psaní',
-        text: 'Dva panely, přes sto jazyků a překlad, který se objevuje, jak píšete. V textu zkopírovaném z PDF nejdřív spojí zalomené řádky.',
+        text: 'Dva panely, přes sto jazyků a překlad, který se zobrazuje už při psaní. V textu zkopírovaném z PDF nejdřív spojí zalomené řádky.',
       },
       {
         title: 'Váš text patří vám',
@@ -85,12 +85,12 @@ const cs: Texts = {
       },
       {
         title: 'Otevřené modely',
-        text: 'Hy-MT3 od společnosti Tencent (7B, pro menší stroje 1.8B) nebo TranslateGemma; spouští je llama.cpp. LingoSmash nejdřív prověří váš počítač a řekne, který model na něm poběží dobře.',
+        text: 'Na výběr máte Hy-MT3 od společnosti Tencent (7B, pro méně výkonné počítače 1.8B) a TranslateGemma. Oba modely spouští llama.cpp. LingoSmash nejdřív prověří váš počítač a řekne, který model na něm poběží dobře.',
       },
     ],
   },
   themes: {
-    title: 'Jako doma ve světle i ve tmě',
+    title: 'Světlý i tmavý motiv',
     lead: 'Okno se řídí motivem vašeho systému.',
     light: 'Okno ve světlém motivu',
     dark: 'Okno v tmavém motivu',
@@ -107,18 +107,18 @@ const cs: Texts = {
     },
     apps: {
       title: 'Aplikace',
-      text: 'Na každém počítači na něj nasměrujte okno nebo příkazový řádek:',
+      text: 'Na každém počítači připojte aplikaci k serveru pomocí grafického rozhraní nebo příkazového řádku:',
       note: 'S klíčem: <code>LINGOSMASH_SERVER_KEY=...</code> v proměnných prostředí. Stejný model dává stejné překlady jako přímo na počítači.',
     },
     api: {
       title: 'Klíče a limity, pokud je potřebujete',
-      text: 'Server LingoSmash stojí před serverem s modelem a přidává API klíče, limit požadavků, kontroly stavu a metriky; několik instancí llama-server za ním si dělí práci. Aplikace se k němu připojují stejně jako k serveru s modelem a vaše vlastní programy od něj dostávají překlady přes gRPC.',
+      text: 'Server LingoSmash zprostředkovává připojení k serveru s modelem. Podporuje klíče API, omezení počtu požadavků za jednotku času, kontroly stavu a metriky. Může rozdělit práci mezi několik instancí llama-server. Aplikace se k němu připojují stejně jako k serveru s modelem. Vaše vlastní programy od něj získávají překlady přes gRPC.',
       note: 'S klíčem: <code>LINGOSMASH_SERVER_KEY=...</code>, jako výše. Překlady jsou stejné jako ze serveru s modelem. Zprovoznění, konfigurace a soubor compose: {readme}.',
     },
   },
   download: {
     title: 'Ke stažení',
-    lead: 'Rozbalte a spusťte: bez instalátoru, bez instalace Javy. Model (5,1 GB; ostatní 1,3 až 7,3 GB) se stáhne jednou, při prvním překladu, a to až po dotazu. Od té doby se LingoSmash aktualizuje sám.',
+    lead: 'Rozbalte a spusťte bez instalátoru. Javu nemusíte instalovat. Při prvním překladu se vás LingoSmash zeptá, jestli má stáhnout model. Model se stahuje jen jednou (5,1 GB, ostatní modely mají 1,3 až 7,3 GB). Pak se už LingoSmash aktualizuje sám.',
     linux: 'x86-64, glibc 2.34 nebo novější: Ubuntu 22.04, Debian 12, Fedora a další.',
     windows: 'x64. <code>lingosmash.exe</code> pro příkazový řádek, <code>lingosmash-ui.exe</code> pro okno.',
     macos: 'Apple silicon, GPU přes Metal. Otevřete <code>LingoSmash.app</code>.',
@@ -127,7 +127,7 @@ const cs: Texts = {
   },
   start: {
     title: 'Začínáme',
-    lead: 'V terminálu, v rozbalené složce. Ve Windows vynechte <code>./</code>, v macOS otevřete pro okno <code>LingoSmash.app</code>.',
+    lead: 'Otevřete terminál v rozbalené složce. Ve Windows vynechte <code>./</code>. V macOS otevřete okno aplikace spuštěním <code>LingoSmash.app</code>.',
     check: '# poběží tu modely dobře?',
     translate: '# překlad',
     window: '# okno',
@@ -139,9 +139,9 @@ const cs: Texts = {
   },
   contact: {
     title: 'Dotazy, nápady, chyba?',
-    text: 'Napište mi na {email} nebo založte issue na GitHubu. LingoSmash je svobodný software pod licencí GNU AGPL.',
+    text: 'Napište mi na {email} nebo vytvořte hlášení na GitHubu. LingoSmash je svobodný software pod licencí GNU AGPL.',
     email: 'Napsat e-mail',
-    issue: 'Založit issue',
+    issue: 'Vytvořit hlášení',
   },
   footer: {
     runsOn: 'LingoSmash běží na {llama} (MIT). Modely: Hy-MT3 (Apache-2.0), TranslateGemma (Gemma Terms of Use).',

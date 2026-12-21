@@ -5,7 +5,7 @@ const fr: Texts = {
   meta: {
     title: 'LingoSmash : la traduction sur ordinateur, sans accroc',
     description:
-      'Copiez deux fois un texte, Ctrl+C+C, dans toute application : sa traduction s’affiche près de la souris. LingoSmash tourne en local, hors ligne, et se tient à jour. Windows, macOS, Linux. Libre et gratuit.',
+      'Copiez deux fois un texte (Ctrl+C+C) dans toute application : sa traduction s’affiche près du pointeur. LingoSmash tourne hors ligne sur votre ordinateur et se met à jour. Windows, macOS, Linux. Gratuit et open source.',
   },
   nav: {
     label: 'Principale',
@@ -21,7 +21,7 @@ const fr: Texts = {
   hero: {
     eyebrow: 'Gratuit et open source · Windows · macOS · Linux',
     title: 'Brisez la barrière de la langue.',
-    lead: 'Copiez deux fois un texte, <kbd>Ctrl</kbd>+<kbd>C</kbd>+<kbd>C</kbd>, dans n’importe quelle application, et sa traduction s’affiche près de la souris. LingoSmash tourne sur votre propre ordinateur, se met à jour tout seul et fonctionne sans Internet.',
+    lead: 'Dans n’importe quelle application, copiez deux fois un texte (<kbd>Ctrl</kbd>+<kbd>C</kbd>+<kbd>C</kbd>). La traduction s’affiche près du pointeur de la souris. LingoSmash s’exécute sur votre ordinateur, se met à jour tout seul et fonctionne sans Internet.',
     download: 'Télécharger',
     source: 'Code source sur GitHub',
     alt: 'La fenêtre de LingoSmash : un texte en anglais à gauche, sa traduction en slovaque à droite',
@@ -30,23 +30,23 @@ const fr: Texts = {
     title: 'Copiez deux fois. Lisez.',
     steps: [
       '<strong>Copiez deux fois n’importe quel texte.</strong> Dans un navigateur, un PDF, un e-mail, une messagerie : appuyez deux fois sur <kbd>Ctrl</kbd>+<kbd>C</kbd> (<kbd>Cmd</kbd>+<kbd>C</kbd>+<kbd>C</kbd> sur Mac).',
-      '<strong>Lisez la traduction.</strong> Une petite fenêtre l’affiche près de la souris, à mesure qu’elle s’écrit, dans la dernière langue que vous avez choisie.',
-      '<strong>Copiez-la, ou poursuivez.</strong> Un clic la copie ; <em>Ouvrir dans la fenêtre</em> la reprend dans la fenêtre ; <kbd>Esc</kbd> ou un clic ailleurs la ferme.',
+      '<strong>Lisez la traduction.</strong> Elle s’affiche progressivement dans une petite fenêtre près du pointeur de la souris, dans la dernière langue que vous avez choisie.',
+      '<strong>Copiez-la ou continuez.</strong> Un clic suffit pour copier la traduction. Choisissez <em>Ouvrir dans la fenêtre</em> pour l’afficher dans la fenêtre principale. Pour fermer la petite fenêtre, appuyez sur <kbd>Esc</kbd> ou cliquez ailleurs.',
     ],
     note: 'Aucun raccourci à configurer, rien à installer dans les autres applications. Sous Linux, il faut une session Wayland et wl-clipboard.',
     alt: 'La petite fenêtre de Ctrl+C+C : une traduction en slovaque, avec Copy et Open in window',
   },
   modes: {
     title: 'Deux modes de fonctionnement. Tous deux hors ligne.',
-    lead: 'Une fois le modèle téléchargé, LingoSmash n’a plus besoin d’Internet : rien de ce que vous traduisez ne quitte votre ordinateur, ni votre réseau.',
+    lead: 'Une fois le modèle téléchargé, LingoSmash fonctionne sans Internet. En mode local, le texte reste sur votre ordinateur. Si vous utilisez votre propre serveur, le texte reste sur votre réseau.',
     local: {
       title: 'Sur votre ordinateur',
-      text: 'L’application, llama.cpp et le modèle sur une seule machine. Le modèle tourne sur son GPU, ou sur le CPU s’il n’y en a pas. Coupez le réseau : la traduction continue.',
-      note: 'Rien à configurer : lancez <code>lingosmash</code> ou la fenêtre, et la première traduction télécharge le modèle.',
+      text: 'L’application, llama.cpp et le modèle s’exécutent sur le même ordinateur. Le modèle utilise le GPU ou, si l’ordinateur n’en a pas, le CPU. Même si vous déconnectez l’ordinateur du réseau, vous pouvez continuer à traduire.',
+      note: 'Rien à configurer. Lancez <code>lingosmash</code> ou ouvrez la fenêtre de l’application. LingoSmash télécharge le modèle lors de la première traduction.',
     },
     server: {
       title: 'Sur votre propre serveur',
-      text: 'L’application sur chaque ordinateur, le modèle sur une seule machine puissante de votre réseau, dans le <code>llama-server</code> de llama.cpp. Les petits portables profitent des traductions du grand modèle, et le texte reste dans votre réseau.',
+      text: 'L’application fonctionne sur chaque ordinateur. Sur une seule machine puissante de votre réseau, le serveur <code>llama-server</code> de llama.cpp exécute le modèle. Vous pouvez ainsi utiliser le grand modèle même sur un petit ordinateur portable. Le texte reste sur votre réseau.',
       note: 'Lancez l’application avec <code>lingosmash --server http://your-server:8080</code>. Le même modèle donne les mêmes traductions que sur l’ordinateur lui-même.',
     },
   },
@@ -65,7 +65,7 @@ const fr: Texts = {
     items: [
       {
         title: 'Se met à jour tout seul',
-        text: 'Une fois par jour, LingoSmash cherche une nouvelle version, si vous le souhaitez. Un clic la télécharge, la vérifie par rapport à la version signée, l’installe et redémarre. Si la nouvelle version ne démarre pas, l’ancienne reprend sa place.',
+        text: 'Si vous le souhaitez, LingoSmash vérifie une fois par jour si une nouvelle version est disponible. Un clic suffit pour lancer la mise à jour. LingoSmash télécharge la nouvelle version, vérifie qu’elle correspond à la version signée, l’installe et redémarre. Si la nouvelle version ne démarre pas, la version précédente est rétablie.',
       },
       {
         title: 'Windows, macOS et Linux',
@@ -77,7 +77,7 @@ const fr: Texts = {
       },
       {
         title: 'Traduisez en tapant',
-        text: 'Deux panneaux, plus de cent langues, et la traduction qui s’affiche à mesure que vous écrivez. Dans un texte copié d’un PDF, les lignes coupées sont d’abord recollées.',
+        text: 'Deux volets, plus de cent langues. La traduction s’affiche à mesure que vous écrivez. Si vous copiez du texte depuis un PDF, LingoSmash commence par supprimer les sauts de ligne indésirables.',
       },
       {
         title: 'Votre texte reste à vous',
@@ -85,7 +85,7 @@ const fr: Texts = {
       },
       {
         title: 'Modèles ouverts',
-        text: 'Hy-MT3 de Tencent (7B, ou 1.8B pour les machines plus modestes) ou TranslateGemma, exécutés par llama.cpp. LingoSmash examine d’abord votre ordinateur et vous indique lequel y tourne bien.',
+        text: 'Vous avez le choix entre Hy-MT3 de Tencent (7B ou 1.8B pour les ordinateurs moins puissants) et TranslateGemma. Les deux modèles fonctionnent avec llama.cpp. LingoSmash examine d’abord votre ordinateur et vous indique quel modèle y fonctionnera bien.',
       },
     ],
   },
@@ -97,37 +97,37 @@ const fr: Texts = {
   },
   server: {
     title: 'Hébergez votre propre serveur',
-    lead: 'Une machine avec un GPU traduit pour tous les ordinateurs de votre réseau. Elle fait tourner le <code>llama-server</code> de llama.cpp avec le modèle ; les applications lui envoient leur texte, et le texte reste dans votre réseau.',
+    lead: 'Un ordinateur équipé d’un GPU traduit pour tous les ordinateurs de votre réseau. Il exécute le serveur <code>llama-server</code> de llama.cpp avec le modèle. Les applications envoient leur texte au serveur et ce texte reste sur votre réseau.',
     callout:
       '<strong>C’est encore le début.</strong> La partie serveur est nouvelle et son interface n’est pas encore prête : pour l’instant, elle se configure avec les commandes ci-dessous, et les applications ne trouvent un serveur que si on les lance avec <code>--server</code>.',
     model: {
       title: 'Le serveur de modèle',
-      text: 'Lancez LingoSmash une fois sur cette machine : il télécharge le modèle dans <code>~/.local/share/lingosmash/models</code> (<code>lingosmash --models</code> les affiche). Démarrez ensuite le conteneur fourni par llama.cpp avec ce modèle :',
+      text: 'Lancez LingoSmash une fois sur cette machine. Il télécharge le modèle dans <code>~/.local/share/lingosmash/models</code>. La commande <code>lingosmash --models</code> affiche la liste des modèles. Démarrez ensuite le conteneur fourni par llama.cpp avec ce modèle :',
       note: '<code>-np 4</code> : quatre traductions en même temps. Sur un GPU : l’image <code>:server-vulkan</code> avec <code>--device /dev/dri</code> (Intel, AMD) ou <code>:server-cuda</code> avec <code>--gpus all</code> (NVIDIA), et <code>-ngl 99</code>. Avec <code>--api-key</code>, il exige une clé.',
     },
     apps: {
       title: 'Les applications',
-      text: 'Sur chaque ordinateur, pointez la fenêtre ou la ligne de commande vers ce serveur :',
+      text: 'Sur chaque ordinateur, connectez l’application au serveur depuis l’interface graphique ou la ligne de commande :',
       note: 'Avec une clé : <code>LINGOSMASH_SERVER_KEY=...</code> dans l’environnement. Le même modèle donne les mêmes traductions que sur l’ordinateur lui-même.',
     },
     api: {
       title: 'Clés et limites, si besoin',
-      text: 'Le serveur LingoSmash se place devant le serveur de modèle avec clés d’API, limite de débit, contrôles de santé et métriques, et plusieurs instances de llama-server derrière lui se partagent le travail. Les applications s’y connectent comme au serveur de modèle ; vos propres programmes en reçoivent les traductions via gRPC.',
+      text: 'Le serveur LingoSmash sert d’intermédiaire entre les applications et le serveur de modèle. Il gère les clés d’API, limite le nombre de requêtes par unité de temps et fournit des contrôles d’état et des métriques. Il peut répartir la charge entre plusieurs instances de llama-server. Les applications s’y connectent comme au serveur de modèle. Vos propres programmes récupèrent les traductions via gRPC.',
       note: 'Avec une clé : <code>LINGOSMASH_SERVER_KEY=...</code>, comme plus haut. Les mêmes traductions que depuis le serveur de modèle. Mise en place, configuration et fichier compose : {readme}.',
     },
   },
   download: {
     title: 'Téléchargement',
-    lead: 'Décompressez et lancez : ni programme d’installation, ni Java à installer. La première traduction télécharge le modèle (5,1 Go ; 1,3 à 7,3 Go pour les autres) une seule fois, après confirmation. Ensuite, LingoSmash se met à jour tout seul.',
+    lead: 'Décompressez l’archive et lancez l’application. Pas de programme d’installation. Inutile d’installer Java. Lors de la première traduction, LingoSmash vous demande si vous souhaitez télécharger le modèle. Ce téléchargement n’a lieu qu’une fois (5,1 Go pour ce modèle, de 1,3 à 7,3 Go pour les autres). Ensuite, LingoSmash se met à jour tout seul.',
     linux: 'x86-64, glibc 2.34 ou plus récente : Ubuntu 22.04, Debian 12, Fedora et d’autres.',
     windows: 'x64. <code>lingosmash.exe</code> pour la ligne de commande, <code>lingosmash-ui.exe</code> pour la fenêtre.',
     macos: 'Apple silicon, le GPU via Metal. Ouvrez <code>LingoSmash.app</code>.',
-    all: 'Toutes les versions, avec leurs sommes de contrôle, sur {releases}.',
-    releases: 'GitHub',
+    all: 'Toutes les versions et leurs sommes de contrôle : {releases}.',
+    releases: 'Versions sur GitHub',
   },
   start: {
     title: 'Premiers pas',
-    lead: 'Dans un terminal, dans le dossier décompressé. Sous Windows, omettez le <code>./</code> ; sous macOS, ouvrez <code>LingoSmash.app</code> pour la fenêtre.',
+    lead: 'Ouvrez un terminal dans le dossier décompressé. Sous Windows, omettez <code>./</code>. Sous macOS, lancez <code>LingoSmash.app</code> pour ouvrir la fenêtre de l’application.',
     check: '# les modèles tourneront-ils bien ici ?',
     translate: '# traduire',
     window: '# la fenêtre',
