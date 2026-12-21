@@ -172,6 +172,18 @@ class LingoSmashServerTest {
     }
 
     @Test
+    fun `a text that always breaks off is given up`() {
+        repeat(6) { fake.refusals += FakeLingoSmashServer.Refusal(Status.UNAVAILABLE.withDescription("stopping"), pieces = 1) }
+        LingoSmashServer(fake.url).use { server ->
+            var restarts = 0
+            val failure = assertFailsWith<Failure> { server.translate("Hi", null, slovak, onRestart = { restarts++ }) {} }
+            assertContains(failure.message!!, "stopping")
+            assertEquals(3, restarts)
+            assertEquals(4, fake.requests.size)
+        }
+    }
+
+    @Test
     fun `abort ends the wait for a busy server`() {
         fake.refusals += FakeLingoSmashServer.Refusal(Status.UNAVAILABLE, retryAfter = 60)
         LingoSmashServer(fake.url).use { server ->
