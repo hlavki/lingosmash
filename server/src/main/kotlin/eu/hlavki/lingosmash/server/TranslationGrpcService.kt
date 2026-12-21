@@ -20,6 +20,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.jboss.logging.Logger
 import eu.hlavki.lingosmash.api.v1.Formality as ApiFormality
 import eu.hlavki.lingosmash.api.v1.Language as ApiLanguage
+import eu.hlavki.lingosmash.api.v1.Waiting as ApiWaiting
 
 /**
  * `lingosmash.v1.TranslationService` of `proto/lingosmash/v1/translator.proto`. The methods run on worker
@@ -31,6 +32,10 @@ class TranslationGrpcService(
     private val registry: MeterRegistry,
     @param:ConfigProperty(name = "quarkus.application.version") private val version: String,
 ) : TranslationService {
+    init {
+        registry.gauge("lingosmash.queue.length", backend) { it.line.length.toDouble() }
+        registry.gauge("lingosmash.queue.expected.wait.seconds", backend) { it.line.expectedWait }
+    }
 
     @Blocking
     override fun translate(request: TranslateRequest): Multi<TranslateResponse> {
@@ -79,6 +84,7 @@ class TranslationGrpcService(
             .map { piece ->
                 when (piece) {
                     is Piece.Text -> TranslateResponse.newBuilder().setText(piece.text).build()
+                    is Piece.Waiting -> TranslateResponse.newBuilder().setWaiting(ApiWaiting.getDefaultInstance()).build()
                     is Piece.Done -> {
                         registry.counter("lingosmash.generated.tokens").increment(piece.generatedTokens.toDouble())
                         TranslateResponse.newBuilder().setDone(
@@ -91,7 +97,8 @@ class TranslationGrpcService(
             }
             .onCompletion().invoke { count("ok") }
             .onCancellation().invoke { count("cancelled") }
-            .onFailure().invoke { _ -> count("failed") }
+            .onFailure().invoke { e -> count(if (e is BusyException) "busy" else "failed") }
+            .onFailure(BusyException::class.java).transform { busy(it as BusyException) }
             .onFailure(BackendException::class.java).transform { unavailable(it as BackendException) }
             .onFailure(RequestException::class.java).transform { invalid(it.message.orEmpty()) }
     }
@@ -134,6 +141,10 @@ class TranslationGrpcService(
         log.warnf("unavailable: %s", e.detail ?: e.message)
         return Status.UNAVAILABLE.withDescription(e.message).asRuntimeException()
     }
+
+    /** UNAVAILABLE, which every client reads with the server's words, and when to come back, for one that does. */
+    private fun busy(e: BusyException): RuntimeException =
+        Status.UNAVAILABLE.withDescription(e.message).asRuntimeException(retryAfter(e.retryAfter))
 
     companion object {
         /** About ten pages, translated paragraph by paragraph. */

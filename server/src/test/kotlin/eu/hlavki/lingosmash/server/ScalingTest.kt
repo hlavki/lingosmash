@@ -6,8 +6,10 @@ import io.smallrye.mutiny.helpers.test.AssertSubscriber
 import java.net.URI
 import java.time.Duration
 import java.util.Optional
+import java.util.concurrent.TimeUnit
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -82,6 +84,45 @@ class ScalingTest {
     }
 
     @Test
+    fun `more requests than slots wait here, and every one is translated`() {
+        val server = fake(slots = 2, pause = 20)
+        val backend = backend(listOf(server.url))
+        backend.model() // the first connection tells the slots
+        val requests = List(12) { i ->
+            backend.translate("Text number $i.", null, german, Profile.HYMT3_7B).collect().asList().subscribeAsCompletionStage()
+        }
+        for ((i, request) in requests.withIndex()) {
+            val pieces = request.get(30, TimeUnit.SECONDS)
+            assertEquals("[German] Text number $i.", pieces.filterIsInstance<Piece.Text>().joinToString("") { it.text })
+        }
+        assertEquals(2, server.mostActive.get(), "never more at the llama-server than its slots")
+        assertEquals(0, backend.line.length)
+    }
+
+    @Test
+    fun `a request that waits is told so`() {
+        val server = fake(slots = 1, pause = 700)
+        val backend = backend(listOf(server.url))
+        val first = backend.translate("One two three.", null, german, Profile.HYMT3_7B).collect().asList().subscribeAsCompletionStage()
+        while (server.active.get() == 0) Thread.sleep(5)
+        val pieces = backend.translate("Hello.", null, german, Profile.HYMT3_7B).collect().asList().await().atMost(Duration.ofSeconds(30))
+        assertEquals(Piece.Waiting, pieces.first())
+        assertTrue(pieces.last() is Piece.Done)
+        assertFalse(Piece.Waiting in first.get(30, TimeUnit.SECONDS), "the first one did not wait")
+    }
+
+    @Test
+    fun `a llama-server that falls over before the client has a word costs nothing`() {
+        val server = fake()
+        server.failures.set(1)
+        assertEquals("[German] Hello there.", translate(backend(listOf(server.url)), "Hello there."))
+        assertEquals(2, server.answers.get())
+        server.failures.set(2)
+        val failure = runCatching { translate(backend(listOf(server.url)), "Hello there.") }.exceptionOrNull()
+        assertTrue(failure is BackendException, "once more, not for ever: $failure")
+    }
+
+    @Test
     fun `no llama-server at all is a clear failure`() {
         val down = fake().also { it.stop() }
         val failure = backend(listOf(down.url)).translate("Hello.", null, german, Profile.HYMT3_7B)
@@ -102,8 +143,8 @@ class ScalingTest {
     }
 }
 
-/** A backend over the llama-servers at [urls], translating [parallel] paragraphs at a time (0: half their slots). */
-internal fun backendOf(urls: List<String>, parallel: Int = 0) = LlamaServerBackend(
+/** A backend over the llama-servers at [urls], translating [parallel] paragraphs at a time (0: half their slots); a wait of [maxWait] s is too long (0: none). */
+internal fun backendOf(urls: List<String>, parallel: Int = 0, maxWait: Int = 0) = LlamaServerBackend(
     object : ServerConfig {
         override fun llamaServer() = object : ServerConfig.LlamaServer {
             override fun url() = urls.map(URI::create)
@@ -117,6 +158,10 @@ internal fun backendOf(urls: List<String>, parallel: Int = 0) = LlamaServerBacke
 
         override fun rateLimit() = object : ServerConfig.RateLimit {
             override fun perMinute() = 0
+        }
+
+        override fun queue() = object : ServerConfig.Queue {
+            override fun maxWaitSeconds() = maxWait
         }
     },
 )

@@ -94,7 +94,11 @@ internal class ByLingoSmashServer(private val server: LingoSmashServer, private 
     ): Translated {
         val asked = System.nanoTime()
         val soFar = StringBuilder()
-        val done = server.translate(text, source, target, second, formality, context = true, detectSource = source == null) { piece ->
+        val done = server.translate(
+            text, source, target, second, formality, context = true, detectSource = source == null,
+            // a translation that broke off is written anew, over the words the window shows of it
+            onRestart = soFar::clear,
+        ) { piece ->
             job.ensureActive()
             if (closing.get()) throw CancellationException("the window closes")
             soFar.append(piece)

@@ -13,6 +13,8 @@ option java_outer_classname = "TranslatorProto";
 // Translations with the model of the server.
 service TranslationService {
   // Translates a text. The translation arrives in pieces as the model writes it, then one TranslationDone.
+  // A server with too much to do refuses with UNAVAILABLE, a caller with too many requests gets RESOURCE_EXHAUSTED;
+  // both carry the trailer "lingosmash-retry-after", the seconds after which to send the same request again.
   rpc Translate(TranslateRequest) returns (stream TranslateResponse);
 
   // The languages the server's model translates into.
@@ -68,10 +70,15 @@ message TranslateResponse {
   oneof event {
     // The next piece of the translation, to append to the pieces before it.
     string text = 1;
-    // The last message of a translation.
+    // The last message of a translation. A stream that ends without it is no whole translation.
     TranslationDone done = 2;
+    // The text waits for its turn, before its first piece or between two paragraphs: sent every few seconds, so
+    // that a client can tell a wait from a server that is gone. A client that does not know it may ignore it.
+    Waiting waiting = 3;
   }
 }
+
+message Waiting {}
 
 message TranslationDone {
   // False when the model stopped at its token limit: the translation is cut short.

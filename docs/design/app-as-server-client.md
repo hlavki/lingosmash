@@ -381,8 +381,8 @@ server's `core/` follows them; with a model here or a llama-server the app's `co
   that says to update.
 - **Splitting a text over 20,000 characters into several requests.** The limit is how the server protects
   itself; a client that goes around it also loses the context between the pieces.
-- **Trying again by itself** after RESOURCE_EXHAUSTED or UNAVAILABLE. The window tries again at the next key;
-  a script decides for itself. See "Not here".
+- **Trying again by itself** after RESOURCE_EXHAUSTED or UNAVAILABLE. Refused here, built after all on 21 December
+  2026, when the server learned to say when to come back (`server-queue.md`).
 - **An exit code of its own for "try again later".** `app/README.md` documents four; a fifth is a new
   behaviour nobody asked for.
 - **A field for the prompt tokens** in `TranslationDone`, for `--stats`. Refused in `server-sync.md` until a
@@ -518,9 +518,6 @@ guessing `http://` or `grpc://` from a bare `host:port` (it could try the wrong 
 
 ## Not here
 
-- **Trying again by itself.** The server's bucket refills by one request a second at the default; a window
-  whose last request was refused shows the server's sentence until the next key. If teams meet that, the
-  window can wait two seconds and ask once more while the text is still the one shown.
 - **`--second LANG` and a detected source on the command line.** Still the owner's to want (`server-sync.md`,
   decision 5). With `RoutedTranslator` in core it is a few lines for a model here and a llama-server, and two
   fields for a LingoSmash server.

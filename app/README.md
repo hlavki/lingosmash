@@ -581,7 +581,10 @@ prompts its model, so a sentence gets the same translation as from the llama-ser
 GitHub checks that word for word). `--profile` is a usage error, since the server prompts its model itself.
 What differs from a llama-server: a request has at most 20,000 characters, the server's keys and rate limit
 decide who may ask, a paragraph too long is refused when its turn comes (the paragraphs before it are written
-already), and `--stats` tells the generated tokens, the first piece and the whole time. A refusal is the
+already), and `--stats` tells the generated tokens, the first piece and the whole time. A server that is busy says
+when to come back, and the program does, for up to ten minutes; one that is stopped and started again gets the text
+again for up to a minute. The command line says so on standard error. A translation that broke off in the middle
+starts again in the window; the command line has printed its words already and ends with exit code 1. A refusal is the
 server's own sentence and exit code 1; what the command line knows before calling stays a usage error (2).
 Over `grpc://` the text and the key travel unencrypted, as over `http://`.
 
@@ -744,9 +747,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 433 tests: 94 in `../core` (languages, prompts,
+`./mvnw -pl app -am verify` (in the repository root) runs 438 tests: 94 in `../core` (languages, prompts,
 paragraph splitting, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 339 in 45 classes here. Of those, most need nothing either (options, log filter,
+which need nothing, and 344 in 45 classes here. Of those, most need nothing either (options, log filter,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need

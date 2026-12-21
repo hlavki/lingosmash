@@ -42,7 +42,8 @@ port 8070, one port for everything:
 - **gRPC**: `lingosmash.v1.TranslationService` with `Translate` (the translation streamed in pieces as
   the model writes it, then a summary), `ListLanguages` and `GetServerInfo`; and gRPC's health service.
 - **`/q/health/ready`**: ready when the llama-server answers and has its model loaded.
-- **`/q/metrics`**: Prometheus: `lingosmash_translations_total{outcome}`, `lingosmash_generated_tokens_total`
+- **`/q/metrics`**: Prometheus: `lingosmash_translations_total{outcome}`, `lingosmash_generated_tokens_total`,
+  `lingosmash_queue_length` (paragraphs that wait), `lingosmash_queue_expected_wait_seconds`
   and gRPC's own `grpc_server_*`.
 
 With [grpcurl](https://github.com/fullstorydev/grpcurl):
@@ -101,13 +102,15 @@ pulled without logging in.
 | `lingosmash.llama-server.api-key` | `LINGOSMASH_LLAMA_SERVER_API_KEY` | none (the llama-server's `--api-key`) |
 | `lingosmash.auth.api-keys` | `LINGOSMASH_AUTH_API_KEYS` | none: no check |
 | `lingosmash.rate-limit.per-minute` | `LINGOSMASH_RATE_LIMIT_PER_MINUTE` | 60; 0 turns it off |
+| `lingosmash.queue.max-wait-seconds` | `LINGOSMASH_QUEUE_MAX_WAIT_SECONDS` | 30; 0: every request waits, however long (see "The line") |
 | `quarkus.http.port` | `QUARKUS_HTTP_PORT` | 8070 |
 
 - **Authentication** (`ApiKeyInterceptor`): with keys set, every call needs `authorization: Bearer <key>`
   with one of them, else UNAUTHENTICATED. Keys are compared as SHA-256 digests in constant time. gRPC's
   health service needs none.
 - **Rate limit** (`RateLimit.kt`): a token bucket per caller (its key, else its address) in the server's
-  memory, RESOURCE_EXHAUSTED beyond it. A burst of the limit passes, then one request per share of the
+  memory, RESOURCE_EXHAUSTED beyond it, with the seconds until the next one in the trailer
+  `lingosmash-retry-after`. A burst of the limit passes, then one request per share of the
   minute.
 - **TLS** is not done here: put the server behind a proxy that does it, or keep it in one's own network.
 
@@ -160,7 +163,7 @@ in [`../app`](../app/README.md)):
 
 The server schedules no inference of its own: llama-server does, with llama.cpp's continuous batching. Its
 `-np N` slots share one context (`-c` is divided among them) and one model; every step computes the next
-token of every slot under way in one batch, and a request beyond the slots waits in its queue. On this
+token of every slot under way in one batch. What is beyond the slots waits in this server ("The line"). On this
 computer (Hy-MT3 7B Q4_K_M, Intel Arc B390 iGPU, Vulkan, 96 tokens per request):
 
 | llama-server | Requests at once | Tokens/s in all | Tokens/s per request |
@@ -205,6 +208,22 @@ the ones made alone, mostly by one synonym: llama.cpp does not promise the same 
 December 2026". Whether vLLM or SGLang would serve many more requests at once on one GPU is read, and its
 measurement planned, in the same note; neither is measured yet.
 
+## The line
+
+As many paragraphs are at the llama-servers as they have slots; the others wait here (`WaitingLine`), and the
+requests take turns, a paragraph each, so that a long text does not hold up a sentence. While a text waits, its
+client gets `Waiting` every five seconds. A request that would wait longer than `lingosmash.queue.max-wait-seconds`
+for its first turn is refused at once with UNAVAILABLE and the trailer `lingosmash-retry-after`, the seconds after
+which to come back; the app does so by itself. How long a wait will be is told from how long the last paragraphs
+took. The line is in memory only: no text is stored.
+
+A paragraph whose llama-server fails before its first word was read is translated once more. A server that is
+stopped finishes what it has, for up to a minute (`quarkus.shutdown.timeout`). Tried on 21 December 2026 with
+Hy-MT3 1.8B on two slots and the app's command line: twelve clients at once with a limit of 3 s all got their whole
+translation, and so did six while the server was stopped and started again. Of six while the llama-server was
+killed and started again, four did; the two whose first words were printed already ended with an error. Why it is
+made so: [`../docs/design/server-queue.md`](../docs/design/server-queue.md).
+
 ## Tests
 
 `./mvnw -pl server -am verify` (in the repository root): core's tests, then the service over gRPC against a
@@ -212,7 +231,9 @@ fake llama-server (`FakeLlamaServer`, whose answer shows which part of the promp
 paragraphs, the API keys and the rate limit switched on, the rate limiter's arithmetic; `ScalingTest` runs
 fake llama-servers with several slots and words that take their time: paragraphs at the same time up to the
 limit and in order, half the slots by default, two llama-servers sharing the work and one that is down left
-out, a caller that goes away closing every answer; `SecondLanguageTest` has a fake that gives back text
+out, a caller that goes away closing every answer, more requests than slots all translated, a paragraph once more
+after a llama-server's failure; `WaitingLineTest` has the turns and the limit, `BusyServiceTest` a burst over gRPC,
+each request translated or told when to come back; `SecondLanguageTest` has a fake that gives back text
 already in the target, as the models do; a paragraph too long for the fake's context is INVALID_ARGUMENT
 without its words; `LoadGeneratorTest` has the load test's counting; a request that turns the context off, one
 whose token limit the fake stops at, and one whose

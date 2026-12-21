@@ -216,6 +216,7 @@ private fun translate(server: LingoSmashServer, text: String, options: Options, 
     var firstPiece: Long? = null
     val done = server.translate(
         text, wishes.source, wishes.target, formality = wishes.formality, context = !options.noContext, maxTokens = options.maxTokens,
+        onRetry = { why, seconds -> stderr.println("lingosmash: $why; trying again in $seconds s") },
     ) { piece ->
         if (firstPiece == null) firstPiece = System.nanoTime()
         stdout.write(piece.toByteArray(Charsets.UTF_8))
