@@ -30,7 +30,7 @@ library), because the server's Quarkus platform brings Kotlin 2.4, whose compile
 whose library runs them; the app builds it with its own Kotlin 2.5.
 
 ```bash
-./mvnw -pl core verify          # in the repository root: its 93 tests, which need nothing
+./mvnw -pl core verify          # in the repository root: its 94 tests, which need nothing
 ```
 
 Its test jar carries the fake llama-server and the recorded prompts (`Oracle`, `oracle.json`) to the app's

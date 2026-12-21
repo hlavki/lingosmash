@@ -208,7 +208,7 @@ class Translator(
             left = minOf(left, generator.contextSize - tokens.size)
             if (left <= 0) return true
             // the line end the model goes on after; TrimmedOutput drops it when nothing follows
-            if (written.length == written.trimEnd().length) {
+            if ('\n' !in written.substring(written.trimEnd().length)) {
                 written.append('\n')
                 answer.write("\n")
             }
