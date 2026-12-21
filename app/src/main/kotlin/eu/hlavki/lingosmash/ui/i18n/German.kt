@@ -85,8 +85,8 @@ object German : Texts {
     override fun betterButSlow(model: String) = "$model übersetzt besser, aber auf diesem Computer langsam."
     override val modelsRunSlowly = "Die Modelle laufen hier langsam."
     override val computerTooSmall = "Dieser Computer ist zu klein für die Modelle."
-    override val elsewhere = "Ein schnellerer Computer in deinem Netzwerk kann für diesen übersetzen: Starte dort llama-server " +
-            "mit dem Modell und gib hier in den Einstellungen seine Adresse ein. Der Text bleibt in deinem Netzwerk."
+    override val elsewhere = "Ein schnellerer Computer in deinem Netzwerk kann die Übersetzung übernehmen. Starte dort " +
+            "llama-server mit dem Modell und gib hier in den Einstellungen die Serveradresse ein. Der Text bleibt in deinem Netzwerk."
 
     private fun about(tokensPerSecond: Double?) = tokensPerSecond?.let { ", etwa ${tokensPerSecond(it)}" } ?: ""
 
@@ -109,7 +109,7 @@ object German : Texts {
     override val thisWindow = "Dieses Fenster"
     override val lookDaily = "Täglich nach neuen Versionen suchen"
     override val asksGitHubDaily = "Fragt GitHub einmal am Tag"
-    override val translateWith = "Übersetzen mit"
+    override val translateWith = "Wer soll übersetzen?"
     override val aServer = "Ein Server"
     override val serverAddress = "Adresse"
     override val serverKey = "API-Schlüssel, falls nötig"
@@ -118,7 +118,8 @@ object German : Texts {
     override fun connectedTo(model: String) = "Verbunden: $model"
     override val noServerAddress = "Gib eine Adresse wie http://host:8080 oder grpc://host:8070 ein."
     override val serverNotReached = "Der Server ist nicht erreichbar."
-    override val serverGetsText = "Der Text, den du übersetzt, geht an diesen Server. Nur https:// und grpcs:// verschlüsseln ihn unterwegs."
+    override val serverGetsText = "Der Text, den du übersetzt, wird an diesen Server gesendet. Die Übertragung ist nur verschlüsselt, " +
+            "wenn die Adresse mit https:// oder grpcs:// beginnt."
     override val serverOutdated = "Der Server ist veraltet: Manche Einstellungen wirken nicht"
     override val checkingComputer = "Dieser Computer wird geprüft…"
     override fun onThisComputer(size: String) = "$size auf diesem Computer"
