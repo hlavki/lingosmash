@@ -4,7 +4,7 @@ package eu.hlavki.lingosmash.ui.i18n
 object English : Texts {
     override val decimalSeparator = '.'
 
-    override fun tokensPerSecond(perSecond: Double, digits: Int) = "${decimal(perSecond, digits)} tokens/s"
+    override fun tokensPerSecond(perSecond: Double, digits: Int) = decimal(perSecond, digits).let { "$it ${if (it == "1") "token" else "tokens"}/s" }
 
     override val loadingModel = "Loading the model…"
     override fun checkingModel(model: String) = "Checking $model"
@@ -65,9 +65,10 @@ object English : Texts {
 
     override fun runsWellHere(tokensPerSecond: Double?) = "Runs well here" + about(tokensPerSecond)
     override fun slowHere(tokensPerSecond: Double?) = "Slow here" + about(tokensPerSecond)
-    override val tooSlow = "Too slow for this computer"
+    override fun tooSlow(tokensPerSecond: Double?) = "Too slow for this computer" + about(tokensPerSecond)
     override val needsMoreMemory = "Needs more memory than this computer has"
     override val noDiskSpace = "Not enough free disk space for it"
+    override fun needed(size: String) = "$size needed"
     override fun slowOnThisComputer(tokensPerSecond: Double?) = "Slow on this computer" + about(tokensPerSecond)
     override val tooBigForMemory = "Too big for this computer's memory"
     override val serverRunsModel = "The model runs on the server: this computer only sends it the text."

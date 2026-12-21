@@ -10,7 +10,7 @@ object Danish : Texts {
 
     override fun languageName(language: Language) = names.of(language)
 
-    override fun tokensPerSecond(perSecond: Double, digits: Int) = "${decimal(perSecond, digits)} tokens/s"
+    override fun tokensPerSecond(perSecond: Double, digits: Int) = decimal(perSecond, digits).let { "$it ${if (it == "1") "token" else "tokens"}/s" }
 
     override val loadingModel = "Indlæser modellen…"
     override fun checkingModel(model: String) = "Kontrollerer $model"
@@ -71,9 +71,10 @@ object Danish : Texts {
 
     override fun runsWellHere(tokensPerSecond: Double?) = "Kører godt her" + about(tokensPerSecond)
     override fun slowHere(tokensPerSecond: Double?) = "Langsom her" + about(tokensPerSecond)
-    override val tooSlow = "For langsom til denne computer"
+    override fun tooSlow(tokensPerSecond: Double?) = "For langsom til denne computer" + about(tokensPerSecond)
     override val needsMoreMemory = "Kræver mere hukommelse, end denne computer har"
     override val noDiskSpace = "Ikke nok ledig diskplads til den"
+    override fun needed(size: String) = "$size kræves"
     override fun slowOnThisComputer(tokensPerSecond: Double?) = "Langsom på denne computer" + about(tokensPerSecond)
     override val tooBigForMemory = "For stor til denne computers hukommelse"
     override val serverRunsModel = "Modellen kører på serveren: denne computer sender den kun teksten."

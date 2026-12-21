@@ -16,7 +16,7 @@ object French : Texts {
     override fun gigabytes(bytes: Long) = "${decimal(bytes / 1e9)} Go"
     override fun gibibytes(bytes: Long) = "${decimal(bytes / (1024.0 * 1024 * 1024))} Gio"
     override fun megabytesPerSecond(bytesPerSecond: Double) = "${decimal(bytesPerSecond / 1e6, digits = 0)} Mo/s"
-    override fun tokensPerSecond(perSecond: Double, digits: Int) = "${decimal(perSecond, digits)} jetons/s"
+    override fun tokensPerSecond(perSecond: Double, digits: Int) = decimal(perSecond, digits).let { "$it ${if (it == "1") "jeton" else "jetons"}/s" }
 
     override val loadingModel = "Chargement du modèle…"
     override fun checkingModel(model: String) = "Vérification de $model"
@@ -78,9 +78,10 @@ object French : Texts {
 
     override fun runsWellHere(tokensPerSecond: Double?) = "Fonctionne bien ici" + about(tokensPerSecond)
     override fun slowHere(tokensPerSecond: Double?) = "Lent ici" + about(tokensPerSecond)
-    override val tooSlow = "Trop lent pour cet ordinateur"
+    override fun tooSlow(tokensPerSecond: Double?) = "Trop lent pour cet ordinateur" + about(tokensPerSecond)
     override val needsMoreMemory = "Demande plus de mémoire que n’en a cet ordinateur"
     override val noDiskSpace = "Pas assez d’espace libre sur le disque"
+    override fun needed(size: String) = "$size nécessaires"
     override fun slowOnThisComputer(tokensPerSecond: Double?) = "Lent sur cet ordinateur" + about(tokensPerSecond)
     override val tooBigForMemory = "Trop gros pour la mémoire de cet ordinateur"
     override val serverRunsModel = "Le modèle tourne sur le serveur$NB: cet ordinateur ne lui envoie que le texte."

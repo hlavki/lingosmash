@@ -393,7 +393,10 @@ them without a display.
   popup (at the first start it is the system's language). **Check this computer**, under the models, shows the measurements of `lingosmash --check`
   and what to do: the best model that runs well here, else a faster computer in one's own network running
   llama-server (see "A llama-server").
-  A page longer than the dialog shows a scrollbar that stays in view and fades at the edge where it goes on.
+  Of a model that does not run here it tells why in the window's language: the memory or the disk space it needs,
+  or how slow it would be. The command line's longer sentence, with what to do, stays English.
+  What is longer than its dialog, a page here or the check, shows a scrollbar that stays in view and fades at the
+  edge where it goes on (`Scrolling.kt`).
 - **A server in the settings.** *Models*, *Translate with: A server* asks for an address, as `--server` takes it,
   and the API key if the server wants one (`ServerSettings.kt`). Connect asks the server first: only one that
   answers takes the place of what translates now, and else the page says why not. *This computer* goes back to the
@@ -411,7 +414,7 @@ them without a display.
   octets (`5,1 Go`), as the website writes them. The texts are Kotlin (`i18n/`): each language implements
   `Texts`, so that a text missing in one does not compile, and words its sentences whole, with its own plurals
   (`1 znak`, `3 znaky`, `5 znakov`). What the window passes on from the code it shares with the command line
-  stays English: a failure's message, the system check's problems, the device a model runs on, the labels of
+  stays English: a failure's message, the device a model runs on, the labels of
   the files it offers to free. So do the command line, `--help` and what `-v` logs. The languages to
   translate between have their names in the window's language too, small in a sentence ("Už je to slovenčina,
   preto angličtina") and with a capital in a list ("Nemčina"); English keeps the models' own. They are CLDR's, as
@@ -495,7 +498,7 @@ thread, a translation as a cancellable coroutine), `TranslationSide.kt` (how it 
 by a LingoSmash server), `TranslatorModel.kt` (what the window shows, without
 drawing; `TranslatorModelTest` drives it with a fake engine), `TranslatorScreen.kt` (the Compose screen),
 `WindowMenu.kt` (the menu, the check and about dialogs, and the advice they give), `SettingsDialog.kt` (the
-settings), `ServerSettings.kt` (this computer or a server, as they choose it), `WindowSettings.kt` (what is remembered), `UiMain.kt` (the start: what ends before there is a window, and
+settings), `Scrolling.kt` (a dialog longer than its room), `ServerSettings.kt` (this computer or a server, as they choose it), `WindowSettings.kt` (what is remembered), `UiMain.kt` (the start: what ends before there is a window, and
 what the window is made of), `UiOptions.kt` (the command line), `TranslatorApp.kt` (tray, window and popup put
 together, and the requests they answer), `TranslatorWindows.kt` (which of the two windows shows, and the windows
 themselves), `SelfUpdate.kt` (the window's steps of an update), `SmokeTest.kt`, `Brand.kt`, `SingleInstance.kt`,
@@ -749,7 +752,7 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 `./mvnw -pl app -am verify` (in the repository root) runs 438 tests: 94 in `../core` (languages, prompts,
 paragraph splitting, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 345 in 45 classes here. Of those, most need nothing either (options, log filter,
+which need nothing, and 351 in 46 classes here. Of those, most need nothing either (options, log filter,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need

@@ -68,6 +68,14 @@ class TextsTest {
     }
 
     @Test
+    fun `a slow model's few tokens are counted with their plurals`() {
+        assertEquals(listOf("1 token/s", "2 tokens/s"), listOf(1.2, 2.0).map { English.tokensPerSecond(it) })
+        assertEquals(listOf("1 token/s", "3 tokeny/s", "5 tokenov/s"), listOf(1.2, 3.0, 5.0).map { Slovak.tokensPerSecond(it) })
+        assertEquals(listOf("1 token/s", "3 tokeny/s", "5 tokenů/s"), listOf(1.2, 3.0, 5.0).map { Czech.tokensPerSecond(it) })
+        assertEquals("1 jeton/s", French.tokensPerSecond(1.2))
+    }
+
+    @Test
     fun `Slovak and Czech count characters with their plurals`() {
         assertEquals(listOf("1 znak", "3 znaky", "5 znakov", "0 znakov"), listOf(1, 3, 5, 0).map(Slovak::characters))
         assertEquals(listOf("1 znak", "4 znaky", "12 znaků"), listOf(1, 4, 12).map(Czech::characters))

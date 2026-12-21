@@ -41,7 +41,8 @@ enum class Fit(val usable: Boolean) {
 
 /**
  * How [model] would run here. [tokensPerSecond] is an estimate, null on a discrete GPU (fast, but not
- * estimated); [device] is where it would compute; [problem] says what is wrong for a fit that is not usable.
+ * estimated); [device] is where it would compute; [problem] says what is wrong for a fit that is not usable, in
+ * the command line's English; [needed] is the memory or the disk space, in bytes, when there is too little of it.
  */
 class Verdict(
     val model: KnownModel,
@@ -49,7 +50,8 @@ class Verdict(
     val tokensPerSecond: Double?,
     val device: String,
     val notes: List<String>,
-    val problem: String?
+    val problem: String?,
+    val needed: Long? = null,
 )
 
 /**
@@ -164,14 +166,17 @@ object SystemCheck {
         }
 
         val problem: String?
+        var needed: Long? = null
         val fit = when {
             !downloaded && machine.freeDisk < model.bytes + GIB / 2 -> {
+                needed = model.bytes + GIB / 2
                 problem = "${model.id} needs ${model.size} in ${machine.modelsDir}, which has ${gb(machine.freeDisk)} free: " +
                         "free some space, or set LINGOSMASH_MODELS to a folder on another disk"
                 Fit.NO_DISK
             }
 
             machine.totalMemory < need + SYSTEM_RESERVE -> {
+                needed = need
                 problem = "${model.id} needs ${gib(need)} of memory, and this computer has ${gib(machine.totalMemory)} in all"
                 Fit.NO_MEMORY
             }
@@ -189,7 +194,7 @@ object SystemCheck {
         if (fit.usable && machine.availableMemory < need) {
             notes += "only ${gib(machine.availableMemory)} of memory is free now, ${gib(need)} needed: close other programs"
         }
-        return Verdict(model, fit, speed, device, notes, problem)
+        return Verdict(model, fit, speed, device, notes, problem, needed)
     }
 
     /** The verdicts on all known models. */
