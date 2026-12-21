@@ -60,8 +60,9 @@ for slots in ${SLOTS:-4 8 16}; do
         -np "$slots" -c $((slots * 2048)) --metrics ${LLAMA_ARGS:-} > "$out/llama-server-$slots.log" 2>&1 &
     pids+=($!)
     wait_for http://127.0.0.1:18931/health "$out/llama-server-$slots.log"
+    # no limits: every request is measured, however long it waits
     QUARKUS_HTTP_PORT=18970 LINGOSMASH_LLAMA_SERVER_URL=http://127.0.0.1:18931 LINGOSMASH_RATE_LIMIT_PER_MINUTE=0 \
-        java -jar "$server/target/quarkus-app/quarkus-run.jar" > "$out/server-$slots.log" 2>&1 &
+        LINGOSMASH_QUEUE_MAX_WAIT_SECONDS=0 java -jar "$server/target/quarkus-app/quarkus-run.jar" > "$out/server-$slots.log" 2>&1 &
     pids+=($!)
     wait_for http://127.0.0.1:18970/q/health/ready "$out/server-$slots.log"
     echo "== $(basename "$model"), -np $slots"
