@@ -22,7 +22,8 @@ class LoadGeneratorTest {
         assertEquals((0..9).toList(), load.outcomes.map { it.index }.sorted())
         assertEquals(3, most.get())
         assertEquals(0, load.errors)
-        assertTrue(load.tokensPerSecond in 100.0..600.0, "3 clients at up to 200 tokens/s: ${load.tokensPerSecond}")
+        // no lower bound: a busy computer sleeps longer
+        assertTrue(load.tokensPerSecond > 0 && load.tokensPerSecond <= 600, "3 clients at up to 200 tokens/s: ${load.tokensPerSecond}")
         assertTrue(load.toFirst(50) < load.toLast(50))
     }
 

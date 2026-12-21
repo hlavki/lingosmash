@@ -42,6 +42,10 @@ stop() {
     pids=()
 }
 trap stop EXIT
+# a server that is there already would be measured in place of the one started here
+for port in 18931 18970; do
+    if (exec 3<> "/dev/tcp/127.0.0.1/$port") 2> /dev/null; then die "port $port is in use"; fi
+done
 wait_for() { # URL LOG
     for _ in $(seq 120); do curl -fs "$1" > /dev/null && return; sleep 0.5; done
     tail -n 20 "$2" >&2
