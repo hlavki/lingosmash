@@ -112,6 +112,27 @@ class ScalingTest {
     }
 
     @Test
+    fun `a client that goes away while its language waits to be asked for asks nothing`() {
+        val server = fake(slots = 1, pause = 300)
+        val backend = backend(listOf(server.url))
+        // its translation takes the slot, and another text waits: the language question comes after that one
+        val subscriber = backend.translate("Hello.", null, german, Profile.HYMT3_7B, detect = true)
+            .subscribe().withSubscriber(AssertSubscriber.create<Piece>(100))
+        while (server.active.get() == 0) Thread.sleep(5)
+        val long = backend.translate("One two three four five six.", null, german, Profile.HYMT3_7B).collect().asList().subscribeAsCompletionStage()
+        while (server.answers.get() < 2) Thread.sleep(5)
+        val deadline = System.nanoTime() + 5_000_000_000
+        while (backend.line.length == 0 && System.nanoTime() < deadline) Thread.sleep(5)
+        assertEquals(1, backend.line.length, "the question waits")
+        subscriber.cancel()
+        while (backend.line.length > 0 && System.nanoTime() < deadline) Thread.sleep(5)
+        assertEquals(0, backend.line.length, "its place is free at once")
+        assertEquals(1, server.active.get(), "at once: the other text is still being translated")
+        assertTrue(long.get(30, TimeUnit.SECONDS).last() is Piece.Done)
+        assertEquals(2, server.answers.get(), "the question was never sent")
+    }
+
+    @Test
     fun `a llama-server that falls over before the client has a word costs nothing`() {
         val server = fake()
         server.failures.set(1)
