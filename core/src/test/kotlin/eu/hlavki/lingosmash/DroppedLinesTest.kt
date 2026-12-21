@@ -52,6 +52,11 @@ class DroppedLinesTest {
     }
 
     @Test
+    fun `what it left out begins a line, also after an answer that ends with a space`() {
+        assertEquals("Jeden. \nDva.\n", translate(Answering("Jeden. ", "Dva."), "One.\nTwo.").text)
+    }
+
+    @Test
     fun `lines the model joined stay joined, when it has nothing to add`() {
         val generator = Answering("Jedna veta na dvoch riadkoch.", "")
         val run = translate(generator, "One sentence\non two lines.")
