@@ -70,8 +70,11 @@ class Translator(
     var firstTokenAt: Long? = null
         private set
 
-    /** A prompt as [tokens], the most tokens its answer may have, and how many [lines] the text in it has. */
-    class Prompt(val tokens: IntArray, val maxNewTokens: Int, val lines: Int)
+    /**
+     * A prompt as [tokens], the most tokens its answer may have, and how many [lines] the text in it has.
+     * [alone] is the prompt without the background, for one that has it.
+     */
+    class Prompt(val tokens: IntArray, val maxNewTokens: Int, val lines: Int, val alone: Prompt? = null)
 
     /**
      * The whole prompt for [text] as tokens, with [background] (the text before it) when there is one and it
@@ -90,7 +93,8 @@ class Translator(
         val withBackground = background?.takeIf { context && profile.takesHints && it.isNotBlank() }
             ?.let { prefixTokens(it) + textTokens + suffix }
             ?.takeIf { it.size + 2 * textTokens.size + 16 <= contextSize }
-        val tokens = withBackground ?: (prefix + textTokens + suffix)
+        val alone = prefix + textTokens + suffix
+        val tokens = withBackground ?: alone
         // Checked here, not left to llama.cpp: the context must have room for the prompt and some answer.
         if (tokens.size + 16 > contextSize) {
             throw ParagraphTooLong(
@@ -105,7 +109,8 @@ class Translator(
         // The limit is there to stop a model that has started to repeat itself. A translation can need
         // several times the tokens of its source (Chinese to Slovak was seen to take 5.3 times), so: 8 times.
         val limit = maxTokens ?: maxOf(128, 8 * textTokens.size)
-        return Prompt(tokens, minOf(limit, contextSize - tokens.size), lines = trimmed.lines().size)
+        fun of(tokens: IntArray, alone: Prompt?) = Prompt(tokens, minOf(limit, contextSize - tokens.size), trimmed.lines().size, alone)
+        return of(tokens, alone = if (withBackground == null) null else of(alone, alone = null))
     }
 
     /**
@@ -183,13 +188,14 @@ class Translator(
      * What becomes of a paragraph: a code block is [copied] as it stands ([CodeBlocks]); anything else goes to
      * the model as [prompt], a quoted paragraph without its markers, which its translation gets back ([quote]).
      */
-    private class Part(val copied: String?, val prompt: Prompt?, val quote: Quote?)
+    private class Part(val copied: String?, val text: String, val prompt: Prompt?, val quote: Quote?)
 
     private fun part(texts: List<String>, i: Int): Part {
         val text = texts[i]
-        if (CodeBlocks.isBlock(text)) return Part(copied = text, prompt = null, quote = null)
+        if (CodeBlocks.isBlock(text)) return Part(copied = text, text, prompt = null, quote = null)
         val quote = Quote.of(text)
-        return Part(copied = null, prompt(quote?.text ?: text, background(texts, i)), quote)
+        val asked = (quote?.text ?: text).trim()
+        return Part(copied = null, asked, prompt(asked, background(texts, i)), quote)
     }
 
     private fun write(part: Part, out: OutputStream): Boolean {
@@ -197,7 +203,15 @@ class Translator(
             out.write(part.copied.toByteArray())
             return true
         }
-        return generate(part.prompt!!, part.quote?.marked(out) ?: out)
+        val prompt = part.prompt!!
+        val marked = part.quote?.marked(out) ?: out
+        val alone = prompt.alone?.takeIf { profile.confusesBackground } ?: return generate(prompt, marked)
+        val watch = BackgroundWatch(part.text, marked)
+        return try {
+            generate(prompt, watch).also { watch.release() }
+        } catch (_: BackgroundTranslated) {
+            generate(alone, marked)
+        }
     }
 
     private fun background(texts: List<String>, i: Int): String? = if (context) backgroundOf(texts, i) else null
