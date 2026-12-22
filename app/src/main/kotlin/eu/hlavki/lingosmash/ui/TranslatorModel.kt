@@ -8,8 +8,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import eu.hlavki.lingosmash.Failure
@@ -241,12 +245,20 @@ class TranslatorModel(
     /** The work of one request, in its job: [request] from [from] into [to], [after] milliseconds from now. */
     private suspend fun perform(request: String, from: Language?, to: Language, after: Long) {
         val job = currentCoroutineContext().job
-        val show = { partial: String -> job.whileCurrent { translation = partial } }
+        val soFar = MutableStateFlow<String?>(null)
         delay(after)
         job.whileCurrent { busy = true }
         try {
             // a text already in the target goes into the second language: the engine follows core's rule
-            val result = engine.translate(request, from, to, secondFor(to), show)
+            val result = coroutineScope {
+                val showing = launch {
+                    soFar.filterNotNull().collect { partial ->
+                        job.whileCurrent { translation = partial }
+                        delay(SHOWN_EVERY)
+                    }
+                }
+                engine.translate(request, from, to, secondFor(to)) { soFar.value = it }.also { showing.cancelAndJoin() }
+            }
             val into = result.language
             job.whileCurrent {
                 redirected = into.takeIf { it != to }
@@ -277,6 +289,7 @@ class TranslatorModel(
             currentCoroutineContext().ensureActive()
             val why = if (e is Failure) Ending.Failed(e.message.orEmpty()) else Ending.Unexpected(e.message ?: e.javaClass.simpleName)
             job.whileCurrent {
+                soFar.value?.let { translation = it }
                 failed = true
                 ending = why
             }
@@ -297,6 +310,12 @@ class TranslatorModel(
     }
 
 }
+
+/**
+ * Milliseconds between two looks at a translation that comes: often enough to seem written before one's eyes. For
+ * each the whole text is laid out and the window drawn anew, which after every token took more than the rest of the work.
+ */
+private const val SHOWN_EVERY = 60L
 
 /** How a translation ended: what [TranslatorModel.note] says of it, worded in the window's language when it is read. */
 private sealed interface Ending {

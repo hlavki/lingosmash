@@ -330,7 +330,7 @@ private fun SourcePane(model: TranslatorModel, paste: () -> String?, documents: 
 private fun TranslationPane(model: TranslatorModel, copy: (String) -> Unit, modifier: Modifier) = Column(modifier) {
     // the bar keeps its place, so that the text does not jump when a translation starts
     Box(Modifier.fillMaxWidth().height(3.dp)) {
-        if (model.busy) LinearProgressIndicator(Modifier.fillMaxSize())
+        if (model.busy) BusyBar(Modifier.fillMaxSize())
     }
     SelectionContainer(Modifier.weight(1f).fillMaxWidth()) {
         Text(
