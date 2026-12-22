@@ -1,5 +1,6 @@
 package eu.hlavki.lingosmash
 
+import java.io.ByteArrayOutputStream
 import java.io.OutputStream
 
 /**
@@ -51,10 +52,11 @@ class Translator(
     private val prefix = prefixTokens(background = null)
     private val suffix = generator.tokenize(profile.suffix, addSpecial = false, parseSpecial = true)
 
-    private fun prefixTokens(background: String?): IntArray =
-        profile.prefixParts(source, target, background, formality).withIndex().fold(IntArray(0)) { tokens, (i, part) ->
-            tokens + generator.tokenize(part.text, addSpecial = i == 0, parseSpecial = part.own)
-        }
+    private fun prefixTokens(background: String?): IntArray = tokensOf(profile.prefixParts(source, target, background, formality))
+
+    private fun tokensOf(parts: List<PromptPart>): IntArray = parts.withIndex().fold(IntArray(0)) { tokens, (i, part) ->
+        tokens + generator.tokenize(part.text, addSpecial = i == 0, parseSpecial = part.own)
+    }
 
     // Totals for --stats.
     var promptTokens = 0
@@ -139,6 +141,43 @@ class Translator(
      * paragraphs of a text at the same time (the server, on several slots). Writes as [translate] does.
      */
     fun translateParagraph(texts: List<String>, i: Int, out: OutputStream): Boolean = write(part(texts, i), out)
+
+    /**
+     * Translates paragraph [i] of [texts], which is [text] without its formatting, and keeps the formatting.
+     *
+     * A model asked for a text with tags in it follows them more than the sentence ("is <2>not</2> renewed" lost
+     * its verb). So the words come from a translation without tags, and the model then writes them once more
+     * with the tags in. When it loses some, it is asked for the text with tags straight away; when that fails as
+     * well, the translation has no formatting. A paragraph without formatting is asked for once.
+     */
+    fun <F : Any> translateFormatted(text: FormattedText<F>, texts: List<String>, i: Int): FormattedTranslation<F> {
+        val plain = ByteArrayOutputStream()
+        val complete = translateParagraph(texts, i, plain)
+        val translation = plain.toString(Charsets.UTF_8)
+        if (complete && text.isFormatted) {
+            val asked = sequenceOf(
+                { profile.referenceParts(target, text.plain, translation)?.let(::tokensOf) },
+                { prefix },
+            )
+            for (before in asked) {
+                val prompt = before()?.let { promptThatFits(it, text.tagged) } ?: continue
+                val answer = ByteArrayOutputStream()
+                if (!generate(prompt, answer)) continue
+                val pieces = text.read(answer.toString(Charsets.UTF_8), translation) ?: continue
+                return FormattedTranslation(pieces, formatKept = true, complete = true)
+            }
+        }
+        return FormattedTranslation(text.unformatted(translation), formatKept = !text.isFormatted, complete)
+    }
+
+    /** The prompt for [text] after the tokens [before], or null when it leaves no room for an answer as long as the text. */
+    private fun promptThatFits(before: IntArray, text: String): Prompt? {
+        val textTokens = generator.tokenize(text, addSpecial = false, parseSpecial = false)
+        val tokens = before + textTokens + suffix
+        val left = generator.contextSize - tokens.size
+        if (left < 2 * textTokens.size + 16) return null
+        return Prompt(tokens, minOf(maxTokens ?: maxOf(128, 8 * textTokens.size), left), lines = text.lines().size)
+    }
 
     /**
      * What becomes of a paragraph: a code block is [copied] as it stands ([CodeBlocks]); anything else goes to
