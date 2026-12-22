@@ -776,9 +776,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 482 tests: 106 in `../core` (languages, prompts,
+`./mvnw -pl app -am verify` (in the repository root) runs 486 tests: 106 in `../core` (languages, prompts,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 376 in 50 classes here. Of those, most need nothing either (options, log filter, documents made by the tests,
+which need nothing, and 380 in 50 classes here. Of those, most need nothing either (options, log filter, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need

@@ -10,7 +10,9 @@ import org.w3c.dom.Element
 import org.xml.sax.SAXException
 import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
+import java.nio.file.StandardOpenOption
 import java.util.zip.ZipEntry
 import java.util.zip.ZipException
 import java.util.zip.ZipFile
@@ -91,11 +93,12 @@ class TextDocument private constructor(private val file: Path, val format: Docum
 
     /** Writes the document as it is now to [target], which must not exist; every other entry of the file is copied. */
     fun write(target: Path) {
-        // next to it first: a file with the name asked for is a whole document
-        val unfinished = target.resolveSibling(target.fileName.toString() + ".part")
+        // next to it first: a file with the name asked for is a whole document. A file that is there already is not ours
+        val unfinished = generateSequence(1) { it + 1 }.map { target.resolveSibling("${target.fileName}.part${if (it == 1) "" else "$it"}") }
+            .first { Files.notExists(it, LinkOption.NOFOLLOW_LINKS) }
         try {
             ZipFile(file.toFile()).use { zip ->
-                ZipOutputStream(Files.newOutputStream(unfinished)).use { out ->
+                ZipOutputStream(Files.newOutputStream(unfinished, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)).use { out ->
                     // a file can list a name twice; the last one counts, as it does for whoever reads it
                     for (entry in zip.entries().asSequence().map { it.name }.distinct().map(zip::getEntry)) {
                         val part = parts[entry.name]
@@ -121,8 +124,8 @@ class TextDocument private constructor(private val file: Path, val format: Docum
     }
 
     companion object {
-        /** The most bytes a part of the file may have unpacked: thousands of pages. A small file can hold any size. */
-        private const val MAX_PART = 128 shl 20
+        /** The most bytes the texts of the file may have unpacked, together: thousands of pages. A small file can hold any size. */
+        private const val MAX_TEXT = 128 shl 20
 
         private val WORD_PARTS = Regex(""".*wordprocessingml\.(?:document\.main|template\.main|header|footer|footnotes|endnotes)\+xml|application/vnd\.ms-word\.(?:document|template)\.macroEnabled\.main\+xml""")
 
@@ -156,6 +159,9 @@ class TextDocument private constructor(private val file: Path, val format: Docum
                 throw Failure("$file is damaged: ${e.message}")
             } catch (e: IOException) {
                 throw Failure("cannot read $file: ${describe(e)}")
+            } catch (_: OutOfMemoryError) {
+                // what was read of it is let go: the program goes on
+                throw Failure("$file needs more memory than this program may take")
             }
         }
 
@@ -164,14 +170,19 @@ class TextDocument private constructor(private val file: Path, val format: Docum
         private fun protected(file: Path) = Failure("$file is protected with a password: save it without one")
 
         private fun ZipFile.parse(names: List<String>, file: Path): Map<String, Document> {
-            val parts = names.distinct().mapNotNull { name -> getEntry(name)?.let { name to Xml.parse(read(it)) } }.toMap()
+            var left = MAX_TEXT
+            val parts = names.distinct().mapNotNull(::getEntry).associate { entry ->
+                val bytes = read(entry, left)
+                left -= bytes.size
+                entry.name to Xml.parse(bytes)
+            }
             if (parts.isEmpty()) throw Failure("$file is damaged: it has no text part")
             return parts
         }
 
-        private fun ZipFile.read(entry: ZipEntry): ByteArray {
-            val bytes = getInputStream(entry).use { it.readNBytes(MAX_PART) }
-            if (bytes.size == MAX_PART) throw IOException("${entry.name} in it is too big")
+        private fun ZipFile.read(entry: ZipEntry, most: Int = MAX_TEXT): ByteArray {
+            val bytes = getInputStream(entry).use { it.readNBytes(most) }
+            if (bytes.size == most) throw IOException("${entry.name} in it is too big")
             return bytes
         }
 

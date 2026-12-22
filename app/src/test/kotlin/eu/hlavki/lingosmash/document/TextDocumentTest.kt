@@ -78,6 +78,26 @@ class TextDocumentTest {
     }
 
     @Test
+    fun `a file with the name of the unfinished translation stays as it was`() {
+        val document = TextDocument.open(DocumentFiles.docx(dir, "<w:p><w:r><w:t>Hello</w:t></w:r></w:p>"))
+        val target = document.nameFor("sk")
+        val own = Files.writeString(target.resolveSibling("report.sk.docx.part"), "my own")
+        document.write(target)
+        assertEquals("my own", Files.readString(own))
+        assertEquals(listOf("report.docx", "report.sk.docx", "report.sk.docx.part"), Files.list(dir).use { files -> files.map { it.fileName.toString() }.sorted().toList() })
+    }
+
+    @Test
+    fun `parts that together are too big are refused`() {
+        // 90 MB each, and a small file for all that
+        val part = ByteArray(90 shl 20) { ' '.code.toByte() }
+        "<x>".toByteArray().copyInto(part)
+        "</x>".toByteArray().copyInto(part, part.size - 4)
+        val file = DocumentFiles.zip(dir.resolve("big.odt"), mapOf("mimetype" to DocumentFiles.ODT.toByteArray(), "content.xml" to part, "styles.xml" to part))
+        assertContains(refusal(file), "styles.xml in it is too big")
+    }
+
+    @Test
     fun `a document cannot make the program read another file`() {
         val secret = Files.writeString(dir.resolve("secret.txt"), "secret")
         val xml = """<!DOCTYPE x [<!ENTITY s SYSTEM "${secret.toUri()}">]><x>&s;</x>"""

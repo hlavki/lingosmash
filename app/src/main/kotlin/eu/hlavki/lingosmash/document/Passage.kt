@@ -11,13 +11,36 @@ internal class Passage private constructor(
     /** The format most of the passage has: its words need no tag. */
     private val base: Format,
     val text: FormattedText<Inline>,
+    /** What stays as it is and has words the model reads: the fields. */
+    private val fields: List<Kept>,
 ) {
-    fun inlines(translation: FormattedTranslation<Inline>): List<Inline> = before + translation.pieces.map { piece ->
+    fun inlines(translation: FormattedTranslation<Inline>): List<Inline> = before + translation.pieces.flatMap { piece ->
         when (val format = piece.format) {
-            is Kept, is Tab -> format
-            is Words? -> Words(writable(piece.text!!), format?.format ?: base)
+            is Kept, is Tab -> listOf(format)
+            is Words? -> {
+                val words = Words(writable(piece.text!!), format?.format ?: base)
+                if (translation.formatKept) listOf(words) else withFields(words)
+            }
         }
     } + after
+
+    /**
+     * The model lost the tags, and [words] have the fields' words among the others: a page number would be the same on
+     * every page. Where they are as they were, the field is put back; one whose words were translated stays words.
+     */
+    private fun withFields(words: Words): List<Inline> {
+        val inlines = mutableListOf<Inline>()
+        var from = 0
+        for (field in fields) {
+            val shown = Regex("""(?<![\p{L}\p{N}])${Regex.escape(field.shown.trim())}(?![\p{L}\p{N}])""")
+            val place = shown.find(words.text, from)?.range ?: continue
+            if (place.first > from) inlines += Words(words.text.substring(from, place.first), words.format)
+            inlines += field
+            from = place.last + 1
+        }
+        if (from < words.text.length) inlines += Words(words.text.substring(from), words.format)
+        return inlines
+    }
 
     /** What XML can hold of an answer: one control character, and Word opens nothing of the file. A line break the passage did not have is the model's. */
     private fun writable(answer: String): String {
@@ -48,6 +71,7 @@ internal class Passage private constructor(
                         inlines.filter { it is Kept && it.place == Place.AFTER },
                 base = base,
                 text = FormattedText(pieces(joined(between.subList(first, last + 1)), base)),
+                fields = between.subList(first, last + 1).filterIsInstance<Kept>().filter { it.shown.isNotBlank() },
             )
         }
 
