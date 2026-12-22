@@ -60,6 +60,8 @@ download, llama-server, a paragraph too long; the message says which and what to
 |---|---|
 | `-t`, `--to LANG` | Target language: a code (`sk`, `de`, `pt-BR`) or an English name (`Slovak`). Default: the language of the locale when the model supports it, otherwise `en` |
 | `-f`, `--from LANG` | Source language. TranslateGemma needs it. Hy-MT3 detects the source itself; given one, it reads the text by it (see "How translations are made") |
+| `-d`, `--document FILE` | Translate a document, `.docx` or `.odt`, into a new file next to it, named after the language (`report.sk.docx`); see "Documents" |
+| `-o`, `--output FILE` | Where the translation of `--document` goes. An existing file is not replaced |
 | `-m`, `--model MODEL` | `hymt3-7b` (the default), `hymt3-1.8b`, `translategemma-4b` or `translategemma-12b`, downloaded on first use (see "Models"); or a GGUF file. Default: `$LINGOSMASH_MODEL`, else `hymt3-7b` |
 | `--server URL` | Translate with the model of a server, not here: a llama-server at `http://` (see "A llama-server") or a LingoSmash server at `grpc://` (see "A LingoSmash server"). Default: `$LINGOSMASH_SERVER` when no `--model` is given |
 | `--lib-dir DIR` | Directory with the llama.cpp shared libraries. Default: `$LLAMA_LIB_DIR`, else `native/lib` next to the launcher or the executable |
@@ -337,6 +339,30 @@ chosen after reading what NextAI Translator, Pot and Easydict do around their mo
   one line each, and a word hyphenated at a line end is put together; a quote wrapped by an e-mail is joined
   behind one marker. Short lines, lists, indented code and code blocks stay as they are; text typed into the
   window is left alone.
+
+## Documents
+
+`./lingosmash --to sk --document report.docx` writes `report.sk.docx`: the same document in Slovak, with its styles,
+tables, pictures, headers and footnotes. `.docx` and `.odt`; the JDK reads and writes both, so there is no library
+for it. The reasons and what is still open are in `../docs/design/documents.md`, the measurements in
+`../docs/research/document-translation.md`.
+
+- **The document is edited, not made again** (`document/TextDocument.kt`): the paragraphs' words are replaced, and
+  every other file in the archive is copied. `WordFormat.kt` and `OpenDocumentFormat.kt` read and write a paragraph.
+  `Xml.kt` writes the XML: the JDK's own writer fails in the native executable, which was tried with both formats.
+- **Formatting inside a paragraph** is numbered tags for the model (`<1>full amount</1>`, `FormattedText` in
+  `../core`). Asked for a text with tags, Hy-MT3 damages sentences, so it translates the words first and then writes
+  them once more with the tags in: two answers for such a paragraph. With the 7B and the 1.8B model all of 28 test
+  sentences kept their formatting; TranslateGemma 4B kept 9, and the others are translated without it. A warning
+  says how many.
+- **Runs that look the same are one text**: Word cuts a sentence wherever it was edited or checked for spelling
+  (`Format.key`).
+- **What is not sent**: numbers, web and e-mail addresses, comments, deleted text of tracked changes. A tab
+  separates two texts, such as a heading and its page in a table of contents.
+- **Refused at the start**: a file with a password, the old `.doc`, a translation that exists already, a LingoSmash
+  server. The translation is written when it is whole. A `DOCTYPE` is refused too, because it could name other files.
+- **Time**: a page of 21 texts, 4 of them with formatting inside, took 50 to 60 s on the integrated GPU, the model's start
+  included.
 
 ## Desktop window
 
@@ -750,9 +776,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 445 tests: 94 in `../core` (languages, prompts,
-paragraph splitting, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 351 in 46 classes here. Of those, most need nothing either (options, log filter,
+`./mvnw -pl app -am verify` (in the repository root) runs 482 tests: 106 in `../core` (languages, prompts,
+paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
+which need nothing, and 376 in 50 classes here. Of those, most need nothing either (options, log filter, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
@@ -831,6 +857,8 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   Oracle GraalVM 25 (in a container here, directly on GitHub), and are tried only by the smoke tests of the
   build on GitHub. It was not run on a CPU without
   AVX2, and the distribution was not run outside containers on this machine.
+- Documents: only from the command line, and not on a LingoSmash server. Text in charts, SmartArt and comments stays
+  as it is, and the proofing language is not changed. No PDF. The translations were not opened in Word.
 - Greedy decoding only, no sampling options; the token limit is the only guard against a model that loops.
 - A paragraph that is too long is refused, not split. Of Markdown only code blocks and quotes are known to the
   program; the rest is the model's to keep. No rich text from the clipboard, no parallel paragraphs.

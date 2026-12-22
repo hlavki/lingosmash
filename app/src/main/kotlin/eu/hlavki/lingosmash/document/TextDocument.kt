@@ -1,0 +1,187 @@
+package eu.hlavki.lingosmash.document
+
+import eu.hlavki.lingosmash.Failure
+import eu.hlavki.lingosmash.FormattedText
+import eu.hlavki.lingosmash.FormattedTranslation
+import eu.hlavki.lingosmash.ParagraphTooLong
+import eu.hlavki.lingosmash.describe
+import org.w3c.dom.Document
+import org.w3c.dom.Element
+import org.xml.sax.SAXException
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.zip.ZipEntry
+import java.util.zip.ZipException
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
+/**
+ * A document of a word processor, .docx or .odt: a zip archive with XML in it. Its text is translated where it
+ * stands, paragraph by paragraph, and everything else in the file stays as it is: styles, pictures, tables.
+ */
+class TextDocument private constructor(private val file: Path, val format: DocumentFormat, private val parts: Map<String, Document>) {
+    /** A paragraph and what it is made of: passages to translate, and what is between and around them. */
+    private class Paragraph(val element: Element, val inlines: List<List<Inline>>, val passages: List<Passage?>)
+
+    private val paragraphs: List<List<Paragraph>> = parts.values.map { part ->
+        format.acceptChanges(part)
+        format.paragraphs(part).mapNotNull { element ->
+            val pieces = splitAtTabs(format.read(element))
+            val passages = pieces.map { if (it.singleOrNull() is Tab) null else Passage.of(it) }
+            if (passages.all { it == null }) null else Paragraph(element, pieces, passages)
+        }
+    }
+
+    /** How many texts there are to translate. */
+    val passageCount: Int = paragraphs.sumOf { part -> part.sumOf { it.passages.filterNotNull().size } }
+
+    /** What became of the texts: how many lost their formatting, were cut short, or were too long and stay as they were. */
+    class Outcome(val unformatted: Int, val cutShort: Int, val tooLong: Int) {
+        /** What the user should know, in sentences; none when all went well. */
+        fun warnings(): List<String> = listOfNotNull(
+            "$unformatted of the texts lost bold, links or the like inside them: the model did not keep them".takeIf { unformatted > 0 },
+            "the token limit cut $cutShort of the texts short (raise --max-tokens or --ctx)".takeIf { cutShort > 0 },
+            "$tooLong of the texts were too long for the model and are not translated (raise --ctx)".takeIf { tooLong > 0 },
+        )
+    }
+
+    /** The name of the translation into [language], next to the document: `report.sk.docx`. */
+    fun nameFor(language: String): Path {
+        val name = file.fileName.toString()
+        val extension = name.substringAfterLast('.', format.extension)
+        return file.resolveSibling("${name.removeSuffix(".$extension")}.$language.$extension")
+    }
+
+    /**
+     * Translates every text with [translate], which gets it, all the texts of its part of the file without their
+     * formatting, and which of them it is. [onProgress] is told how many are done.
+     */
+    fun translate(
+        translate: (FormattedText<Inline>, List<String>, Int) -> FormattedTranslation<Inline>,
+        onProgress: (Int) -> Unit = {},
+    ): Outcome {
+        var done = 0
+        var unformatted = 0
+        var cutShort = 0
+        var tooLong = 0
+        for (part in paragraphs) {
+            val texts = part.flatMap { paragraph -> paragraph.passages.filterNotNull().map { it.text.plain } }
+            var i = 0
+            for (paragraph in part) {
+                val translated = paragraph.inlines.zip(paragraph.passages).flatMap { (inlines, passage) ->
+                    if (passage == null) return@flatMap inlines
+                    try {
+                        val translation = translate(passage.text, texts, i++)
+                        if (!translation.formatKept) unformatted++
+                        if (!translation.complete) cutShort++
+                        passage.inlines(translation)
+                    } catch (_: ParagraphTooLong) {
+                        tooLong++
+                        inlines
+                    } finally {
+                        onProgress(++done)
+                    }
+                }
+                format.write(paragraph.element, translated)
+            }
+        }
+        return Outcome(unformatted, cutShort, tooLong)
+    }
+
+    /** Writes the document as it is now to [target], which must not exist; every other entry of the file is copied. */
+    fun write(target: Path) {
+        // next to it first: a file with the name asked for is a whole document
+        val unfinished = target.resolveSibling(target.fileName.toString() + ".part")
+        try {
+            ZipFile(file.toFile()).use { zip ->
+                ZipOutputStream(Files.newOutputStream(unfinished)).use { out ->
+                    // a file can list a name twice; the last one counts, as it does for whoever reads it
+                    for (entry in zip.entries().asSequence().map { it.name }.distinct().map(zip::getEntry)) {
+                        val part = parts[entry.name]
+                        val copy = ZipEntry(entry.name).apply { time = entry.time }
+                        // an .odt begins with its type, stored as it is, so that the file can be told by its first bytes
+                        if (part == null && entry.method == ZipEntry.STORED) {
+                            copy.method = ZipEntry.STORED
+                            copy.size = entry.size
+                            copy.crc = entry.crc
+                        }
+                        out.putNextEntry(copy)
+                        if (part != null) out.write(Xml.write(part)) else zip.getInputStream(entry).use { it.copyTo(out) }
+                        out.closeEntry()
+                    }
+                }
+            }
+            Files.move(unfinished, target)
+        } catch (e: IOException) {
+            throw Failure("cannot write $target: ${describe(e)}")
+        } finally {
+            Files.deleteIfExists(unfinished)
+        }
+    }
+
+    companion object {
+        /** The most bytes a part of the file may have unpacked: thousands of pages. A small file can hold any size. */
+        private const val MAX_PART = 128 shl 20
+
+        private val WORD_PARTS = Regex(""".*wordprocessingml\.(?:document\.main|template\.main|header|footer|footnotes|endnotes)\+xml|application/vnd\.ms-word\.(?:document|template)\.macroEnabled\.main\+xml""")
+
+        /** Reads [file]; a [Failure] says why it is no document this program can translate. */
+        fun open(file: Path): TextDocument {
+            if (!Files.isRegularFile(file)) throw Failure("no such file: $file")
+            try {
+                ZipFile(file.toFile()).use { zip ->
+                    val type = zip.getEntry("mimetype")?.let { zip.read(it).toString(Charsets.US_ASCII).trim() }
+                    if (type != null && type.startsWith("application/vnd.oasis.opendocument.text")) {
+                        val manifest = zip.getEntry("META-INF/manifest.xml")?.let { zip.read(it).toString(Charsets.UTF_8) }.orEmpty()
+                        if ("encryption-data" in manifest) throw protected(file)
+                        // the text, and the headers and footers, which are part of the page styles
+                        return TextDocument(file, OpenDocumentFormat, zip.parse(listOf("content.xml", "styles.xml"), file))
+                    }
+                    val types = zip.getEntry("[Content_Types].xml")?.let { Xml.parse(zip.read(it)) }
+                    val names = types?.documentElement?.elements.orEmpty()
+                        .filter { it.localName == "Override" && WORD_PARTS.matches(it.getAttribute("ContentType")) }
+                        .map { it.getAttribute("PartName").removePrefix("/") }
+                    if (names.isEmpty()) throw notADocument(file)
+                    return TextDocument(file, WordFormat, zip.parse(names, file))
+                }
+            } catch (_: ZipException) {
+                // a .docx with a password is no zip archive but, as a .doc, the container of the old formats
+                val start = Files.newInputStream(file).use { it.readNBytes(4) }
+                if (start.contentEquals(byteArrayOf(0xD0.toByte(), 0xCF.toByte(), 0x11, 0xE0.toByte()))) {
+                    throw Failure("$file is a document of the old Word format or protected with a password: save it as .docx without one")
+                }
+                throw notADocument(file)
+            } catch (e: SAXException) {
+                throw Failure("$file is damaged: ${e.message}")
+            } catch (e: IOException) {
+                throw Failure("cannot read $file: ${describe(e)}")
+            }
+        }
+
+        private fun notADocument(file: Path) = Failure("$file is no document this program can translate: it takes .docx and .odt")
+
+        private fun protected(file: Path) = Failure("$file is protected with a password: save it without one")
+
+        private fun ZipFile.parse(names: List<String>, file: Path): Map<String, Document> {
+            val parts = names.distinct().mapNotNull { name -> getEntry(name)?.let { name to Xml.parse(read(it)) } }.toMap()
+            if (parts.isEmpty()) throw Failure("$file is damaged: it has no text part")
+            return parts
+        }
+
+        private fun ZipFile.read(entry: ZipEntry): ByteArray {
+            val bytes = getInputStream(entry).use { it.readNBytes(MAX_PART) }
+            if (bytes.size == MAX_PART) throw IOException("${entry.name} in it is too big")
+            return bytes
+        }
+
+        /** [inlines] in lists of those between the tabs, and each tab in a list of its own. */
+        private fun splitAtTabs(inlines: List<Inline>): List<List<Inline>> {
+            val pieces = mutableListOf<MutableList<Inline>>()
+            for (inline in inlines) {
+                if (inline is Tab || pieces.isEmpty() || pieces.last().last() is Tab) pieces += mutableListOf(inline) else pieces.last() += inline
+            }
+            return pieces
+        }
+    }
+}

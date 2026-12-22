@@ -16,7 +16,8 @@ The READMEs are the documentation, and they are kept true: the root `README.md` 
 ## Layout
 
 - `app/`: the app. `eu.hlavki.lingosmash` is the command line and what both programs use (models, downloads,
-  the system check, updates, llama.cpp, a LingoSmash server's client), `...ui` the window, `...ffi` jextract's output, never edited by hand.
+  the system check, updates, llama.cpp, a LingoSmash server's client), `...document` the documents it translates
+  (`.docx`, `.odt`), `...ui` the window, `...ffi` jextract's output, never edited by hand.
   Its scripts fetch llama.cpp (`get-llama.sh`), build the distributions (`make-dist*.sh`) and the native
   executables (`build-native*.sh`).
 - `core/`: what the app and the server share: the models' prompts and languages, the translator, the client

@@ -4,6 +4,7 @@ import picocli.CommandLine
 import picocli.CommandLine.Command
 import picocli.CommandLine.Option
 import picocli.CommandLine.Parameters
+import java.nio.file.Path
 
 /**
  * The command line, declared for picocli: it fills the fields from the arguments, reports what it does not
@@ -39,6 +40,18 @@ class Options {
         description = ["source language; TranslateGemma needs it, Hy-MT3 detects it unless it is given"],
     )
     var from: String? = null
+
+    @Option(
+        names = ["-d", "--document"], paramLabel = "FILE",
+        description = [
+            "translate a document of a word processor, .docx or .odt, and keep its formatting; the translation is written",
+            "next to it, with the language in its name (report.sk.docx)",
+        ],
+    )
+    var document: Path? = null
+
+    @Option(names = ["-o", "--output"], paramLabel = "FILE", description = ["where the translation of --document is written; an existing file is not replaced"])
+    var output: Path? = null
 
     @Option(
         names = ["-m", "--model"], paramLabel = "MODEL",
