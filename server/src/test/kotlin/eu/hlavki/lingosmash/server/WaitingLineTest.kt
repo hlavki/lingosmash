@@ -73,9 +73,13 @@ class WaitingLineTest {
         repeat(5) { line.enter("request $it") }
         val busy = assertThrows<BusyException> { line.enter("one more") }
         assertEquals(10, busy.retryAfter, "40 s would be 10 too many")
-        val works = List(5) { Work(line, "request $it") }
-        waitFor { line.length == 3 }
-        assertTrue(line.isWaiting("request 4") || line.isWaiting("request 0"))
+        // one after the other: threads started at once come to the line in any order
+        val works = List(5) { i ->
+            Work(line, "request $i").also { work ->
+                if (i < 2) assertTrue(work.began.await(5, TimeUnit.SECONDS)) else waitFor { line.length == i - 1 }
+            }
+        }
+        assertEquals(listOf(false, false, true, true, true), List(5) { line.isWaiting("request $it") })
         assertThrows<BusyException> { line.enter("one more") }
         // the ones inside take every turn they need, however long the line is
         val again = Work(line, "request 0")
