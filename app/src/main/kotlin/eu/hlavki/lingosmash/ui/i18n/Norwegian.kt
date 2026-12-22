@@ -44,11 +44,12 @@ object Norwegian : Texts {
     override fun details(note: String) = "$note (detaljer)"
 
     override val chooseDocument = "Dokument…"
-    override val dropDocument = "Slipp et .docx- eller .odt-dokument her for å oversette det"
+    override val dropDocument = "Slipp et .docx-, .odt- eller .pdf-dokument her for å oversette det"
     override val waiting = "Venter"
     override fun doneOf(done: Int, total: Int) = "$done av $total"
     override val stop = "Stopp"
     override fun savedAs(name: String) = "Lagret som $name ved siden av originalen"
+    override val textOnly = "bare tekst, uten bilder og layout"
     override fun formattingLost(paragraphs: Int) = "formatering tapt i $paragraphs avsnitt"
     override fun notWhollyTranslated(paragraphs: Int) = "$paragraphs avsnitt er ikke fullstendig oversatt"
     override val open = "Åpne"

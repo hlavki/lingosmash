@@ -33,7 +33,7 @@ it leaves your computer only if you point LingoSmash at a server of your own.
   you type, an icon in the tray that keeps the model loaded.
 - **A command line** for scripts and pipes: `lingosmash --to de "Dobrý deň"`, or a whole file on standard input.
 - **Documents**: a `.docx` or `.odt` dropped on the window, or `lingosmash --to de --document report.docx`, becomes the
-  same document in German, with bold words, links and tables in place.
+  same document in German, with bold words, links and tables in place. Of a `.pdf` the text is translated, into a `.docx`.
 - **A model that fits your computer.** `lingosmash --check` looks at memory, disk and speed before anything is
   downloaded and says which model will run well. The default is Tencent's Hy-MT3 7B; Hy-MT3 1.8B is there
   for smaller machines, TranslateGemma 4B as an alternative.
@@ -210,5 +210,5 @@ a service, you share your changes under the same licence.
 LingoSmash stands on [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT), the
 [Hy-MT3](https://huggingface.co/tencent/Hy-MT3-7B-GGUF) models by Tencent (Apache-2.0),
 [TranslateGemma](https://huggingface.co/mradermacher/translategemma-4b-it-GGUF) (Gemma Terms of Use),
-[Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/), [GraalVM](https://www.graalvm.org/)
-and [picocli](https://picocli.info/).
+[Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/), [GraalVM](https://www.graalvm.org/),
+[Apache PDFBox](https://pdfbox.apache.org/) (Apache-2.0) and [picocli](https://picocli.info/).

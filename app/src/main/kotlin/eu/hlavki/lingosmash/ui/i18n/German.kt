@@ -44,11 +44,12 @@ object German : Texts {
     override fun details(note: String) = "$note (Details)"
 
     override val chooseDocument = "Dokument…"
-    override val dropDocument = "Ein .docx- oder .odt-Dokument hier ablegen, um es zu übersetzen"
+    override val dropDocument = "Ein .docx-, .odt- oder .pdf-Dokument hier ablegen, um es zu übersetzen"
     override val waiting = "Wartet"
     override fun doneOf(done: Int, total: Int) = "$done von $total"
     override val stop = "Abbrechen"
     override fun savedAs(name: String) = "Gespeichert als $name, neben dem Original"
+    override val textOnly = "nur der Text, ohne Bilder und Layout"
     override fun formattingLost(paragraphs: Int) =
         "Formatierung in $paragraphs ${if (paragraphs == 1) "Absatz" else "Absätzen"} verloren"
     override fun notWhollyTranslated(paragraphs: Int) =

@@ -34,6 +34,12 @@ matters is what it **runs**, what it **sends**, and what **other local users or 
       parser has had CVEs: the README should not suggest models from unknown sources, and the catalog
       stays checksum-pinned.
 
+### Documents from strangers
+- [ ] A `.docx` or `.odt` is XML in an archive: read without a `DOCTYPE` and with a limit on its depth (`Xml.parse`).
+      A `.pdf` is read by PDFBox, whose messages can hold characters of the text: it has a logger that writes nothing,
+      and a `Failure` names the kind of an exception, not its message (`PdfLines`).
+- [ ] A link from a PDF gets into the translation only when it opens a web page or a letter (`http`, `https`, `mailto`).
+
 ### What leaves the computer
 - [ ] Without `--server`, the only network traffic is the model download (Hugging Face) and the
       `--check`/download of nothing else. A new network call is Critical unless the user asked for it.

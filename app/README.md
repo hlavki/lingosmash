@@ -22,12 +22,12 @@ Core Ultra X9 388H under openSUSE Tumbleweed.
   for the command line (`WindowsCommandLine.kt`) and the DLL search order (`NativeLibs.kt`).
 - The results are those of llama.cpp's own tools: for 30 recorded prompts (10 texts × 3 models) the token ids
   equal those of `llama-tokenize` and the translations equal the output of `llama-completion` byte for byte.
-- What runs is one 8.7 MB jar (project classes, kotlin-stdlib, picocli and org.json, and for a LingoSmash
-  server grpc-java with protobuf's lite runtime), 41 MB of libraries and a model.
+- What runs is one 12.8 MB jar (project classes, kotlin-stdlib, picocli and org.json, for a LingoSmash
+  server grpc-java with protobuf's lite runtime, and for PDFs PDFBox), 41 MB of libraries and a model.
 - A desktop window with two panes works on the same engine: Compose Multiplatform built with Maven,
   the model kept loaded, a tray icon, and Ctrl+C+C caught through the clipboard.
-- The same jar becomes a 21 MB native executable: FFM downcalls, structs by value and the upcall all work in
-  a GraalVM native image, with the same translations and a start in 3 ms instead of 139.
+- The same jar becomes a 64 MB native executable: FFM downcalls, structs by value and the upcall all work in
+  a GraalVM native image, with the same translations and a start in 5 ms instead of 139.
 
 ## Quick start
 
@@ -60,7 +60,7 @@ download, llama-server, a paragraph too long; the message says which and what to
 |---|---|
 | `-t`, `--to LANG` | Target language: a code (`sk`, `de`, `pt-BR`) or an English name (`Slovak`). Default: the language of the locale when the model supports it, otherwise `en` |
 | `-f`, `--from LANG` | Source language. TranslateGemma needs it. Hy-MT3 detects the source itself; given one, it reads the text by it (see "How translations are made") |
-| `-d`, `--document FILE` | Translate a document, `.docx` or `.odt`, into a new file next to it, named after the language (`report.sk.docx`); see "Documents" |
+| `-d`, `--document FILE` | Translate a document, `.docx`, `.odt` or `.pdf`, into a new file next to it, named after the language (`report.sk.docx`); a `.pdf` becomes a `.docx` with its text; see "Documents" |
 | `-o`, `--output FILE` | Where the translation of `--document` goes. An existing file is not replaced |
 | `-m`, `--model MODEL` | `hymt3-7b` (the default), `hymt3-1.8b`, `translategemma-4b` or `translategemma-12b`, downloaded on first use (see "Models"); or a GGUF file. Default: `$LINGOSMASH_MODEL`, else `hymt3-7b` |
 | `--server URL` | Translate with the model of a server, not here: a llama-server at `http://` (see "A llama-server") or a LingoSmash server at `grpc://` (see "A LingoSmash server"). Default: `$LINGOSMASH_SERVER` when no `--model` is given |
@@ -191,7 +191,7 @@ the measurement makes up for.
 |---|---|
 | `./mvnw package` (the app alone, before `../core`) from a clean tree | 3:09-3:57 min with the 180 tests (before the server and check tests), of which `GoldenTest` takes 170-200 s; 5.4-7.0 s with `-DskipTests` |
 | Jars | 8,725,310 bytes for the command line (2,758,356 before the client of a LingoSmash server); 45 MB for the window, with Compose and its renderer |
-| Native executable | 21,039,464 bytes, built in 41-43 s; `--help` in 3 ms and 18 MB of memory, against 139 ms and 80 MB for the jar |
+| Native executable | 64,096,616 bytes, built in 66 s (before a LingoSmash server's client, documents and PDFBox 21 MB, in 41-43 s); `--help` in 5 ms. Its memory, 18 MB against the jar's 80 MB, was measured before them |
 | Model load | 0.34-0.42 s |
 | First token | 1.33-1.91 s after the start of the program (one sentence, 39 prompt tokens) |
 | Generation | 8.7-13.0 tokens/s for the sentence, 8.6-9.5 for a paragraph of 436 characters |
@@ -369,6 +369,29 @@ for it. The reasons and what is still open are in `../docs/design/documents.md`,
 
 In the window a document is dropped on it, or chosen with **Document…**: see below.
 
+### PDF
+
+`./lingosmash --to sk --document report.pdf` writes `report.sk.docx`: the text of the PDF in Slovak, as a document of
+Word's. Its pictures, colours and layout are not in it, and the program says so. A PDF has letters at places of a page
+and knows no paragraphs, so there is nothing to put a translation into.
+
+- **Letters to lines** (`document/PdfLines.kt`): PDFBox reads the file; bold, italic, raised numbers of footnotes and
+  links to pages and e-mail addresses are kept. A line of Arabic or Hebrew is put in the order it is read in.
+- **Lines to paragraphs** (`document/PdfParagraphs.kt`): a line goes on in the next one when the next one's first word had
+  no room in it, also over the end of a page. A bigger gap, a line further in, other letters, a list's marker begin a
+  paragraph; bigger letters are a heading. Page numbers are left out, and a title on every page is kept once.
+- **Paragraphs to a `.docx`** (`document/WordFile.kt`), which is then translated as any other. Rows with the same number of
+  columns become a table.
+- **Refused**: a scan, which is a picture without letters (it needs text recognition first), a file with a password, one that
+  does not allow its text to be copied.
+- **PDFBox is kept quiet**: it would log what is odd in a file, characters of the text included, look through every font
+  of the system for one that is not in the file, and keep a list of them in the home folder. It gets a logger that
+  writes nothing and one font for all, since only the letters are wanted.
+- **Time**: reading takes 0.2 s for a page and 1.3 s for the 477 pages of Ghostscript's manual.
+- **What it does not get right**: labels inside a figure are small paragraphs of their own, code loses its indent, a cell with
+  two lines makes two rows, and a line that stands on the pages at the same place is taken for a running title.
+  Chinese and Japanese were not tried with a real file, only how their lines are joined.
+
 ## Desktop window
 
 `./lingosmash-ui` opens a window with two panes: the text on the left, its translation on the right,
@@ -462,16 +485,16 @@ them without a display.
   numbers for `sun.java2d.uiScale`. The window therefore reads `Xft.dpi` (`DesktopScale.kt`) and draws its
   content that much larger (1.6 here, from 153 dpi); `--scale` sets the factor by hand.
 - **Errors** in the window appear in Compose's error dialog and on standard error.
-- **Documents.** One or more `.docx` and `.odt` files dropped anywhere on the window, or chosen with *Document…* (the
+- **Documents.** One or more `.docx`, `.odt` and `.pdf` files dropped anywhere on the window, or chosen with *Document…* (the
   system's own dialog), are translated into the language above the right pane, one after the other, each into a new
   file next to it: `report.sk.docx`, or `report.sk-2.docx` when there is one already. Each has a row under the panes
   with its progress and **Stop**, then **Open** and **Show in folder**, or why it failed and **Try again**; the row also
-  says how many paragraphs lost their formatting or are not translated to their end. Stopped, a document leaves no
+  says how many paragraphs lost their formatting or are not translated to their end, and that of a PDF it is the text only. Stopped, a document leaves no
   file. A text typed meanwhile goes first: the document's paragraph under way stops at its next token and is begun
   again after it. On a LingoSmash server neither waits: the document has a connection of its own. A document that already is in the target goes into the second language: the start of its longest
   paragraph is translated first and shows it, as a typed text does. Another model chosen before a document is finished
   ends it, and Try again starts it with the new one. Closing the window to the tray lets documents go on; Quit does not
-  wait for them. There is no library for any of this: Compose takes the drop, AWT opens the dialog, and
+  wait for them. There is no library for the window's part of this: Compose takes the drop, AWT opens the dialog, and
   `Desktop` or `xdg-open` the file. Tried with a real drag from another program, the dialog and both buttons on a
   virtual X display (Xvfb, icewm); not under Wayland, on Windows or macOS.
 - **Tray icon.** Closing the window or Esc hides it; the icon in the system tray brings it back and has a
@@ -687,8 +710,8 @@ here: `lingosmash --version` in 0.19 s.
 
 ### Native executables (GraalVM, not released)
 
-`./build-native.sh` compiles the command line with GraalVM native-image into `target/lingosmash` (21 MB,
-`--help` in 3 ms); `./build-native-ui.sh` the window into `target/native-ui`; `NATIVE=1 ./make-dist.sh` makes
+`./build-native.sh` compiles the command line with GraalVM native-image into `target/lingosmash` (64 MB,
+`--help` in 5 ms); `./build-native-ui.sh` the window into `target/native-ui`; `NATIVE=1 ./make-dist.sh` makes
 `dist/lingosmash-linux-x86_64-native` of both, beside `native/lib`. They were the Linux distribution until the
 switch to jpackage, and are kept working, but built on GitHub only when asked (see "Builds on GitHub"); the
 releases carry the jpackage distributions. Measured with the window's `--smoke-test` (start, Hy-MT3-1.8B on
@@ -797,9 +820,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 513 tests: 107 in `../core` (languages, prompts,
+`./mvnw -pl app -am verify` (in the repository root) runs 538 tests: 107 in `../core` (languages, prompts,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 406 in 51 classes here. Of those, most need nothing either (options, log filter, documents made by the tests,
+which need nothing, and 431 in 53 classes here. Of those, most need nothing either (options, log filter, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
@@ -810,7 +833,7 @@ without libraries Maven reported `Tests run: 162, Failures: 0, Errors: 0, Skippe
 them and breaks off; the tests never download a real model.
 The native executables have no tests in the build. The command line's was run by hand on every option and
 error case and on the 27 recorded texts of one paragraph, all identical to the recording; the build on GitHub
-runs both of them in its smoke tests.
+runs both of them in its smoke tests. With documents it was run by hand on two PDFs, a `.docx` and an `.odt`.
 
 `GoldenTest` forces the CPU, 8 threads and a context of 4096 and expects the recorded text exactly. That holds
 for ggml's CPU variants `alderlake` and `haswell`; with `piledriver` 8 of the 30 texts differed. On a CPU with
@@ -880,7 +903,8 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   AVX2, and the distribution was not run outside containers on this machine.
 - Documents: the window tells nobody that a document is finished while it is in the tray,
   and one under way does not survive the program's end. Text in charts, SmartArt and comments stays
-  as it is, and the proofing language is not changed. No PDF. The translations were not opened in Word.
+  as it is, and the proofing language is not changed. The translations were not opened in Word. A PDF is not
+  translated into a PDF, and a scan not at all (no text recognition).
 - Greedy decoding only, no sampling options; the token limit is the only guard against a model that loops.
 - A paragraph that is too long is refused, not split. Of Markdown only code blocks and quotes are known to the
   program; the rest is the model's to keep. No rich text from the clipboard, no parallel paragraphs.
@@ -893,6 +917,7 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   and Linux only.
 - Translation quality was not assessed beyond the few texts above.
 - The window's texts in the seven languages besides English were not read by native speakers.
-- The native executables were not built with a LingoSmash server's client (grpc-java), and may not carry it.
+- The native command line does not work with a LingoSmash server: the call is given up (grpc-java or protobuf in the native
+  image). The native window was not tried with one, nor with documents.
 - A server's API key is stored in clear text, not in the system's keyring.
 - The scripts that made `oracle.json` and `layouts.tsv` belong to the research, not to this project.

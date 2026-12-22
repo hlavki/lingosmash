@@ -51,11 +51,12 @@ object French : Texts {
     override fun details(note: String) = "$note (détails)"
 
     override val chooseDocument = "Document…"
-    override val dropDocument = "Déposez un document .docx ou .odt pour le traduire"
+    override val dropDocument = "Déposez un document .docx, .odt ou .pdf pour le traduire"
     override val waiting = "En attente"
     override fun doneOf(done: Int, total: Int) = "$done sur $total"
     override val stop = "Arrêter"
     override fun savedAs(name: String) = "Enregistré sous le nom $name, à côté de l’original"
+    override val textOnly = "texte seul, sans images ni mise en page"
     override fun formattingLost(paragraphs: Int) =
         "mise en forme perdue dans $paragraphs ${if (paragraphs <= 1) "paragraphe" else "paragraphes"}"
     override fun notWhollyTranslated(paragraphs: Int) =

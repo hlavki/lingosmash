@@ -46,4 +46,8 @@ EOF
         "$IMAGE" "$GRAALVM_HOME/bin/native-image" "${ARGS[@]}"
 fi
 
+# PDFBox names AWT, so native-image puts AWT's libraries beside the executable. They are not needed, and found there they
+# are loaded and fail: the image does not have the classes they look for.
+rm -f "$HERE"/target/lib*.so
+
 echo "build-native: $OUT ($(du -h "$OUT" | cut -f1)); try: target/lingosmash --to sk \"Good morning\""

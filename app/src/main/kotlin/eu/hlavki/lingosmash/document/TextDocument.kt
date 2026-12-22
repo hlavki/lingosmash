@@ -21,8 +21,15 @@ import java.util.zip.ZipOutputStream
 /**
  * A document of a word processor, .docx or .odt: a zip archive with XML in it. Its text is translated where it
  * stands, paragraph by paragraph, and everything else in the file stays as it is: styles, pictures, tables.
+ *
+ * A .pdf holds letters on pages and no paragraphs to put a translation into. Its text becomes a .docx ([PdfLines],
+ * [PdfParagraphs], [WordFile]), which is then translated like any other.
  */
-class TextDocument private constructor(private val file: Path, val format: DocumentFormat, private val parts: Map<String, Document>) {
+class TextDocument private constructor(
+    private val file: Path, val format: DocumentFormat, private val parts: Map<String, Document>,
+    /** The archive's files, by name, where [file] is none: a PDF, whose text has become a document of Word's. */
+    private val made: Map<String, ByteArray>? = null,
+) {
     /** A paragraph and what it is made of: passages to translate, and what is between and around them. */
     private class Paragraph(val element: Element, val inlines: List<List<Inline>>, val passages: List<Passage?>)
 
@@ -38,13 +45,17 @@ class TextDocument private constructor(private val file: Path, val format: Docum
     /** How many texts there are to translate. */
     val passageCount: Int = paragraphs.sumOf { part -> part.sumOf { it.passages.filterNotNull().size } }
 
-    /** What became of the texts: how many lost their formatting, were cut short, or were too long and stay as they were. */
-    class Outcome(val unformatted: Int, val cutShort: Int, val tooLong: Int) {
+    /**
+     * What became of the texts: how many lost their formatting, were cut short, or were too long and stay as they were.
+     * [textOnly]: the translation has none of the document's pictures and layout, as one of a PDF.
+     */
+    class Outcome(val unformatted: Int, val cutShort: Int, val tooLong: Int, val textOnly: Boolean = false) {
         /** How many are not translated to their end, or not at all. */
         val unfinished: Int get() = cutShort + tooLong
 
         /** What the user should know, in sentences; none when all went well. */
         fun warnings(): List<String> = listOfNotNull(
+            "it is a document with the text of the PDF: its pictures and its layout are not in it".takeIf { textOnly },
             "$unformatted of the texts lost bold, links or the like inside them: the model did not keep them".takeIf { unformatted > 0 },
             "the token limit cut $cutShort of the texts short (raise --max-tokens or --ctx)".takeIf { cutShort > 0 },
             "$tooLong of the texts were too long for the model and are not translated (raise --ctx)".takeIf { tooLong > 0 },
@@ -56,7 +67,7 @@ class TextDocument private constructor(private val file: Path, val format: Docum
         val name = file.fileName.toString()
         val extension = name.substringAfterLast('.', format.extension)
         val numbered = if (number == 1) language else "$language-$number"
-        return file.resolveSibling("${name.removeSuffix(".$extension")}.$numbered.$extension")
+        return file.resolveSibling("${name.removeSuffix(".$extension")}.$numbered.${if (made != null) format.extension else extension}")
     }
 
     /** The longest text: the one that tells the document's language best. */
@@ -110,7 +121,7 @@ class TextDocument private constructor(private val file: Path, val format: Docum
                 format.write(paragraph.element, translated)
             }
         }
-        return Outcome(unformatted, cutShort, tooLong)
+        return Outcome(unformatted, cutShort, tooLong, textOnly = made != null)
     }
 
     /** Writes the document as it is now to [target], which must not exist; every other entry of the file is copied. */
@@ -118,9 +129,18 @@ class TextDocument private constructor(private val file: Path, val format: Docum
         // next to it first: a file with the name asked for is a whole document. A file that is there already is not ours
         val unfinished = generateSequence(1) { it + 1 }.map { target.resolveSibling("${target.fileName}.part${if (it == 1) "" else "$it"}") }
             .first { Files.notExists(it, LinkOption.NOFOLLOW_LINKS) }
+        fun archive() = ZipOutputStream(Files.newOutputStream(unfinished, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE))
         try {
-            ZipFile(file.toFile()).use { zip ->
-                ZipOutputStream(Files.newOutputStream(unfinished, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)).use { out ->
+            if (made != null) {
+                archive().use { out ->
+                    for ((name, content) in made) {
+                        out.putNextEntry(ZipEntry(name))
+                        out.write(parts[name]?.let(Xml::write) ?: content)
+                        out.closeEntry()
+                    }
+                }
+            } else ZipFile(file.toFile()).use { zip ->
+                archive().use { out ->
                     // a file can list a name twice; the last one counts, as it does for whoever reads it
                     for (entry in zip.entries().asSequence().map { it.name }.distinct().map(zip::getEntry)) {
                         val part = parts[entry.name]
@@ -158,6 +178,10 @@ class TextDocument private constructor(private val file: Path, val format: Docum
         private fun read(file: Path): TextDocument {
             if (!Files.isRegularFile(file)) throw Failure("no such file: $file")
             try {
+                if (PdfLines.isPdf(file)) {
+                    val made = WordFile.of(PdfParagraphs.of(PdfLines.read(file)))
+                    return TextDocument(file, WordFormat, mapOf(WordFile.TEXT to Xml.parse(made.getValue(WordFile.TEXT))), made)
+                }
                 ZipFile(file.toFile()).use { zip ->
                     val type = zip.getEntry("mimetype")?.let { zip.read(it).toString(Charsets.US_ASCII).trim() }
                     if (type != null && type.startsWith("application/vnd.oasis.opendocument.text")) {
@@ -190,7 +214,7 @@ class TextDocument private constructor(private val file: Path, val format: Docum
             }
         }
 
-        private fun notADocument(file: Path) = Failure("$file is no document this program can translate: it takes .docx and .odt")
+        private fun notADocument(file: Path) = Failure("$file is no document this program can translate: it takes .docx, .odt and .pdf")
 
         private fun protected(file: Path) = Failure("$file is protected with a password: save it without one")
 

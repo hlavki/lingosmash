@@ -144,7 +144,7 @@ class DocumentsTest {
         await("both") { documents.all.all { it.state is DocumentState.Failed } }
         val (first, second) = documents.all.map { it.state as DocumentState.Failed }
         assertEquals("the model is not loaded" to false, first.message to first.unexpected)
-        assertContains(second.message, "it takes .docx and .odt")
+        assertContains(second.message, "it takes .docx, .odt and .pdf")
         engine.documentFailure = null
         documents.retry(documents.all.first())
         await("the second try") { documents.all.first().state is DocumentState.Translated }

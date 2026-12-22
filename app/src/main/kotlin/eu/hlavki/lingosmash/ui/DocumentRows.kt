@@ -113,6 +113,7 @@ private fun DocumentState.wordedIn(texts: Texts): String = when (this) {
     is DocumentState.Failed -> if (unexpected) texts.unexpectedError(message) else message
     is DocumentState.Translated -> listOfNotNull(
         texts.savedAs(file.fileName.toString()),
+        texts.textOnly.takeIf { outcome.textOnly },
         texts.formattingLost(outcome.unformatted).takeIf { outcome.unformatted > 0 },
         texts.notWhollyTranslated(outcome.unfinished).takeIf { outcome.unfinished > 0 },
     ).joinToString("  ·  ")

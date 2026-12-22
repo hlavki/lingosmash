@@ -27,6 +27,7 @@
         <picocli.version>4.7.7</picocli.version>
         <!-- the desktop window (eu.hlavki.lingosmash.ui): Compose Multiplatform, its native renderer, coroutines -->
         <compose.version>1.13.0</compose.version>
+        <pdfbox.version>3.0.8</pdfbox.version>
         <skiko.version>0.156.1</skiko.version>
         <!-- the platform whose renderer goes into the window's jar: linux-x64, or windows-x64 for
              make-dist-windows.sh (./mvnw -pl app -am package -Dskiko.target=windows-x64) -->
@@ -80,6 +81,12 @@
             <groupId>info.picocli</groupId>
             <artifactId>picocli</artifactId>
             <version>${picocli.version}</version>
+        </dependency>
+        <!-- reads the text of a .pdf; brings fontbox, pdfbox-io and commons-logging -->
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>${pdfbox.version}</version>
         </dependency>
         <!-- The window. The "-desktop" artifacts are named directly: Maven cannot read the Gradle metadata that
              selects them, and through the plain artifacts ("material3") it would get the Android ones. -->
@@ -361,6 +368,8 @@
                                     <include>org.jetbrains.kotlin:kotlin-stdlib</include>
                                     <include>info.picocli:picocli</include>
                                     <include>org.json:json</include>
+                                    <include>org.apache.pdfbox:*</include>
+                                    <include>commons-logging:commons-logging</include>
                                     <!-- a LingoSmash server's client and what it runs on; the annotation-only jars it
                                          brings along are left out, the JVM does without them -->
                                     <include>io.grpc:*</include>

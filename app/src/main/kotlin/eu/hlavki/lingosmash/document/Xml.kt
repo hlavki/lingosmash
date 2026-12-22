@@ -35,6 +35,11 @@ internal object Xml {
         document.childList.forEach { write(it, mapOf("xml" to XMLConstants.XML_NS_URI)) }
     }.toByteArray()
 
+    /** [text] for between two tags or an attribute's quotes, without what XML cannot hold: control characters. */
+    fun escaped(text: String): String = buildString {
+        escape(text.filter { it >= ' ' && it != '\uFFFE' && it != '\uFFFF' || it == '\n' || it == '\t' }, inAttribute = true)
+    }
+
     /** [names]: the namespaces declared around the node, by prefix. */
     private fun StringBuilder.write(node: Node, names: Map<String, String>) {
         when (node) {
