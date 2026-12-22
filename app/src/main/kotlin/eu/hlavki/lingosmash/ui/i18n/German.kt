@@ -43,6 +43,21 @@ object German : Texts {
     override fun unexpectedError(message: String) = "unerwarteter Fehler: $message"
     override fun details(note: String) = "$note (Details)"
 
+    override val chooseDocument = "Dokument…"
+    override val dropDocument = "Ein .docx- oder .odt-Dokument hier ablegen, um es zu übersetzen"
+    override val waiting = "Wartet"
+    override fun doneOf(done: Int, total: Int) = "$done von $total"
+    override val stop = "Abbrechen"
+    override fun savedAs(name: String) = "Gespeichert als $name, neben dem Original"
+    override fun formattingLost(paragraphs: Int) =
+        "Formatierung in $paragraphs ${if (paragraphs == 1) "Absatz" else "Absätzen"} verloren"
+    override fun notWhollyTranslated(paragraphs: Int) =
+        "$paragraphs ${if (paragraphs == 1) "Absatz ist" else "Absätze sind"} nicht vollständig übersetzt"
+    override val open = "Öffnen"
+    override val showInFolder = "Im Ordner anzeigen"
+    override val tryAgain = "Erneut versuchen"
+    override fun takeOffList(name: String) = "$name aus der Liste entfernen"
+
     override val menu = "Menü"
     override val settingsItem = "Einstellungen…"
     override val checkForUpdatesItem = "Nach Updates suchen…"

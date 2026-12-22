@@ -168,7 +168,7 @@ private fun ResizeGrip(modifier: Modifier) {
 }
 
 @Composable
-private fun CloseMark() {
+internal fun CloseMark() {
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     Canvas(Modifier.size(14.dp)) {
         val stroke = 1.6.dp.toPx()

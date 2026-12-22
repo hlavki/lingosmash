@@ -277,7 +277,7 @@ class TranslatorModelTest {
         // the engine's thread can be between its check for a cancellation and its write when the next request comes
         val givenUp = CompletableDeferred<Unit>()
         val wroteLate = CompletableDeferred<Unit>()
-        val engine = object : Engine {
+        val engine = object : Engine by FakeEngine() {
             override suspend fun translate(
                 text: String, source: Language?, target: Language, second: Language?, onText: (String) -> Unit,
             ): Translated {

@@ -107,7 +107,7 @@ fun SettingsDialog(
  */
 @Composable
 private fun ScrollingPage(page: SettingsPage, content: @Composable () -> Unit) =
-    Scrolling(remember(page) { ScrollState(0) }, Modifier.height(PAGE_HEIGHT), content)
+    Scrolling(remember(page) { ScrollState(0) }, Modifier.height(PAGE_HEIGHT), content = content)
 
 /** The pages' names in a row, the one shown underlined in the interaction colour, over a line across the dialog. */
 @Composable

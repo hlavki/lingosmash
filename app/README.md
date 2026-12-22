@@ -364,6 +364,8 @@ for it. The reasons and what is still open are in `../docs/design/documents.md`,
 - **Time**: a page of 21 texts, 4 of them with formatting inside, took 50 to 60 s on the integrated GPU, the model's start
   included.
 
+In the window a document is dropped on it, or chosen with **Document…**: see below.
+
 ## Desktop window
 
 `./lingosmash-ui` opens a window with two panes: the text on the left, its translation on the right,
@@ -457,6 +459,18 @@ them without a display.
   numbers for `sun.java2d.uiScale`. The window therefore reads `Xft.dpi` (`DesktopScale.kt`) and draws its
   content that much larger (1.6 here, from 153 dpi); `--scale` sets the factor by hand.
 - **Errors** in the window appear in Compose's error dialog and on standard error.
+- **Documents.** One or more `.docx` and `.odt` files dropped anywhere on the window, or chosen with *Document…* (the
+  system's own dialog), are translated into the language above the right pane, one after the other, each into a new
+  file next to it: `report.sk.docx`, or `report.sk-2.docx` when there is one already. Each has a row under the panes
+  with its progress and **Stop**, then **Open** and **Show in folder**, or why it failed and **Try again**; the row also
+  says how many paragraphs lost their formatting or are not translated to their end. Stopped, a document leaves no
+  file. A text typed meanwhile goes first: the document's paragraph under way stops at its next token and is begun
+  again after it. A document that already is in the target goes into the second language: the start of its longest
+  paragraph is translated first and shows it, as a typed text does. Another model chosen before a document is finished
+  ends it, and Try again starts it with the new one. Closing the window to the tray lets documents go on; Quit does not
+  wait for them. There is no library for any of this: Compose takes the drop, AWT opens the dialog, and
+  `Desktop` or `xdg-open` the file. Tried with a real drag from another program, the dialog and both buttons on a
+  virtual X display (Xvfb, icewm); not under Wayland, on Windows or macOS.
 - **Tray icon.** Closing the window or Esc hides it; the icon in the system tray brings it back and has a
   menu (open, translate the clipboard, in a distribution check for updates, quit). Without a system tray, closing ends the program. The icon and
   its menu are the system's own where it has a way for that, as JetBrains Toolbox does it (its jars show it:
@@ -522,7 +536,9 @@ them without a display.
 The sources are in `src/main/kotlin/eu/hlavki/lingosmash/ui`: `TranslationEngine.kt` (the loaded model on its own
 thread, a translation as a cancellable coroutine), `TranslationSide.kt` (how it translates: over a generator, or
 by a LingoSmash server), `TranslatorModel.kt` (what the window shows, without
-drawing; `TranslatorModelTest` drives it with a fake engine), `TranslatorScreen.kt` (the Compose screen),
+drawing; `TranslatorModelTest` drives it with a fake engine), `TranslatorScreen.kt` (the Compose screen), `Documents.kt` (the
+documents given to the window, without drawing), `DocumentRows.kt` (their rows, and the drop), `DesktopFiles.kt` (the
+system's dialog, and what opens a file, a folder or a page),
 `WindowMenu.kt` (the menu, the check and about dialogs, and the advice they give), `SettingsDialog.kt` (the
 settings), `Scrolling.kt` (a dialog longer than its room), `ServerSettings.kt` (this computer or a server, as they choose it), `WindowSettings.kt` (what is remembered), `UiMain.kt` (the start: what ends before there is a window, and
 what the window is made of), `UiOptions.kt` (the command line), `TranslatorApp.kt` (tray, window and popup put
@@ -776,9 +792,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 486 tests: 106 in `../core` (languages, prompts,
+`./mvnw -pl app -am verify` (in the repository root) runs 503 tests: 106 in `../core` (languages, prompts,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 380 in 50 classes here. Of those, most need nothing either (options, log filter, documents made by the tests,
+which need nothing, and 397 in 51 classes here. Of those, most need nothing either (options, log filter, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
@@ -857,7 +873,8 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   Oracle GraalVM 25 (in a container here, directly on GitHub), and are tried only by the smoke tests of the
   build on GitHub. It was not run on a CPU without
   AVX2, and the distribution was not run outside containers on this machine.
-- Documents: only from the command line, and not on a LingoSmash server. Text in charts, SmartArt and comments stays
+- Documents: not on a LingoSmash server. The window tells nobody that a document is finished while it is in the tray,
+  and one under way does not survive the program's end. Text in charts, SmartArt and comments stays
   as it is, and the proofing language is not changed. No PDF. The translations were not opened in Word.
 - Greedy decoding only, no sampling options; the token limit is the only guard against a model that loops.
 - A paragraph that is too long is refused, not split. Of Markdown only code blocks and quotes are known to the

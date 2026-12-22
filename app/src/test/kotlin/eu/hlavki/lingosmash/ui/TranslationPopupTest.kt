@@ -45,7 +45,7 @@ class TranslationPopupTest {
     fun `the text copied next starts with Translating, not with the translation before`() = runComposeUiTest {
         val held = CompletableDeferred<Unit>()
         val fake = FakeEngine()
-        val engine = object : Engine {
+        val engine = object : Engine by FakeEngine() {
             override suspend fun translate(
                 text: String, source: Language?, target: Language, second: Language?, onText: (String) -> Unit,
             ): Translated {

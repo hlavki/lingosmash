@@ -62,6 +62,23 @@ interface Texts {
     /** A note one can click for more: the status line's. */
     fun details(note: String): String
 
+    // the documents
+    /** The button that asks for one, beside Paste. */
+    val chooseDocument: String
+    /** Over the window while a file is held above it. */
+    val dropDocument: String
+    val waiting: String
+    /** After [translating]: how many of a document's texts are done. */
+    fun doneOf(done: Int, total: Int): String
+    val stop: String
+    fun savedAs(name: String): String
+    fun formattingLost(paragraphs: Int): String
+    fun notWhollyTranslated(paragraphs: Int): String
+    val open: String
+    val showInFolder: String
+    val tryAgain: String
+    fun takeOffList(name: String): String
+
     // the menu, the check of this computer, About
     val menu: String
     val settingsItem: String

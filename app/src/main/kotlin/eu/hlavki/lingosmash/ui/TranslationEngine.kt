@@ -1,6 +1,7 @@
 package eu.hlavki.lingosmash.ui
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -11,10 +12,13 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import eu.hlavki.lingosmash.Context
 import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.Formality
+import eu.hlavki.lingosmash.FormattedText
+import eu.hlavki.lingosmash.FormattedTranslation
 import eu.hlavki.lingosmash.KnownModel
 import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.DownloadProgress
@@ -31,6 +35,7 @@ import eu.hlavki.lingosmash.NativeLibs
 import eu.hlavki.lingosmash.Profile
 import eu.hlavki.lingosmash.SystemCheck
 import eu.hlavki.lingosmash.Verdict
+import eu.hlavki.lingosmash.document.TextDocument
 import eu.hlavki.lingosmash.ffi.llama_h
 import java.nio.file.Files
 import java.nio.file.Path
@@ -73,6 +78,13 @@ interface Engine {
      * that is no language. A translation does not say what the model took the text for.
      */
     suspend fun languageOf(text: String): Language? = null
+
+    /**
+     * Translates every text of [document] into [target], with the model there is at its start; [onProgress] is told
+     * how many are done, on another thread. It takes minutes or hours, so everything else asked of the engine goes
+     * first: the document's text under way stops for it and is begun again. Cancelling stops it as it does a text.
+     */
+    suspend fun translate(document: TextDocument, source: Language?, target: Language, onProgress: (Int) -> Unit): TextDocument.Outcome
 }
 
 sealed interface EngineState {
@@ -110,7 +122,8 @@ sealed interface EngineState {
  * wishes ([TranslationSide]).
  *
  * One thread makes all calls into llama.cpp, as in Main.kt and for the same reasons: its 512 MB stack, and
- * one team of libgomp workers. Requests wait in its queue.
+ * one team of libgomp workers. Requests wait in its queue; a document goes through it text by text, and gives way
+ * to the others.
  *
  * Once a known model is loaded, the engine checks how it fits this computer ([fit]); [use] loads another model
  * in its place, and [useServer] puts a server there.
@@ -182,6 +195,12 @@ class TranslationEngine(
 
     /** Models [use] has queued: a download under way for the model before them stops (its part is kept). */
     private val switches = AtomicInteger()
+
+    /** What waits for the engine's thread besides a document: the document's text under way gives way to it. */
+    private val waiting = AtomicInteger()
+
+    /** Held where work begins and ends on the engine's thread, and where it is aborted: never another's. */
+    private val turns = Any()
 
     /** Ends the loading of a model that another one replaces, or that the closing window no longer needs. */
     private class Superseded : RuntimeException(null, null, false, false)
@@ -255,15 +274,18 @@ class TranslationEngine(
      */
     private fun replace(otherwise: () -> Unit = {}, next: () -> EngineState): Boolean {
         if (closing.get()) return false
-        side?.abort()
+        // counted first: a document whose text is aborted here can tell why
         switches.incrementAndGet()
+        side?.abort()
         // a question about downloading the model it replaces is over
         asking = null
         try {
             executor.execute {
+                val closed = closing.get()
+                // taken away before the switch counts as done: at any time one of the two tells a document of it
+                if (!closed) side = null
                 switches.decrementAndGet()
-                if (closing.get()) return@execute otherwise()
-                side = null
+                if (closed) return@execute otherwise()
                 free()
                 mutableFit.value = null
                 mutableState.value = EngineState.Loading
@@ -290,7 +312,7 @@ class TranslationEngine(
      * the window's "Check this computer". On the engine thread, after the translation under way. With a
      * llama-server the libraries are loaded for it when they are there, for the GPUs.
      */
-    suspend fun check(): CheckResult = withContext(dispatcher) {
+    suspend fun check(): CheckResult = ahead {
         if (!librariesLoaded) {
             librariesLoaded = try {
                 NativeLibs.load(libDir)
@@ -406,39 +428,103 @@ class TranslationEngine(
     }
 
     override suspend fun translate(text: String, source: Language?, target: Language, second: Language?, onText: (String) -> Unit): Translated =
-        coroutineScope {
-            // A llama-server's answer can stall where llama.cpp here would reach its next token: when this
-            // translation is cancelled, the answer is closed at once (TranslationSide.abort), from the caller's thread.
-            var finished = false
-            val abortWhenCancelled = launch(start = CoroutineStart.UNDISPATCHED) {
-                try {
-                    awaitCancellation()
-                } finally {
-                    if (!finished) side?.abort()
-                }
-            }
-            try {
-                translateOnEngine(text, source, target, second, onText)
-            } catch (e: Exception) {
-                // A cancelled translation ends as cancelled, not with the error its aborted answer threw
-                // (an exception otherwise wins over the cancellation).
-                ensureActive()
-                throw e
-            } finally {
-                finished = true
-                abortWhenCancelled.cancel()
-            }
+        ahead {
+            val side = side ?: throw notLoaded()
+            side.translate(text, source, target, second, formality, coroutineContext.job, onText)
         }
 
-    private suspend fun translateOnEngine(
-        text: String, source: Language?, target: Language, second: Language?, onText: (String) -> Unit,
-    ): Translated = withContext(dispatcher) {
-        val side = side ?: throw Failure("the model is not loaded")
-        side.translate(text, source, target, second, formality, coroutineContext.job, onText)
+    override suspend fun languageOf(text: String): Language? = ahead { side?.languageOf(text, coroutineContext.job) }
+
+    override suspend fun translate(
+        document: TextDocument, source: Language?, target: Language, onProgress: (Int) -> Unit,
+    ): TextDocument.Outcome = withContext(Dispatchers.IO) {
+        val side = side ?: throw notLoaded()
+        // as it is now: half a document in "Sie" and half in "du" would be no help
+        val formality = formality
+        val job = coroutineContext.job
+        document.translate(
+            { text, texts, i -> runBlocking(job) { translate(text, texts, i, side, source, target, formality) } },
+            onProgress,
+        )
     }
 
-    override suspend fun languageOf(text: String): Language? = withContext(dispatcher) {
-        side?.languageOf(text, coroutineContext.job)
+    /** One text of a document, with [side]; begun again as often as it gave way. */
+    private suspend fun <F : Any> translate(
+        text: FormattedText<F>, texts: List<String>, i: Int, side: TranslationSide, source: Language?, target: Language,
+        formality: Formality?,
+    ): FormattedTranslation<F> {
+        while (true) {
+            try {
+                return onEngine {
+                    if (this@TranslationEngine.side !== side) throw modelChanged()
+                    side.translateFormatted(text, texts, i, source, target, formality, coroutineContext.job) {
+                        waiting.get() > 0 || switches.get() > 0
+                    }
+                }
+            } catch (_: GaveWay) {
+                // what came first is in the engine's queue already
+            } catch (e: Failure) {
+                // Aborted by a switch, a server's answer ends as a broken connection: the next turn, after the
+                // switch, says what happened. When it is over by now, the side has changed: looked at in this order.
+                val noSwitch = switches.get() == 0
+                if (this@TranslationEngine.side !== side) throw modelChanged()
+                if (noSwitch) throw e
+            }
+        }
+    }
+
+    private fun notLoaded() = Failure("the model is not loaded")
+
+    private fun modelChanged() = Failure("another model was chosen before the document was finished")
+
+    /** Runs [work] on the engine's thread, before what is left of a document. */
+    private suspend fun <T> ahead(work: suspend CoroutineScope.() -> T): T {
+        val counted = AtomicBoolean(true)
+        fun noLongerWaiting() {
+            if (counted.compareAndSet(true, false)) waiting.decrementAndGet()
+        }
+        waiting.incrementAndGet()
+        return try {
+            onEngine {
+                noLongerWaiting()
+                work()
+            }
+        } finally {
+            noLongerWaiting()
+        }
+    }
+
+    /**
+     * Runs [work] on the engine's thread. A llama-server's answer can stall where llama.cpp here would reach its
+     * next token: when the work is cancelled there, the answer is closed at once (TranslationSide.abort), from the
+     * caller's thread. Work that still waits for its turn aborts nothing: what runs is somebody else's.
+     */
+    private suspend fun <T> onEngine(work: suspend CoroutineScope.() -> T): T = coroutineScope {
+        var running = false
+        val abortWhenCancelled = launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } finally {
+                synchronized(turns) { if (running) side?.abort() }
+            }
+        }
+        try {
+            withContext(dispatcher) {
+                synchronized(turns) { running = true }
+                try {
+                    work()
+                } finally {
+                    synchronized(turns) { running = false }
+                }
+            }
+        } catch (e: Exception) {
+            // Cancelled work ends as cancelled, not with the error its aborted answer threw
+            // (an exception otherwise wins over the cancellation).
+            ensureActive()
+            throw e
+        } finally {
+            abortWhenCancelled.cancel()
+        }
     }
 
     /** Frees the model, after the translation under way stops at its next piece. The engine cannot be used afterwards. */

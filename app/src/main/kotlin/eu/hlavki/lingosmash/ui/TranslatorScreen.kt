@@ -229,7 +229,9 @@ fun TranslatorScreen(
     /** A newer version, said after the status ("LingoSmash 0.3.0 is available"); [showUpdate] opens its page. */
     update: String? = null,
     showUpdate: () -> Unit = {},
-) {
+    /** The documents dropped on the window or chosen; null where it takes none. */
+    documents: Documents? = null,
+) = DropArea(documents) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
         // the guide's desktop application: the symbol and the name above the panes
         Row(Modifier.padding(start = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -258,11 +260,12 @@ fun TranslatorScreen(
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             Row(Modifier.weight(1f)) {
-                SourcePane(model, paste, Modifier.weight(1f).fillMaxHeight())
+                SourcePane(model, paste, documents, Modifier.weight(1f).fillMaxHeight())
                 VerticalDivider(color = MaterialTheme.colorScheme.outline)
                 TranslationPane(model, copy, Modifier.weight(1f).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceVariant))
             }
         }
+        if (documents != null) DocumentRows(documents, Modifier.padding(top = 6.dp))
         Row(Modifier.padding(top = 10.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(status, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (warning != null) {
@@ -292,7 +295,7 @@ fun TranslatorScreen(
 }
 
 @Composable
-private fun SourcePane(model: TranslatorModel, paste: () -> String?, modifier: Modifier) = Column(modifier) {
+private fun SourcePane(model: TranslatorModel, paste: () -> String?, documents: Documents?, modifier: Modifier) = Column(modifier) {
     val texts = LocalTexts.current
     Spacer(Modifier.height(3.dp)) // as high as the progress bar of the other pane: the two texts start level
     val style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 26.sp, color = MaterialTheme.colorScheme.onSurface)
@@ -312,6 +315,7 @@ private fun SourcePane(model: TranslatorModel, paste: () -> String?, modifier: M
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = { paste()?.let(model::replace) }) { Text(texts.paste) }
         if (model.text.isNotEmpty()) TextButton(onClick = { model.replace("") }) { Text(texts.clear) }
+        if (documents != null) TextButton(onClick = documents::choose) { Text(texts.chooseDocument) }
         Spacer(Modifier.weight(1f))
         Text(
             texts.characters(model.text.length),

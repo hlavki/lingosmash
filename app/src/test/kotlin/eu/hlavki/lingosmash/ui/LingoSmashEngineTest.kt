@@ -1,12 +1,15 @@
 package eu.hlavki.lingosmash.ui
 
 import eu.hlavki.lingosmash.FakeLingoSmashServer
+import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.Formality
 import eu.hlavki.lingosmash.Languages
 import eu.hlavki.lingosmash.Locations
 import eu.hlavki.lingosmash.ModelChoice
 import eu.hlavki.lingosmash.Profile
 import eu.hlavki.lingosmash.api.v1.Formality as ApiFormality
+import eu.hlavki.lingosmash.document.DocumentFiles
+import eu.hlavki.lingosmash.document.TextDocument
 import io.grpc.Status
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
@@ -22,6 +26,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -128,6 +133,16 @@ class LingoSmashEngineTest {
         engine("grpc://127.0.0.1:1").use { engine ->
             val failed = assertIs<EngineState.Failed>(engine.state.first { it != EngineState.Loading })
             assertContains(failed.message, "cannot reach the LingoSmash server at grpc://127.0.0.1:1")
+        }
+    }
+
+    @Test
+    fun `a document is refused, and none of it is sent`(@TempDir dir: Path) = runBlocking {
+        engine().use { engine ->
+            connected(engine)
+            val document = TextDocument.open(DocumentFiles.docx(dir, "<w:p><w:r><w:t>One</w:t></w:r></w:p>"))
+            assertContains(assertFailsWith<Failure> { engine.translate(document, null, slovak) {} }.message!!, "not on a LingoSmash server yet")
+            assertTrue(fake.requests.isEmpty())
         }
     }
 }

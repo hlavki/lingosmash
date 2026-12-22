@@ -40,6 +40,9 @@ class TextDocument private constructor(private val file: Path, val format: Docum
 
     /** What became of the texts: how many lost their formatting, were cut short, or were too long and stay as they were. */
     class Outcome(val unformatted: Int, val cutShort: Int, val tooLong: Int) {
+        /** How many are not translated to their end, or not at all. */
+        val unfinished: Int get() = cutShort + tooLong
+
         /** What the user should know, in sentences; none when all went well. */
         fun warnings(): List<String> = listOfNotNull(
             "$unformatted of the texts lost bold, links or the like inside them: the model did not keep them".takeIf { unformatted > 0 },
@@ -48,12 +51,17 @@ class TextDocument private constructor(private val file: Path, val format: Docum
         )
     }
 
-    /** The name of the translation into [language], next to the document: `report.sk.docx`. */
-    fun nameFor(language: String): Path {
+    /** The name of the translation into [language], next to the document: `report.sk.docx`; the [number]th is `report.sk-2.docx`. */
+    fun nameFor(language: String, number: Int = 1): Path {
         val name = file.fileName.toString()
         val extension = name.substringAfterLast('.', format.extension)
-        return file.resolveSibling("${name.removeSuffix(".$extension")}.$language.$extension")
+        val numbered = if (number == 1) language else "$language-$number"
+        return file.resolveSibling("${name.removeSuffix(".$extension")}.$numbered.$extension")
     }
+
+    /** The longest text: the one that tells the document's language best. */
+    val longestText: String
+        get() = paragraphs.flatten().flatMap { it.passages.filterNotNull() }.map { it.text.plain }.maxBy(String::length)
 
     /**
      * Translates every text with [translate], which gets it, all the texts of its part of the file without their
@@ -129,8 +137,11 @@ class TextDocument private constructor(private val file: Path, val format: Docum
 
         private val WORD_PARTS = Regex(""".*wordprocessingml\.(?:document\.main|template\.main|header|footer|footnotes|endnotes)\+xml|application/vnd\.ms-word\.(?:document|template)\.macroEnabled\.main\+xml""")
 
-        /** Reads [file]; a [Failure] says why it is no document this program can translate. */
-        fun open(file: Path): TextDocument {
+        /** Reads [file], which has at least one text; a [Failure] says why it is no document this program can translate. */
+        fun open(file: Path): TextDocument =
+            read(file).also { if (it.passageCount == 0) throw Failure("$file has no text to translate") }
+
+        private fun read(file: Path): TextDocument {
             if (!Files.isRegularFile(file)) throw Failure("no such file: $file")
             try {
                 ZipFile(file.toFile()).use { zip ->

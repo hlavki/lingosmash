@@ -1,7 +1,6 @@
 # Translating documents: design
 
-Status: a first version is built for the command line (.docx and .odt), waiting for the owner's word on the options
-below. Not built: the window, a LingoSmash server, PDF.
+Status: built for the command line and the window (.docx and .odt). Decided and next: a LingoSmash server, then PDF.
 
 The owner's words: "translate docx and odt as first, then maybe pdf [...] make it simple but powerful".
 
@@ -11,6 +10,9 @@ The owner's words: "translate docx and odt as first, then maybe pdf [...] make i
 $ lingosmash --to sk --document report.docx
 lingosmash: the translation is in report.sk.docx
 ```
+
+In the window: a file dropped on it, or *Document…* beside Paste. It has a row under the panes, with its progress and
+Stop, then Open and Show in folder.
 
 The translation is a new file that looks like the old one: the same styles, tables, pictures, headers and footnotes,
 bold words bold and links around their words. The document itself is never changed, and no file is replaced.
@@ -39,11 +41,27 @@ tags: they are put back where their words stand unchanged.
 **What can be refused is refused at the start**, not after an hour: a file with a password, the old .doc, a
 translation that exists already. The file is written at the end, whole or not at all.
 
+**`--document`, not `--file`.** `lingosmash < notes.txt` translates a file's text already, to standard output;
+llama.cpp's own `--file` reads a prompt. The name says that this is something else: a document, and a new one out of it.
+
+**The window starts at once and asks nothing.** The languages are in view above the panes, and a wrong one is a Stop
+away. The rows are a list, because several files are easily dropped together; they go one after the other.
+
+**A typed text goes before a document.** There is one llama thread, and a document can hold it for an hour. The
+engine is given one paragraph at a time, and the paragraph under way gives way at its next token and is begun again: at
+most one paragraph's work is lost. Waiting for the paragraph's end instead would put some seconds before every typed
+text.
+
+**A document ends with its model.** Finishing it with another one would mix two translators in one text, and after a
+switch away from a server nothing more may go there.
+
 ## Where it lives
 
 - `core/`: `FormattedText` (the tags) and `Translator.translateFormatted` (how a model is asked). It knows no file.
 - `app/`, package `document`: `TextDocument` (the archive), `Xml` (its XML), `WordFormat` and `OpenDocumentFormat` (a paragraph's
   XML), `Passage` (what is translated as one text).
+- `app/`, package `ui`: `Documents` (the list and its order), `DocumentRows` (what is drawn), and
+  `TranslationEngine.translate(document)`, where a document gives way.
 
 ## Weighed and refused
 
@@ -55,15 +73,12 @@ translation that exists already. The file is written at the end, whole or not at
 - **Every run translated by itself**: it needs no tags, and "Pay the", "full amount", "within 14 days" are not
   sentences.
 
-## To decide
+## Next
 
-1. **The options**: `-d`, `--document FILE` and `-o`, `--output FILE`, as built?
-2. **The window**: a document dropped on it, with the progress in the status line and a way to stop. A page takes
-   about a minute on this integrated GPU, so it must run beside other translations; there is one llama thread.
-3. **A LingoSmash server**: the second question needs a field in `proto/`, for the text with tags. Until then
-   `--document` refuses `grpc://`; a llama-server works.
-4. **PDF**: proposed is to read it with PDFBox (3.8 MB, a new dependency) and to write a .docx with its paragraphs,
-   not a PDF that looks the same. Only for the window at first, because PDFBox needs `java.desktop`.
+1. **A LingoSmash server**: a call of its own in `proto/`, for texts with their formatting. Until then a document is
+   refused with `grpc://`; a llama-server works.
+2. **PDF**: read with PDFBox (3.8 MB, a new dependency the owner agreed to), written as a .docx with its paragraphs, not
+   as a PDF that looks the same.
 
 ## Limits of the first version
 
