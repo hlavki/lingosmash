@@ -31,7 +31,8 @@ model loses the tags, the translation stays, without the formatting, and the use
 its tables and fails, after the last paragraph.
 
 **What is not text is not sent**: numbers, web and e-mail addresses, pictures, formulas, comments. Fields (a page
-number, a reference, a name in a form letter) are read in their sentence and stay fields.
+number, a reference, a name in a form letter) are read in their sentence and stay fields, also when the model loses the
+tags: they are put back where their words stand unchanged.
 
 **Tracked changes count as accepted**: a deleted word is not translated and is not in the translation.
 

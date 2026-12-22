@@ -1,5 +1,6 @@
 package eu.hlavki.lingosmash.document
 
+import eu.hlavki.lingosmash.FormattedTranslation
 import eu.hlavki.lingosmash.document.DocumentFiles.Answers
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
@@ -86,6 +87,25 @@ class WordFormatTest {
         val (body, asked) = translate("<w:p>${run("Dear ")}$name${run(", welcome.")}</w:p>", "Dear <1>«Name»</1>, welcome." to "Vitajte, <1>«Meno»</1>.")
         assertEquals(listOf("Dear <1>«Name»</1>, welcome."), asked)
         assertEquals("<w:p>${run("Vitajte, ")}$name${run(".")}</w:p>", body)
+    }
+
+    @Test
+    fun `a field stays one when the model loses the tags, unless its words were translated`() {
+        fun field(code: String, shown: String) = field("begin") + code(" $code ") + field("separate") + run(shown) + field("end")
+        val (page, pages, chapter) = listOf(field("PAGE", "1"), field("NUMPAGES", "10"), field("REF a", "Chapter two"))
+        val document = TextDocument.open(DocumentFiles.docx(dir, "<w:p>${run("Page ")}$page${run(" of ")}$pages${run(" in ")}$chapter${run(" here")}</w:p>"))
+        val outcome = document.translate({ text, _, _ -> FormattedTranslation(text.unformatted("Strana 1 z 10 v kapitole dva"), formatKept = false, complete = true) })
+        assertEquals(1, outcome.unformatted)
+        val body = DocumentFiles.inside(DocumentFiles.read(dir.resolve("out.docx").also(document::write), "word/document.xml"), "w:body")
+        assertEquals("<w:p>${run("Strana ")}$page${run(" z ")}$pages${run(" v kapitole dva")}</w:p>", body)
+    }
+
+    @Test
+    fun `a link is one however its field is spelled`() {
+        val (_, asked) = translate("<w:p>${run("See our ")}${field("begin")}${code(""" Hyperlink "https://example.com" """)}${field("separate")}${run("price list")}${field("end")}</w:p>",
+            "See our <1>price list</1>" to "Pozrite <1>cenník</1>")
+        assertEquals(listOf("See our <1>price list</1>"), asked)
+        assertContains(DocumentFiles.read(translated, "word/document.xml"), "cenník")
     }
 
     @Test

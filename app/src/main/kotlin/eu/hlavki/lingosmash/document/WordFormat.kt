@@ -110,14 +110,14 @@ object WordFormat : DocumentFormat {
         return Field(inlines(leaves.subList(separate + 1, end).map { Placed(it.node, listOf(link) + it.around) }), end + 1)
     }
 
-    private val UNSEEN_FIELD = Regex("""^\s*(?:XE|TC|TA|RD)\s""")
+    private val UNSEEN_FIELD = Regex("""^\s*(?:XE|TC|TA|RD)\s""", RegexOption.IGNORE_CASE)
 
     /** The words in [nodes], which a field shows. */
     private fun textOf(nodes: List<Node>): String = nodes.filterIsInstance<Element>().joinToString("") { element ->
         if (element.localName == "t" && element.isWord) element.textContent else textOf(element.childList)
     }
 
-    private fun isLink(instruction: String) = instruction.trim().startsWith("HYPERLINK")
+    private fun isLink(instruction: String) = instruction.trim().startsWith("HYPERLINK", ignoreCase = true)
 
     private val Placed.fieldMark: String?
         get() = (node as? Element)?.takeIf { it.localName == "fldChar" && it.isWord }?.wordAttribute("fldCharType")
