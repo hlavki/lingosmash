@@ -9,6 +9,8 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.Languages
 import eu.hlavki.lingosmash.ui.i18n.InterfaceLanguage
@@ -296,6 +298,54 @@ class TranslatorModelTest {
         givenUp.complete(Unit)
         runBlocking { wroteLate.await() }
         assertEquals("", model.translation, "nothing to translate, and nothing shown")
+    }
+
+    /** An engine whose translation is what [say] says of it, piece by piece. */
+    private fun engineThat(say: suspend (onText: (String) -> Unit) -> String) = object : Engine by FakeEngine() {
+        override suspend fun translate(
+            text: String, source: Language?, target: Language, second: Language?, onText: (String) -> Unit,
+        ) = Translated(say(onText), complete = true, generatedTokens = 1, seconds = 1.0, language = target)
+    }
+
+    @Test
+    fun `a translation is shown while it comes, but not anew after every token`() {
+        val seen = mutableListOf<String>()
+        lateinit var model: TranslatorModel
+        var millis = 0L
+        model = model(engineThat { onText ->
+            val start = System.nanoTime()
+            var soFar = ""
+            repeat(300) {
+                soFar += "word "
+                onText(soFar)
+                delay(1)
+                model.translation.let { if (it != seen.lastOrNull()) seen += it }
+            }
+            millis = (System.nanoTime() - start) / 1_000_000
+            soFar + "end"
+        })
+        model.replace("Good morning")
+        await("the whole translation") { model.translation.endsWith("end") && !model.busy }
+        assertTrue(seen.size >= 3, "it grows before the eyes: ${seen.size} times in $millis ms")
+        assertTrue(seen.size <= millis / 50 + 2, "each time the window is drawn anew: ${seen.size} times in $millis ms")
+    }
+
+    @Test
+    fun `all that has come is shown when the engine pauses, and when it fails`() {
+        val goOn = CompletableDeferred<Unit>()
+        val model = model(engineThat { onText ->
+            onText("Dobré")
+            onText("Dobré ráno")
+            goOn.await()
+            onText("Dobré ráno,")
+            onText("Dobré ráno, ako")
+            throw Failure("the connection is lost")
+        })
+        model.replace("Good morning, how are you?")
+        await("both words") { model.translation == "Dobré ráno" }
+        goOn.complete(Unit)
+        await("the failure") { model.failed && !model.busy }
+        assertEquals("Dobré ráno, ako", model.translation)
     }
 
     @Test

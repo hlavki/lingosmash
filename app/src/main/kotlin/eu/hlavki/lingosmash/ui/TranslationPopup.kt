@@ -20,7 +20,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -93,7 +92,7 @@ fun TranslationPopup(
         }
         // the bar keeps its place, so that the text does not jump when a translation starts
         Box(Modifier.fillMaxWidth().height(2.dp)) {
-            if (model == null || model.busy) LinearProgressIndicator(Modifier.fillMaxSize())
+            if (model == null || model.busy) BusyBar(Modifier.fillMaxSize())
         }
         val text = model?.translation.orEmpty()
         Box(Modifier.weight(1f).fillMaxWidth()) {
