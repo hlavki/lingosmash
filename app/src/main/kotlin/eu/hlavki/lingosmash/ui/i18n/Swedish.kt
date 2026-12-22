@@ -43,6 +43,21 @@ object Swedish : Texts {
     override fun unexpectedError(message: String) = "oväntat fel: $message"
     override fun details(note: String) = "$note (detaljer)"
 
+    override val chooseDocument = "Dokument…"
+    override val dropDocument = "Släpp ett .docx- eller .odt-dokument här för att översätta det"
+    override val waiting = "Väntar"
+    override fun doneOf(done: Int, total: Int) = "$done av $total"
+    override val stop = "Stoppa"
+    override fun savedAs(name: String) = "Sparat som $name bredvid originalet"
+    override fun formattingLost(paragraphs: Int) =
+        "formatering förlorad i $paragraphs ${if (paragraphs == 1) "stycke" else "stycken"}"
+    override fun notWhollyTranslated(paragraphs: Int) =
+        "$paragraphs ${if (paragraphs == 1) "stycke är inte helt översatt" else "stycken är inte helt översatta"}"
+    override val open = "Öppna"
+    override val showInFolder = "Visa i mappen"
+    override val tryAgain = "Försök igen"
+    override fun takeOffList(name: String) = "Ta bort $name från listan"
+
     override val menu = "Meny"
     override val settingsItem = "Inställningar…"
     override val checkForUpdatesItem = "Sök efter uppdateringar…"

@@ -20,6 +20,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import org.jetbrains.skia.EncodedImageFormat
 import eu.hlavki.lingosmash.Gpu
 import eu.hlavki.lingosmash.KnownModel
@@ -27,6 +29,7 @@ import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.Machine
 import eu.hlavki.lingosmash.SystemCheck
 import eu.hlavki.lingosmash.Languages
+import eu.hlavki.lingosmash.document.TextDocument
 import eu.hlavki.lingosmash.ui.i18n.German
 import eu.hlavki.lingosmash.ui.i18n.LocalTexts
 import java.nio.file.Files
@@ -78,6 +81,32 @@ class ScreenshotTest {
     }
 
     @Test
+    fun `documents under the panes, in every state, and the place to drop one`() {
+        val model = TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
+        model.chooseTarget(Languages.HYMT3.resolve("sk"))
+        model.replace("The meeting has been moved to next Tuesday.")
+        // a scope that has ended: the documents stay as the test puts them
+        val documents = Documents(FakeEngine(), CoroutineScope(Job().apply { cancel() }), model = { model })
+        documents.add(listOf("annual report 2026.docx", "contract.odt", "notes.pdf", "minutes.docx", "thesis.docx").map(Path::of))
+        val (report, contract, notes, _, thesis) = documents.all
+        report.state = DocumentState.Translated(Path.of("annual report 2026.sk.docx"), TextDocument.Outcome(unformatted = 3, cutShort = 1, tooLong = 0))
+        contract.state = DocumentState.Translating(done = 12, total = 21)
+        notes.state = DocumentState.Failed("notes.pdf is no document this program can translate: it takes .docx and .odt", unexpected = false)
+        draw("documents") { TranslatorScreen(model, "Hy-MT3-7B-Q4_K_M.gguf", copy = {}, paste = { null }, documents = documents) }
+        listOf(report, contract, notes).forEach(documents::remove)
+        thesis.state = DocumentState.Translated(Path.of("thesis.sk.docx"), TextDocument.Outcome(0, 0, 0))
+        draw("documents-dark", dark = true) {
+            CompositionLocalProvider(LocalTexts provides German) {
+                TranslatorScreen(model, "Hy-MT3-7B-Q4_K_M.gguf", copy = {}, paste = { null }, documents = documents)
+            }
+        }
+        draw("documents-drop") {
+            TranslatorScreen(model, "Hy-MT3-7B-Q4_K_M.gguf", copy = {}, paste = { null }, documents = documents)
+            DropHere()
+        }
+    }
+
+    @Test
     fun `the empty translator`() {
         val model = TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined))
         draw("empty") {
@@ -120,7 +149,7 @@ class ScreenshotTest {
                 "Thank you for your understanding."
         val translation = "Schôdza bola presunutá na budúci utorok, pretože sa rekonštruuje konferenčná miestnosť.\n\n" +
                 "Ďakujem za vaše pochopenie."
-        val recorded = object : Engine {
+        val recorded = object : Engine by FakeEngine() {
             override suspend fun translate(
                 text: String, source: Language?, target: Language, second: Language?, onText: (String) -> Unit,
             ): Translated {
@@ -144,7 +173,7 @@ class ScreenshotTest {
     @Test
     fun `the site's popup, light and dark`() {
         val translation = "Schôdza bola presunutá na budúci utorok, pretože sa rekonštruuje konferenčná miestnosť."
-        val recorded = object : Engine {
+        val recorded = object : Engine by FakeEngine() {
             override suspend fun translate(
                 text: String, source: Language?, target: Language, second: Language?, onText: (String) -> Unit,
             ): Translated {

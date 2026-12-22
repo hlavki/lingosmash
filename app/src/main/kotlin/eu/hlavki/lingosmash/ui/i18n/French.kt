@@ -50,6 +50,21 @@ object French : Texts {
     override fun unexpectedError(message: String) = "erreur inattendue$NB: $message"
     override fun details(note: String) = "$note (détails)"
 
+    override val chooseDocument = "Document…"
+    override val dropDocument = "Déposez un document .docx ou .odt pour le traduire"
+    override val waiting = "En attente"
+    override fun doneOf(done: Int, total: Int) = "$done sur $total"
+    override val stop = "Arrêter"
+    override fun savedAs(name: String) = "Enregistré sous le nom $name, à côté de l’original"
+    override fun formattingLost(paragraphs: Int) =
+        "mise en forme perdue dans $paragraphs ${if (paragraphs <= 1) "paragraphe" else "paragraphes"}"
+    override fun notWhollyTranslated(paragraphs: Int) =
+        "$paragraphs ${if (paragraphs <= 1) "paragraphe n’est pas entièrement traduit" else "paragraphes ne sont pas entièrement traduits"}"
+    override val open = "Ouvrir"
+    override val showInFolder = "Afficher dans le dossier"
+    override val tryAgain = "Réessayer"
+    override fun takeOffList(name: String) = "Retirer $name de la liste"
+
     override val menu = "Menu"
     override val settingsItem = "Paramètres…"
     override val checkForUpdatesItem = "Rechercher des mises à jour…"

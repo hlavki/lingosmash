@@ -37,6 +37,21 @@ object English : Texts {
     override fun unexpectedError(message: String) = "unexpected error: $message"
     override fun details(note: String) = "$note (details)"
 
+    override val chooseDocument = "Document…"
+    override val dropDocument = "Drop a .docx or .odt document to translate it"
+    override val waiting = "Waiting"
+    override fun doneOf(done: Int, total: Int) = "$done of $total"
+    override val stop = "Stop"
+    override fun savedAs(name: String) = "Saved as $name, next to the original"
+    override fun formattingLost(paragraphs: Int) =
+        "formatting lost in $paragraphs ${if (paragraphs == 1) "paragraph" else "paragraphs"}"
+    override fun notWhollyTranslated(paragraphs: Int) =
+        "$paragraphs ${if (paragraphs == 1) "paragraph is" else "paragraphs are"} not fully translated"
+    override val open = "Open"
+    override val showInFolder = "Show in folder"
+    override val tryAgain = "Try again"
+    override fun takeOffList(name: String) = "Take $name off the list"
+
     override val menu = "Menu"
     override val settingsItem = "Settings…"
     override val checkForUpdatesItem = "Check for updates…"

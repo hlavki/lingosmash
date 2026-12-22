@@ -106,6 +106,16 @@ internal fun ApplicationScope.TranslatorApp(
         updates.askIfNeeded()
     }
 
+    val currentState by rememberUpdatedState(state)
+    val documents = remember {
+        Documents(
+            engine, scope,
+            // none between two models: until the next composition, `model` is still the one before
+            model = { currentModel.takeIf { currentState === engine.state.value } },
+            askForFiles = ::askForDocuments, openFile = ::openFile, openFolderOf = ::showInFolder, log = log,
+        )
+    }
+
     val menu = remember {
         windowMenu(
             scope, serverSettings(scope, server, engine, memory, log), engine, settings, memory, language,
@@ -159,7 +169,7 @@ internal fun ApplicationScope.TranslatorApp(
             // Read here, in the window's own composition: when the model is ready, the window can be drawn before
             // `model` above has been made for the new state. For that frame it shows the loading screen.
             WindowContent(
-                state, model, fit, menu, updates, freeSpace,
+                state, model, fit, menu, updates, freeSpace, documents,
                 download = engine::download,
                 keep = { alternative, asked ->
                     log("keeps ${alternative.file.fileName} instead of downloading ${asked.id}")
@@ -324,6 +334,7 @@ private fun WindowContent(
     menu: WindowMenu,
     updates: UpdateNotice,
     freeSpace: FreeSpace?,
+    documents: Documents,
     download: () -> Unit,
     keep: (alternative: ModelChoice, asked: KnownModel) -> Unit,
 ) {
@@ -353,6 +364,7 @@ private fun WindowContent(
                 showNote = menu::showCheck,
                 update = updates.status,
                 showUpdate = updates::statusClicked,
+                documents = documents,
             )
         }
         MenuButton(menu, Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 10.dp), updates)

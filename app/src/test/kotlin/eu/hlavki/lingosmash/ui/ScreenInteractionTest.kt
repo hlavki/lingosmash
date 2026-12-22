@@ -18,6 +18,9 @@ import androidx.compose.ui.test.runComposeUiTest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import eu.hlavki.lingosmash.Languages
+import eu.hlavki.lingosmash.document.DocumentFiles
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
 import kotlin.test.Test
 
 /** The screen clicked and typed into, without a display. */
@@ -174,6 +177,29 @@ class ScreenInteractionTest {
         onNodeWithText("English").assertExists()
         onNodeWithText("[en] [sk] Good morning").assertExists()
         check(model.text == "[sk] Good morning") { "text <${model.text}>" }
+    }
+
+    @Test
+    fun `a chosen document has a row, which opens its translation and goes`(@TempDir dir: Path) = runComposeUiTest {
+        val model = model()
+        val opened = mutableListOf<String>()
+        val file = DocumentFiles.docx(dir, "<w:p><w:r><w:t>Good </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>morning</w:t></w:r></w:p>")
+        val documents = Documents(
+            FakeEngine(), CoroutineScope(Dispatchers.Unconfined), model = { model }, askForFiles = { listOf(file) },
+            openFile = { opened += "open ${it.fileName}" }, openFolderOf = { opened += "folder of ${it.fileName}" },
+        )
+        setContent { TranslatorTheme { TranslatorScreen(model, "status", copy = {}, paste = { null }, documents = documents) } }
+        onNodeWithText("report.docx", substring = true).assertDoesNotExist()
+        onNodeWithText("Document…").performClick()
+        waitUntil(timeoutMillis = 5_000) { documents.all.single().state is DocumentState.Translated }
+        onNodeWithText("report.docx  ·  Slovak").assertExists()
+        onNodeWithText("Saved as report.sk.docx, next to the original  ·  formatting lost in 1 paragraph").assertExists()
+        onNodeWithText("Open").performClick()
+        onNodeWithText("Show in folder").performClick()
+        kotlin.test.assertEquals(listOf("open report.sk.docx", "folder of report.sk.docx"), opened)
+        onNodeWithContentDescription("Take report.docx off the list").performClick()
+        waitForIdle()
+        onNodeWithText("report.docx", substring = true).assertDoesNotExist()
     }
 }
 

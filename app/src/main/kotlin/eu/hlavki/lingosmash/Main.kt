@@ -200,7 +200,6 @@ private fun translateDocument(file: Path, options: Options, stderr: PrintStream)
     }
     options.output?.let(::requireNew)
     val document = TextDocument.open(file)
-    if (document.passageCount == 0) throw Failure("$file has no text to translate")
     withGenerator(url, options, stderr) { generator, profile ->
         val wishes = wishesOf(profile, options)
         val target = options.output ?: document.nameFor(wishes.target.code).also(::requireNew)

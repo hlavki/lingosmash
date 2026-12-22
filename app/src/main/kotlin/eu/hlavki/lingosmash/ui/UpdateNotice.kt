@@ -341,21 +341,3 @@ fun UpdateDialogs(updates: UpdateNotice, open: (String) -> Unit) {
         )
     }
 }
-
-/** Opens [url] in the browser: the desktop's own way, else xdg-open. */
-fun openInBrowser(url: String) {
-    try {
-        val desktop = if (java.awt.Desktop.isDesktopSupported()) java.awt.Desktop.getDesktop() else null
-        if (desktop != null && desktop.isSupported(java.awt.Desktop.Action.BROWSE)) {
-            desktop.browse(java.net.URI(url))
-            return
-        }
-    } catch (_: Exception) {
-        // below
-    }
-    try {
-        ProcessBuilder("xdg-open", url).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
-    } catch (_: java.io.IOException) {
-        // no browser to open: the page's address is in the dialog's text
-    }
-}

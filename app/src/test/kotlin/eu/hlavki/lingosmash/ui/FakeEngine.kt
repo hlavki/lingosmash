@@ -1,10 +1,17 @@
 package eu.hlavki.lingosmash.ui
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import eu.hlavki.lingosmash.Failure
+import eu.hlavki.lingosmash.FormattedTranslation
 import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.SameLanguage
 import eu.hlavki.lingosmash.SecondLanguage
+import eu.hlavki.lingosmash.document.TextDocument
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -35,6 +42,26 @@ class FakeEngine(
         asked += text
         return named
     }
+
+    /** Every text of a document it was given, with the document's target. */
+    val documentTexts = CopyOnWriteArrayList<String>()
+
+    /** Where it stops in a document until the test goes on: before the text with this number, counted over all documents. */
+    var holdAt: Pair<Int, CompletableDeferred<Unit>>? = null
+
+    /** Why documents fail; null: they do not. */
+    var documentFailure: String? = null
+
+    override suspend fun translate(document: TextDocument, source: Language?, target: Language, onProgress: (Int) -> Unit): TextDocument.Outcome =
+        withContext(Dispatchers.IO) {
+            val job = coroutineContext.job
+            document.translate({ text, _, _ ->
+                runBlocking(job) { holdAt?.let { (number, goOn) -> if (documentTexts.size == number) goOn.await() } }
+                documentFailure?.let { throw Failure(it) }
+                documentTexts += "${target.code}:${text.plain}"
+                FormattedTranslation(text.unformatted("[${target.code}] ${text.plain}"), formatKept = !text.isFormatted, complete = true)
+            }, onProgress)
+        }
 
     fun answerFor(text: String, target: Language) = if (target.code in already) text else "[${target.code}] $text"
 
