@@ -1,6 +1,8 @@
 package eu.hlavki.lingosmash
 
 import eu.hlavki.lingosmash.api.v1.Formality as ApiFormality
+import eu.hlavki.lingosmash.api.v1.FormattedPiece
+import eu.hlavki.lingosmash.api.v1.FormattedText as ApiFormattedText
 import io.grpc.Status
 import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
@@ -221,6 +223,17 @@ class LingoSmashServerTest {
     }
 
     @Test
+    fun `closed before its call begins, it asks the server nothing`() {
+        val server = LingoSmashServer(fake.url)
+        server.close()
+        val asked = System.nanoTime()
+        val failure = assertFailsWith<Failure> { server.translate("Hi", null, slovak) {} }
+        assertContains(failure.message.orEmpty(), "given up")
+        assertTrue(System.nanoTime() - asked < 2_000_000_000, "and does not try again")
+        assertEquals(0, fake.requests.size)
+    }
+
+    @Test
     fun `a profile this version does not know is refused with the way out`() {
         fake.profile = "hymt9-100b"
         assertContains(assertFailsWith<Failure> { LingoSmashServer(fake.url) }.message!!, "does not know: update it")
@@ -236,6 +249,82 @@ class LingoSmashServerTest {
         assertEquals("grpc://host:9000", LingoSmashServer.parse("grpc://host:9000/").toString())
         for (wrong in listOf("grpc://host:8070/lingosmash", "grpc://", "grpc://host?x=1", "grpc://user@host", "grpc://host:99999", "grpc://host:0")) {
             assertEquals(2, assertFailsWith<Failure>(wrong) { LingoSmashServer.parse(wrong) }.exitCode, wrong)
+        }
+    }
+
+    private fun textOf(vararg pieces: Pair<String?, String?>) = FormattedText(pieces.map { (text, format) -> Piece(text, format) })
+
+    private fun FormattedTranslation<String>.shown() = pieces.joinToString("") { if (it.format == null) it.text!! else "{${it.format}:${it.text.orEmpty()}}" }
+
+    @Test
+    fun `a document's texts travel with their formats as numbers, and come back with the formats`() {
+        LingoSmashServer(fake.url).use { server ->
+            val texts = listOf(textOf("Hello" to null), textOf("Pay the " to null, "full amount" to "bold", null to "picture", " now" to null))
+            var tokens = 0
+            val answers = server.translateDocument(texts, english, slovak, Formality.FORMAL, context = false, maxTokens = 40) { tokens += it }
+            assertEquals(listOf("[Slovak] Hello", "[Slovak] Pay the {bold:full amount}{picture:} now"), answers.map { it!!.shown() })
+            assertEquals(4, tokens)
+            val request = fake.documentRequests.single()
+            assertEquals(listOf("sk", "en"), listOf(request.targetLanguage, request.sourceLanguage))
+            assertEquals(ApiFormality.FORMALITY_FORMAL, request.formality)
+            assertTrue(request.noContext)
+            assertEquals(40, request.maxTokens)
+            assertEquals(listOf(0, 1, 2, 0), request.getTexts(1).piecesList.map { it.format })
+        }
+    }
+
+    @Test
+    fun `a long document goes in several requests, each with the texts before it, and a text too long for any is left out`() {
+        LingoSmashServer(fake.url).use { server ->
+            val texts = listOf(textOf("a".repeat(9_000) to null), textOf("The one before." to null), textOf("b".repeat(12_000) to null), textOf("c".repeat(20_001) to null), textOf("Long one" to null), textOf("End" to null))
+            var told = 0
+            val answers = server.translateDocument(texts, null, slovak) { told++ }
+            assertEquals(listOf(true, true, true, false, false, true), answers.map { it != null })
+            assertEquals(6, told, "each of them is done with")
+            assertEquals(listOf(2, 1, 2), fake.documentRequests.map { it.textsCount })
+            assertEquals(listOf(emptyList(), listOf("The one before.")), fake.documentRequests.take(2).map { it.textsBeforeList.toList() })
+            assertTrue(fake.documentRequests.all { request -> request.textsList.sumOf { text -> text.piecesList.sumOf { it.text.length } } <= 20_000 })
+        }
+    }
+
+    @Test
+    fun `a document that breaks off goes on with the first text that has no answer`() {
+        val stopping = Status.UNAVAILABLE.withDescription("stopping")
+        fake.refusals += FakeLingoSmashServer.Refusal(stopping, pieces = 2)
+        fake.refusals += FakeLingoSmashServer.Refusal(Status.UNAVAILABLE.withDescription("too many translations are waiting"), retryAfter = 1)
+        LingoSmashServer(fake.url).use { server ->
+            val retries = mutableListOf<Int>()
+            val texts = listOf("One", "Two", "Three", "Four").map { textOf(it to null) }
+            val answers = server.translateDocument(texts, null, slovak, onRetry = { _, seconds -> retries += seconds })
+            assertEquals(listOf("[Slovak] One", "[Slovak] Two", "[Slovak] Three", "[Slovak] Four"), answers.map { it!!.shown() })
+            assertEquals(listOf(4, 2, 2), fake.documentRequests.map { it.textsCount })
+            assertEquals(listOf("One", "Two"), fake.documentRequests.last().textsBeforeList.toList())
+            assertEquals(listOf(1, 1), retries)
+        }
+    }
+
+    @Test
+    fun `an answer that does not fit the document's text is a failure, and lost bold words are none`() {
+        LingoSmashServer(fake.url).use { server ->
+            val text = listOf(textOf("Pay " to null, "now" to "bold", null to "picture"))
+            fun answer(vararg pieces: Pair<String, Int>) {
+                fake.spoil = { it.setTranslation(ApiFormattedText.newBuilder().addAllPieces(pieces.map { (text, format) -> FormattedPiece.newBuilder().setText(text).setFormat(format).build() })) }
+            }
+            for (wrong in listOf(arrayOf("x" to 3, "" to 2), arrayOf("x" to 1, "y" to 1, "" to 2), arrayOf("x" to 2), arrayOf("x" to -1, "" to 2), arrayOf("no picture" to 0))) {
+                answer(*wrong)
+                assertContains(assertFailsWith<Failure> { server.translateDocument(text, null, slovak) }.message!!, "does not fit the document's text", message = wrong.toList().toString())
+            }
+            answer("Zaplaťte teraz" to 0, "" to 2)
+            assertEquals("Zaplaťte teraz{picture:}", server.translateDocument(text, null, slovak).single()!!.shown())
+        }
+    }
+
+    @Test
+    fun `a server from before documents is named as the one that needs an update`() {
+        fake.outdated = true
+        LingoSmashServer(fake.url).use { server ->
+            val failure = assertFailsWith<Failure> { server.translateDocument(listOf(textOf("Hello" to null)), null, slovak) }
+            assertContains(failure.message!!, "is older than this program and translates no documents: it needs an update")
         }
     }
 }

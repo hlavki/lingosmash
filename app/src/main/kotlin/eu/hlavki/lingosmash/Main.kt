@@ -195,23 +195,43 @@ private fun translatorOf(generator: Generator, profile: Profile, wishes: Wishes,
 private fun translateDocument(file: Path, options: Options, stderr: PrintStream) {
     if (options.text != null) throw usageError("--document takes no text besides the file")
     val url = LlamaServer.urlOf(options.server, options.model)
-    if (url != null && LingoSmashServer.isNamedBy(url)) {
-        throw usageError("a document is translated with a model here or on a llama-server (http://), not on a LingoSmash server yet")
-    }
     options.output?.let(::requireNew)
     val document = TextDocument.open(file)
+    val progress = ProgressLine(stderr)
+    fun translateInto(target: Language, translate: (onProgress: (Int) -> Unit) -> TextDocument.Outcome) {
+        val translated = options.output ?: document.nameFor(target.code).also(::requireNew)
+        val outcome = translate { done -> progress.show(done * 100L / document.passageCount, "text $done of ${document.passageCount}") }
+        progress.end()
+        document.write(translated)
+        stderr.println("lingosmash: the translation is in $translated")
+        outcome.warnings().forEach { stderr.println("lingosmash: warning: $it") }
+    }
+    if (url != null && LingoSmashServer.isNamedBy(url)) {
+        lingoSmashServer(url, options).use { server ->
+            val wishes = wishesOf(server.profile, options)
+            var tokens = 0
+            translateInto(wishes.target) { onProgress ->
+                document.translateParts({ texts, onText ->
+                    server.translateDocument(
+                        texts, wishes.source, wishes.target, wishes.formality, context = !options.noContext, maxTokens = options.maxTokens,
+                        onRetry = { why, seconds ->
+                            progress.end()
+                            stderr.println("lingosmash: $why; trying again in $seconds s")
+                        },
+                    ) { generated ->
+                        tokens += generated
+                        onText()
+                    }
+                }, onProgress)
+            }
+            if (options.stats) stderr.println("generated tokens: $tokens, total: ${seconds(System.nanoTime() - started)}")
+        }
+        return
+    }
     withGenerator(url, options, stderr) { generator, profile ->
         val wishes = wishesOf(profile, options)
-        val target = options.output ?: document.nameFor(wishes.target.code).also(::requireNew)
         val translator = translatorOf(generator, profile, wishes, options)
-        val progress = ProgressLine(stderr)
-        val outcome = document.translate(translator::translateFormatted) { done ->
-            progress.show(done * 100L / document.passageCount, "text $done of ${document.passageCount}")
-        }
-        progress.end()
-        document.write(target)
-        stderr.println("lingosmash: the translation is in $target")
-        outcome.warnings().forEach { stderr.println("lingosmash: warning: $it") }
+        translateInto(wishes.target) { onProgress -> document.translate(translator::translateFormatted, onProgress) }
         if (options.stats) stderr.println(stats(translator))
     }
 }

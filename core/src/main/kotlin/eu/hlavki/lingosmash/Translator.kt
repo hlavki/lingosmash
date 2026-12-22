@@ -208,17 +208,21 @@ class Translator(
          * one just before (shortened from its start when it alone is longer); null for the first. The source
          * text, not its translation: so paragraphs can be translated at the same time.
          */
-        fun backgroundOf(texts: List<String>, i: Int): String? {
-            if (i == 0) return null
+        fun backgroundOf(texts: List<String>, i: Int): String? =
+            textsBefore(texts, i).takeIf { it.isNotEmpty() }?.joinToString("\n\n")?.takeLast(BACKGROUND * 2)
+
+        /** The paragraphs of [backgroundOf] and no more of them than it reads, for who has a text translated in more than one go. */
+        fun textsBefore(texts: List<String>, i: Int): List<String> {
             val before = mutableListOf<String>()
             var length = 0
             for (j in i - 1 downTo 0) {
-                val paragraph = texts[j].trim()
+                val paragraph = texts[j].trim().takeLast(BACKGROUND * 2)
+                if (paragraph.isEmpty()) continue
                 if (before.isNotEmpty() && length + paragraph.length > BACKGROUND) break
                 before.add(0, paragraph)
                 length += paragraph.length
             }
-            return before.joinToString("\n\n").takeLast(BACKGROUND * 2)
+            return before
         }
     }
 

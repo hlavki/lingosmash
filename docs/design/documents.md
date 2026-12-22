@@ -1,6 +1,6 @@
 # Translating documents: design
 
-Status: built for the command line and the window (.docx and .odt). Decided and next: a LingoSmash server, then PDF.
+Status: built for the command line, the window and a LingoSmash server (.docx and .odt). Decided and next: PDF.
 
 The owner's words: "translate docx and odt as first, then maybe pdf [...] make it simple but powerful".
 
@@ -55,9 +55,21 @@ text.
 **A document ends with its model.** Finishing it with another one would mix two translators in one text, and after a
 switch away from a server nothing more may go there.
 
+**A LingoSmash server gets texts, not files.** It could take the document and give one back, and then it would hold the
+user's whole file, read archives from strangers and need the XML code. It gets the words and a number for each format,
+and the client puts the answers in. What a format is stays here.
+
+**A call of its own, `TranslateDocument`, with many texts.** One `Translate` per paragraph would hit the rate limit (60 a
+minute) after a minute, and could not carry formats. Tags in the text of `Translate` would make every client know how the
+models like them. The texts are answered one by one, so a call that breaks off costs only the texts under way.
+
+**In the window it runs beside everything else.** The server has a line of its own for all that is asked of it, so the
+document gets a second connection, and nothing gives way here.
+
 ## Where it lives
 
 - `core/`: `FormattedText` (the tags) and `Translator.translateFormatted` (how a model is asked). It knows no file.
+- `proto/`: `TranslateDocument`. `server/`: `LlamaServerBackend.translateDocument`, a text a paragraph's turn in the line.
 - `app/`, package `document`: `TextDocument` (the archive), `Xml` (its XML), `WordFormat` and `OpenDocumentFormat` (a paragraph's
   XML), `Passage` (what is translated as one text).
 - `app/`, package `ui`: `Documents` (the list and its order), `DocumentRows` (what is drawn), and
@@ -75,10 +87,8 @@ switch away from a server nothing more may go there.
 
 ## Next
 
-1. **A LingoSmash server**: a call of its own in `proto/`, for texts with their formatting. Until then a document is
-   refused with `grpc://`; a llama-server works.
-2. **PDF**: read with PDFBox (3.8 MB, a new dependency the owner agreed to), written as a .docx with its paragraphs, not
-   as a PDF that looks the same.
+**PDF**: read with PDFBox (3.8 MB, a new dependency the owner agreed to), written as a .docx with its paragraphs, not
+as a PDF that looks the same.
 
 ## Limits of the first version
 

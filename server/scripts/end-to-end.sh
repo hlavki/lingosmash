@@ -57,5 +57,11 @@ grep -q -i 'tag\|morgen' <<< "$translation" || die "not the German expected"
 answer="$(grpcurl -d '{"text":"Dobrý deň, ako sa máte?","target_language":"de","max_tokens":2}' \
     127.0.0.1:8070 lingosmash.v1.TranslationService/Translate)"
 jq -e -s 'last | .done.complete != true' <<< "$answer" > /dev/null || die "max_tokens 2 did not cut the translation"
+# a document's texts, one of them with a bold word and a picture's place
+answer="$(grpcurl -d '{"texts":[{"pieces":[{"text":"Dobrý deň, vážení susedia."}]},{"pieces":[{"text":"Schôdza bude "},{"text":"zajtra ráno","format":4},{"text":" v kancelárii."},{"format":9}]}],"target_language":"de"}' \
+    127.0.0.1:8070 lingosmash.v1.TranslationService/TranslateDocument)"
+jq -c '.text // empty' <<< "$answer"
+[ "$(jq -s '[.[] | select(.text.complete)] | length' <<< "$answer")" -eq 2 ] || die "two texts of the document were expected"
+jq -e -s '[.[].text // empty][1].translation.pieces | any(.format == 9)' <<< "$answer" > /dev/null || die "the picture's place got lost"
 curl -fs http://127.0.0.1:8070/q/metrics | grep '^lingosmash_translations_total'
 echo "end-to-end.sh: ok ($kind)"

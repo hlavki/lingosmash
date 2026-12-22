@@ -1,5 +1,6 @@
 package eu.hlavki.lingosmash.server
 
+import eu.hlavki.lingosmash.FormattedText
 import eu.hlavki.lingosmash.Languages
 import eu.hlavki.lingosmash.Profile
 import io.smallrye.mutiny.helpers.test.AssertSubscriber
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import eu.hlavki.lingosmash.Piece as TextPiece
 
 /** Several llama-servers and paragraphs at the same time, against fake llama-servers on this computer. */
 class ScalingTest {
@@ -161,6 +163,70 @@ class ScalingTest {
         assertEquals("no llama-server behind this server can translate now", unavailable.message)
         val address = down.url.removePrefix("http://")
         assertTrue(address in unavailable.detail.orEmpty(), "the operator learns which one: ${unavailable.detail}")
+    }
+
+    private fun documentOf(backend: LlamaServerBackend, vararg texts: String) =
+        backend.translateDocument(texts.map { FormattedText(listOf(TextPiece(it, null))) }, emptyList(), null, german, Profile.HYMT3_7B)
+
+    @Test
+    fun `a document's texts go to half the slots at the same time, and come back in order`() {
+        val server = fake(slots = 4, pause = 40)
+        val backend = backend(listOf(server.url))
+        backend.model() // the first connection tells the slots
+        // the first takes longest: the others are done before it, and wait for it
+        val answers = documentOf(backend, "One two three four five six seven.", "Two.", "Three.", "Four.").collect().asList().await().atMost(Duration.ofSeconds(30))
+        val texts = answers.filterIsInstance<DocumentPiece.Text>().map { answer -> answer.translation!!.pieces.joinToString("") { it.text!! } }
+        assertEquals(listOf("[German] One two three four five six seven.", "[German] Two.", "[German] Three.", "[German] Four."), texts)
+        assertEquals(2, server.mostActive.get())
+    }
+
+    @Test
+    fun `a document whose client goes away stops, and one that takes long says that it is there`() {
+        val server = fake(slots = 4, pause = 400)
+        val backend = backend(listOf(server.url), parallel = 2)
+        backend.model() // the first connection tells the slots
+        val subscriber = documentOf(backend, "One two three four.", "Two two three four.", "Three two three four.")
+            .subscribe().withSubscriber(AssertSubscriber.create<DocumentPiece>(100))
+        subscriber.awaitNextItem(Duration.ofSeconds(10))
+        assertEquals(DocumentPiece.Waiting, subscriber.items.first(), "a sign before the first text is whole")
+        subscriber.cancel()
+        val deadline = System.nanoTime() + 5_000_000_000
+        while (server.active.get() > 0 && System.nanoTime() < deadline) Thread.sleep(20)
+        assertEquals(0, server.active.get(), "the answers under way were closed")
+        Thread.sleep(300)
+        assertEquals(2, server.answers.get(), "and no other was begun")
+    }
+
+    @Test
+    fun `a client that is gone before the first text is begun costs the llama-server nothing`() {
+        val server = fake(pause = 100)
+        val subscriber = AssertSubscriber.create<DocumentPiece>(100)
+        // it goes away while the texts are read, which is between its turn in the line and the first of them
+        val texts = object : AbstractList<FormattedText<Int>>() {
+            override val size = 1
+            override fun get(index: Int): FormattedText<Int> {
+                subscriber.cancel()
+                return FormattedText(listOf(TextPiece("Hello there.", null)))
+            }
+        }
+        val backend = backend(listOf(server.url))
+        backend.translateDocument(texts, emptyList(), null, german, Profile.HYMT3_7B).subscribe().withSubscriber(subscriber)
+        Thread.sleep(700)
+        assertEquals(0, server.answers.get())
+    }
+
+    @Test
+    fun `a document's text is translated once more after a failure, and the texts before one that always fails are kept`() {
+        val server = fake()
+        server.failures.set(1)
+        val once = documentOf(backend(listOf(server.url)), "Hello there.").collect().asList().await().atMost(Duration.ofSeconds(30))
+        assertTrue((once.last() as DocumentPiece.Text).translation!!.complete)
+        assertEquals(2, server.answers.get())
+        val subscriber = documentOf(backend(listOf(server.url)), "Hello there.", "this will fail midway")
+            .subscribe().withSubscriber(AssertSubscriber.create<DocumentPiece>(100))
+        subscriber.awaitFailure(Duration.ofSeconds(20))
+        assertTrue(subscriber.failure is BackendException, "${subscriber.failure}")
+        assertEquals(1, subscriber.items.filterIsInstance<DocumentPiece.Text>().size)
     }
 }
 

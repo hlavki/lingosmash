@@ -1,6 +1,5 @@
 package eu.hlavki.lingosmash.ui
 
-import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.Formality
 import eu.hlavki.lingosmash.FormattedText
 import eu.hlavki.lingosmash.FormattedTranslation
@@ -32,12 +31,6 @@ internal sealed interface TranslationSide {
         text: String, source: Language?, target: Language, second: Language?, formality: Formality?, job: Job,
         onText: (String) -> Unit,
     ): Translated
-
-    /** Text [i] of a document's [texts] with its formatting ([Translator.translateFormatted]); [GaveWay] once [giveWay] says so. */
-    fun <F : Any> translateFormatted(
-        text: FormattedText<F>, texts: List<String>, i: Int, source: Language?, target: Language, formality: Formality?, job: Job,
-        giveWay: () -> Boolean,
-    ): FormattedTranslation<F>
 
     /** What the model names as the language of [text]; null where it cannot tell, or has told already. */
     fun languageOf(text: String, job: Job): Language?
@@ -77,7 +70,8 @@ internal class OverGenerator(
         )
     }
 
-    override fun <F : Any> translateFormatted(
+    /** Text [i] of a document's [texts] with its formatting ([Translator.translateFormatted]); [GaveWay] once [giveWay] says so. */
+    fun <F : Any> translateFormatted(
         text: FormattedText<F>, texts: List<String>, i: Int, source: Language?, target: Language, formality: Formality?, job: Job,
         giveWay: () -> Boolean,
     ): FormattedTranslation<F> =
@@ -131,11 +125,8 @@ internal class ByLingoSmashServer(private val server: LingoSmashServer, private 
         )
     }
 
-    override fun <F : Any> translateFormatted(
-        text: FormattedText<F>, texts: List<String>, i: Int, source: Language?, target: Language, formality: Formality?, job: Job,
-        giveWay: () -> Boolean,
-    ): FormattedTranslation<F> =
-        throw Failure("a document is translated with a model on this computer or on a llama-server (http://), not on a LingoSmash server yet")
+    /** A connection of its own for a document: the server translates it beside the texts typed meanwhile. */
+    fun connectAgain(): LingoSmashServer = server.connectAgain()
 
     // the server named it with the translation, when its model can tell
     override fun languageOf(text: String, job: Job): Language? = null

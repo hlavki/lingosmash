@@ -359,10 +359,13 @@ for it. The reasons and what is still open are in `../docs/design/documents.md`,
   (`Format.key`).
 - **What is not sent**: numbers, web and e-mail addresses, comments, deleted text of tracked changes. A tab
   separates two texts, such as a heading and its page in a table of contents.
-- **Refused at the start**: a file with a password, the old `.doc`, a translation that exists already, a LingoSmash
-  server. The translation is written when it is whole. A `DOCTYPE` is refused too, because it could name other files.
+- **On a LingoSmash server** (`--server grpc://...`) the texts go with their formats as numbers, up to 20,000 characters in
+  a request (`TranslateDocument` in `../proto`), and the server translates several at the same time. The document itself
+  stays here. A server that is busy, or stops and starts again, is asked once more for the texts that have no answer yet.
+- **Refused at the start**: a file with a password, the old `.doc`, a translation that exists already. The translation is written when it is whole. A `DOCTYPE` is refused too, because it could name other files.
 - **Time**: a page of 21 texts, 4 of them with formatting inside, took 50 to 60 s on the integrated GPU, the model's start
-  included.
+  included. With Hy-MT3 1.8B it took 17 s through a llama-server and 11.5 s through a LingoSmash server with four slots in front of
+  it, word for word the same.
 
 In the window a document is dropped on it, or chosen with **Document…**: see below.
 
@@ -465,7 +468,7 @@ them without a display.
   with its progress and **Stop**, then **Open** and **Show in folder**, or why it failed and **Try again**; the row also
   says how many paragraphs lost their formatting or are not translated to their end. Stopped, a document leaves no
   file. A text typed meanwhile goes first: the document's paragraph under way stops at its next token and is begun
-  again after it. A document that already is in the target goes into the second language: the start of its longest
+  again after it. On a LingoSmash server neither waits: the document has a connection of its own. A document that already is in the target goes into the second language: the start of its longest
   paragraph is translated first and shows it, as a typed text does. Another model chosen before a document is finished
   ends it, and Try again starts it with the new one. Closing the window to the tray lets documents go on; Quit does not
   wait for them. There is no library for any of this: Compose takes the drop, AWT opens the dialog, and
@@ -658,6 +661,8 @@ request to the last piece, a stopped copy and the server's question included. A 
 the server stops its llama-servers. `LingoSmashEngineTest` drives the engine against the fake; the build on
 GitHub runs the window's smoke test through a real server.
 
+A document goes to the server as well ("Documents"). A server older than that call says so: "it needs an update".
+
 ## Distribution
 
 Every platform gets the same shape: one jpackage application (`--type app-image`) with two launchers on one
@@ -792,9 +797,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 503 tests: 106 in `../core` (languages, prompts,
+`./mvnw -pl app -am verify` (in the repository root) runs 513 tests: 107 in `../core` (languages, prompts,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 397 in 51 classes here. Of those, most need nothing either (options, log filter, documents made by the tests,
+which need nothing, and 406 in 51 classes here. Of those, most need nothing either (options, log filter, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
@@ -873,7 +878,7 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   Oracle GraalVM 25 (in a container here, directly on GitHub), and are tried only by the smoke tests of the
   build on GitHub. It was not run on a CPU without
   AVX2, and the distribution was not run outside containers on this machine.
-- Documents: not on a LingoSmash server. The window tells nobody that a document is finished while it is in the tray,
+- Documents: the window tells nobody that a document is finished while it is in the tray,
   and one under way does not survive the program's end. Text in charts, SmartArt and comments stays
   as it is, and the proofing language is not changed. No PDF. The translations were not opened in Word.
 - Greedy decoding only, no sampling options; the token limit is the only guard against a model that loops.

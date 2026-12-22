@@ -40,7 +40,7 @@ Live reload: `./mvnw -pl core install` once (and after a change of `core/`), the
 port 8070, one port for everything:
 
 - **gRPC**: `lingosmash.v1.TranslationService` with `Translate` (the translation streamed in pieces as
-  the model writes it, then a summary), `ListLanguages` and `GetServerInfo`; and gRPC's health service.
+  the model writes it, then a summary), `TranslateDocument` (a document's texts, each with its formatting), `ListLanguages` and `GetServerInfo`; and gRPC's health service.
 - **`/q/health/ready`**: ready when the llama-server answers and has its model loaded.
 - **`/q/metrics`**: Prometheus: `lingosmash_translations_total{outcome}`, `lingosmash_generated_tokens_total`,
   `lingosmash_queue_length` (paragraphs that wait), `lingosmash_queue_expected_wait_seconds`
@@ -159,6 +159,22 @@ in [`../app`](../app/README.md)):
   hyphenated at a line end is put together (core's `WrappedLines`, what the window does with copied text),
   before anything else reads the text: its length, its paragraphs, the watch for a copy, the language question.
 
+### A document
+
+`TranslateDocument` takes the texts of a document (paragraphs, headings, table cells), up to 20,000 characters at once,
+and answers each when it is whole, in their order. The client reads and writes the file; the server never sees it.
+
+- **Formatting** travels as pieces with the client's own numbers: words with a format, or a thing between the words
+  such as a picture. The server does not know what a number means. For the model they are tags, as in the app
+  (core's `Translator.translateFormatted`); `formatting_kept` is false when the model lost them.
+- **A text too long** for the model's context is answered with `too_long`, and the others are translated: one long
+  paragraph must not cost a document.
+- **`texts_before`** are the last texts of the request before, so that a document in several requests reads the same as in one.
+- **`Waiting`** comes every five seconds, also while the texts are translated: the first one can take that long.
+- **An answered text is the client's.** A client whose stream broke off sends the texts that have no answer yet.
+
+Its texts take turns with the paragraphs of other requests, on half the slots at most ("The line").
+
 ## Scaling
 
 The server schedules no inference of its own: llama-server does, with llama.cpp's continuous batching. Its
@@ -235,7 +251,8 @@ out, a caller that goes away closing every answer, more requests than slots all 
 after a llama-server's failure; `WaitingLineTest` has the turns and the limit, `BusyServiceTest` a burst over gRPC,
 each request translated or told when to come back; `SecondLanguageTest` has a fake that gives back text
 already in the target, as the models do; a paragraph too long for the fake's context is INVALID_ARGUMENT
-without its words; `LoadGeneratorTest` has the load test's counting; a request that turns the context off, one
+without its words; `LoadGeneratorTest` has the load test's counting; a
+document's texts with their formats and their background, one too long among them, at the same time and in order; a request that turns the context off, one
 whose token limit the fake stops at, and one whose
 wrapped lines are joined before the watch for a copy; an unavailable llama-server told without its address or
 its answer (`TranslationServiceTest`, `ScalingTest`).

@@ -1,9 +1,14 @@
 package eu.hlavki.lingosmash
 
+import eu.hlavki.lingosmash.api.v1.FormattedPiece
+import eu.hlavki.lingosmash.api.v1.FormattedText
 import eu.hlavki.lingosmash.api.v1.GetServerInfoRequest
 import eu.hlavki.lingosmash.api.v1.GetServerInfoResponse
+import eu.hlavki.lingosmash.api.v1.TranslateDocumentRequest
+import eu.hlavki.lingosmash.api.v1.TranslateDocumentResponse
 import eu.hlavki.lingosmash.api.v1.TranslateRequest
 import eu.hlavki.lingosmash.api.v1.TranslateResponse
+import eu.hlavki.lingosmash.api.v1.TranslatedText
 import eu.hlavki.lingosmash.api.v1.TranslationDone
 import eu.hlavki.lingosmash.api.v1.TranslationServiceGrpc
 import eu.hlavki.lingosmash.api.v1.Waiting
@@ -26,7 +31,8 @@ import java.util.concurrent.CountDownLatch
  * A LingoSmash server for the tests: gRPC on 127.0.0.1 with the contract of `proto/`, made with grpc-okhttp's own
  * server. It runs a "Hy-MT3 7B" ([profile]) and "translates" as the real server's fake llama-server does, by naming
  * the target before the text word by word: "[Slovak] Good morning". A text that says it is in the target
- * ("Slovak: Dobrý deň") goes into the second language when the request names one. It keeps every request and the
+ * ("Slovak: Dobrý deň") goes into the second language when the request names one. A document's text keeps its
+ * pieces, after the target's name; one that begins with "Long" is too long. It keeps every request and the
  * authorization each came with, and answers what it is told to fail with in the server's own words.
  */
 class FakeLingoSmashServer(
@@ -59,7 +65,12 @@ class FakeLingoSmashServer(
     @Volatile
     var pieceDelay: Long = 0
 
+    /** Makes something else of a document's text than its translation. */
+    @Volatile
+    var spoil: (TranslatedText.Builder) -> Unit = {}
+
     val requests = CopyOnWriteArrayList<TranslateRequest>()
+    val documentRequests = CopyOnWriteArrayList<TranslateDocumentRequest>()
     val authorizations = CopyOnWriteArrayList<String?>()
 
     /** Counted down when a client gave up a translation under way. */
@@ -104,6 +115,35 @@ class FakeLingoSmashServer(
                 .setSeconds(0.5).setLanguage(into.code)
             if (request.detectSourceLanguage) done.setSourceLanguage(if (into == target) "en" else target.code)
             answer.onNext(TranslateResponse.newBuilder().setDone(done).build())
+            answer.onCompleted()
+        }
+
+        override fun translateDocument(request: TranslateDocumentRequest, answer: StreamObserver<TranslateDocumentResponse>) {
+            // a server before documents has no such method
+            if (outdated) return super.translateDocument(request, answer)
+            documentRequests += request
+            (answer as ServerCallStreamObserver<TranslateDocumentResponse>).setOnCancelHandler { cancelled.countDown() }
+            val refusal = refusals.poll()
+            val target = languages.find(request.targetLanguage)!!
+            answer.onNext(TranslateDocumentResponse.newBuilder().setWaiting(Waiting.getDefaultInstance()).build())
+            for ((i, text) in request.textsList.withIndex()) {
+                if (i == refusal?.pieces) break
+                if (pieceDelay > 0) Thread.sleep(pieceDelay)
+                if (answer.isCancelled) return
+                val translated = TranslatedText.newBuilder()
+                if (text.piecesList.first().text.startsWith("Long")) {
+                    translated.tooLong = true
+                } else {
+                    translated.setTranslation(FormattedText.newBuilder().addPieces(FormattedPiece.newBuilder().setText("[${target.name}] ")).addAllPieces(text.piecesList))
+                        .setFormattingKept(true).setComplete(true).setGeneratedTokens(2)
+                }
+                answer.onNext(TranslateDocumentResponse.newBuilder().setText(translated.also(spoil)).build())
+            }
+            if (refusal != null) {
+                val trailers = Metadata()
+                refusal.retryAfter?.let { trailers.put(RETRY_AFTER, it.toString()) }
+                return answer.onError(refusal.status.asRuntimeException(trailers))
+            }
             answer.onCompleted()
         }
     }

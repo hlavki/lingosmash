@@ -17,6 +17,12 @@ service TranslationService {
   // both carry the trailer "lingosmash-retry-after", the seconds after which to send the same request again.
   rpc Translate(TranslateRequest) returns (stream TranslateResponse);
 
+  // Translates the texts of a document (its paragraphs, headings, table cells), each with the formatting inside it.
+  // The answers come in the order of the texts, each when it is whole; several texts are translated at the same
+  // time where the server has room. A stream that ends before the last text's answer is no whole translation, and
+  // the texts without an answer can be sent again. Refused as Translate is.
+  rpc TranslateDocument(TranslateDocumentRequest) returns (stream TranslateDocumentResponse);
+
   // The languages the server's model translates into.
   rpc ListLanguages(ListLanguagesRequest) returns (ListLanguagesResponse);
 
@@ -91,6 +97,56 @@ message TranslationDone {
   // The code of the language the model took the text for, when TranslateRequest.detect_source_language asked
   // and the model could tell; the target's when the text already was in it. Empty otherwise.
   string source_language = 5;
+}
+
+message TranslateDocumentRequest {
+  // The texts to translate, in the document's order: at least one, none of them without words, and together no
+  // more than 20,000 characters. A longer document takes several requests.
+  repeated FormattedText texts = 1;
+  // As in TranslateRequest. There is no second language: a client asks about a piece of the document first.
+  string target_language = 2;
+  string source_language = 3;
+  Formality formality = 4;
+  // The texts before the first of these, in their order, for a model that takes background information: the last
+  // ones of the request before. 1,000 characters are read, more is ignored.
+  repeated string texts_before = 5;
+  bool no_context = 6;
+  int32 max_tokens = 7;
+}
+
+// A text in pieces, one after the other. For the model the formats are numbered tags in the text.
+message FormattedText {
+  repeated FormattedPiece pieces = 1;
+}
+
+message FormattedPiece {
+  // The words, with their spaces. Empty: a thing that stands between the words, such as a picture or the number of a
+  // footnote; its format says which.
+  string text = 1;
+  // What the client knows the format by, a number of its own from 1 on that no other piece of the text has. 0: the
+  // format most of the text has.
+  int32 format = 2;
+}
+
+message TranslateDocumentResponse {
+  oneof event {
+    // The next text's translation.
+    TranslatedText text = 1;
+    // Nothing new yet, sent every few seconds, so that a client can tell a long text from a server that is gone.
+    Waiting waiting = 2;
+  }
+}
+
+message TranslatedText {
+  // The translation in the formats of the text, in the order its language needs.
+  FormattedText translation = 1;
+  // False when the model lost the formats: the words are right, and all of them have format 0.
+  bool formatting_kept = 2;
+  // False when the model stopped at its token limit: the translation is cut short.
+  bool complete = 3;
+  // The text does not fit the model's context, and there is no translation of it. The other texts have theirs.
+  bool too_long = 4;
+  int32 generated_tokens = 5;
 }
 
 message ListLanguagesRequest {}

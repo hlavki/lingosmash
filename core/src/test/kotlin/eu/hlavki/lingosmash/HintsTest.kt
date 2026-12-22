@@ -138,4 +138,16 @@ class HintsTest {
         val prompts = translate(tight, "x".repeat(200) + "\n\nShort paragraph.")
         assertFalse("Background" in prompts[1])
     }
+
+    @Test
+    fun `a text translated in two goes has the background it has in one`() {
+        val texts = listOf(700, 200, 90, 400, 2_500, 30, 980, 10, 10).mapIndexed { i, length -> "$i".repeat(length) }
+        for (from in 1..texts.lastIndex) {
+            val before = Translator.textsBefore(texts, from)
+            val second = before + texts.drop(from)
+            for (i in from..texts.lastIndex) {
+                assertEquals(Translator.backgroundOf(texts, i), Translator.backgroundOf(second, i - from + before.size), "$i in a second go from $from")
+            }
+        }
+    }
 }
