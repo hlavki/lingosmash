@@ -10,7 +10,8 @@
   "resources": [
     {"glob": "eu/hlavki/lingosmash/hymt3-languages.tsv"},
     {"glob": "eu/hlavki/lingosmash/translategemma-languages.tsv"},
-    {"module": "java.base", "glob": "sun/text/resources/LineBreakIteratorData"}
+    {"module": "java.base", "glob": "sun/text/resources/LineBreakIteratorData"},
+    {"module": "java.xml", "bundle": "com.sun.org.apache.xerces.internal.impl.msg.XMLMessages"}
   ],
   "foreign": {
     "downcalls": [

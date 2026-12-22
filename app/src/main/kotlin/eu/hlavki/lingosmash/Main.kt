@@ -1,5 +1,6 @@
 package eu.hlavki.lingosmash
 
+import eu.hlavki.lingosmash.document.TextDocument
 import picocli.CommandLine
 import java.io.FileDescriptor
 import java.io.FileOutputStream
@@ -70,6 +71,7 @@ private fun runCommand(args: Array<String>, stdin: InputStream, rawStdout: Outpu
             options.models -> ModelStore.report(out, Locations.modelsDir())
             options.checkUpdate -> checkUpdate(out)
             options.removeModel != null -> removeModel(options.removeModel!!, out)
+            options.document != null -> translateDocument(options.document!!, options, stderr)
             else -> translate(options, stdin, stdout, stderr)
         }
         0
@@ -117,6 +119,7 @@ private fun translate(options: Options, stdin: InputStream, stdout: OutputStream
         throw Failure("cannot read standard input: ${e.message}")
     }
     if (text.isBlank()) throw usageError("nothing to translate: give the text as arguments or on standard input")
+    if (options.output != null) throw usageError("--output is for --document; a translated text goes to standard output")
     // files of earlier versions whose replacement is there are not used any more
     ModelStore.removeReplaced(Locations.modelsDir())
         .forEach { stderr.println("lingosmash: removed ${it.fileName}, an earlier version, no longer used") }
@@ -129,17 +132,20 @@ private fun translate(options: Options, stdin: InputStream, stdout: OutputStream
         )
     }
 
-    LlamaServer.urlOf(options.server, options.model)?.let { url ->
-        if (LingoSmashServer.isNamedBy(url)) {
-            lingoSmashServer(url, options).use { server -> translate(server, text, options, stdout, stderr) }
-        } else {
-            LlamaServer(url, LlamaServer.keyOf()).use { server ->
-                translate(server, serverProfile(server, options), text, options, stdout, stderr)
-            }
-        }
+    val url = LlamaServer.urlOf(options.server, options.model)
+    if (url != null && LingoSmashServer.isNamedBy(url)) {
+        lingoSmashServer(url, options).use { server -> translate(server, text, options, stdout, stderr) }
         return
     }
+    withGenerator(url, options, stderr) { generator, profile -> translate(generator, profile, text, options, stdout, stderr) }
+}
 
+/** Gives [use] the model of the llama-server at [url], or without one the model here, with its profile. */
+private fun withGenerator(url: String?, options: Options, stderr: PrintStream, use: (Generator, Profile) -> Unit) {
+    if (url != null) {
+        LlamaServer(url, LlamaServer.keyOf()).use { server -> use(server, serverProfile(server, options)) }
+        return
+    }
     loadLlama(options)
     val modelFile = ensureModel(Locations.model(options.model), options, stderr)
     val loadStarted = System.nanoTime()
@@ -147,7 +153,7 @@ private fun translate(options: Options, stdin: InputStream, stdout: OutputStream
         if (options.stats) stderr.println("model load: ${seconds(System.nanoTime() - loadStarted)}")
         val profile = profileOf(model, modelFile, options)
         model.newContext(options.contextSize, options.threads).use { context ->
-            translate(LocalGenerator(model, context), profile, text, options, stdout, stderr)
+            use(LocalGenerator(model, context), profile)
         }
     }
 }
@@ -171,14 +177,72 @@ private fun wishesOf(profile: Profile, options: Options): Wishes {
 }
 
 private fun translate(generator: Generator, profile: Profile, text: String, options: Options, stdout: OutputStream, stderr: PrintStream) {
-    val wishes = wishesOf(profile, options)
-    val translator = Translator(
-        generator, profile, wishes.source, wishes.target, options.maxTokens, wishes.formality, context = !options.noContext,
-    )
+    val translator = translatorOf(generator, profile, wishesOf(profile, options), options)
     if (!translator.translateParagraphs(text, stdout)) {
         stderr.println("lingosmash: warning: the token limit cut the translation short (raise --max-tokens or --ctx)")
     }
     if (options.stats) stderr.println(stats(translator))
+}
+
+private fun translatorOf(generator: Generator, profile: Profile, wishes: Wishes, options: Options) = Translator(
+    generator, profile, wishes.source, wishes.target, options.maxTokens, wishes.formality, context = !options.noContext,
+)
+
+/**
+ * `--document`: the translation of [file] is a file next to it, or `--output`. What can be refused is refused
+ * before anything is translated, and the file is written when every paragraph is done.
+ */
+private fun translateDocument(file: Path, options: Options, stderr: PrintStream) {
+    if (options.text != null) throw usageError("--document takes no text besides the file")
+    val url = LlamaServer.urlOf(options.server, options.model)
+    if (url != null && LingoSmashServer.isNamedBy(url)) {
+        throw usageError("a document is translated with a model here or on a llama-server (http://), not on a LingoSmash server yet")
+    }
+    options.output?.let(::requireNew)
+    val document = TextDocument.open(file)
+    if (document.passageCount == 0) throw Failure("$file has no text to translate")
+    withGenerator(url, options, stderr) { generator, profile ->
+        val wishes = wishesOf(profile, options)
+        val target = options.output ?: document.nameFor(wishes.target.code).also(::requireNew)
+        val translator = translatorOf(generator, profile, wishes, options)
+        val progress = ProgressLine(stderr)
+        val outcome = document.translate(translator::translateFormatted) { done ->
+            progress.show(done * 100L / document.passageCount, "text $done of ${document.passageCount}")
+        }
+        progress.end()
+        document.write(target)
+        stderr.println("lingosmash: the translation is in $target")
+        outcome.warnings().forEach { stderr.println("lingosmash: warning: $it") }
+        if (options.stats) stderr.println(stats(translator))
+    }
+}
+
+/** Refuses a [file] that is there already or could not be written, before the hour a long document takes. */
+private fun requireNew(file: Path) {
+    val folder = file.toAbsolutePath().parent
+    if (folder == null || !Files.isDirectory(folder)) throw usageError("cannot write $file: there is no such folder")
+    if (!Files.isWritable(folder)) throw usageError("cannot write $file: no permission to write there; name another place with --output")
+    if (Files.exists(file)) throw usageError("$file exists already and is not replaced: remove it, or name another with --output")
+}
+
+/** Progress on standard error: one line that is rewritten on a terminal, a line per tenth otherwise. */
+private class ProgressLine(private val stderr: PrintStream) {
+    private val terminal = System.console()?.isTerminal == true
+    private var lastTenth = -1L
+
+    fun show(percent: Long, text: String) {
+        if (terminal) {
+            stderr.print("\r\u001B[2K$text")
+            stderr.flush()
+        } else if (percent / 10 != lastTenth) {
+            lastTenth = percent / 10
+            stderr.println(text)
+        }
+    }
+
+    fun end() {
+        if (terminal) stderr.print("\r\u001B[2K")
+    }
 }
 
 /**
@@ -294,8 +358,7 @@ private fun ensureModel(choice: ModelChoice, options: Options, stderr: PrintStre
         }
     }
     stderr.println("lingosmash: downloading ${known.title} (${known.size}, ${known.licence}) to ${choice.file.parent}; this happens once")
-    val terminal = System.console()?.isTerminal == true
-    var lastTenth = -1L
+    val progress = ProgressLine(stderr)
     val removed =
         { old: java.nio.file.Path -> stderr.println("lingosmash: removed ${old.fileName}, the earlier version of ${known.title}") }
     ModelDownload.ensure(known, choice.file, removed) { p ->
@@ -305,15 +368,9 @@ private fun ensureModel(choice: ModelChoice, options: Options, stderr: PrintStre
         } else {
             "%d %%, %.1f of %.1f GB, %.0f MB/s".format(Locale.ROOT, percent, p.done / 1e9, p.total / 1e9, p.bytesPerSecond / 1e6)
         }
-        if (terminal) {
-            stderr.print("\r\u001B[2K$text")
-            stderr.flush()
-        } else if (percent / 10 != lastTenth) {
-            lastTenth = percent / 10
-            stderr.println(text)
-        }
+        progress.show(percent, text)
     }
-    if (terminal) stderr.print("\r\u001B[2K")
+    progress.end()
     stderr.println("lingosmash: ${known.title} is ready in ${choice.file}")
     return choice.file
 }

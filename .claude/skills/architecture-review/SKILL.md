@@ -27,11 +27,13 @@ proto    ──> server, app        the gRPC contract; the server's API types an
 - There is no parent POM: Compose and Quarkus do not share a build. The root `pom.xml` only lists the
   modules. Each part has its own README, its own workflow and its own tags.
 
-Inside `app/`, three packages:
+Inside `app/`, four packages:
 
 - `eu.hlavki.lingosmash`: the command line, and what both programs use: `Locations` (every path),
   `KnownModel` (the catalog), `ModelDownload`, `ModelStore`, `SystemCheck`, `Updates` and `Installer`,
   `Llama.kt` and `NativeLibs` (llama.cpp).
+- `eu.hlavki.lingosmash.document`: reading and writing `.docx` and `.odt` around a translation. It knows no model:
+  what translates a paragraph is given to it (`TextDocument.translate`).
 - `eu.hlavki.lingosmash.ui`: the window; its texts in `eu.hlavki.lingosmash.ui.i18n`.
 - `eu.hlavki.lingosmash.ffi`: jextract's output.
 
