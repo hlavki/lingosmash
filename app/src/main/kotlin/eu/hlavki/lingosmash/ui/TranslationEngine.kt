@@ -39,6 +39,7 @@ import eu.hlavki.lingosmash.document.TextDocument
 import eu.hlavki.lingosmash.ffi.llama_h
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
@@ -199,6 +200,9 @@ class TranslationEngine(
     /** What waits for the engine's thread besides a document: the document's text under way gives way to it. */
     private val waiting = AtomicInteger()
 
+    /** The connections that translate a document on a LingoSmash server, not on the engine's thread. */
+    private val documentServers = ConcurrentHashMap.newKeySet<LingoSmashServer>()
+
     /** Held where work begins and ends on the engine's thread, and where it is aborted: never another's. */
     private val turns = Any()
 
@@ -277,6 +281,7 @@ class TranslationEngine(
         // counted first: a document whose text is aborted here can tell why
         switches.incrementAndGet()
         side?.abort()
+        documentServers.forEach(LingoSmashServer::close)
         // a question about downloading the model it replaces is over
         asking = null
         try {
@@ -438,19 +443,65 @@ class TranslationEngine(
     override suspend fun translate(
         document: TextDocument, source: Language?, target: Language, onProgress: (Int) -> Unit,
     ): TextDocument.Outcome = withContext(Dispatchers.IO) {
-        val side = side ?: throw notLoaded()
         // as it is now: half a document in "Sie" and half in "du" would be no help
         val formality = formality
         val job = coroutineContext.job
-        document.translate(
-            { text, texts, i -> runBlocking(job) { translate(text, texts, i, side, source, target, formality) } },
-            onProgress,
-        )
+        when (val side = side ?: throw notLoaded()) {
+            is OverGenerator -> document.translate(
+                { text, texts, i -> runBlocking(job) { translate(text, texts, i, side, source, target, formality) } },
+                onProgress,
+            )
+
+            is ByLingoSmashServer -> translate(document, side, source, target, formality, onProgress)
+        }
+    }
+
+    /**
+     * A document on a LingoSmash server, which has a line of its own for all that is asked of it: on a connection
+     * besides [side]'s, so that nothing here waits for it. It ends when another model or server takes [side]'s place.
+     */
+    private suspend fun translate(
+        document: TextDocument, side: ByLingoSmashServer, source: Language?, target: Language, formality: Formality?,
+        onProgress: (Int) -> Unit,
+    ): TextDocument.Outcome = coroutineScope {
+        // in this order: a switch that is over by now has changed the side
+        fun isReplaced() = switches.get() > 0 || this@TranslationEngine.side !== side || closing.get()
+        side.connectAgain().use { server ->
+            documentServers += server
+            // closed, not aborted: an abort would find nothing to end between two calls
+            val closeWhenCancelled = launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    server.close()
+                }
+            }
+            try {
+                document.translateParts({ texts, onText ->
+                    fun goOn() {
+                        ensureActive()
+                        if (isReplaced()) throw modelChanged()
+                    }
+                    goOn()
+                    server.translateDocument(texts, source, target, formality) {
+                        goOn()
+                        onText()
+                    }
+                }, onProgress)
+            } catch (e: Failure) {
+                // closed, its call ends as one that was given up
+                ensureActive()
+                throw if (isReplaced()) modelChanged() else e
+            } finally {
+                closeWhenCancelled.cancel()
+                documentServers -= server
+            }
+        }
     }
 
     /** One text of a document, with [side]; begun again as often as it gave way. */
     private suspend fun <F : Any> translate(
-        text: FormattedText<F>, texts: List<String>, i: Int, side: TranslationSide, source: Language?, target: Language,
+        text: FormattedText<F>, texts: List<String>, i: Int, side: OverGenerator, source: Language?, target: Language,
         formality: Formality?,
     ): FormattedTranslation<F> {
         while (true) {
@@ -532,6 +583,7 @@ class TranslationEngine(
         if (!closing.compareAndSet(false, true)) return
         asking = null
         side?.abort()
+        documentServers.forEach(LingoSmashServer::close)
         executor.execute {
             free()
         }

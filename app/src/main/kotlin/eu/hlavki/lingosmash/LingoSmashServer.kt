@@ -1,7 +1,10 @@
 package eu.hlavki.lingosmash
 
+import eu.hlavki.lingosmash.api.v1.FormattedPiece
 import eu.hlavki.lingosmash.api.v1.GetServerInfoRequest
+import eu.hlavki.lingosmash.api.v1.TranslateDocumentRequest
 import eu.hlavki.lingosmash.api.v1.TranslateRequest
+import eu.hlavki.lingosmash.api.v1.TranslatedText
 import eu.hlavki.lingosmash.api.v1.TranslationServiceGrpc
 import io.grpc.Context
 import io.grpc.ManagedChannel
@@ -19,6 +22,7 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 import eu.hlavki.lingosmash.api.v1.Formality as ApiFormality
+import eu.hlavki.lingosmash.api.v1.FormattedText as ApiFormattedText
 
 /**
  * A LingoSmash server (`server/` of this repository, gRPC over HTTP/2): it holds the llama-servers and translates
@@ -96,6 +100,9 @@ class LingoSmashServer(
     @Volatile
     private var running: UnderWay? = null
 
+    @Volatile
+    private var closed = false
+
     /**
      * Translates [text] into [target], or into [second] when the text already is in the target, with the wishes
      * of the command line and the window. [onPiece] gets each piece of the translation as it arrives, on this
@@ -125,45 +132,159 @@ class LingoSmashServer(
             .setTargetLanguage(target.code)
             .setSourceLanguage(source?.code.orEmpty())
             .setSecondLanguage(second?.code.orEmpty())
-            .setFormality(
-                when (formality) {
-                    Formality.FORMAL -> ApiFormality.FORMALITY_FORMAL
-                    Formality.INFORMAL -> ApiFormality.FORMALITY_INFORMAL
-                    null -> ApiFormality.FORMALITY_UNSPECIFIED
-                },
-            )
+            .setFormality(ofRequest(formality))
             .setNoContext(!context)
             .setMaxTokens(maxTokens ?: 0)
             .setDetectSourceLanguage(detectSource && source == null)
             .build()
+        return untilAnswered(onRetry, restart = { times -> (onRestart != null && times <= MOST_RESTARTS).also { if (it) onRestart?.invoke() } }) { underWay, onPart ->
+            var done: Done? = null
+            answers(underWay, { stub.translate(request) }) { answer ->
+                when {
+                    answer.hasText() -> {
+                        onPart()
+                        onPiece(answer.text)
+                    }
+
+                    answer.hasDone() -> done = answer.done.let {
+                        Done(
+                            it.complete, it.generatedTokens,
+                            profile.languages.find(it.language) ?: target,
+                            it.sourceLanguage.takeIf(String::isNotEmpty)?.let(profile.languages::find),
+                        )
+                    }
+                }
+            }
+            done ?: throw unfinished()
+        }
+    }
+
+    /**
+     * Translates the [texts] of a document into [target], each with its formatting, in as many requests as the
+     * server's limit asks for; null for one that is too long for its model. [onText] is told after each, on this
+     * thread, how many tokens its translation took; an exception from it ends the call. Busy servers and ones that
+     * break off are asked again as [translate] does, for the texts that have no answer yet.
+     */
+    fun <F : Any> translateDocument(
+        texts: List<FormattedText<F>>,
+        source: Language?,
+        target: Language,
+        formality: Formality? = null,
+        context: Boolean = true,
+        maxTokens: Int? = null,
+        onRetry: (why: String, seconds: Int) -> Unit = { _, _ -> },
+        onText: (generatedTokens: Int) -> Unit = {},
+    ): List<FormattedTranslation<F>?> {
+        val plain = texts.map { it.plain }
+        val translations = mutableListOf<FormattedTranslation<F>?>()
+        fun answered(translation: FormattedTranslation<F>?, generatedTokens: Int) {
+            translations += translation
+            onText(generatedTokens)
+        }
+        while (translations.size < texts.size) {
+            if (plain[translations.size].length > MOST_CHARACTERS) {
+                // more than any of the models' contexts holds, and than the server takes
+                answered(null, 0)
+                continue
+            }
+            var end = translations.size
+            var characters = 0
+            while (end < texts.size && characters + plain[end].length <= MOST_CHARACTERS) characters += plain[end++].length
+            untilAnswered(onRetry, restart = { true }) { underWay, onPart ->
+                // an answered text is not asked for again: every restart is a step on
+                val from = translations.size
+                val request = TranslateDocumentRequest.newBuilder()
+                    .addAllTexts(texts.subList(from, end).map(::ofRequest))
+                    .setTargetLanguage(target.code)
+                    .setSourceLanguage(source?.code.orEmpty())
+                    .setFormality(ofRequest(formality))
+                    .addAllTextsBefore(if (context) Translator.textsBefore(plain, from) else emptyList())
+                    .setNoContext(!context)
+                    .setMaxTokens(maxTokens ?: 0)
+                    .build()
+                try {
+                    answers(underWay, { stub.translateDocument(request) }) { answer ->
+                        if (answer.hasText() && translations.size < end) {
+                            onPart()
+                            answered(read(answer.text, texts[translations.size]), answer.text.generatedTokens)
+                        }
+                    }
+                } catch (_: Unknown) {
+                    throw Failure("the LingoSmash server at $url is older than this program and translates no documents: it needs an update")
+                }
+                if (translations.size < end) throw unfinished()
+            }
+        }
+        return translations
+    }
+
+    private fun ofRequest(formality: Formality?): ApiFormality = when (formality) {
+        Formality.FORMAL -> ApiFormality.FORMALITY_FORMAL
+        Formality.INFORMAL -> ApiFormality.FORMALITY_INFORMAL
+        null -> ApiFormality.FORMALITY_UNSPECIFIED
+    }
+
+    /** [text] with its formats by their numbers, 1 being the first. */
+    private fun ofRequest(text: FormattedText<*>): ApiFormattedText {
+        var number = 0
+        return ApiFormattedText.newBuilder().addAllPieces(
+            text.pieces.map { FormattedPiece.newBuilder().setText(it.text.orEmpty()).setFormat(if (it.format == null) 0 else ++number).build() },
+        ).build()
+    }
+
+    /** The server's [answer] to [text], with the text's own formats; null when it was too long. */
+    private fun <F : Any> read(answer: TranslatedText, text: FormattedText<F>): FormattedTranslation<F>? {
+        if (answer.tooLong) return null
+        val formatted = text.pieces.filter { it.format != null }
+        val left = formatted.toMutableSet()
+        val pieces = answer.translation.piecesList.map { piece ->
+            if (piece.format == 0) return@map Piece<F>(piece.text, null)
+            val given = formatted.getOrNull(piece.format - 1)?.takeIf(left::remove)
+            if (given == null || (given.text == null) != piece.text.isEmpty()) throw doesNotFit()
+            Piece(piece.text.ifEmpty { null }, given.format)
+        }
+        // a picture must not get lost, whatever becomes of bold words
+        if (left.any { it.text == null }) throw doesNotFit()
+        return FormattedTranslation(pieces, answer.formattingKept, answer.complete)
+    }
+
+    private fun doesNotFit() = Failure("the LingoSmash server at $url sent a translation that does not fit the document's text")
+
+    private fun unfinished() = ComeBack("the LingoSmash server at $url ended its answer without finishing it", null)
+
+    /**
+     * Makes [call], again and again while the server says to come back or cannot be reached, as [translate]
+     * describes. The call tells when a part of its answer has come; broken off after that, it is made again when
+     * [restart], which gets how many times that is now, says so.
+     */
+    private fun <T> untilAnswered(
+        onRetry: (why: String, seconds: Int) -> Unit, restart: (times: Int) -> Boolean, call: (UnderWay, onPart: () -> Unit) -> T,
+    ): T {
         val underWay = UnderWay()
         running = underWay
+        // set first, then looked at: a close in between is seen by one of the two
+        if (closed) underWay.aborted.countDown()
         val started = System.nanoTime()
         var pause = 1
         var unanswered: Long? = null
         var restarts = 0
         try {
             while (true) {
-                var hasPieces = false
+                if (underWay.aborted.count == 0L) throw givenUp()
+                var hasParts = false
                 try {
-                    return translate(request, target, underWay) { piece ->
-                        hasPieces = true
-                        onPiece(piece)
-                    }
+                    return call(underWay) { hasParts = true }
                 } catch (e: ComeBack) {
                     val now = System.nanoTime()
                     // a server that answers is there: its trouble before that is over
-                    if (e.seconds != null || hasPieces) unanswered = null
+                    if (e.seconds != null || hasParts) unanswered = null
                     if (unanswered == null) pause = 1
                     val seconds = e.seconds ?: pause.also { pause = (pause * 2).coerceAtMost(LONGEST_PAUSE_SECONDS) }
                     val since = if (e.seconds != null) started else unanswered ?: now.also { unanswered = it }
                     val limit = if (e.seconds != null) Duration.ofSeconds(FIRST_ANSWER_SECONDS) else patience
                     val left = limit.toMillis() - TimeUnit.NANOSECONDS.toMillis(now - since)
                     if (seconds * 1000L > left) throw e
-                    if (hasPieces) {
-                        if (onRestart == null || ++restarts > MOST_RESTARTS) throw e
-                        onRestart()
-                    }
+                    if (hasParts && !restart(++restarts)) throw e
                     onRetry(e.message.orEmpty(), seconds)
                     // not everybody who was sent away in the same moment comes back in the same moment, nor after the limit
                     val wait = (seconds * 1000L + Random.nextLong(seconds * 250L)).coerceAtMost(left)
@@ -177,8 +298,8 @@ class LingoSmashServer(
         }
     }
 
-    /** One call to Translate. */
-    private fun translate(request: TranslateRequest, target: Language, underWay: UnderWay, onPiece: (String) -> Unit): Done {
+    /** One call: [ask] makes it, and [onAnswer] gets each of its answers until the last. */
+    private fun <A> answers(underWay: UnderWay, ask: () -> Iterator<A>, onAnswer: (A) -> Unit) {
         // the call belongs to this context: cancelling it (abort, the watchdog, the end of this function) ends the call
         val cancellable = Context.current().withCancellation()
         underWay.call = cancellable
@@ -189,33 +310,24 @@ class LingoSmashServer(
             idle = watchdog.schedule({ cancellable.cancel(GaveUp(seconds)) }, seconds, TimeUnit.SECONDS)
         }
         try {
-            return call(cancellable) {
+            call(cancellable) {
                 waitFor(FIRST_ANSWER_SECONDS)
-                val answers = cancellable.call { stub.translate(request) }
-                var done: Done? = null
+                val answers = cancellable.call(ask)
                 while (answers.hasNext()) {
                     waitFor(IDLE_SECONDS)
-                    val answer = answers.next()
-                    when {
-                        answer.hasText() -> onPiece(answer.text)
-                        answer.hasDone() -> done = answer.done.let {
-                            Done(
-                                it.complete, it.generatedTokens,
-                                profile.languages.find(it.language) ?: target,
-                                it.sourceLanguage.takeIf(String::isNotEmpty)?.let(profile.languages::find),
-                            )
-                        }
-                    }
+                    onAnswer(answers.next())
                 }
-                done ?: throw ComeBack("the LingoSmash server at $url ended its answer without finishing it", null)
             }
         } finally {
             idle?.cancel(false)
             underWay.call = null
-            // an exception from onPiece, or a failure: the server's work for this call stops too
+            // an exception from onAnswer, or a failure: the server's work for this call stops too
             cancellable.cancel(null)
         }
     }
+
+    /** One more connection to the same server, for work that takes long beside this one's. */
+    fun connectAgain() = LingoSmashServer(url.toString(), apiKey, patience)
 
     /** Ends the call under way, from another thread: nobody waits for it any more. */
     fun abort() {
@@ -225,7 +337,10 @@ class LingoSmashServer(
         }
     }
 
+    /** Ends the call under way as [abort] does, and there is no other after it. */
     override fun close() {
+        closed = true
+        abort()
         channel.shutdownNow()
     }
 
@@ -233,10 +348,10 @@ class LingoSmashServer(
     private fun <T> call(context: Context.CancellableContext? = null, block: () -> T): T = try {
         block()
     } catch (e: StatusRuntimeException) {
-        throw failureOf(e, context?.cancellationCause())
+        throw failureOf(e, context)
     }
 
-    private fun failureOf(e: StatusRuntimeException, cancelled: Throwable?): Failure {
+    private fun failureOf(e: StatusRuntimeException, context: Context.CancellableContext?): Failure {
         val status = e.status
         val said = status.description?.take(200).orEmpty()
         val comeBack = e.trailers?.get(RETRY_AFTER)?.toIntOrNull()?.coerceIn(1, 600)
@@ -252,7 +367,7 @@ class LingoSmashServer(
         }
         return Failure(
             when (status.code) {
-                Status.Code.CANCELLED -> when (cancelled) {
+                Status.Code.CANCELLED -> when (val cancelled = context?.cancellationCause()) {
                     is GaveUp -> "the LingoSmash server at $url sent nothing for ${cancelled.seconds} s; gave it up"
                     else -> return givenUp()
                 }
@@ -266,7 +381,7 @@ class LingoSmashServer(
 
                 Status.Code.RESOURCE_EXHAUSTED -> "the LingoSmash server at $url: too many requests: try again in a minute"
                 Status.Code.DEADLINE_EXCEEDED -> "the LingoSmash server at $url did not answer in time"
-                Status.Code.UNIMPLEMENTED -> "the server at $url is no LingoSmash server this version can talk to"
+                Status.Code.UNIMPLEMENTED -> return Unknown("the server at $url is no LingoSmash server this version can talk to")
                 else -> "the LingoSmash server at $url failed (${status.code})" + if (said.isEmpty()) "" else ": $said"
             },
         )
@@ -276,6 +391,9 @@ class LingoSmashServer(
 
     /** The server cannot translate now; the same request may do later: in [seconds], when the server said so. */
     private class ComeBack(message: String, val seconds: Int?) : Failure(message)
+
+    /** The server does not know the method. */
+    private class Unknown(message: String) : Failure(message)
 
     /** Why a call was cancelled: nothing came for [seconds]. */
     private class GaveUp(val seconds: Long) : RuntimeException(null, null, false, false)
@@ -296,6 +414,9 @@ class LingoSmashServer(
         private const val IDLE_SECONDS = 120L
 
         private const val LONGEST_PAUSE_SECONDS = 15
+
+        /** The most characters of a document's texts in one request (`proto/`, TranslateDocumentRequest). */
+        private const val MOST_CHARACTERS = 20_000
 
         /** How often a translation that broke off in the middle starts again. */
         private const val MOST_RESTARTS = 3

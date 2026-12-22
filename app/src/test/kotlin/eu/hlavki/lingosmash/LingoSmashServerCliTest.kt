@@ -1,9 +1,12 @@
 package eu.hlavki.lingosmash
 
 import eu.hlavki.lingosmash.api.v1.Formality as ApiFormality
+import eu.hlavki.lingosmash.document.DocumentFiles
 import io.grpc.Status
+import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
+import java.nio.file.Path
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -88,5 +91,26 @@ class LingoSmashServerCliTest {
         assertEquals(0, cut.status, cut.err)
         assertEquals("[Slovak] one\n", cut.out)
         assertContains(cut.err, "the token limit cut the translation short")
+    }
+
+    @Test
+    fun `--document goes to a LingoSmash server with its wishes, and the translation is next to it`(@TempDir dir: Path) {
+        val file = DocumentFiles.docx(dir, """<w:p><w:r><w:t xml:space="preserve">Good morning, my </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>friend</w:t></w:r></w:p><w:p><w:r><w:t>Long one</w:t></w:r></w:p>""")
+        fake.refusals += FakeLingoSmashServer.Refusal(Status.UNAVAILABLE.withDescription("stopping"), pieces = 1)
+        val run = lingosmash("--server", fake.url, "--to", "sk", "--formal", "--no-context", "--stats", "--document", file.toString())
+        assertEquals(0, run.status, run.err)
+        assertEquals("", run.out)
+        val translated = dir.resolve("${file.fileName.toString().removeSuffix(".docx")}.sk.docx")
+        assertContains(run.err, "the translation is in $translated")
+        assertContains(run.err, "stopping; trying again in 1 s")
+        assertContains(run.err, "1 of the texts were too long for the model")
+        assertContains(run.err, "generated tokens: 2, total: ")
+        val xml = DocumentFiles.read(translated, "word/document.xml")
+        assertContains(xml, ">Good morning, my</w:t>")
+        assertContains(xml, """<w:rPr><w:b/></w:rPr><w:t xml:space="preserve">friend</w:t>""")
+        assertContains(xml, "Long one", message = "it stays as it was")
+        val request = fake.documentRequests.first()
+        assertEquals(ApiFormality.FORMALITY_FORMAL, request.formality)
+        assertTrue(request.noContext)
     }
 }

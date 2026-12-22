@@ -12,10 +12,10 @@ class Piece<F : Any>(val text: String?, val format: F?)
  * caller knows.
  */
 class FormattedText<F : Any>(pieces: List<Piece<F>>) {
-    private val pieces = pieces.filter { it.text != "" }
+    val pieces: List<Piece<F>> = pieces.filter { it.text != "" }
 
     /** The words alone. */
-    val plain: String = pieces.joinToString("") { it.text.orEmpty() }
+    val plain: String = this.pieces.joinToString("") { it.text.orEmpty() }
 
     /** What has a tag, in order: the first has the number [first]. */
     private val tags = this.pieces.filter { it.format != null }

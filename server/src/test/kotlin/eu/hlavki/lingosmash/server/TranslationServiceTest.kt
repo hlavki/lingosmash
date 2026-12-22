@@ -1,10 +1,14 @@
 package eu.hlavki.lingosmash.server
 
 import eu.hlavki.lingosmash.api.v1.Formality
+import eu.hlavki.lingosmash.api.v1.FormattedPiece
+import eu.hlavki.lingosmash.api.v1.FormattedText
 import eu.hlavki.lingosmash.api.v1.GetServerInfoRequest
 import eu.hlavki.lingosmash.api.v1.ListLanguagesRequest
+import eu.hlavki.lingosmash.api.v1.TranslateDocumentRequest
 import eu.hlavki.lingosmash.api.v1.TranslateRequest
 import eu.hlavki.lingosmash.api.v1.TranslateResponse
+import eu.hlavki.lingosmash.api.v1.TranslatedText
 import eu.hlavki.lingosmash.api.v1.TranslationService
 import io.grpc.Status
 import io.grpc.StatusRuntimeException
@@ -200,5 +204,72 @@ class TranslationServiceTest {
         assertEquals(true, info.takesFormality)
         assertEquals(true, info.detectsSourceLanguage)
         assertTrue(info.version.isNotEmpty())
+    }
+
+    /** A document's text from [pieces]: words, or words and their format; words of null are a thing between them. */
+    private fun textOf(vararg pieces: Pair<String?, Int>): FormattedText =
+        FormattedText.newBuilder().addAllPieces(pieces.map { (text, format) -> FormattedPiece.newBuilder().setText(text.orEmpty()).setFormat(format).build() }).build()
+
+    private fun document(vararg texts: FormattedText, wishes: TranslateDocumentRequest.Builder.() -> Unit = {}): List<TranslatedText> =
+        client.translateDocument(TranslateDocumentRequest.newBuilder().addAllTexts(texts.toList()).setTargetLanguage("de").apply(wishes).build())
+            .collect().asList().await().atMost(Duration.ofSeconds(20)).filter { it.hasText() }.map { it.text }
+
+    private fun FormattedText.shown() = piecesList.joinToString("") { if (it.format == 0) it.text else "{${it.format}:${it.text}}" }
+
+    @Test
+    fun `a document's texts come back in their order, each with the client's own numbers for its formats`() {
+        val answers = document(
+            textOf("The annual report" to 0),
+            textOf("Pay the " to 0, "full amount" to 7, " today" to 0, null to 3, "." to 0),
+        )
+        assertEquals(listOf("[German] The annual report", "[German] Pay the {7:full amount} today{3:}."), answers.map { it.translation.shown() })
+        assertTrue(answers.all { it.formattingKept && it.complete && !it.tooLong }, "$answers")
+        assertTrue(answers.all { it.generatedTokens > 0 }, "$answers")
+    }
+
+    @Test
+    fun `a document's text is read with the ones before it, those of the request before included`() {
+        val question = textOf("What came before?" to 0)
+        assertEquals(
+            listOf("[German] Dr. Novak called.", "before: Dr. Novak called."),
+            document(textOf("Dr. Novak called." to 0), question).map { it.translation.shown() },
+        )
+        assertEquals("before: Dr. Novak called.", document(question) { addTextsBefore("Dr. Novak called.") }.single().translation.shown())
+        assertEquals("before: nothing", document(question) { addTextsBefore("Dr. Novak called.").setNoContext(true) }.single().translation.shown())
+    }
+
+    @Test
+    fun `empty texts before a document's hide no other`() {
+        val answer = document(textOf("What came before?" to 0)) { addTextsBefore("Dr. Novak called.").addAllTextsBefore(List(120_000) { "" }) }
+        assertEquals("before: Dr. Novak called.", answer.single().translation.shown())
+    }
+
+    @Test
+    fun `a document's text that is too long for the model is said to be, and the others are translated`() {
+        // the fake's tokens are code points, and its context 4096
+        val answers = document(textOf("One." to 0), textOf("x".repeat(5_000) to 0), textOf("Three." to 0))
+        assertEquals(listOf(false, true, false), answers.map { it.tooLong })
+        assertEquals(listOf("[German] One.", "", "[German] Three."), answers.map { it.translation.shown() })
+        val cut = document(textOf("One two three." to 0)) { setMaxTokens(2) }.single()
+        assertEquals("[German] One", cut.translation.shown())
+        assertFalse(cut.complete, "cut by the request's limit")
+    }
+
+    @Test
+    fun `what a document's request may not ask is INVALID_ARGUMENT, told without its text`() {
+        fun refusal(vararg texts: FormattedText, wishes: TranslateDocumentRequest.Builder.() -> Unit = {}): String {
+            val status = assertThrows<StatusRuntimeException> { document(*texts, wishes = wishes) }.status
+            assertEquals(Status.Code.INVALID_ARGUMENT, status.code, "$status")
+            return status.description.orEmpty()
+        }
+        assertEquals("there is no text to translate", refusal())
+        assertEquals("text 2 has no words", refusal(textOf("One." to 0), textOf(" " to 0, null to 1)))
+        for (wrong in listOf(textOf("One" to -1), textOf("One " to 1, "two" to 1), textOf("One" to 0, null to 0))) {
+            assertEquals("the formats of text 2 are not numbers from 1 on, each on one piece", refusal(textOf("One." to 0), wrong))
+        }
+        val long = refusal(textOf("x".repeat(12_000) to 0), textOf("y".repeat(12_000) to 1))
+        assertEquals("the texts have 24000 characters, more than 20000: send fewer at once", long)
+        assertTrue("unknown target language" in refusal(textOf("One." to 0)) { setTargetLanguage("Klingon") })
+        assertTrue("max_tokens" in refusal(textOf("One." to 0)) { setMaxTokens(-1) })
     }
 }

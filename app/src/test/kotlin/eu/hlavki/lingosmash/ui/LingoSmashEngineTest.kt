@@ -13,11 +13,13 @@ import eu.hlavki.lingosmash.document.TextDocument
 import io.grpc.Status
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
@@ -26,7 +28,6 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -136,13 +137,64 @@ class LingoSmashEngineTest {
         }
     }
 
+    private fun document(dir: Path, vararg texts: String): TextDocument =
+        TextDocument.open(DocumentFiles.docx(dir, texts.joinToString("") { "<w:p><w:r><w:t>$it</w:t></w:r></w:p>" }))
+
     @Test
-    fun `a document is refused, and none of it is sent`(@TempDir dir: Path) = runBlocking {
+    fun `a document is translated beside the texts typed meanwhile`(@TempDir dir: Path) = runBlocking {
         engine().use { engine ->
             connected(engine)
-            val document = TextDocument.open(DocumentFiles.docx(dir, "<w:p><w:r><w:t>One</w:t></w:r></w:p>"))
-            assertContains(assertFailsWith<Failure> { engine.translate(document, null, slovak) {} }.message!!, "not on a LingoSmash server yet")
-            assertTrue(fake.requests.isEmpty())
+            engine.formality = Formality.INFORMAL
+            fake.pieceDelay = 100
+            val progress = CopyOnWriteArrayList<Int>()
+            val outcome = async(Dispatchers.Default) {
+                engine.translate(document(dir, "One", "Two", "Three", "Four", "Five", "Six"), null, slovak) { progress += it }
+            }
+            while (progress.isEmpty()) delay(10)
+            fake.pieceDelay = 1
+            assertEquals("[Slovak] Hi", engine.translate("Hi", null, slovak) {}.text)
+            assertEquals(0, outcome.await().unfinished)
+            assertEquals((1..6).toList(), progress)
+            assertEquals(ApiFormality.FORMALITY_INFORMAL, fake.documentRequests.single().formality)
+        }
+    }
+
+    @Test
+    fun `a document that is stopped, or whose server is left, ends its call there`(@TempDir dir: Path) = runBlocking {
+        val texts = Array(200) { "Text $it" }
+        engine().use { engine ->
+            connected(engine)
+            fake.pieceDelay = 30
+            val progress = CopyOnWriteArrayList<Int>()
+            val stopped = launch(Dispatchers.Default) { engine.translate(document(dir, *texts), null, slovak) { progress += it } }
+            while (progress.isEmpty()) delay(10)
+            stopped.cancelAndJoin()
+            assertTrue(fake.cancelled.await(5, TimeUnit.SECONDS), "the server should see the call go")
+
+            FakeLingoSmashServer().use { other ->
+                progress.clear()
+                val left = async(Dispatchers.Default) { runCatching { engine.translate(document(dir, *texts), null, slovak) { progress += it } } }
+                while (progress.isEmpty()) delay(10)
+                engine.useServer(other.url, null)
+                assertContains(assertIs<Failure>(left.await().exceptionOrNull()).message!!, "another model was chosen")
+                assertTrue(other.documentRequests.isEmpty(), "nothing of it goes to the other server")
+                assertTrue(progress.size < 200)
+            }
+        }
+    }
+
+    @Test
+    fun `a document that waits for a busy server does not keep the window waiting when that server is left`(@TempDir dir: Path) = runBlocking {
+        fake.refusals += FakeLingoSmashServer.Refusal(Status.UNAVAILABLE.withDescription("too many translations are waiting"), retryAfter = 60)
+        engine().use { engine ->
+            connected(engine)
+            val left = async(Dispatchers.Default) { runCatching { engine.translate(document(dir, "One"), null, slovak) {} } }
+            while (fake.refusals.isNotEmpty()) delay(10)
+            FakeLingoSmashServer().use { other ->
+                engine.useServer(other.url, null)
+                val outcome = withTimeout(5_000) { left.await() }
+                assertContains(assertIs<Failure>(outcome.exceptionOrNull()).message!!, "another model was chosen")
+            }
         }
     }
 }

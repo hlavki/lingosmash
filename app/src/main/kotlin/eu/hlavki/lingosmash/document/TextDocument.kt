@@ -70,28 +70,42 @@ class TextDocument private constructor(private val file: Path, val format: Docum
     fun translate(
         translate: (FormattedText<Inline>, List<String>, Int) -> FormattedTranslation<Inline>,
         onProgress: (Int) -> Unit = {},
+    ): Outcome = translateParts({ texts, onText ->
+        val plain = texts.map { it.plain }
+        texts.mapIndexed { i, text ->
+            try {
+                translate(text, plain, i)
+            } catch (_: ParagraphTooLong) {
+                null
+            } finally {
+                onText()
+            }
+        }
+    }, onProgress)
+
+    /**
+     * Translates every text with [translate], which gets all the texts of a part of the file at once, tells when
+     * one is done, and gives their translations back, null for one too long for the model.
+     */
+    fun translateParts(
+        translate: (List<FormattedText<Inline>>, onText: () -> Unit) -> List<FormattedTranslation<Inline>?>,
+        onProgress: (Int) -> Unit = {},
     ): Outcome {
         var done = 0
         var unformatted = 0
         var cutShort = 0
         var tooLong = 0
         for (part in paragraphs) {
-            val texts = part.flatMap { paragraph -> paragraph.passages.filterNotNull().map { it.text.plain } }
-            var i = 0
+            val texts = part.flatMap { paragraph -> paragraph.passages.filterNotNull().map { it.text } }
+            if (texts.isEmpty()) continue
+            val translations = translate(texts) { onProgress(++done) }.iterator()
             for (paragraph in part) {
                 val translated = paragraph.inlines.zip(paragraph.passages).flatMap { (inlines, passage) ->
                     if (passage == null) return@flatMap inlines
-                    try {
-                        val translation = translate(passage.text, texts, i++)
-                        if (!translation.formatKept) unformatted++
-                        if (!translation.complete) cutShort++
-                        passage.inlines(translation)
-                    } catch (_: ParagraphTooLong) {
-                        tooLong++
-                        inlines
-                    } finally {
-                        onProgress(++done)
-                    }
+                    val translation = translations.next() ?: return@flatMap inlines.also { tooLong++ }
+                    if (!translation.formatKept) unformatted++
+                    if (!translation.complete) cutShort++
+                    passage.inlines(translation)
                 }
                 format.write(paragraph.element, translated)
             }

@@ -14,10 +14,10 @@ timing bugs pass them.
 | Site | Shape |
 |---|---|
 | `Main.kt` `run()` | One worker thread with a 512 MB stack does the whole command; main joins it. |
-| `ui/TranslationEngine` | A single-thread executor ("llama", 512 MB stack, daemon) owns model, context and the side it translates with (`TranslationSide`: `OverGenerator`, `ByLingoSmashServer`); `translate` is `withContext(dispatcher)`. `state` is a `StateFlow` written from that thread. |
+| `ui/TranslationEngine` | A single-thread executor ("llama", 512 MB stack, daemon) owns model, context and the side it translates with (`TranslationSide`: `OverGenerator`, `ByLingoSmashServer`); `translate` is `withContext(dispatcher)`. `state` is a `StateFlow` written from that thread. A document (`Dispatchers.IO`) enters it text by text and gives way to what else is `waiting`; on a LingoSmash server it has a connection of its own (`documentServers`), which a switch or the close aborts. |
 | `ui/TranslatorModel` | Debounces typing (500 ms), cancels the job of the previous text, collects the newest. |
 | `Generator` implementations | `LocalGenerator` checks nothing itself: cancellation arrives as the exception `onText` throws (`job.ensureActive()` in `OverGenerator`'s generator, at every token). `LlamaServer` closes the HTTP body on that exception, which drops the connection and stops the server. |
-| `LingoSmashServer` | One gRPC call per translation inside a `Context.CancellableContext`: the exception `onPiece` throws, `abort` from another thread and its own watchdog all cancel that context, and the server sees the call go and stops its llama-server. |
+| `LingoSmashServer` | One gRPC call per translation, or per 20,000 characters of a document, inside a `Context.CancellableContext`: the exception `onPiece` throws, `abort` from another thread and its own watchdog all cancel that context, and the server sees the call go and stops its llama-server. |
 | `ui/SingleInstance` | A daemon thread accepts on a Unix socket and hands words to a `Channel`. |
 | `ui/DoubleCopy` | A `wl-paste --watch` child process and its reader thread; destroyed by a shutdown hook. |
 | `ModelDownload` | One download per model across processes: an OS lock (`FileChannel.lock`) on a lock file next to the `.part`; the file is deleted in `finally`, the lock dies with its process. |

@@ -113,9 +113,6 @@ class ServerCliTest {
         val nowhere = dir.resolve("none").resolve("a.docx").toString()
         assertContains(cli("--document", text, "--output", nowhere).also { assertEquals(2, it.first) }.third, "there is no such folder")
         assertContains(cli("--output", "x.docx", "a text").also { assertEquals(2, it.first) }.third, "--output is for --document")
-        val err = ByteArrayOutputStream()
-        assertEquals(2, run(arrayOf("--server", "grpc://127.0.0.1:1", "--document", empty), "".byteInputStream(), ByteArrayOutputStream(), java.io.PrintStream(err)))
-        assertContains(err.toString(), "not on a LingoSmash server yet")
         assertEquals(0, fake.calls.count { it.path == "/completion" })
     }
 }
