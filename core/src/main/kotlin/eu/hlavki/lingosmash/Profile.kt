@@ -58,6 +58,23 @@ enum class Profile(
     }
 
     /**
+     * The prompt before a text with tags ([FormattedText]) whose [translation] without them is there already:
+     * Hy-MT3's "Terminology" template, which makes it use the same words and only put the tags in. Null for a
+     * model that has no such template. See docs/research/document-translation.md.
+     */
+    fun referenceParts(target: Language, text: String, translation: String): List<PromptPart>? = if (!takesHints) null else listOf(
+        PromptPart(opening + "Reference the following translations:\n", own = true),
+        PromptPart(text, own = false),
+        PromptPart(" translates to ", own = true),
+        PromptPart(translation, own = false),
+        PromptPart(
+            "\n\nTranslate the following text into ${target.name}. Note that you must ONLY output the translated result " +
+                    "without any additional explanation:\n\n",
+            own = true,
+        ),
+    )
+
+    /**
      * What Hy-MT3 is told about the language of the text, as background information: its templates have no place
      * for the source language, and named in the instruction ("from German into Slovak") it is ignored. As
      * background, the German "Gift" becomes poison and not a present.
