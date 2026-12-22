@@ -29,6 +29,12 @@ enum class Profile(
     val takesHints: Boolean get() = this != TRANSLATEGEMMA
 
     /**
+     * Whether the model at times translates the background in place of the text, so that its answers are watched
+     * for that ([BackgroundWatch]). Hy-MT3 7B did so in none of 190. See docs/research/background-answered.md.
+     */
+    val confusesBackground: Boolean get() = this == HYMT3_1_8B
+
+    /**
      * The prompt before the text, in pieces: each with whether it is the program's own (its markers are
      * control tokens) or text of the user's ([background], tokenized as plain text, so that a marker typed in it
      * stays characters). Without [background], [formality] and a [source] to tell ([sourceNote]), or for a model

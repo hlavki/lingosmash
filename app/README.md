@@ -306,7 +306,10 @@ chosen after reading what NextAI Translator, Pot and Easydict do around their mo
   information" (back to some 1,000 characters), so that it is read in context: after "Dr. Anna Novak has been
   our family doctor for ten years.", "Yesterday the doctor called and said the results were fine." became
   *Včera zavolala doktorka a povedala...* (alone: *zavolal lekár*, a man). A background that would not fit the
-  context is left out; `--no-context` leaves it out always.
+  context is left out; `--no-context` leaves it out always. Hy-MT3 1.8B at times translates the background and not
+  the text, for one short text in 25 or so, a heading or a name ("Anna Novak" became the letter's first paragraphs):
+  such an answer is noticed before any of it is shown, and the text is translated once more without the background
+  (`BackgroundWatch.kt`, measured in `../docs/research/background-answered.md`).
 - **Form of address.** `--formal` and `--informal`, and the window's settings, use the style template: "Can you
   send me the report by tomorrow?" is *Môžete mi správu zaslať do zajtra?* formally, *Môžeš mi ten report
   poslať do zajtra?* informally, and *Môžeš mi tú správu poslať...* when the model chooses.
@@ -826,7 +829,7 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 541 tests: 107 in `../core` (languages, prompts,
+`./mvnw -pl app -am verify` (in the repository root) runs 550 tests: 116 in `../core` (languages, prompts,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
 which need nothing, and 434 in 54 classes here. Of those, most need nothing either (options, log filter, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
