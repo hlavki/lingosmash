@@ -69,8 +69,8 @@ class TextDocumentTest {
     @Test
     fun `a file that is no such document is refused, with what to do`() {
         assertContains(refusal(dir.resolve("none.docx")), "no such file")
-        assertContains(refusal(Files.writeString(dir.resolve("a.docx"), "just text")), "it takes .docx and .odt")
-        assertContains(refusal(DocumentFiles.zip(dir.resolve("b.docx"), mapOf("a.txt" to ByteArray(3)))), "it takes .docx and .odt")
+        assertContains(refusal(Files.writeString(dir.resolve("a.docx"), "just text")), "it takes .docx, .odt and .pdf")
+        assertContains(refusal(DocumentFiles.zip(dir.resolve("b.docx"), mapOf("a.txt" to ByteArray(3)))), "it takes .docx, .odt and .pdf")
         val old = Files.write(dir.resolve("c.docx"), byteArrayOf(0xD0.toByte(), 0xCF.toByte(), 0x11, 0xE0.toByte()) + ByteArray(600))
         assertContains(refusal(old), "old Word format or protected with a password")
         val manifest = "<manifest:encryption-data/>".toByteArray()

@@ -1,6 +1,6 @@
 # Translating documents: design
 
-Status: built for the command line, the window and a LingoSmash server (.docx and .odt). Decided and next: PDF.
+Status: built, for the command line, the window and a LingoSmash server: .docx and .odt, and the text of a .pdf.
 
 The owner's words: "translate docx and odt as first, then maybe pdf [...] make it simple but powerful".
 
@@ -19,7 +19,7 @@ bold words bold and links around their words. The document itself is never chang
 
 ## Decisions
 
-**No new dependency.** The JDK opens both formats. The libraries for them bring 15 to 23 MB, one format each or both,
+**No new dependency for .docx and .odt.** The JDK opens both formats. The libraries for them bring 15 to 23 MB, one format each or both,
 and none decides where the bold words go in a translation (`../research/document-translation.md`).
 
 **The document is edited, not made again.** Only the paragraphs with text to translate are written anew; every other
@@ -66,12 +66,25 @@ models like them. The texts are answered one by one, so a call that breaks off c
 **In the window it runs beside everything else.** The server has a line of its own for all that is asked of it, so the
 document gets a second connection, and nothing gives way here.
 
+**A PDF becomes a .docx with its text.** A PDF that looks like the old one needs the translation to fit where the text was,
+letters the file does not have, and a model that recognises a page's layout. A document that can be read, corrected and
+printed is what a translation is wanted for most of the time. It is said in the row and on the command line that the
+pictures and the layout are missing.
+
+**PDFBox reads it**: 3.8 MB, Apache-2.0, and it needs no module the distributions' Java runtime does not have already.
+Finding the paragraphs is the program's own, 170 lines: PDFBox's own way cut some of the brand guide's in two, and knows
+no headings, lists or tables.
+
+**What a PDF loses is never silent.** A running title is kept once instead of dropped, because a letter to three people
+has its greeting at the same place on three pages.
+
 ## Where it lives
 
 - `core/`: `FormattedText` (the tags) and `Translator.translateFormatted` (how a model is asked). It knows no file.
 - `proto/`: `TranslateDocument`. `server/`: `LlamaServerBackend.translateDocument`, a text a paragraph's turn in the line.
 - `app/`, package `document`: `TextDocument` (the archive), `Xml` (its XML), `WordFormat` and `OpenDocumentFormat` (a paragraph's
-  XML), `Passage` (what is translated as one text).
+  XML), `Passage` (what is translated as one text). For a PDF `PdfLines` (letters to lines, the only file that knows PDFBox),
+  `PdfParagraphs` (lines to paragraphs) and `WordFile` (paragraphs to a .docx).
 - `app/`, package `ui`: `Documents` (the list and its order), `DocumentRows` (what is drawn), and
   `TranslationEngine.translate(document)`, where a document gives way.
 
@@ -85,10 +98,9 @@ document gets a second connection, and nothing gives way here.
 - **Every run translated by itself**: it needs no tags, and "Pay the", "full amount", "within 14 days" are not
   sentences.
 
-## Next
-
-**PDF**: read with PDFBox (3.8 MB, a new dependency the owner agreed to), written as a .docx with its paragraphs, not
-as a PDF that looks the same.
+- **LibreOffice for reading a PDF**: it makes a text box of every line.
+- **The lines of a PDF sorted by where they are**: two columns would be read across, a line of one and a line of the
+  other. They are read in the order the file has them, which is the order they were written in.
 
 ## Limits of the first version
 

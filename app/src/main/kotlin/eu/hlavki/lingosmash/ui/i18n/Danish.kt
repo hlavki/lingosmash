@@ -44,11 +44,12 @@ object Danish : Texts {
     override fun details(note: String) = "$note (detaljer)"
 
     override val chooseDocument = "Dokument…"
-    override val dropDocument = "Slip et .docx- eller .odt-dokument her for at oversætte det"
+    override val dropDocument = "Slip et .docx-, .odt- eller .pdf-dokument her for at oversætte det"
     override val waiting = "Venter"
     override fun doneOf(done: Int, total: Int) = "$done af $total"
     override val stop = "Afbryd"
     override fun savedAs(name: String) = "Gemt som $name ved siden af originalen"
+    override val textOnly = "kun tekst, uden billeder og layout"
     override fun formattingLost(paragraphs: Int) = "formatering mistet i $paragraphs afsnit"
     override fun notWhollyTranslated(paragraphs: Int) = "$paragraphs afsnit er ikke fuldt oversat"
     override val open = "Åbn"

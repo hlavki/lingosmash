@@ -38,11 +38,12 @@ object English : Texts {
     override fun details(note: String) = "$note (details)"
 
     override val chooseDocument = "Document…"
-    override val dropDocument = "Drop a .docx or .odt document to translate it"
+    override val dropDocument = "Drop a .docx, .odt or .pdf document to translate it"
     override val waiting = "Waiting"
     override fun doneOf(done: Int, total: Int) = "$done of $total"
     override val stop = "Stop"
     override fun savedAs(name: String) = "Saved as $name, next to the original"
+    override val textOnly = "text only, without pictures and layout"
     override fun formattingLost(paragraphs: Int) =
         "formatting lost in $paragraphs ${if (paragraphs == 1) "paragraph" else "paragraphs"}"
     override fun notWhollyTranslated(paragraphs: Int) =

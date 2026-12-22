@@ -44,8 +44,8 @@ class Options {
     @Option(
         names = ["-d", "--document"], paramLabel = "FILE",
         description = [
-            "translate a document of a word processor, .docx or .odt, and keep its formatting; the translation is written",
-            "next to it, with the language in its name (report.sk.docx)",
+            "translate a document, .docx, .odt or .pdf, into a new file next to it, with the language in its name",
+            "(report.sk.docx); formatting is kept, but of a .pdf only the text is translated, into a .docx",
         ],
     )
     var document: Path? = null

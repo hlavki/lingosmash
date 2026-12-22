@@ -72,6 +72,8 @@ interface Texts {
     fun doneOf(done: Int, total: Int): String
     val stop: String
     fun savedAs(name: String): String
+    /** After [savedAs]: the translation of a PDF is a document with its text and without its pictures and layout. */
+    val textOnly: String
     fun formattingLost(paragraphs: Int): String
     fun notWhollyTranslated(paragraphs: Int): String
     val open: String

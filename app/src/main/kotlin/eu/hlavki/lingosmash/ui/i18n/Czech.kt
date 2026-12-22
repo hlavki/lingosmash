@@ -54,11 +54,12 @@ object Czech : Texts {
     override fun details(note: String) = "$note (podrobnosti)"
 
     override val chooseDocument = "Dokument…"
-    override val dropDocument = "Pusťte sem dokument .docx nebo .odt k překladu"
+    override val dropDocument = "Pusťte sem dokument .docx, .odt nebo .pdf k překladu"
     override val waiting = "Čeká"
     override fun doneOf(done: Int, total: Int) = "$done z $total"
     override val stop = "Zastavit"
     override fun savedAs(name: String) = "Uloženo jako $name vedle originálu"
+    override val textOnly = "pouze text, bez obrázků a rozvržení"
     override fun formattingLost(paragraphs: Int) = "odstavce se ztraceným formátováním: $paragraphs"
     override fun notWhollyTranslated(paragraphs: Int) = "odstavce nepřeložené do konce: $paragraphs"
     override val open = "Otevřít"

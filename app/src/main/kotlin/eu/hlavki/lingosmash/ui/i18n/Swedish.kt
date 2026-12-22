@@ -44,11 +44,12 @@ object Swedish : Texts {
     override fun details(note: String) = "$note (detaljer)"
 
     override val chooseDocument = "Dokument…"
-    override val dropDocument = "Släpp ett .docx- eller .odt-dokument här för att översätta det"
+    override val dropDocument = "Släpp ett .docx-, .odt- eller .pdf-dokument här för att översätta det"
     override val waiting = "Väntar"
     override fun doneOf(done: Int, total: Int) = "$done av $total"
     override val stop = "Stoppa"
     override fun savedAs(name: String) = "Sparat som $name bredvid originalet"
+    override val textOnly = "endast text, utan bilder och layout"
     override fun formattingLost(paragraphs: Int) =
         "formatering förlorad i $paragraphs ${if (paragraphs == 1) "stycke" else "stycken"}"
     override fun notWhollyTranslated(paragraphs: Int) =

@@ -24,7 +24,7 @@ internal suspend fun askForDocuments(): List<Path> {
     }
 }
 
-private val DOCUMENTS = listOf(".docx", ".odt")
+private val DOCUMENTS = listOf(".docx", ".odt", ".pdf")
 
 /** Opens [url] in the browser. */
 fun openInBrowser(url: String) = open(Desktop.Action.BROWSE, url) { it.browse(URI(url)) }

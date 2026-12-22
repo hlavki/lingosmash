@@ -49,7 +49,7 @@ class NativeImageMetadataTest {
         assertEquals(Options::class.java.name, types.first(), "picocli reads the options by reflection")
 
         for (resource in metadata.getJSONArray("resources").map { it as JSONObject }) {
-            if (!resource.has("module")) assertNotNull(javaClass.getResource("/" + resource.getString("glob")), resource.toString())
+            if (!resource.has("module")) assertNotNull(javaClass.getResource("/" + resource.getString("glob").removeSuffix("*")), resource.toString())
         }
     }
 
