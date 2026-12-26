@@ -24,7 +24,8 @@ enum class Profile(
 
     /**
      * Whether the model was trained for Hy-MT3's prompt templates beyond the plain one: background information
-     * (the text before, as context) and a style (formal, informal). See docs/research/desktop-translators.md.
+     * (the text before, as context), a style (formal, informal) and terms with their translations. See
+     * docs/research/desktop-translators.md and docs/research/glossary.md.
      */
     val takesHints: Boolean get() = this != TRANSLATEGEMMA
 
@@ -39,22 +40,32 @@ enum class Profile(
      * control tokens) or text of the user's ([background], tokenized as plain text, so that a marker typed in it
      * stays characters). Without [background], [formality] and a [source] to tell ([sourceNote]), or for a model
      * that does not take them, it is [prefix].
+     *
+     * [terms] of a [Glossary] are the user's text as well: Hy-MT3's "Terminology" template, or with something else to
+     * tell the last lines of the background, because that template has no place for it and loses it. See
+     * docs/research/glossary.md.
      */
-    fun prefixParts(source: Language?, target: Language, background: String?, formality: Formality?): List<PromptPart> {
+    fun prefixParts(
+        source: Language?, target: Language, background: String?, formality: Formality?, terms: List<Term> = emptyList(),
+    ): List<PromptPart> {
         // What the model is told about the text: what came before it, then its language. In that order: with
         // the language first, the model no longer read the text in the light of the paragraph before.
-        val told = listOfNotNull(background?.trim()?.takeIf(String::isNotEmpty), sourceNote(source)).joinToString("\n\n")
-        if (!takesHints || (told.isEmpty() && formality == null)) return listOf(PromptPart(prefix(source, target), own = true))
+        val told = listOfNotNull(background?.trim()?.takeIf(String::isNotEmpty), sourceNote(source))
+        if (!takesHints || (told.isEmpty() && formality == null && terms.isEmpty())) {
+            return listOf(PromptPart(prefix(source, target), own = true))
+        }
         val style = formality?.let { " Note that the translation style must strictly conform to [${it.style}]" }.orEmpty()
+        val styleSentence = if (style.isEmpty()) "" else "$style."
+        val termLines = terms.joinToString("\n") { it.text + TRANSLATES_TO + it.translation }
+        if (told.isEmpty() && terms.isNotEmpty()) return terminologyParts(target, listOf(PromptPart(termLines, own = false)), styleSentence)
         if (told.isEmpty()) {
             // Hy-MT3's "Style" template
             return listOf(PromptPart(opening + "Please translate the following text into ${target.name}.$style:\n\n", own = true))
         }
-        val styleSentence = if (style.isEmpty()) "" else "$style."
         // Hy-MT3's "Background Information" template, with the style's sentence when there is one
         return listOf(
             PromptPart(opening + "[Background Information]\n", own = true),
-            PromptPart(told, own = false),
+            PromptPart((told + termLines).filter(String::isNotEmpty).joinToString("\n\n"), own = false),
             PromptPart(
                 "\n\nPlease translate the following text into ${target.name}, taking the provided background information " +
                         "into consideration.$styleSentence\n\n[Source Text]\n",
@@ -68,17 +79,18 @@ enum class Profile(
      * Hy-MT3's "Terminology" template, which makes it use the same words and only put the tags in. Null for a
      * model that has no such template. See docs/research/document-translation.md.
      */
-    fun referenceParts(target: Language, text: String, translation: String): List<PromptPart>? = if (!takesHints) null else listOf(
-        PromptPart(opening + "Reference the following translations:\n", own = true),
-        PromptPart(text, own = false),
-        PromptPart(" translates to ", own = true),
-        PromptPart(translation, own = false),
-        PromptPart(
-            "\n\nTranslate the following text into ${target.name}. Note that you must ONLY output the translated result " +
+    fun referenceParts(target: Language, text: String, translation: String): List<PromptPart>? = if (!takesHints) null else terminologyParts(
+        target,
+        listOf(PromptPart(text, own = false), PromptPart(TRANSLATES_TO, own = true), PromptPart(translation, own = false)),
+    )
+
+    /** Hy-MT3's "Terminology" template with [references], lines of a text and its translation; [style] is a further sentence. */
+    private fun terminologyParts(target: Language, references: List<PromptPart>, style: String = ""): List<PromptPart> =
+        listOf(PromptPart(opening + "Reference the following translations:\n", own = true)) + references + PromptPart(
+            "\n\nTranslate the following text into ${target.name}.$style Note that you must ONLY output the translated result " +
                     "without any additional explanation:\n\n",
             own = true,
-        ),
-    )
+        )
 
     /**
      * What Hy-MT3 is told about the language of the text, as background information: its templates have no place
@@ -142,6 +154,9 @@ enum class Profile(
     companion object {
         /** The code of English in the tables of languages: what Hy-MT3 takes a text for when it is not told. */
         private const val ENGLISH = "en"
+
+        /** Between a text and its translation, in the "Terminology" template. */
+        private const val TRANSLATES_TO = " translates to "
 
         /** The names of all profiles, for messages. */
         val ids: String get() = entries.joinToString(", ") { it.id }
