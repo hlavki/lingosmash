@@ -4,7 +4,8 @@ Smash language barriers. A translator that runs on your computer: `lingosmash` o
 `lingosmash-ui`, a window with two panes, a tray icon and Ctrl+C+C. The prompts, the languages, the
 translator and the llama-server client are in [`../core`](../core/README.md), which the server uses as well.
 The model translates here; the
-text goes elsewhere only to a server you name (`--server`): a llama-server, or a LingoSmash server. Written in
+text goes elsewhere only to a server you name (`--server`), or one your organisation has set: a llama-server, or a
+LingoSmash server. Written in
 Kotlin (Maven), it calls the C API
 of [llama.cpp](https://github.com/ggml-org/llama.cpp) through the Java Foreign Function & Memory API
 (`java.lang.foreign`): no JNI, no HTTP server in between, no native code of its own. The command line is picocli's;
@@ -19,8 +20,8 @@ Core Ultra X9 388H under openSUSE Tumbleweed.
 - The libraries load from a directory chosen at run time, with no `LD_LIBRARY_PATH` or `java.library.path`.
 - Generated bindings are enough: jextract output for 49 functions, 3 structs that cross the boundary by value
   and 1 callback, checked in. Written by hand: libc's `setenv`, and on Windows the kernel32 and shell32 calls
-  for the command line (`WindowsCommandLine.kt`) and the DLL search order (`NativeLibs.kt`), and advapi32's for the
-  registry (`WindowsRegistry.kt`).
+  for the command line (`WindowsCommandLine.kt`) and the DLL search order (`NativeLibs.kt`), advapi32's for the
+  registry (`WindowsRegistry.kt`) and on macOS CoreFoundation's for managed preferences (`MacPreferences.kt`).
 - The results are those of llama.cpp's own tools: for 30 recorded prompts (10 texts × 3 models) the token ids
   equal those of `llama-tokenize` and the translations equal the output of `llama-completion` byte for byte.
 - What runs is one 12.8 MB jar (project classes, kotlin-stdlib, picocli and org.json, for a LingoSmash
@@ -817,16 +818,20 @@ that is running takes a change at its next start.
   {"Server": "https://translate.example.org", "LocalModels": 0, "Updates": 0}
   ```
 
-`lingosmash --info` says what is set, and names what this version does not know:
+- **macOS**: the managed preferences of `eu.hlavki.lingosmash`, which a configuration profile sets. Only a value that is
+  forced counts, not one of `defaults write`. A string, an integer or a boolean (`false` is `0`). `--info` does not tell
+  the names it does not know there: macOS lists only those of the user's own preferences.
+
+`lingosmash --info` says what is set, and on Windows and Linux names what this version does not know:
 
 ```console
 $ lingosmash --info
 Set by your organisation: the server https://translate.example.org, no model on this computer, no updates
 ```
 
-A setting that cannot be understood, a `policy.json` that others can write, or settings that cannot be read stop the program with the
-reason (exit code 1): going on as if nothing were set would do what the organisation forbade. Only `--help` and
-`--version` do not look at them.
+A setting that cannot be understood, a `policy.json` that others can write, or settings that cannot be read stop the
+program with the reason (exit code 1): going on as if nothing were set would do what the organisation forbade. Only
+`--help` and `--version` do not look at them.
 
 **What it does not do.** It makes the organisation's way the only one in this program. It does not stop a user who runs
 another program, or a copy of this one that was built without it, and it is no protection of the texts. Everybody who
@@ -840,10 +845,10 @@ it could not come back. A server that is set is the one the window starts with, 
 was typed for another server is not sent to it. Settings that cannot be understood end the start with a window that says
 why: started from the desktop, nobody sees standard error.
 
-`ManagedSettings.kt` has the four settings and what they refuse, `WindowsRegistry.kt` and `PolicyFile` read them; the
-reasons are in `../docs/design/managed-settings.md`. `ManagedSettingsTest` and `PolicyFileTest` read made-up settings,
-`ManagedCliTest` runs the command line with them and `ManagedWindowTest` the window's engine and settings; the build on GitHub sets real ones on Linux and Windows and runs the
-packaged program.
+`ManagedSettings.kt` has the four settings and what they refuse, `WindowsRegistry.kt`, `MacPreferences.kt` and
+`PolicyFile` read them; the reasons are in `../docs/design/managed-settings.md`. `ManagedSettingsTest` and
+`PolicyFileTest` read made-up settings, `ManagedCliTest` runs the command line with them and `ManagedWindowTest` the
+window's engine and settings; the build on GitHub sets real ones on all three systems and runs the packaged program.
 
 ## Distribution
 
@@ -952,8 +957,8 @@ then tried on its platform, on Ubuntu 24.04, Windows Server 2025 and macOS 15: `
 first-run download of the small model (cached between runs) and a translation, on Windows with Slovak
 letters in the arguments and in a console with code page 437; on Linux the same through a llama-server of
 the same llama.cpp release, which must give the same text; and the window's `--smoke-test` (on Linux on a
-virtual display, Xvfb; drawn by Skia in software everywhere) On Linux and Windows each is also tried
-with settings an organisation sets, written by root or an administrator to their real place.
+virtual display, Xvfb; drawn by Skia in software everywhere). Each is also tried with settings an
+organisation sets, written by root or an administrator to their real place.
 
 A pull request that touches only tests (`app/src/test`, `core/src/test`) and documents (`*.md`) cannot change a
 distribution: its tests run, and the distributions are neither built nor tried. A push to `main`, a run by hand
@@ -1092,6 +1097,7 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
 - The native command line does not work with a LingoSmash server: the call is given up (grpc-java or protobuf in the native
   image). The native window was not tried with one, nor with documents.
 - A server's API key is stored in clear text, not in the system's keyring.
-- Settings an organisation sets are not looked for on macOS. There is no ADMX template for Group Policy's editor and no
-  configuration profile, and the models' folder cannot be set.
+- Settings an organisation sets were tried on macOS with a property list in `/Library/Managed Preferences`, not with a
+  profile of an MDM. There is no ADMX template for Group Policy's editor and no configuration profile, and the models'
+  folder cannot be set.
 - The scripts that made `oracle.json` and `layouts.tsv` belong to the research, not to this project.

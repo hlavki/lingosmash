@@ -1,6 +1,6 @@
 # Settings an organisation sets for its computers: design
 
-Status: built for the command line and the window, on Linux and Windows. The
+Status: built for the command line and the window, on Linux, Windows and macOS. The
 decisions below are the designer's until the owner says otherwise; the questions at the end are his, and what was built
 takes the note's own answer to each. Where the build says more than the note, or something else, "Decided when it was
 built" has it.
@@ -88,8 +88,8 @@ without `Server`. A program that went on as if nothing were set would do what th
 ## Not known yet, to find out while building
 
 - **macOS**: whether a plist written as root to `/Library/Managed Preferences` on GitHub's runner counts as forced, so
-  that the smoke test can try it; if not, macOS is tried by hand, on a managed Mac nobody here has. And whether the app
-  bundle's identifier is `eu.hlavki.lingosmash` today (`make-dist-macos.sh` does not name one).
+  that the smoke test can try it; if not, macOS is tried by hand, on a managed Mac nobody here has. The app bundle's
+  identifier is `eu.hlavki.lingosmash` already: `make-dist-macos.sh` gives it to jpackage.
 - **Windows**: who may write under `HKLM\Software\Policies` on a Windows as installed is taken from Microsoft's
   description of the key, not looked at with `Get-Acl`. The runner's smoke test can write the key and read it.
 
@@ -113,7 +113,9 @@ without `Server`. A program that went on as if nothing were set would do what th
 - **An update that was begun is not installed either**: a new version started to install itself, by an old one that knows
   nothing of these settings, starts the old one again with the reason.
 - **On Windows `RegOpenKeyExW` and `RegEnumValueW` as well**: `RegGetValueW` reads a value whose name is known, and
-  `--info` names those that are not.
+  `--info` names those that are not. On macOS it cannot: CoreFoundation lists the names of the user's preferences, not of
+  the forced ones.
+- **macOS reads a string, an integer and a boolean**: a profile's `<false/>` is `0`.
 
 - **A key typed for another server does not go to the organisation's.** The window remembers one address and one key; the
   key goes with that address only.

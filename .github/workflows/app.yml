@@ -3,7 +3,7 @@
 # a Java runtime jlink'ed from Eclipse Temurin's jmods. Each distribution is then tried on its platform:
 # --info, --check, the first-run model download (the small model, 1.3 GB, cached between runs), a translation,
 # the same through a llama-server and through a LingoSmash server of the same commit in front of it (Linux), and
-# the window's --smoke-test; and with the settings an organisation sets for a computer (Linux, Windows).
+# the window's --smoke-test; and with the settings an organisation sets for a computer.
 # app-release.yml calls this workflow with a version and publishes what it built.
 #
 # GraalVM native executables (the command line on Linux and Windows, the window on Linux) are built only when
@@ -695,6 +695,49 @@ jobs:
           SKIKO_RENDER_API=SOFTWARE lingosmash-macos-arm64/LingoSmash.app/Contents/MacOS/lingosmash-ui \
               --smoke-test "$PWD/window.txt" --smoke-test-double-copy -m "$SMOKE_MODEL" -v || { cat window.txt; exit 1; }
           cat window.txt
+      # What an organisation sets for a computer: managed preferences, a property list that root writes where an MDM's
+      # profile would put it. A value of the user's own preferences must not count.
+      - name: Settings an organisation sets
+        timeout-minutes: 10
+        run: |
+          d=lingosmash-macos-arm64
+          app=eu.hlavki.lingosmash
+          plist="/Library/Managed Preferences/$app.plist"
+          defaults read "$PWD/$d/LingoSmash.app/Contents/Info" CFBundleIdentifier | tee id.txt
+          grep -qxF "$app" id.txt
+          defaults write "$app" Updates -int 0
+          $d/lingosmash --check-update > own.txt 2>&1 || true
+          cat own.txt
+          if grep -q 'your organisation' own.txt; then echo "the user's own preference counts"; exit 1; fi
+          # set_policy KEY TYPE VALUE...: a list with these alone
+          set_policy() {
+              sudo rm -f "$plist"
+              while [ $# -gt 0 ]; do sudo defaults write "$plist" "$1" "$2" "$3"; shift 3; done
+              sudo chmod 644 "$plist"
+              sudo killall cfprefsd || true
+              sleep 2
+          }
+          # refused STATUS WORDS COMMAND...: the command ends with that exit code and says that
+          refused() {
+              local expected="$1" words="$2" status=0; shift 2
+              "$@" > said.txt 2>&1 || status=$?
+              cat said.txt
+              [ "$status" = "$expected" ] && grep -qF -e "$words" said.txt
+          }
+          sudo mkdir -p "/Library/Managed Preferences"
+          set_policy Server -string https://127.0.0.1:1 LocalModels -int 0 Updates -bool false
+          # nobody is at that address: what is set is said first
+          refused 1 'Set by your organisation: the server https://127.0.0.1:1, no model on this computer, no updates' $d/lingosmash --info
+          refused 2 '(no --model)' $d/lingosmash -m "$SMOKE_MODEL" --to de "Good morning"
+          refused 2 '(no --model)' $d/LingoSmash.app/Contents/MacOS/lingosmash-ui -m "$SMOKE_MODEL"
+          refused 1 'not updated from here' $d/lingosmash --check-update
+          set_policy Updates -array 0
+          refused 1 'neither a string nor a whole number' $d/lingosmash --models
+          sudo rm "$plist"
+          sudo killall cfprefsd || true
+          defaults delete "$app"
+          sleep 2
+          $d/lingosmash --models
       - uses: actions/checkout@v7
         with:
           path: src

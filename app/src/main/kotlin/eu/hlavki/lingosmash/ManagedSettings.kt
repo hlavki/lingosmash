@@ -79,9 +79,7 @@ class ManagedSettings(
          * What [source] has. A setting that cannot be understood is a [Failure] with its name: to go on as if it were
          * not set would do what the organisation forbade.
          */
-        fun read(source: PolicySource? = sourceOf(System.getProperty("os.name"))): ManagedSettings {
-            if (source == null) return NONE
-
+        fun read(source: PolicySource = sourceOf(System.getProperty("os.name"))): ManagedSettings {
             fun notUnderstood(name: String, needs: String) =
                 Failure("cannot understand the setting $name of your organisation, in ${source.place}: $needs")
 
@@ -110,10 +108,9 @@ class ManagedSettings(
             false
         }
 
-        /** Where [os] keeps them; null where the program does not look for any (macOS). */
-        private fun sourceOf(os: String): PolicySource? = when {
+        private fun sourceOf(os: String): PolicySource = when {
             os.startsWith("Windows") -> WindowsRegistry()
-            os.startsWith("Mac") -> null
+            os.startsWith("Mac") -> MacPreferences()
             else -> PolicyFile()
         }
     }
