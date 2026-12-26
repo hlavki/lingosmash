@@ -136,6 +136,7 @@ object Swedish : Texts {
     override val originalAbove = "Varje stycke, sedan dess översättning"
     override val lookDaily = "Sök efter nya versioner dagligen"
     override val asksGitHubDaily = "Frågar GitHub en gång om dagen"
+    override val setByOrganisation = "Inställt av din organisation"
     override val translateWith = "Översätt med"
     override val aServer = "En server"
     override val serverAddress = "Adress"
@@ -152,6 +153,7 @@ object Swedish : Texts {
     override fun onThisComputer(size: String) = "$size på den här datorn"
     override val checkThisComputer = "Kontrollera den här datorn…"
     override fun downloadOf(size: String) = "$size att ladda ned"
+    override val notDownloadedHere = "laddas inte ned: inställt av din organisation"
     override val asksForSource = "frågar efter källspråket"
     override fun remove(size: String) = "Ta bort $size"
 

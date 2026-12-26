@@ -139,6 +139,7 @@ object ChineseSimplified : Texts {
     override val originalAbove = "每段原文后接其译文"
     override val lookDaily = "每天检查新版本"
     override val asksGitHubDaily = "每天向 GitHub 查询一次"
+    override val setByOrganisation = "由你所在的组织设置"
     override val translateWith = "翻译方式"
     override val aServer = "服务器"
     override val serverAddress = "地址"
@@ -154,6 +155,7 @@ object ChineseSimplified : Texts {
     override fun onThisComputer(size: String) = "这台电脑上共 $size"
     override val checkThisComputer = "检测这台电脑…"
     override fun downloadOf(size: String) = "需下载 $size"
+    override val notDownloadedHere = "不下载：由你所在的组织设置"
     override val asksForSource = "需要指定原文语言"
     override fun remove(size: String) = "删除 $size"
 

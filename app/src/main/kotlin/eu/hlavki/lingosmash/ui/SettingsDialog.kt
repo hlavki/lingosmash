@@ -20,6 +20,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -187,6 +188,9 @@ private fun GeneralPage(menu: WindowMenu, updates: UpdateNotice?, translator: Tr
         if (updates != null && updates.active) add {
             SwitchSetting(texts.lookDaily, texts.asksGitHubDaily, updates.daily, updates::toggleDaily)
         }
+        if (updates != null && updates.off) add {
+            Setting(texts.lookDaily, texts.setByOrganisation) { Text(texts.no, style = MaterialTheme.typography.bodyLarge) }
+        }
     }
     settings.forEachIndexed { i, setting ->
         if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
@@ -216,9 +220,15 @@ private fun GlossarySetting(glossary: GlossarySettings, noTerms: NoTerms?) {
 private fun ModelsPage(menu: WindowMenu, current: KnownModel?, serverModel: String?) {
     val texts = LocalTexts.current
     val server = menu.server
-    Setting(texts.translateWith, details = null, minHeight = 56.dp) {
-        Segments(server.shown, listOf(false to texts.thisComputer, true to texts.aServer)) { chosen ->
-            if (chosen) server.chooseServer() else server.chooseThisComputer()
+    if (server.offersThisComputer) {
+        Setting(texts.translateWith, details = null, minHeight = 56.dp) {
+            Segments(server.shown, listOf(false to texts.thisComputer, true to texts.aServer)) { chosen ->
+                if (chosen) server.chooseServer() else server.chooseThisComputer()
+            }
+        }
+    } else {
+        Setting(texts.translateWith, texts.setByOrganisation, minHeight = 56.dp) {
+            Text(texts.aServer, style = MaterialTheme.typography.bodyLarge)
         }
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
@@ -227,7 +237,7 @@ private fun ModelsPage(menu: WindowMenu, current: KnownModel?, serverModel: Stri
 
 /**
  * The server's address and API key, and Connect, which Enter does as well. Below them what came of it: the
- * [model] of the server in use, or why it did not connect.
+ * [model] of the server in use, or why it did not connect. An address the organisation has set is a text, not a field.
  */
 @Composable
 private fun ServerForm(server: ServerSettings, model: String?) = Column(Modifier.padding(top = 12.dp)) {
@@ -235,13 +245,19 @@ private fun ServerForm(server: ServerSettings, model: String?) = Column(Modifier
     val connected = model != null && server.inUse && !server.edited
     val enter = KeyboardActions(onDone = { if (!connected) server.connect() })
     val done = KeyboardOptions(imeAction = ImeAction.Done, autoCorrectEnabled = false)
-    OutlinedTextField(
-        server.address, server::type, Modifier.fillMaxWidth(),
-        label = { Text(texts.serverAddress) },
-        placeholder = { Text("http://host:8080") },
-        isError = server.failure is ServerSettings.Problem.NoAddress,
-        singleLine = true, keyboardOptions = done, keyboardActions = enter,
-    )
+    if (server.addressIsSet) {
+        Text(texts.serverAddress, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SelectionContainer { Text(server.address, style = MaterialTheme.typography.bodyLarge) }
+        Text(texts.setByOrganisation, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else {
+        OutlinedTextField(
+            server.address, server::type, Modifier.fillMaxWidth(),
+            label = { Text(texts.serverAddress) },
+            placeholder = { Text("http://host:8080") },
+            isError = server.failure is ServerSettings.Problem.NoAddress,
+            singleLine = true, keyboardOptions = done, keyboardActions = enter,
+        )
+    }
     OutlinedTextField(
         server.key, server::typeKey, Modifier.fillMaxWidth().padding(top = 8.dp),
         label = { Text(texts.serverKey) },
@@ -307,17 +323,19 @@ private fun LocalModels(menu: WindowMenu, current: KnownModel?) {
 
 /**
  * A model to choose: how it would run here, what it still has to download, and Remove for one that is here and
- * not in use, to free its space. One that cannot run here says why and cannot be chosen.
+ * not in use, to free its space. One that cannot run here says why and cannot be chosen. Where models are not
+ * downloaded, neither can one that is not here, and none is offered for removal: it could not come back.
  */
 @Composable
 private fun ModelRow(menu: WindowMenu, option: ModelOption, current: KnownModel?) {
     val texts = LocalTexts.current
     val model = option.verdict.model
     val loaded = model == current
-    val usable = option.verdict.fit.usable || loaded
+    val isOutOfReach = !menu.modelDownloads && !option.downloaded
+    val usable = (option.verdict.fit.usable && !isOutOfReach) || loaded
     val details = buildList {
         add(FitAdvice.summary(option.verdict, texts))
-        if (!option.downloaded && option.verdict.fit.usable) add(texts.downloadOf(texts.gigabytes(model.bytes)))
+        if (isOutOfReach) add(texts.notDownloadedHere) else if (!option.downloaded && option.verdict.fit.usable) add(texts.downloadOf(texts.gigabytes(model.bytes)))
         if (model.profile.needsSource) add(texts.asksForSource)
     }.joinToString(" · ")
     Row(
@@ -340,7 +358,7 @@ private fun ModelRow(menu: WindowMenu, option: ModelOption, current: KnownModel?
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = dimmed),
             )
         }
-        if (option.stored > 0 && !loaded) {
+        if (option.stored > 0 && !loaded && menu.modelDownloads) {
             TextButton(onClick = { menu.askRemove(option) }) { Text(texts.remove(texts.gigabytes(option.stored))) }
         }
     }

@@ -4,6 +4,7 @@ import eu.hlavki.lingosmash.FakeLingoSmashServer
 import eu.hlavki.lingosmash.FakeLlamaServer
 import eu.hlavki.lingosmash.Languages
 import eu.hlavki.lingosmash.Locations
+import eu.hlavki.lingosmash.ManagedSettings
 import eu.hlavki.lingosmash.ModelChoice
 import eu.hlavki.lingosmash.document.DocumentFiles
 import kotlinx.coroutines.CoroutineScope
@@ -50,7 +51,7 @@ class WindowGlossaryTest {
     // A library directory and a model that do not exist: with a server, neither is touched.
     private fun engine(server: String = fake.url) = TranslationEngine(
         Path.of("no-such-dir"), ModelChoice(Locations.home.resolve("models/no-such-model.gguf"), null),
-        cpuOnly = false, threads = 4, contextSize = 4096, server = server,
+        managed = ManagedSettings.NONE, cpuOnly = false, threads = 4, contextSize = 4096, server = server,
     )
 
     private fun ready(engine: TranslationEngine): EngineState.Ready =

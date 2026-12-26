@@ -670,7 +670,7 @@ system's dialog, and what opens a file, a folder or a page),
 settings), `Scrolling.kt` (a dialog longer than its room), `ServerSettings.kt` (this computer or a server, as they choose it), `GlossarySettings.kt` (the file with the user's terms), `WindowSettings.kt` (what is remembered), `UiMain.kt` (the start: what ends before there is a window, and
 what the window is made of), `UiOptions.kt` (the command line), `TranslatorApp.kt` (tray, window and popup put
 together, and the requests they answer), `TranslatorWindows.kt` (which of the two windows shows, and the windows
-themselves), `SelfUpdate.kt` (the window's steps of an update), `SmokeTest.kt`, `Brand.kt`, `SingleInstance.kt`,
+themselves), `SelfUpdate.kt` (the window's steps of an update), `SmokeTest.kt`, `StartFailure.kt` (the window that says why there is none), `Brand.kt`, `SingleInstance.kt`,
 `DoubleCopy.kt`, `DesktopScale.kt`. The words of the window, its dialogs, the popup and the tray's menu are in
 `i18n/`: `Texts.kt` (every text, as a member each language implements, and how a language writes numbers),
 `English.kt`, their source, a file for each other language (`French.kt`, `German.kt`, `Slovak.kt`, `Czech.kt`,
@@ -833,9 +833,16 @@ another program, or a copy of this one that was built without it, and it is no p
 uses the computer can read these settings, so a server's API key is not among them: each user has it in
 `LINGOSMASH_SERVER_KEY` or in the window's settings.
 
+**In the window** the settings show what is set as text, with *Set by your organisation* under it: the server's address,
+beside which only the key can be typed; no choice of this computer and no models where none may run; no new versions to
+look for. Where models are not downloaded, one that is not here cannot be chosen, and none is offered for removal, since
+it could not come back. A server that is set is the one the window starts with, whatever was chosen last, and a key that
+was typed for another server is not sent to it. Settings that cannot be understood end the start with a window that says
+why: started from the desktop, nobody sees standard error.
+
 `ManagedSettings.kt` has the four settings and what they refuse, `WindowsRegistry.kt` and `PolicyFile` read them; the
 reasons are in `../docs/design/managed-settings.md`. `ManagedSettingsTest` and `PolicyFileTest` read made-up settings,
-`ManagedCliTest` runs the command line with them; the build on GitHub sets real ones on Linux and Windows and runs the
+`ManagedCliTest` runs the command line with them and `ManagedWindowTest` the window's engine and settings; the build on GitHub sets real ones on Linux and Windows and runs the
 packaged program.
 
 ## Distribution
@@ -945,7 +952,8 @@ then tried on its platform, on Ubuntu 24.04, Windows Server 2025 and macOS 15: `
 first-run download of the small model (cached between runs) and a translation, on Windows with Slovak
 letters in the arguments and in a console with code page 437; on Linux the same through a llama-server of
 the same llama.cpp release, which must give the same text; and the window's `--smoke-test` (on Linux on a
-virtual display, Xvfb; drawn by Skia in software everywhere).
+virtual display, Xvfb; drawn by Skia in software everywhere) On Linux and Windows each is also tried
+with settings an organisation sets, written by root or an administrator to their real place.
 
 A pull request that touches only tests (`app/src/test`, `core/src/test`) and documents (`*.md`) cannot change a
 distribution: its tests run, and the distributions are neither built nor tried. A push to `main`, a run by hand
@@ -976,9 +984,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 673 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
+`./mvnw -pl app -am verify` (in the repository root) runs 679 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 539 in 63 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
+which need nothing, and 545 in 64 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eleven languages, the command line and the window's glossary against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need

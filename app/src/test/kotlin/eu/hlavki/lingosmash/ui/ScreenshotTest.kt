@@ -395,6 +395,17 @@ class ScreenshotTest {
                 }
             }
         }
+        val byOrganisation = ServerSettings(
+            CoroutineScope(Dispatchers.Unconfined), address = "https://translate.example.org", inUse = true,
+            addressIsSet = true, offersThisComputer = false,
+        )
+        draw("${language.code}-settings-organisation") {
+            InLanguage {
+                WithMenu(menu(byOrganisation).also { it.showSettings(SettingsPage.MODELS) }, updates = updates, translator = model) {
+                    TranslatorScreen(model, status, copy = {}, paste = { null })
+                }
+            }
+        }
         draw("${language.code}-check") { InLanguage { WithMenu(menu().also { it.showCheck() }) { TranslatorScreen(model, status, copy = {}, paste = { null }) } } }
         drawSized("${language.code}-popup", 440, 270) { InLanguage { TranslationPopup(model, copy = {}, openWindow = {}, close = {}) } }
     }

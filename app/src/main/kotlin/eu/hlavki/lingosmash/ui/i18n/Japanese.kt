@@ -140,6 +140,7 @@ object Japanese : Texts {
     override val originalAbove = "各段落の後にその訳文"
     override val lookDaily = "新しいバージョンを毎日確認"
     override val asksGitHubDaily = "1日1回、GitHubに問い合わせます"
+    override val setByOrganisation = "組織によって設定されています"
     override val translateWith = "翻訳方法"
     override val aServer = "サーバー"
     override val serverAddress = "アドレス"
@@ -155,6 +156,7 @@ object Japanese : Texts {
     override fun onThisComputer(size: String) = "このコンピューターに$size"
     override val checkThisComputer = "このコンピューターを診断…"
     override fun downloadOf(size: String) = "ダウンロード：$size"
+    override val notDownloadedHere = "ダウンロードしません：組織によって設定されています"
     override val asksForSource = "原文の言語が必要"
     override fun remove(size: String) = "${size}を削除"
 

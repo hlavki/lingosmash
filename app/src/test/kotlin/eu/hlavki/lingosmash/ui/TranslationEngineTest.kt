@@ -11,6 +11,7 @@ import kotlinx.coroutines.withTimeout
 import eu.hlavki.lingosmash.KnownModel
 import eu.hlavki.lingosmash.Languages
 import eu.hlavki.lingosmash.Locations
+import eu.hlavki.lingosmash.ManagedSettings
 import eu.hlavki.lingosmash.ModelChoice
 import eu.hlavki.lingosmash.Profile
 import eu.hlavki.lingosmash.TestEnv
@@ -30,6 +31,7 @@ class TranslationEngineTest {
         return TranslationEngine(
             TestEnv.libDir,
             ModelChoice(TestEnv.requireModel(modelFile), null),
+            managed = ManagedSettings.NONE,
             cpuOnly = true,
             threads = 4,
             contextSize = 2048
@@ -89,6 +91,7 @@ class TranslationEngineTest {
         TranslationEngine(
             TestEnv.libDir,
             ModelChoice(Locations.home.resolve("models/no-such-model.gguf"), null),
+            managed = ManagedSettings.NONE,
             cpuOnly = true,
             threads = 4,
             contextSize = 2048
@@ -124,7 +127,7 @@ class TranslationEngineTest {
 class AskDownloadTest {
     private fun asking(dir: java.nio.file.Path) = TranslationEngine(
         TestEnv.libDir, ModelChoice(dir.resolve(KnownModel.HYMT3_1_8B.file), KnownModel.HYMT3_1_8B),
-        cpuOnly = true, threads = 2, contextSize = 2048, checkFirst = false, askBeforeDownload = true,
+        managed = ManagedSettings.NONE, cpuOnly = true, threads = 2, contextSize = 2048, checkFirst = false, askBeforeDownload = true,
     )
 
     @Test
@@ -152,6 +155,7 @@ class AskDownloadTest {
         TranslationEngine(
             TestEnv.libDir,
             downloaded,
+            managed = ManagedSettings.NONE,
             cpuOnly = true,
             threads = 2,
             contextSize = 2048,
