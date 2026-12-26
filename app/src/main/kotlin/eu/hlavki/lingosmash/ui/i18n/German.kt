@@ -136,6 +136,7 @@ object German : Texts {
     override val originalAbove = "Jeder Absatz, danach seine Übersetzung"
     override val lookDaily = "Täglich nach neuen Versionen suchen"
     override val asksGitHubDaily = "Fragt GitHub einmal am Tag"
+    override val setByOrganisation = "Von deiner Organisation festgelegt"
     override val translateWith = "Wer soll übersetzen?"
     override val aServer = "Ein Server"
     override val serverAddress = "Adresse"
@@ -152,6 +153,7 @@ object German : Texts {
     override fun onThisComputer(size: String) = "$size auf diesem Computer"
     override val checkThisComputer = "Diesen Computer prüfen…"
     override fun downloadOf(size: String) = "$size Download"
+    override val notDownloadedHere = "kein Download: von deiner Organisation festgelegt"
     override val asksForSource = "fragt nach der Ausgangssprache"
     override fun remove(size: String) = "$size entfernen"
 

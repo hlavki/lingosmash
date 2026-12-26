@@ -129,6 +129,7 @@ object English : Texts {
     override val originalAbove = "Each paragraph, then its translation"
     override val lookDaily = "Look for new versions daily"
     override val asksGitHubDaily = "Asks GitHub once a day"
+    override val setByOrganisation = "Set by your organisation"
     override val translateWith = "Translate with"
     override val aServer = "A server"
     override val serverAddress = "Address"
@@ -144,6 +145,7 @@ object English : Texts {
     override fun onThisComputer(size: String) = "$size on this computer"
     override val checkThisComputer = "Check this computer…"
     override fun downloadOf(size: String) = "$size download"
+    override val notDownloadedHere = "not downloaded: set by your organisation"
     override val asksForSource = "asks for the source language"
     override fun remove(size: String) = "Remove $size"
 

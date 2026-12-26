@@ -169,6 +169,8 @@ interface Texts {
     val originalAbove: String
     val lookDaily: String
     val asksGitHubDaily: String
+    /** Under a setting an administrator has set for this computer: it is shown and cannot be changed. */
+    val setByOrganisation: String
     val translateWith: String
     val aServer: String
     val serverAddress: String
@@ -186,6 +188,8 @@ interface Texts {
     fun onThisComputer(size: String): String
     val checkThisComputer: String
     fun downloadOf(size: String): String
+    /** In place of [downloadOf] where the organisation has set that models are not downloaded. */
+    val notDownloadedHere: String
     val asksForSource: String
     fun remove(size: String): String
 

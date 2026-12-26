@@ -27,13 +27,17 @@ class ServerSettings(
     private val connectTo: suspend (address: String, key: String?) -> Unit = { _, _ -> },
     /** Goes back to the model on this computer. */
     private val leave: () -> Unit = {},
+    /** Whether the organisation has set the address ([eu.hlavki.lingosmash.ManagedSettings]): it cannot be changed here. */
+    val addressIsSet: Boolean = false,
+    /** Whether this computer may translate; else there is only the server. */
+    val offersThisComputer: Boolean = true,
 ) {
     /** Whether a server translates; else this computer. */
     var inUse by mutableStateOf(inUse)
         private set
 
     /** Whether the settings show the server's form; else the models of this computer. */
-    var shown by mutableStateOf(inUse)
+    var shown by mutableStateOf(inUse || !offersThisComputer)
         private set
 
     var address by mutableStateOf(address)
@@ -68,6 +72,7 @@ class ServerSettings(
     private var tries = 0
 
     fun type(address: String) {
+        if (addressIsSet) return
         this.address = address
         changed()
     }
@@ -88,6 +93,7 @@ class ServerSettings(
     }
 
     fun chooseThisComputer() {
+        if (!offersThisComputer) return
         giveUp()
         failure = null
         shown = false

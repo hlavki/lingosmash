@@ -1,6 +1,6 @@
 # Settings an organisation sets for its computers: design
 
-Status: built for the command line and for updates, on Linux and Windows; the window's settings do not show them yet. The
+Status: built for the command line and the window, on Linux and Windows. The
 decisions below are the designer's until the owner says otherwise; the questions at the end are his, and what was built
 takes the note's own answer to each. Where the build says more than the note, or something else, "Decided when it was
 built" has it.
@@ -114,6 +114,15 @@ without `Server`. A program that went on as if nothing were set would do what th
   nothing of these settings, starts the old one again with the reason.
 - **On Windows `RegOpenKeyExW` and `RegEnumValueW` as well**: `RegGetValueW` reads a value whose name is known, and
   `--info` names those that are not.
+
+- **A key typed for another server does not go to the organisation's.** The window remembers one address and one key; the
+  key goes with that address only.
+- **With `Server` alone the window starts with the server every time.** This computer can be chosen until it is closed.
+- **`Updates` is a row of the settings that says No**, instead of no row: who misses the switch finds the reason.
+- **Without downloads no model can be removed in the window**, and no space is offered to be freed: both say that a model
+  is downloaded again when it is chosen, and it would not be.
+- **The window says why it does not start** (`StartFailure.kt`), when a setting cannot be understood: on Windows a program
+  with a window has no standard error anybody sees.
 
 ## Limits of the first version
 

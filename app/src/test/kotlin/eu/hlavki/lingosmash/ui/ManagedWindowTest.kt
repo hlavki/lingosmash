@@ -1,0 +1,156 @@
+package eu.hlavki.lingosmash.ui
+
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.runComposeUiTest
+import eu.hlavki.lingosmash.Fit
+import eu.hlavki.lingosmash.KnownModel
+import eu.hlavki.lingosmash.ManagedSettings
+import eu.hlavki.lingosmash.ModelChoice
+import eu.hlavki.lingosmash.UpdateCheck
+import eu.hlavki.lingosmash.Verdict
+import eu.hlavki.lingosmash.Version
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The window on a computer an organisation has set up: where it starts, what its engine refuses, and what its settings show. */
+@OptIn(ExperimentalTestApi::class)
+class ManagedWindowTest {
+    private val scope = CoroutineScope(Dispatchers.Unconfined)
+    private val store = MemoryPreferences()
+    private val memory = WindowSettings { store }
+
+    @Test
+    fun `the organisation's server goes before the one the settings chose last, and does not get that one's key`() {
+        memory.server = "http://mine:8080"
+        memory.serverKey = "secret"
+        memory.serverInUse = true
+        val managed = ManagedSettings(server = "https://ours")
+        val given = ServerAddress("https://ours", null)
+        val start = startServer(given, UiOptions(), managed, memory)!!
+        assertEquals("https://ours", start.url)
+        assertNull(start.key, "the key was typed for another server")
+        // once the user has typed one for it
+        memory.server = "https://ours"
+        assertEquals("secret", startServer(given, UiOptions(), managed, memory)!!.key)
+        assertEquals("env", startServer(ServerAddress("https://ours", "env"), UiOptions(), managed, memory)!!.key)
+        // and where nothing is set, a server of the command line gets no key of the settings, as before
+        assertNull(startServer(given, UiOptions(), ManagedSettings.NONE, memory)!!.key)
+        assertEquals("secret", startServer(null, UiOptions(), ManagedSettings.NONE, memory)!!.key)
+    }
+
+    private fun refusal(managed: ManagedSettings, dir: Path): String = runBlocking {
+        TranslationEngine(
+            Path.of("no-such-dir"), ModelChoice(dir.resolve(KnownModel.HYMT3_1_8B.file), KnownModel.HYMT3_1_8B),
+            managed = managed, cpuOnly = true, threads = 2, contextSize = 2048, askBeforeDownload = true,
+        ).use { engine -> assertIs<EngineState.Failed>(withTimeout(30_000) { engine.state.first { it != EngineState.Loading } }).message }
+    }
+
+    @Test
+    fun `the engine loads no model where none may run, and asks for no download where there is none`(@TempDir dir: Path) {
+        assertContains(refusal(ManagedSettings(modelDownloads = false), dir), "is not in $dir, and your organisation has set")
+        assertEquals(emptyList(), Files.list(dir).use { it.toList() })
+        Files.createFile(dir.resolve(KnownModel.HYMT3_1_8B.file))
+        assertContains(refusal(ManagedSettings(server = "https://ours", localModels = false), dir), "with its server only")
+    }
+
+    @Test
+    fun `an address that is set cannot be typed over, and this computer cannot be chosen`() {
+        val connected = mutableListOf<String>()
+        var left = 0
+        val server = ServerSettings(
+            scope, "https://ours", connectTo = { address, _ -> connected += address }, leave = { left++ },
+            addressIsSet = true, offersThisComputer = false,
+        )
+        assertTrue(server.shown)
+        server.type("http://mine:8080")
+        server.typeKey("secret")
+        server.connect()
+        assertEquals(listOf("https://ours"), connected)
+        server.chooseThisComputer()
+        assertTrue(server.inUse && server.shown)
+        assertEquals(0, left)
+    }
+
+    private val models = listOf(
+        ModelOption(Verdict(KnownModel.HYMT3_7B, Fit.GOOD, 20.0, "", emptyList(), null), downloaded = true, stored = 5_100_000_000),
+        ModelOption(Verdict(KnownModel.HYMT3_1_8B, Fit.GOOD, 40.0, "", emptyList(), null), downloaded = false),
+    )
+
+    private fun ComposeUiTest.show(
+        page: SettingsPage, server: ServerSettings = ServerSettings(scope), modelDownloads: Boolean = true, updates: UpdateNotice? = null,
+    ) {
+        val menu = WindowMenu(
+            scope, server, options = { models }, measure = { error("not measured") }, choose = {}, version = "1",
+            modelDownloads = modelDownloads,
+        )
+        menu.showSettings(page)
+        setContent { TranslatorTheme { SettingsDialog(menu, current = null, updates = updates) } }
+        waitForIdle()
+    }
+
+    @Test
+    fun `the settings show the server that is set as text, and only its key can be typed`() = runComposeUiTest {
+        val connected = mutableListOf<Pair<String, String?>>()
+        show(
+            SettingsPage.MODELS,
+            ServerSettings(scope, "https://ours", connectTo = { address, key -> connected += address to key }, addressIsSet = true, offersThisComputer = false),
+        )
+        onNodeWithText("https://ours").assertExists()
+        assertEquals(2, onAllNodes(hasText("Set by your organisation")).fetchSemanticsNodes().size, "the choice of a server, and its address")
+        onNodeWithText("This computer").assertDoesNotExist()
+        onNodeWithText("Hy-MT3 7B").assertDoesNotExist()
+        onNode(hasSetTextAction()).performTextInput("secret")
+        onNodeWithText("Connect").performClick()
+        waitForIdle()
+        assertEquals(listOf<Pair<String, String?>>("https://ours" to "secret"), connected)
+    }
+
+    @Test
+    fun `without downloads a model that is not here cannot be chosen, and one that is here not removed`() = runComposeUiTest {
+        show(SettingsPage.MODELS, modelDownloads = false)
+        onNodeWithText("not downloaded: set by your organisation", substring = true).assertIsNotEnabled()
+        onNodeWithText("Remove 5.1 GB").assertDoesNotExist()
+    }
+
+    @Test
+    fun `with updates off nothing is asked, looked for or offered, and the settings say who decided`() = runComposeUiTest {
+        memory.latestVersion = "9.0.0"
+        memory.checkForUpdates = true
+        var checks = 0
+        val updates = UpdateNotice(
+            scope, Version.parse("0.4.1"), memory, active = false, off = true,
+            check = { checks++; UpdateCheck.Failed("") }, install = { _, _ -> },
+        )
+        assertNull(updates.available, "found before updates were off")
+        assertNull(updates.status)
+        memory.checkForUpdates = null
+        updates.askIfNeeded()
+        assertFalse(updates.asking)
+        runBlocking { withTimeout(5_000) { updates.watch(firstDelay = 0, every = 10) } }
+        assertEquals(0, checks)
+        show(SettingsPage.GENERAL, updates = updates)
+        onNodeWithText("Look for new versions daily").assertExists()
+        onNodeWithText("Set by your organisation").assertExists()
+        onNodeWithText("Asks GitHub once a day").assertDoesNotExist()
+    }
+}

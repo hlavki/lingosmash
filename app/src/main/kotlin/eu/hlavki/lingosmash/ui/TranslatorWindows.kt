@@ -264,7 +264,7 @@ internal fun PopupWindow(
  */
 @OptIn(ExperimentalComposeUiApi::class) // LocalWindowExceptionHandlerFactory
 @Composable
-private fun ScaledTheme(scale: Float, dark: Boolean, content: @Composable () -> Unit) {
+internal fun ScaledTheme(scale: Float, dark: Boolean, content: @Composable () -> Unit) {
     val base = LocalDensity.current
     CompositionLocalProvider(
         LocalDensity provides Density(base.density * scale, base.fontScale),

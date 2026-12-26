@@ -139,6 +139,7 @@ object Korean : Texts {
     override val originalAbove = "각 문단 뒤에 번역문"
     override val lookDaily = "매일 새 버전 확인"
     override val asksGitHubDaily = "하루에 한 번 GitHub에서 확인합니다"
+    override val setByOrganisation = "조직에서 설정함"
     override val translateWith = "번역 방법"
     override val aServer = "서버"
     override val serverAddress = "주소"
@@ -154,6 +155,7 @@ object Korean : Texts {
     override fun onThisComputer(size: String) = "이 컴퓨터에 $size"
     override val checkThisComputer = "이 컴퓨터 검사…"
     override fun downloadOf(size: String) = "$size 다운로드"
+    override val notDownloadedHere = "다운로드하지 않음: 조직에서 설정함"
     override val asksForSource = "원문 언어 지정 필요"
     override fun remove(size: String) = "$size 삭제"
 

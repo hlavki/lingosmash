@@ -29,6 +29,7 @@ import eu.hlavki.lingosmash.LlamaServer
 import eu.hlavki.lingosmash.LocalGenerator
 import eu.hlavki.lingosmash.Locations
 import eu.hlavki.lingosmash.Machine
+import eu.hlavki.lingosmash.ManagedSettings
 import eu.hlavki.lingosmash.Model
 import eu.hlavki.lingosmash.ModelChoice
 import eu.hlavki.lingosmash.ModelDownload
@@ -138,6 +139,8 @@ sealed interface EngineState {
 class TranslationEngine(
     private val libDir: Path,
     choice: ModelChoice,
+    /** What the organisation has set: where it forbids it, no model is loaded, or none is downloaded. */
+    private val managed: ManagedSettings,
     private val cpuOnly: Boolean,
     private val threads: Int,
     private val contextSize: Int,
@@ -427,6 +430,7 @@ class TranslationEngine(
 
     /** Loads [choice], downloading it first; [approved]: the user said yes to the download already. */
     private fun load(choice: ModelChoice, approved: Boolean = false): EngineState {
+        managed.requireAllowed(choice)
         NativeLibs.load(libDir)
         librariesLoaded = true
         val known = choice.known
