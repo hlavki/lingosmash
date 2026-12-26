@@ -44,6 +44,8 @@ class Translator(
      * context ("the doctor" after "Dr. Anna Novak..." is a woman). Hy-MT3 only.
      */
     private val context: Boolean = false,
+    /** The user's terms: those in a paragraph go to the model with it. Hy-MT3 only. */
+    private val glossary: Glossary? = null,
 ) {
     // The prompt is tokenized in parts and the ids are joined. Marker strings ("<|extra_0|>", "<end_of_turn>")
     // become control tokens in the program's own parts only; in the user's text (the text to translate, the
@@ -52,7 +54,13 @@ class Translator(
     private val prefix = prefixTokens(background = null)
     private val suffix = generator.tokenize(profile.suffix, addSpecial = false, parseSpecial = true)
 
-    private fun prefixTokens(background: String?): IntArray = tokensOf(profile.prefixParts(source, target, background, formality))
+    private fun prefixTokens(background: String?, terms: List<Term> = emptyList()): IntArray =
+        tokensOf(profile.prefixParts(source, target, background, formality, terms))
+
+    /** The prompt before a text that has [terms] and no background: the usual one when it has none. */
+    private fun prefixWith(terms: List<Term>): IntArray = if (terms.isEmpty()) prefix else prefixTokens(background = null, terms)
+
+    private fun termsIn(text: String): List<Term> = if (profile.takesHints) glossary?.termsIn(text).orEmpty() else emptyList()
 
     private fun tokensOf(parts: List<PromptPart>): IntArray = parts.withIndex().fold(IntArray(0)) { tokens, (i, part) ->
         tokens + generator.tokenize(part.text, addSpecial = i == 0, parseSpecial = part.own)
@@ -64,6 +72,12 @@ class Translator(
     var generatedTokens = 0
         private set
     var generationNanos = 0L
+        private set
+
+    /** How many texts got a prompt, and how many of them had a term of the glossary: for -v, which tells no term. */
+    var textCount = 0
+        private set
+    var textsWithTerms = 0
         private set
 
     /** System.nanoTime() when the first token of the first answer was there. */
@@ -78,7 +92,8 @@ class Translator(
 
     /**
      * The whole prompt for [text] as tokens, with [background] (the text before it) when there is one and it
-     * fits. Fails when the text is too long or leaves no room for an answer.
+     * fits. The glossary's terms in it stay when the background does not fit: they are what the user asked for.
+     * Fails when the text is too long or leaves no room for an answer.
      */
     fun prompt(text: String, background: String? = null): Prompt {
         val trimmed = text.trim()
@@ -89,11 +104,12 @@ class Translator(
         }
         val textTokens = generator.tokenize(trimmed, addSpecial = false, parseSpecial = false)
         val contextSize = generator.contextSize
+        val terms = termsIn(trimmed)
         // the background when it leaves room for the paragraph and its answer, else the prompt without it
         val withBackground = background?.takeIf { context && profile.takesHints && it.isNotBlank() }
-            ?.let { prefixTokens(it) + textTokens + suffix }
+            ?.let { prefixTokens(it, terms) + textTokens + suffix }
             ?.takeIf { it.size + 2 * textTokens.size + 16 <= contextSize }
-        val alone = prefix + textTokens + suffix
+        val alone = prefixWith(terms) + textTokens + suffix
         val tokens = withBackground ?: alone
         // Checked here, not left to llama.cpp: the context must have room for the prompt and some answer.
         if (tokens.size + 16 > contextSize) {
@@ -106,6 +122,8 @@ class Translator(
                 contextSize = contextSize,
             )
         }
+        textCount++
+        if (terms.isNotEmpty()) textsWithTerms++
         // The limit is there to stop a model that has started to repeat itself. A translation can need
         // several times the tokens of its source (Chinese to Slovak was seen to take 5.3 times), so: 8 times.
         val limit = maxTokens ?: maxOf(128, 8 * textTokens.size)
@@ -153,7 +171,8 @@ class Translator(
      * A model asked for a text with tags in it follows them more than the sentence ("is <2>not</2> renewed" lost
      * its verb). So the words come from a translation without tags, and the model then writes them once more
      * with the tags in. When it loses some, it is asked for the text with tags straight away; when that fails as
-     * well, the translation has no formatting. A paragraph without formatting is asked for once.
+     * well, the translation has no formatting. A paragraph without formatting is asked for once. The glossary's
+     * terms go with the first and the last of the three: the second has them in the translation it is given.
      */
     fun <F : Any> translateFormatted(text: FormattedText<F>, texts: List<String>, i: Int): FormattedTranslation<F> {
         val plain = ByteArrayOutputStream()
@@ -162,7 +181,7 @@ class Translator(
         if (complete && text.isFormatted) {
             val asked = sequenceOf(
                 { profile.referenceParts(target, text.plain, translation)?.let(::tokensOf) },
-                { prefix },
+                { prefixWith(termsIn(text.plain)) },
             )
             for (before in asked) {
                 val prompt = before()?.let { promptThatFits(it, text.tagged) } ?: continue

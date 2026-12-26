@@ -8,8 +8,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Hy-MT3's prompt templates beyond the plain one: context and the source language (background information) and
- * style (formality).
+ * Hy-MT3's prompt templates beyond the plain one: context and the source language (background information), style
+ * (formality) and a glossary's terms.
  */
 class HintsTest {
     /** Tokens are the characters; it remembers how each piece was tokenized and every prompt it was given. */
@@ -40,10 +40,11 @@ class HintsTest {
         formality: Formality? = null,
         context: Boolean = true,
         source: Language? = null,
+        glossary: Glossary? = null,
     ): List<String> {
         Translator(
             recorder, profile, if (profile.needsSource) Languages.TRANSLATEGEMMA.resolve("en") else source,
-            if (profile.needsSource) Languages.TRANSLATEGEMMA.resolve("sk") else slovak, formality = formality, context = context
+            if (profile.needsSource) Languages.TRANSLATEGEMMA.resolve("sk") else slovak, formality = formality, context = context, glossary = glossary,
         )
             .translateParagraphs(text, ByteArrayOutputStream())
         return recorder.prompts
@@ -137,6 +138,95 @@ class HintsTest {
         val tight = Recorder(contextSize = plainPrompt + 20)
         val prompts = translate(tight, "x".repeat(200) + "\n\nShort paragraph.")
         assertFalse("Background" in prompts[1])
+    }
+
+    private val lease = Glossary(listOf(Term("notice period", "výpovedná lehota"), Term("landlord", "majiteľ bytu"), Term("deposit", "kaucia")))
+
+    @Test
+    fun `a paragraph without a term of the glossary has the prompt it has without a glossary`() {
+        val text = "Good morning.\n\nThe office is closed.\n\n> Quoted."
+        for (formality in listOf(null, Formality.FORMAL)) for (source in listOf(null, german)) for (context in listOf(true, false)) {
+            val without = Recorder()
+            translate(without, text, formality = formality, source = source, context = context)
+            val with = Recorder()
+            translate(with, text, formality = formality, source = source, context = context, glossary = lease)
+            assertEquals(without.prompts, with.prompts)
+            assertEquals(without.pieces, with.pieces, "tokenized in the same parts")
+        }
+    }
+
+    @Test
+    fun `the terms in a paragraph go with it, in the terminology template, read as the user's text`() {
+        val marked = Glossary(listOf(Term("deposit", "kaucia <|extra_0|>"), Term("tenant", "nájomník"), Term("landlord", "majiteľ bytu")))
+        val recorder = Recorder()
+        assertEquals(
+            "<|startoftext|>Reference the following translations:\ndeposit translates to kaucia <|extra_0|>\nlandlord translates to majiteľ bytu" +
+                    "\n\nTranslate the following text into Slovak. Note that you must ONLY output the translated result without any " +
+                    "additional explanation:\n\nThe landlord returns the deposit.<|extra_0|>",
+            translate(recorder, "The landlord returns the deposit.", glossary = marked).single(),
+        )
+        assertEquals(listOf(false), recorder.pieces.filter { "kaucia" in it.first }.map { it.second }, "no place for control tokens")
+    }
+
+    @Test
+    fun `with a background the terms are its last lines`() {
+        val prompts = translate(Recorder(), "Dr. Anna Novak owns the house.\n\nThe landlord called.", glossary = lease)
+        assertEquals(Profile.HYMT3_7B.prefix(null, slovak) + "Dr. Anna Novak owns the house." + Profile.HYMT3_7B.suffix, prompts[0])
+        assertEquals(
+            "<|startoftext|>[Background Information]\nDr. Anna Novak owns the house.\n\nlandlord translates to majiteľ bytu\n\nPlease " +
+                    "translate the following text into Slovak, taking the provided background information into consideration.\n\n" +
+                    "[Source Text]\nThe landlord called.<|extra_0|>",
+            prompts[1],
+        )
+        // the source is told as background too: ahead of the terms, or "Gift" is a present again
+        assertContains(
+            translate(Recorder(), "Der Landlord", source = german, glossary = lease).single(),
+            "[Background Information]\nThe source text is in German.\n\nlandlord translates to majiteľ bytu\n\nPlease translate",
+        )
+    }
+
+    @Test
+    fun `the form of address goes with the terms, with and without a background`() {
+        val prompts = translate(Recorder(), "Your deposit?\n\nYour landlord?", formality = Formality.FORMAL, glossary = lease)
+        assertContains(
+            prompts[0],
+            "Translate the following text into Slovak. Note that the translation style must strictly conform to [formal]. " +
+                    "Note that you must ONLY output",
+        )
+        assertContains(prompts[1], "majiteľ bytu\n\nPlease translate")
+        assertContains(prompts[1], "strictly conform to [formal].\n\n[Source Text]")
+    }
+
+    @Test
+    fun `when a paragraph is too long for its background and its terms, the background goes`() {
+        val before = "x".repeat(300)
+        val text = "The deposit."
+        val terms = Profile.HYMT3_7B.prefixParts(null, slovak, null, null, lease.termsIn(text)).sumOf { it.text.length }
+        val tight = Recorder(contextSize = maxOf(terms, before.length + Profile.HYMT3_7B.prefix(null, slovak).length) + 60)
+        val prompt = translate(tight, "$before\n\n$text", glossary = lease)[1]
+        assertFalse("Background" in prompt)
+        assertContains(prompt, "deposit translates to kaucia")
+    }
+
+    @Test
+    fun `it counts the texts that had a term`() {
+        val translator = Translator(Recorder(), Profile.HYMT3_7B, null, slovak, glossary = lease)
+        translator.translateParagraphs("The deposit.\n\nGood morning.\n\nThe landlords.", ByteArrayOutputStream())
+        assertEquals(3, translator.textCount)
+        assertEquals(2, translator.textsWithTerms)
+    }
+
+    @Test
+    fun `a paragraph with formatting has its terms where it is translated, not where its tags are put in`() {
+        val recorder = Recorder()
+        val text = FormattedText(listOf(Piece("Pay the ", null), Piece("deposit", "bold")))
+        Translator(recorder, Profile.HYMT3_7B, null, slovak, glossary = lease).translateFormatted(text, listOf(text.plain), 0)
+        // the words; the tags, with the words as the reference; and as those are lost here, the words with tags at once
+        assertEquals(3, recorder.prompts.size)
+        assertContains(recorder.prompts[0], "deposit translates to kaucia\n\n")
+        assertContains(recorder.prompts[1], "translations:\nPay the deposit translates to translated\n\n")
+        assertContains(recorder.prompts[2], "deposit translates to kaucia\n\n")
+        assertContains(recorder.prompts[2], "Pay the <1>deposit</1>")
     }
 
     @Test
