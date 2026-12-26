@@ -31,9 +31,9 @@ import kotlin.system.exitProcess
 fun main(args: Array<String>) {
     completeSystemProperties()
     val options = parseOptions(args) ?: return
-    val managed = managedSettings()
+    val managed = managedSettings(options)
     runUpdateStep(options, managed)?.let { exitProcess(it) }
-    val server = serverOf(options)
+    val server = serverOf(options, managed)
 
     // A window that is already running takes the request, and this start is done; else this start becomes the
     // window (a smoke test is a window of its own and does neither).
@@ -75,21 +75,26 @@ private fun parseOptions(args: Array<String>): UiOptions? {
     return options
 }
 
-/** What the organisation has set for this computer; what cannot be understood ends the program. */
-private fun managedSettings(): ManagedSettings = try {
+/**
+ * What the organisation has set for this computer. What cannot be understood ends the program, after a window with the
+ * reason: started from the desktop, nobody would see standard error. A test and a step of an update show none.
+ */
+private fun managedSettings(options: UiOptions): ManagedSettings = try {
     ManagedSettings.read()
 } catch (e: Failure) {
     System.err.println("lingosmash-ui: ${e.message}")
+    if (!options.isSmokeTest && options.smokeTestUpdate == null && options.installUpdate == null) showStartFailure(e.message.orEmpty())
     exitProcess(e.exitCode)
 }
 
 /**
- * The address of the server to translate with (`--server`, else `$LINGOSMASH_SERVER` when no model is named): a
- * llama-server's, or a LingoSmash server's (`grpc://`); null: the model is loaded here. One that is no such address
- * ends the program.
+ * The address of the server to translate with (the one [managed] sets, else `--server`, else `$LINGOSMASH_SERVER` when no
+ * model is named): a llama-server's, or a LingoSmash server's (`grpc://`); null: the model is loaded here. One that is no
+ * such address ends the program, and so does a model where none may run.
  */
-private fun serverOf(options: UiOptions): ServerAddress? = try {
-    LlamaServer.urlOf(options.server, options.model)?.let { url ->
+private fun serverOf(options: UiOptions, managed: ManagedSettings): ServerAddress? = try {
+    if (managed.replaces(options.server)) System.err.println("lingosmash-ui: warning: your organisation has set the server; --server is ignored")
+    managed.serverUrl(options.server, options.model)?.let { url ->
         if (LingoSmashServer.isNamedBy(url)) LingoSmashServer.parse(url) else LlamaServer.parse(url)
         ServerAddress(url, LlamaServer.keyOf())
     }
@@ -100,6 +105,17 @@ private fun serverOf(options: UiOptions): ServerAddress? = try {
 
 /** A server to translate with, and its API key where it wants one. */
 internal class ServerAddress(val url: String, val key: String?)
+
+/**
+ * The server the window starts with: [given] by the organisation, the command line or the environment, else the one the
+ * settings chose last ([memory]). The organisation's server gets the key the user typed for it in the settings, unless
+ * the environment has one.
+ */
+internal fun startServer(given: ServerAddress?, options: UiOptions, managed: ManagedSettings, memory: WindowSettings?): ServerAddress? = when {
+    given == null -> rememberedServer(options, memory)
+    given.key == null && given.url == managed.server -> ServerAddress(given.url, memory?.keyOf(given.url))
+    else -> given
+}
 
 /** Whether the command line or the environment names a model for this start. */
 private fun namesModel(options: UiOptions): Boolean = options.model != null || !System.getenv("LINGOSMASH_MODEL").isNullOrEmpty()
@@ -161,11 +177,13 @@ private fun runWindow(options: UiOptions, managed: ManagedSettings, givenServer:
     if (!options.isSmokeTest) {
         ModelStore.removeReplaced(Locations.modelsDir()).forEach { log("removed $it, an earlier version, no longer used") }
     }
-    val server = givenServer ?: rememberedServer(options, memory)
+    managed.summary?.let { log("set by the organisation: $it") }
+    val server = startServer(givenServer, options, managed, memory)
     val startChoice = startChoice(options, server, memory, ::log)
     val engine = TranslationEngine(
         libDir = Locations.libDir(options.libDir),
         choice = startChoice,
+        managed = managed,
         cpuOnly = options.cpuOnly,
         threads = options.threads,
         contextSize = options.contextSize,
@@ -193,6 +211,7 @@ private fun runWindow(options: UiOptions, managed: ManagedSettings, givenServer:
     application {
         TranslatorApp(
             options = options,
+            managed = managed,
             engine = engine,
             requests = requests,
             settings = settings,
@@ -201,8 +220,9 @@ private fun runWindow(options: UiOptions, managed: ManagedSettings, givenServer:
             language = language,
             server = server,
             // The models folder is looked at once, at the start, for models it could do without: only when the
-            // window uses one of the catalog's own models, not a llama-server's or a file of the user's.
-            inUse = startChoice.known.takeIf { server == null && !options.isSmokeTest },
+            // window uses one of the catalog's own models, not a llama-server's or a file of the user's, and when what
+            // is removed can be downloaded again.
+            inUse = startChoice.known.takeIf { server == null && !options.isSmokeTest && managed.modelDownloads },
             nativeTray = nativeTray,
             trayActions = trayActions,
             popupFrame = popupFrame,

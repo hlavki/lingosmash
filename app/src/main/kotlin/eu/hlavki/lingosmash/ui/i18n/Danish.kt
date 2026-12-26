@@ -125,6 +125,7 @@ object Danish : Texts {
     override val thisWindow = "Dette vindue"
     override val lookDaily = "Søg efter nye versioner dagligt"
     override val asksGitHubDaily = "Spørger GitHub én gang om dagen"
+    override val setByOrganisation = "Angivet af din organisation"
     override val translateWith = "Oversæt med"
     override val aServer = "En server"
     override val serverAddress = "Adresse"
@@ -141,6 +142,7 @@ object Danish : Texts {
     override fun onThisComputer(size: String) = "$size på denne computer"
     override val checkThisComputer = "Kontrollér denne computer…"
     override fun downloadOf(size: String) = "$size at hente"
+    override val notDownloadedHere = "hentes ikke: angivet af din organisation"
     override val asksForSource = "spørger efter kildesproget"
     override fun remove(size: String) = "Fjern $size"
 

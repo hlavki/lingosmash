@@ -50,6 +50,8 @@ class UpdateNotice(
     failedBefore: String? = null,
     /** The language of what it says: [progress], [failure], [outcome] and [status]. */
     private val texts: () -> Texts = { English },
+    /** Whether the organisation has updates off ([eu.hlavki.lingosmash.ManagedSettings]), which the settings say; not [active] then. */
+    val off: Boolean = false,
 ) {
     /** The last check's find, with what an update needs; null before a check found one. */
     private var found: UpdateCheck.Available? = null
@@ -81,7 +83,7 @@ class UpdateNotice(
     val canInstall: Boolean get() = install != null
 
     /** A newer version that a check found, also an earlier one (remembered), or null. */
-    var available by mutableStateOf(settings.latestVersion?.let(Version::parse)?.takeIf { current != null && it > current })
+    var available by mutableStateOf(settings.latestVersion?.let(Version::parse)?.takeIf { !off && current != null && it > current })
         private set
 
     /** Whether it looks once a day. */

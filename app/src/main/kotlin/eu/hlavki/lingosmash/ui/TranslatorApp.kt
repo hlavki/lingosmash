@@ -27,6 +27,7 @@ import androidx.compose.ui.window.isTraySupported
 import androidx.compose.ui.window.rememberTrayState
 import eu.hlavki.lingosmash.KnownModel
 import eu.hlavki.lingosmash.Locations
+import eu.hlavki.lingosmash.ManagedSettings
 import eu.hlavki.lingosmash.ModelChoice
 import eu.hlavki.lingosmash.Verdict
 import eu.hlavki.lingosmash.WrappedLines
@@ -62,7 +63,8 @@ internal sealed interface Request {
  * model the [engine] has loaded. It answers the [requests] from its start, also during the first download.
  *
  * [memory] is [settings] where the window remembers what is chosen, and null in a smoke test, which starts from
- * the defaults and leaves nothing behind. [server] is the one the engine started with, null for this computer.
+ * the defaults and leaves nothing behind. [managed] is what the organisation has set, which the settings show and do
+ * not change. [server] is the one the engine started with, null for this computer.
  * [inUse] is the known model the window starts with, when the models
  * folder is to be looked at for what it could do without. [nativeTray] is the tray of the system's own; where
  * there is none, Compose's takes its place. All of it speaks [language], and follows when it changes.
@@ -70,6 +72,7 @@ internal sealed interface Request {
 @Composable
 internal fun ApplicationScope.TranslatorApp(
     options: UiOptions,
+    managed: ManagedSettings,
     engine: TranslationEngine,
     requests: ReceiveChannel<Request>,
     settings: WindowSettings,
@@ -129,7 +132,7 @@ internal fun ApplicationScope.TranslatorApp(
 
     val menu = remember {
         windowMenu(
-            scope, serverSettings(scope, server, engine, memory, log), engine, settings, memory, language,
+            scope, serverSettings(scope, managed, server, engine, memory, log), managed, engine, settings, memory, language,
             translator = { currentModel }, log,
         )
     }
@@ -240,18 +243,19 @@ private fun rememberDark(theme: Theme): Boolean {
 
 /**
  * Where the window translates, joined to the engine and to what the window remembers: it starts with [server], or
- * with this computer, and with the address connected last in the form.
+ * with this computer, and with the address connected last in the form, or the one that [managed] sets.
  */
 private fun serverSettings(
     scope: CoroutineScope,
+    managed: ManagedSettings,
     server: ServerAddress?,
     engine: TranslationEngine,
     memory: WindowSettings?,
     log: (String) -> Unit,
 ) = ServerSettings(
     scope,
-    address = server?.url ?: memory?.server.orEmpty(),
-    key = (if (server != null) server.key else memory?.serverKey).orEmpty(),
+    address = server?.url ?: managed.server ?: memory?.server.orEmpty(),
+    key = (if (server != null) server.key else memory?.keyOf(managed.server ?: memory.server)).orEmpty(),
     inUse = server != null,
     connectTo = { address, key ->
         engine.useServer(address, key)
@@ -265,12 +269,15 @@ private fun serverSettings(
         memory?.serverInUse = false
         engine.use(Locations.model(memory?.model?.id))
     },
+    addressIsSet = managed.server != null,
+    offersThisComputer = managed.localModels,
 )
 
 /** The window's menu and settings, joined to the engine and to what the window remembers. */
 private fun windowMenu(
     scope: CoroutineScope,
     server: ServerSettings,
+    managed: ManagedSettings,
     engine: TranslationEngine,
     settings: WindowSettings,
     memory: WindowSettings?,
@@ -300,6 +307,7 @@ private fun windowMenu(
         memory?.doubleCopyPopup = popup
     },
     language = language,
+    modelDownloads = managed.modelDownloads,
 )
 
 /** Shows [message] by the tray there is: the system's own ([native]), else Compose's. */

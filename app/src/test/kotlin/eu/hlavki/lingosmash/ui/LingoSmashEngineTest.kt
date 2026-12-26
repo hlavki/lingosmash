@@ -5,6 +5,7 @@ import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.Formality
 import eu.hlavki.lingosmash.Languages
 import eu.hlavki.lingosmash.Locations
+import eu.hlavki.lingosmash.ManagedSettings
 import eu.hlavki.lingosmash.ModelChoice
 import eu.hlavki.lingosmash.Profile
 import eu.hlavki.lingosmash.api.v1.Formality as ApiFormality
@@ -44,7 +45,7 @@ class LingoSmashEngineTest {
     // A library directory and a model that do not exist: with a server, neither is touched.
     private fun engine(server: String = fake.url) = TranslationEngine(
         Path.of("no-such-dir"), ModelChoice(Locations.home.resolve("models/no-such-model.gguf"), null),
-        cpuOnly = false, threads = 4, contextSize = 2048, server = server,
+        managed = ManagedSettings.NONE, cpuOnly = false, threads = 4, contextSize = 2048, server = server,
     )
 
     /** The engine once it has connected; one that could not fails the test here instead of keeping it waiting. */

@@ -134,6 +134,7 @@ object Slovak : Texts {
     override val thisWindow = "Toto okno"
     override val lookDaily = "Denne hľadať nové verzie"
     override val asksGitHubDaily = "Raz denne sa opýta GitHubu"
+    override val setByOrganisation = "Nastavila vaša organizácia"
     override val translateWith = "Prekladať bude"
     override val aServer = "Server"
     override val serverAddress = "Adresa"
@@ -150,6 +151,7 @@ object Slovak : Texts {
     override fun onThisComputer(size: String) = "$size na tomto počítači"
     override val checkThisComputer = "Skontrolovať tento počítač…"
     override fun downloadOf(size: String) = "na stiahnutie $size"
+    override val notDownloadedHere = "nesťahuje sa: nastavila vaša organizácia"
     override val asksForSource = "pýta si zdrojový jazyk"
     override fun remove(size: String) = "Odstrániť $size"
 

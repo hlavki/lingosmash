@@ -27,6 +27,9 @@ class WindowSettings(private val node: () -> Preferences = { Preferences.userRoo
         get() = read(null) { get(SERVER_KEY, null) }
         set(value) = write { if (value == null) remove(SERVER_KEY) else put(SERVER_KEY, value) }
 
+    /** [serverKey] when [address] is the server it was given for, else null: a key goes to no other server. */
+    fun keyOf(address: String?): String? = serverKey.takeIf { address != null && address == server }
+
     /** Whether the window translates with [server]; else with a model on this computer. */
     var serverInUse: Boolean
         get() = read(false) { getBoolean(SERVER_IN_USE, false) }

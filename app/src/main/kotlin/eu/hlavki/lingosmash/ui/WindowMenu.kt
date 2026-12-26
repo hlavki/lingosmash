@@ -91,6 +91,8 @@ class WindowMenu(
      * removal's outcome, a check that failed). English and nothing else where none is given.
      */
     val language: WindowLanguage = WindowLanguage(system = InterfaceLanguage.ENGLISH),
+    /** Whether models may be downloaded; where the organisation has set that they are not, one that is not here cannot be chosen. */
+    val modelDownloads: Boolean = true,
 ) {
     private fun texts(): Texts = language.texts
 
