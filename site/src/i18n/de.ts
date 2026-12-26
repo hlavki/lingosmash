@@ -80,6 +80,10 @@ const de: Texts = {
         text: 'Zwei Textfelder, über hundert Sprachen. Die Übersetzung erscheint, während du schreibst. Bei kopiertem Text aus einer PDF-Datei entfernt LingoSmash zuerst störende Zeilenumbrüche.',
       },
       {
+        title: 'Ganze Dokumente',
+        text: 'Zieh eine <code>.docx</code>- oder <code>.odt</code>-Datei auf das Fenster: Du bekommst dasselbe Dokument übersetzt zurück, mit Formatvorlagen, Tabellen und Bildern, gespeichert neben dem Original. Aus einer PDF-Datei übersetzt LingoSmash den Text, in eine <code>.docx</code>-Datei, ohne Bilder und Layout.',
+      },
+      {
         title: 'Dein Text bleibt bei dir',
         text: 'Kein Konto, keine Cloud. Das Modell läuft auf deinem Computer oder auf deinem eigenen Server: Was du übersetzt, landet nirgendwo sonst.',
       },

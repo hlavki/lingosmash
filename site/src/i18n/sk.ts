@@ -80,6 +80,10 @@ const sk: Texts = {
         text: 'Dva panely, vyše sto jazykov a preklad, ktorý sa objavuje, kým píšete. V texte skopírovanom z PDF najprv pospája zalomené riadky.',
       },
       {
+        title: 'Celé dokumenty',
+        text: 'Presuňte <code>.docx</code> alebo <code>.odt</code> do okna: vráti sa ten istý dokument v preklade, so štýlmi, tabuľkami a obrázkami, uložený vedľa originálu. Z PDF preloží text, do <code>.docx</code>, bez obrázkov a rozloženia.',
+      },
+      {
         title: 'Váš text zostáva váš',
         text: 'Žiadny účet, žiadny cloud. Model beží na vašom počítači alebo na vašom serveri: to, čo prekladáte, sa nikam inam nedostane.',
       },

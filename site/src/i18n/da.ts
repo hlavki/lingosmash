@@ -80,6 +80,10 @@ const da: Texts = {
         text: 'To ruder, over hundrede sprog, og oversættelsen kommer frem, mens du skriver. I tekst kopieret fra en PDF samles de afbrudte linjer først.',
       },
       {
+        title: 'Hele dokumenter',
+        text: 'Træk en <code>.docx</code> eller <code>.odt</code> ind på vinduet: du får det samme dokument tilbage oversat, med typografier, tabeller og billeder, gemt ved siden af originalen. Fra en PDF oversættes teksten, til en <code>.docx</code>, uden billeder og layout.',
+      },
+      {
         title: 'Din tekst bliver hos dig',
         text: 'Ingen konto, ingen cloudtjeneste. Modellen kører på din computer eller på din egen server. Det, du oversætter, sendes ikke andre steder hen.',
       },

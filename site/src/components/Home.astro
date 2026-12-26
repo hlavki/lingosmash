@@ -26,7 +26,7 @@ const coffee = 'https://buymeacoffee.com/hlavki';
 const serverImage = 'ghcr.io/hlavki/lingosmash-server';
 const download = (file: string) => `${releases}/latest/download/${file}`;
 
-const icons = ['refresh', 'monitor', 'context', 'window', 'lock', 'languages'] as const;
+const icons = ['refresh', 'monitor', 'context', 'window', 'document', 'lock', 'languages'] as const;
 const features = t.features.items.map((item, i) => ({ ...item, icon: icons[i] }));
 ---
 <Base code={code} title={t.meta.title} description={t.meta.description} image={windowLight}>

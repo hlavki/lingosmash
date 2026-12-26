@@ -80,6 +80,10 @@ const no: Texts = {
         text: 'To felt, over hundre språk, og oversettelsen dukker opp mens du skriver. I tekst kopiert fra en PDF settes brutte linjer sammen først.',
       },
       {
+        title: 'Hele dokumenter',
+        text: 'Dra en <code>.docx</code> eller <code>.odt</code> inn i vinduet: du får det samme dokumentet tilbake oversatt, med stiler, tabeller og bilder, lagret ved siden av originalen. Fra en PDF oversettes teksten, til en <code>.docx</code>, uten bilder og layout.',
+      },
+      {
         title: 'Teksten din forblir din',
         text: 'Ingen konto, ingen skytjeneste. Modellen kjører på datamaskinen din eller på din egen server. Det du oversetter, sendes ikke andre steder.',
       },

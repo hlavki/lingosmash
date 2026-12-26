@@ -80,6 +80,10 @@ const fr: Texts = {
         text: 'Deux volets, plus de cent langues. La traduction s’affiche à mesure que vous écrivez. Si vous copiez du texte depuis un PDF, LingoSmash commence par supprimer les sauts de ligne indésirables.',
       },
       {
+        title: 'Des documents entiers',
+        text: 'Déposez un <code>.docx</code> ou un <code>.odt</code> sur la fenêtre : vous retrouvez le même document traduit, avec ses styles, ses tableaux et ses images, enregistré à côté de l’original. D’un PDF, LingoSmash traduit le texte, dans un <code>.docx</code>, sans les images ni la mise en page.',
+      },
+      {
         title: 'Votre texte reste à vous',
         text: 'Pas de compte, pas de cloud. Le modèle tourne sur votre ordinateur, ou sur un serveur à vous : aucun tiers ne voit ce que vous traduisez.',
       },
