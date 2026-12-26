@@ -159,7 +159,8 @@ executables (`./build-native.sh`, `./build-native-ui.sh`) are described in [`app
 
 Every push and pull request that touches the app is built and tried on real Linux, Windows and macOS machines:
 the tests, then the distributions, then a translation with a real model, the window on a virtual display, and
-the same text through a llama-server, which must come out word for word the same.
+the same text through a llama-server, which must come out word for word the same. A pull request that touches
+only tests and documents runs the tests alone.
 
 ```mermaid
 flowchart LR

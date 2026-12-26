@@ -804,6 +804,10 @@ letters in the arguments and in a console with code page 437; on Linux the same 
 the same llama.cpp release, which must give the same text; and the window's `--smoke-test` (on Linux on a
 virtual display, Xvfb; drawn by Skia in software everywhere).
 
+A pull request that touches only tests (`app/src/test`, `core/src/test`) and documents (`*.md`) cannot change a
+distribution: its tests run, and the distributions are neither built nor tried. A push to `main`, a run by hand
+and a release always build them.
+
 The native executables (Linux: the command line and the window; Windows: the command line) are built and
 tried only when asked: **Actions > app > Run workflow** with "build the GraalVM native executables as well",
 or the repository variable `NATIVE_BUILDS` set to `true` for every run.
