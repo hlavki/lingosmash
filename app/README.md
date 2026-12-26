@@ -62,6 +62,7 @@ download, llama-server, a paragraph too long; the message says which and what to
 | `-f`, `--from LANG` | Source language. TranslateGemma needs it. Hy-MT3 detects the source itself; given one, it reads the text by it (see "How translations are made") |
 | `-d`, `--document FILE` | Translate a document, `.docx`, `.odt` or `.pdf`, into a new file next to it, named after the language (`report.sk.docx`); a `.pdf` becomes a `.docx` with its text; see "Documents" |
 | `-o`, `--output FILE` | Where the translation of `--document` goes. An existing file is not replaced |
+| `--glossary FILE` | Use the terms of FILE in the translation, of a text or a document: a term, a tab and its translation on every line. Hy-MT3 only, here or on a llama-server; see "Glossary" |
 | `-m`, `--model MODEL` | `hymt3-7b` (the default), `hymt3-1.8b`, `translategemma-4b` or `translategemma-12b`, downloaded on first use (see "Models"); or a GGUF file. Default: `$LINGOSMASH_MODEL`, else `hymt3-7b` |
 | `--server URL` | Translate with the model of a server, not here: a llama-server at `http://` (see "A llama-server") or a LingoSmash server at `grpc://` (see "A LingoSmash server"). Default: `$LINGOSMASH_SERVER` when no `--model` is given |
 | `--lib-dir DIR` | Directory with the llama.cpp shared libraries. Default: `$LLAMA_LIB_DIR`, else `native/lib` next to the launcher or the executable |
@@ -73,7 +74,7 @@ download, llama-server, a paragraph too long; the message says which and what to
 | `--no-context` | Translate every paragraph on its own; by default Hy-MT3 gets the paragraph before as background |
 | `--cpu` | Use the CPU even when a GPU backend is installed |
 | `--stats` | Print timing to standard error |
-| `-v`, `--verbose` | Show llama.cpp's own log, INFO and above. Default: errors only |
+| `-v`, `--verbose` | Show llama.cpp's own log, INFO and above, and with `--glossary` how many texts had a term. Default: errors only |
 | `--list-languages` | Print the languages of the selected model's profile and exit |
 | `--info` | Print library version, backends, devices and model details and exit |
 | `--check` | Check whether this computer can run the models (memory, disk, speed), recommend one and exit (see "Will it run here?") |
@@ -288,8 +289,8 @@ It is built with `-march=compatibility`, for any x86-64 CPU; the default would r
 
 ## How translations are made
 
-Besides the plain prompt, Hy-MT3 was trained for templates its model card names; LingoSmash uses two of them,
-chosen after reading what NextAI Translator, Pot and Easydict do around their models and trying it out
+Besides the plain prompt, Hy-MT3 was trained for templates its model card names; LingoSmash uses three of them (the third
+for a glossary and for formatting, see below), chosen after reading what NextAI Translator, Pot and Easydict do around their models and trying it out
 (`../docs/research/desktop-translators.md`). TranslateGemma has one prompt format and translates as before.
 
 - **Source language.** The same written word means other things in other languages: "Gift" is a present in
@@ -394,6 +395,44 @@ and knows no paragraphs, so there is nothing to put a translation into.
 - **What it does not get right**: labels inside a figure are small paragraphs of their own, code loses its indent, a cell with
   two lines makes two rows, and a line that stands on the pages at the same place is taken for a running title.
   Chinese and Japanese were not tried with a real file, only how their lines are joined.
+
+## Glossary
+
+```console
+$ cat lease.tsv
+notice period	výpovedná lehota
+landlord	majiteľ bytu
+$ ./lingosmash --to sk --glossary lease.tsv "The tenants asked the landlord to shorten the notice period."
+Nájomníci požiadali majiteľa bytu, aby skrátil výpovednú lehotu.
+```
+
+`--glossary FILE` has the model use your words for a term, in the case the sentence needs, in a text and with `--document`.
+The reasons are in `../docs/design/glossary.md`, the measurements in `../docs/research/glossary.md`: with Hy-MT3 7B all of 32
+uses of a term came out as the glossary has them, into Slovak and into German; with Hy-MT3 1.8B 29 and 31, not all of them
+declined.
+
+- **The file** (`GlossaryFile.kt`): two columns with a tab between them, in UTF-8, as a spreadsheet saves "text with tabs". An
+  empty line and one starting with `#` are skipped. A line without a tab, without a translation, with a third column, or with
+  a term that is there already is refused at the start, by its number. The file is for one direction, and the program cannot
+  tell which.
+- **Only the terms that are in a paragraph go to the model with it** (`Glossary` in `../core`). A paragraph with none has the
+  prompt, and the translation, it has without a glossary.
+- **A term is found whatever its endings and its case**: *repository* in "repositories", *výpovedná lehota* in "výpovednej
+  lehoty", *Vertrag* in "Verträge". Its last letter may change and up to four may follow, as many as the words have in common
+  at most; of *zamestnanec* the vowel before it may go too ("zamestnanca"). Accents do not count. A term inside a longer one
+  (*notice* in *notice period*) goes only when it is also elsewhere in the paragraph. Chinese, Japanese and Thai, without spaces
+  between words, are searched character by character.
+- **What is missed**: a form that changes more than that ("indices", "otca", Russian adjectives as in "арендного договора"),
+  and a term written in the plural when the text has the singular. Write the term in its basic form, and another form in a line
+  of its own.
+- **What is found and is another word**: *tenant* in "tenancy", *customs* in "customer", *notice* in "noticeable". The sentence
+  is at times worded otherwise for it.
+- **A glossary is for one subject.** A word of it meant otherwise gets the term as well: a large *deposit* of copper became
+  *veľkú kauciu medi*, a bail. And a paragraph with terms is at times worded otherwise than without them.
+- **Not with TranslateGemma**, which was not trained to use terms, **nor on a LingoSmash server** (`grpc://`), whose requests have no
+  place for them: both are refused at the start. The window has no glossary yet.
+- **The terms are your text**: nothing prints them, and `-v` says only how many there are and how many texts had one. They go
+  where the text goes, so also to a llama-server you name.
 
 ## Desktop window
 
@@ -833,9 +872,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 566 tests: 132 in `../core` (languages, prompts, a glossary's terms in a text,
+`./mvnw -pl app -am verify` (in the repository root) runs 574 tests: 132 in `../core` (languages, prompts, a glossary's terms in a text,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 434 in 54 classes here. Of those, most need nothing either (options, log filter, documents made by the tests,
+which need nothing, and 442 in 55 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
@@ -918,6 +957,9 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   and one under way does not survive the program's end. Text in charts, SmartArt and comments stays
   as it is, and the proofing language is not changed. The translations were not opened in Word. A PDF is not
   translated into a PDF, and a scan not at all (no text recognition).
+- A glossary: not in the window, not on a LingoSmash server, not with TranslateGemma. One file at a time, for one direction, and
+  no way to say "never translate" but a term that is its own translation. Tried from English into Slovak and German and from
+  Slovak into English, with a few terms and not with hundreds.
 - Greedy decoding only, no sampling options; the token limit is the only guard against a model that loops.
 - A paragraph that is too long is refused, not split. Of Markdown only code blocks and quotes are known to the
   program; the rest is the model's to keep. No rich text from the clipboard, no parallel paragraphs.

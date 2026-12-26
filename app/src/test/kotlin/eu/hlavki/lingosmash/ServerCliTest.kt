@@ -3,6 +3,7 @@ package eu.hlavki.lingosmash
 import eu.hlavki.lingosmash.document.DocumentFiles
 import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayOutputStream
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -114,5 +115,52 @@ class ServerCliTest {
         assertContains(cli("--document", text, "--output", nowhere).also { assertEquals(2, it.first) }.third, "there is no such folder")
         assertContains(cli("--output", "x.docx", "a text").also { assertEquals(2, it.first) }.third, "--output is for --document")
         assertEquals(0, fake.calls.count { it.path == "/completion" })
+    }
+
+    private fun glossary(dir: Path): String = Files.writeString(dir.resolve("lease.tsv"), "deposit\tkaucia\nlandlord\tmajiteľ bytu\n").toString()
+
+    @Test
+    fun `--glossary sends the terms that are in a text, and -v tells how many without telling them`(@TempDir dir: Path) {
+        val glossary = glossary(dir)
+        val sent = tokenized("--to", "sk", "--glossary", glossary, "The deposits")
+        assertContains(sent, "deposit translates to kaucia")
+        assertFalse("majiteľ bytu" in sent, "it is not in the text")
+        assertEquals(tokenized("--to", "sk", "Good morning"), tokenized("--to", "sk", "--glossary", glossary, "Good morning"))
+
+        val (status, out, err) = cli("-v", "--glossary", glossary, "The deposits")
+        assertEquals(0, status, err)
+        assertEquals("Dobré ráno\n", out)
+        assertEquals("glossary: terms: 2, texts with a term: 1 of 1\n", err)
+        assertEquals("", cli("--glossary", glossary, "The deposits").third)
+    }
+
+    @Test
+    fun `--glossary goes with a document too`(@TempDir dir: Path) {
+        val file = DocumentFiles.docx(dir, "<w:p><w:r><w:t>Good morning</w:t></w:r></w:p><w:p><w:r><w:t>The deposit</w:t></w:r></w:p>")
+        val (status, _, err) = cli("-v", "--glossary", glossary(dir), "--document", file.toString())
+        assertEquals(0, status, err)
+        assertContains(err, "glossary: terms: 2, texts with a term: 1 of 2\n")
+        val sent = fake.calls.filter { it.path == "/tokenize" }.map { it.body!!.getString("content") }
+        assertContains(sent, "Good morning\n\ndeposit translates to kaucia")
+    }
+
+    @Test
+    fun `--glossary is refused before a model is asked, for a file that is none and for TranslateGemma`(@TempDir dir: Path) {
+        val bad = Files.writeString(dir.resolve("bad.tsv"), "deposit, kaucia\n").toString()
+        val (status, _, err) = cli("--glossary", bad, "The deposit")
+        assertEquals(1, status)
+        assertEquals("lingosmash: line 1 of $bad has no tab: a line is a term, a tab and its translation\n", err)
+        assertEquals(0, fake.calls.size)
+
+        fake.chatTemplate = "{{ source_lang_code }}"
+        val (gemma, _, why) = cli("--from", "en", "--glossary", glossary(dir), "The deposit")
+        assertEquals(2, gemma)
+        assertEquals("lingosmash: this model takes no --glossary: hymt3-7b and hymt3-1.8b do\n", why)
+        assertEquals(0, fake.calls.count { it.path == "/completion" })
+        // a known model is refused without its file, which would be downloaded first
+        val none = ByteArrayOutputStream()
+        val args = arrayOf("--model", "translategemma-12b", "--lib-dir", "$dir", "--from", "en", "--to", "sk", "--glossary", glossary(dir), "The deposit")
+        assertEquals(2, run(args, "".byteInputStream(), ByteArrayOutputStream(), java.io.PrintStream(none, true, Charsets.UTF_8)))
+        assertContains(none.toString(Charsets.UTF_8), "this model takes no --glossary")
     }
 }

@@ -93,9 +93,43 @@ glossary in the nominative (*výpovedná lehota* = *termination period*, *nájom
 Wohnungsgeber um eine Verkürzung des Kündigungszeitraums gebeten*). All four terms were given each time; finding them in
 the text is the program's part and was not measured.
 
+## As built, through the command line
+
+The same twenty sentences as one text of twenty paragraphs, `lingosmash --glossary`, on the same GPU. Each paragraph has those
+before it as background; the second column is with `--no-context`. Uses of a term that came out as the glossary has them, of 32:
+
+| | With the text before | Each on its own |
+|---|---|---|
+| 7B, Slovak: without a glossary, with it | 12, **32** | 9, **32** |
+| 7B, German | 0, **32** | 0, **32** |
+| 1.8B, Slovak | 4, 29 | 3, 32 |
+| 1.8B, German | 0, 31 | 0, 32 |
+
+The four sentences without a term were the same with and without the glossary, in all eight. Through a llama-server the 7B
+answers were the local ones, byte for byte.
+
+*nahrádza* for "uploads" is not the glossary's doing alone: with the text before, the 7B model wrote it without a glossary too.
+
+A `.docx` of a lease, eight paragraphs, four with a term and formatting (once in the middle of a term): 10 of 10 uses with the
+glossary, 5 without, and every bold word was kept: the second answer of a paragraph with formatting has the terms of the first. Four sentences from Slovak into English, the terms found in the text by the
+program (*výpovednej lehoty*, *nájomcovia*): 9 of 9 uses, and *nájomné* beside *nájomca* got none.
+
+**A look-alike that gets a term.** Four short sentences, 7B into Slovak: *customer* with *customs* and *noticeable* with *notice*
+came out the same; *tenancy* with *tenant* changed from *nájom* to *nájomný pomer*, as good; "at least" with *lease* changed
+*Aspoň dvaja z nich prišli* into *Prichli aspoň dvaja z nich*, a misspelled word. So the rule for endings was made to tell
+*lease* from *least*.
+
+**A term inside a longer one.** Five sentences with *build agent*, *notice period* or *pull request*, given alone or together with
+*agent*, *notice*, *period*, *request* in other words: the longer term was used in all fifteen answers. With the short ones
+after it, one had *nahrádza* for "uploads".
+
+**With a form of address.** Three sentences, formal and informal, into Slovak and German: term and address were right in all 12
+with the "Terminology" template and its sentence of style, and in all 12 as background. "By tomorrow" was the Czech *do zítra* once
+with the first and twice with the second.
+
+**With the source told.** "Gift im Lager" from German, *Lager* = *depozitár*: *Toxín v depozitári* with the language and then the term
+as background, *Dar v depozitári* (a present) the other way round and in the "Terminology" template.
+
 ## Not tried
 
-TranslateGemma, which has no such template. Other languages than these three. A glossary of hundreds of terms. Two terms
-of which one is a part of the other. A term with formatting inside it. Whether the second answer of a paragraph with
-formatting (`Translator.translateFormatted`) keeps the terms of the first: it is asked to use the first one's words, and
-did in 25 of 28 (`document-translation.md`).
+TranslateGemma, which has no such template. Other languages than these three. A glossary of hundreds of terms.

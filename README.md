@@ -34,6 +34,8 @@ it leaves your computer only if you point LingoSmash at a server of your own.
 - **A command line** for scripts and pipes: `lingosmash --to de "Dobrý deň"`, or a whole file on standard input.
 - **Documents**: a `.docx` or `.odt` dropped on the window, or `lingosmash --to de --document report.docx`, becomes the
   same document in German, with bold words, links and tables in place. Of a `.pdf` the text is translated, into a `.docx`.
+- **Your own terms**: with `--glossary lease.tsv` on the command line, *notice period* is translated with the words your file
+  has for it, in a text and in a document.
 - **A model that fits your computer.** `lingosmash --check` looks at memory, disk and speed before anything is
   downloaded and says which model will run well. The default is Tencent's Hy-MT3 7B; Hy-MT3 1.8B is there
   for smaller machines, TranslateGemma 4B as an alternative.

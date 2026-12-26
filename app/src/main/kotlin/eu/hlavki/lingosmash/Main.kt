@@ -133,11 +133,26 @@ private fun translate(options: Options, stdin: InputStream, stdout: OutputStream
     }
 
     val url = LlamaServer.urlOf(options.server, options.model)
+    val glossary = glossaryOf(options, url)
     if (url != null && LingoSmashServer.isNamedBy(url)) {
         lingoSmashServer(url, options).use { server -> translate(server, text, options, stdout, stderr) }
         return
     }
-    withGenerator(url, options, stderr) { generator, profile -> translate(generator, profile, text, options, stdout, stderr) }
+    withGenerator(url, options, stderr) { generator, profile ->
+        val translator = translatorOf(generator, profile, wishesOf(profile, options), options, glossary)
+        if (!translator.translateParagraphs(text, stdout)) {
+            stderr.println("lingosmash: warning: the token limit cut the translation short (raise --max-tokens or --ctx)")
+        }
+        report(translator, glossary, options, stderr)
+    }
+}
+
+/** What `-v` tells of the [glossary], in numbers: its terms are the user's text. And `--stats`. */
+private fun report(translator: Translator, glossary: Glossary?, options: Options, stderr: PrintStream) {
+    if (options.verbose && glossary != null) {
+        stderr.println("glossary: terms: ${glossary.size}, texts with a term: ${translator.textsWithTerms} of ${translator.textCount}")
+    }
+    if (options.stats) stderr.println(stats(translator))
 }
 
 /** Gives [use] the model of the llama-server at [url], or without one the model here, with its profile. */
@@ -163,6 +178,7 @@ private class Wishes(val target: Language, val source: Language?, val formality:
 
 /** The wishes of [options] for a model of [profile]; a language it does not know, or a source it lacks, is a usage error. */
 private fun wishesOf(profile: Profile, options: Options): Wishes {
+    if (options.glossary != null) requireTerms(profile)
     val target = options.to?.let(profile.languages::resolve) ?: profile.languages.defaultFor(Locale.getDefault())
     // TranslateGemma needs the source; Hy-MT3 detects it, and is told one that is given (Profile.sourceNote)
     val source = options.from?.let(profile.languages::resolve)
@@ -176,17 +192,29 @@ private fun wishesOf(profile: Profile, options: Options): Wishes {
     return Wishes(target, source, formality)
 }
 
-private fun translate(generator: Generator, profile: Profile, text: String, options: Options, stdout: OutputStream, stderr: PrintStream) {
-    val translator = translatorOf(generator, profile, wishesOf(profile, options), options)
-    if (!translator.translateParagraphs(text, stdout)) {
-        stderr.println("lingosmash: warning: the token limit cut the translation short (raise --max-tokens or --ctx)")
+private fun translatorOf(generator: Generator, profile: Profile, wishes: Wishes, options: Options, glossary: Glossary?) = Translator(
+    generator, profile, wishes.source, wishes.target, options.maxTokens, wishes.formality, context = !options.noContext, glossary = glossary,
+)
+
+/**
+ * The glossary of `--glossary`, or null without it. Refused before a model is downloaded, loaded or asked: a file that
+ * is none, a LingoSmash server at [url], and a known model that takes no terms.
+ */
+private fun glossaryOf(options: Options, url: String?): Glossary? {
+    val file = options.glossary ?: return null
+    if (url != null && LingoSmashServer.isNamedBy(url)) {
+        throw usageError("--glossary is for a model here or a llama-server: a LingoSmash server takes no terms yet")
     }
-    if (options.stats) stderr.println(stats(translator))
+    if (url == null) (options.profile ?: Locations.model(options.model).known?.profile)?.let(::requireTerms)
+    return GlossaryFile.read(file)
 }
 
-private fun translatorOf(generator: Generator, profile: Profile, wishes: Wishes, options: Options) = Translator(
-    generator, profile, wishes.source, wishes.target, options.maxTokens, wishes.formality, context = !options.noContext,
-)
+/** Refuses `--glossary` for a model of [profile] that was not trained to use terms: TranslateGemma. */
+private fun requireTerms(profile: Profile) {
+    if (profile.takesHints) return
+    val taking = KnownModel.entries.filter { it.profile.takesHints }.joinToString(" and ") { it.id }
+    throw usageError("this model takes no --glossary: $taking do")
+}
 
 /**
  * `--document`: the translation of [file] is a file next to it, or `--output`. What can be refused is refused
@@ -196,6 +224,7 @@ private fun translateDocument(file: Path, options: Options, stderr: PrintStream)
     if (options.text != null) throw usageError("--document takes no text besides the file")
     val url = LlamaServer.urlOf(options.server, options.model)
     options.output?.let(::requireNew)
+    val glossary = glossaryOf(options, url)
     val document = TextDocument.open(file)
     val progress = ProgressLine(stderr)
     fun translateInto(target: Language, translate: (onProgress: (Int) -> Unit) -> TextDocument.Outcome) {
@@ -230,9 +259,9 @@ private fun translateDocument(file: Path, options: Options, stderr: PrintStream)
     }
     withGenerator(url, options, stderr) { generator, profile ->
         val wishes = wishesOf(profile, options)
-        val translator = translatorOf(generator, profile, wishes, options)
+        val translator = translatorOf(generator, profile, wishes, options, glossary)
         translateInto(wishes.target) { onProgress -> document.translate(translator::translateFormatted, onProgress) }
-        if (options.stats) stderr.println(stats(translator))
+        report(translator, glossary, options, stderr)
     }
 }
 
