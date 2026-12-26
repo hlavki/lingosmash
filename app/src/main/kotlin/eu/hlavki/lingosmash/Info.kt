@@ -7,11 +7,17 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Locale
 
+/** `lingosmash --info`: what the organisation has set for this computer, before anything else; nothing where nothing is. */
+fun printManagedSettings(out: PrintStream, managed: ManagedSettings) {
+    managed.summary?.let { out.println("Set by your organisation: $it") }
+    if (managed.unknown.isNotEmpty()) out.println("Set by your organisation and not known to this version: ${managed.unknown.joinToString()}")
+}
+
 /**
  * `lingosmash --info`: facts about the loaded libraries, then about the model. A known model that has not been
  * downloaded yet is reported as such; any other model that cannot be loaded is a failure.
  */
-fun printInfo(out: PrintStream, libDir: Path, choice: ModelChoice, cpuOnly: Boolean) {
+fun printInfo(out: PrintStream, libDir: Path, choice: ModelChoice, cpuOnly: Boolean, managed: ManagedSettings) {
     val modelFile = choice.file
     fun line(label: String, value: Any) = out.println("%-20s%s".format(Locale.ROOT, "$label:", value))
 
@@ -34,7 +40,8 @@ fun printInfo(out: PrintStream, libDir: Path, choice: ModelChoice, cpuOnly: Bool
     line("model", modelFile)
     val known = choice.known
     if (known != null && !Files.isRegularFile(modelFile)) {
-        line("  status", "not downloaded yet (${known.title}, ${known.size}); the first translation downloads it")
+        val next = if (managed.modelDownloads) "the first translation downloads it" else "your organisation has set that models are not downloaded"
+        line("  status", "not downloaded yet (${known.title}, ${known.size}); $next")
         return
     }
     Model.load(modelFile, cpuOnly).use { model ->

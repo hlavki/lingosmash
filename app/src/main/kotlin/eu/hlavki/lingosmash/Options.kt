@@ -123,7 +123,7 @@ class Options {
     @Option(names = ["--list-languages"], description = ["print the languages of the selected model's profile and exit"])
     var listLanguages = false
 
-    @Option(names = ["--info"], description = ["print library version, backends, devices and model details and exit"])
+    @Option(names = ["--info"], description = ["print what your organisation has set, library version, backends, devices and model details and exit"])
     var info = false
 
     @Option(names = ["-y", "--yes"], description = ["download a model without asking first (asked only in a terminal)"])

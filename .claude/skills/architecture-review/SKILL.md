@@ -30,7 +30,7 @@ proto    ──> server, app        the gRPC contract; the server's API types an
 Inside `app/`, four packages:
 
 - `eu.hlavki.lingosmash`: the command line, and what both programs use: `Locations` (every path),
-  `KnownModel` (the catalog), `ModelDownload`, `ModelStore`, `SystemCheck`, `Updates` and `Installer`,
+  `KnownModel` (the catalog), `ManagedSettings` (what an organisation has set), `ModelDownload`, `ModelStore`, `SystemCheck`, `Updates` and `Installer`,
   `Llama.kt` and `NativeLibs` (llama.cpp).
 - `eu.hlavki.lingosmash.document`: reading and writing `.docx` and `.odt`, and reading `.pdf`, around a translation. It knows no model:
   what translates a paragraph is given to it (`TextDocument.translate`).
