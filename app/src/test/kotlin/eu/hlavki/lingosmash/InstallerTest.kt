@@ -122,7 +122,7 @@ class InstallerTest {
     @Test
     fun `hop 2 puts the new version in and starts it, hop 3 clears up`() {
         val setup = Setup()
-        val code = Installer.install(setup.staged, setup.launcher, gone(), log = {}, platform = LINUX) { command ->
+        val code = Installer.install(ManagedSettings.NONE, setup.staged, setup.launcher, gone(), log = {}, platform = LINUX) { command ->
             setup.started.add(command)
             // the new version comes up and says so
             Files.writeString(Path.of(command[command.indexOf("--update-done") + 1]).resolve("started"), "ok")
@@ -147,7 +147,7 @@ class InstallerTest {
         val setup = Setup()
         Installer.waitForNew = 1
         try {
-            val crashing = Installer.install(setup.staged, setup.launcher, gone(), log = {}, platform = LINUX) { command ->
+            val crashing = Installer.install(ManagedSettings.NONE, setup.staged, setup.launcher, gone(), log = {}, platform = LINUX) { command ->
                 setup.started.add(command)
                 FakeProcess(alive = "--update-done" !in command, code = 1)
             }
@@ -162,6 +162,7 @@ class InstallerTest {
             assertEquals(
                 1,
                 Installer.install(
+                    ManagedSettings.NONE,
                     setup.staged,
                     setup.launcher,
                     gone(),
@@ -181,6 +182,7 @@ class InstallerTest {
         Installer.waitForOld = 1
         try {
             val code = Installer.install(
+                ManagedSettings.NONE,
                 setup.staged,
                 setup.launcher,
                 ProcessHandle.current().parent().get().pid(),
@@ -201,6 +203,7 @@ class InstallerTest {
         assertEquals(
             1,
             Installer.install(
+                ManagedSettings.NONE,
                 empty.staged,
                 empty.launcher,
                 gone(),
@@ -209,6 +212,19 @@ class InstallerTest {
             ) { command -> empty.started.add(command); FakeProcess(true) })
         assertEquals("--update-failed", empty.started.single()[1])
         assertTrue(Files.exists(empty.root.resolve("lib/app/old.jar")))
+    }
+
+    @Test
+    fun `where the organisation has updates off an unpacked update is not installed, and the old version starts again`() {
+        val setup = Setup()
+        val code = Installer.install(ManagedSettings(updates = false), setup.staged, setup.launcher, gone(), log = {}, platform = LINUX) { command ->
+            setup.started.add(command)
+            FakeProcess(true)
+        }
+        assertEquals(1, code)
+        assertTrue(Files.exists(setup.root.resolve("lib/app/old.jar")))
+        assertEquals(listOf(setup.launcher.toString(), "--update-failed"), setup.started.single().take(2))
+        assertContains(setup.started.single().last(), "your organisation has set")
     }
 
     @Test
@@ -259,7 +275,7 @@ class InstallerTest {
         val release = Release(Version.parse("0.3.0")!!, "", mapOf("linux-x86_64" to asset))
         val updates = dir.resolve("updates")
         val app = dir.resolve("old/bin/lingosmash-ui")
-        val command = Installer.stage(release, asset, base, updates, app, 4242)
+        val command = Installer.stage(ManagedSettings.NONE, release, asset, base, updates, app, 4242)
         val staged = updates.resolve("0.3.0/unpacked")
         assertEquals(
             listOf(
@@ -275,15 +291,20 @@ class InstallerTest {
         )
         assertEquals("jar", Files.readString(staged.resolve("lingosmash-linux-x86_64/lib/app/new.jar")))
 
+        // where the organisation has updates off, one that is here already is not unpacked again
+        val off = assertFailsWith<Failure> { Installer.stage(ManagedSettings(updates = false), release, asset, base, updates, app, 4242) }
+        assertContains(off.message!!, "your organisation has set")
+
         // a download that is not the file update.json names is not unpacked
         val wrong = ReleaseAsset("lingosmash-linux-x86_64.tar.gz", bytes.size.toLong(), "0".repeat(64), install = install)
         ModelDownload.retryPause = 1
-        assertFailsWith<Failure> { Installer.stage(Release(Version.parse("0.3.1")!!, "", emptyMap()), wrong, base, updates, app, 1) }
+        assertFailsWith<Failure> { Installer.stage(ManagedSettings.NONE, Release(Version.parse("0.3.1")!!, "", emptyMap()), wrong, base, updates, app, 1) }
         assertFalse(Files.exists(updates.resolve("0.3.1/unpacked")))
         // nor one that cannot install itself
         assertContains(
             assertFailsWith<Failure> {
                 Installer.stage(
+                    ManagedSettings.NONE,
                     release,
                     ReleaseAsset("x.tar.gz", 1, "0".repeat(64)),
                     base,

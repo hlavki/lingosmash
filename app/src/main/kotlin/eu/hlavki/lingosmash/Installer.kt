@@ -90,9 +90,10 @@ object Installer {
      * Hop 1, in the running version: downloads [asset] of [release] (beside `update.json` at [base] unless it
      * names its URL) into [updates]`/<version>`, checks size and SHA-256, unpacks it there, and returns the
      * command that hands over to the new version ([ReleaseAsset.install]) for this version's launcher [app] and
-     * process [pid]. Every failure is a [Failure], and nothing is installed yet.
+     * process [pid]. Every failure is a [Failure], updates off in [managed] too, and nothing is installed yet.
      */
     fun stage(
+        managed: ManagedSettings,
         release: Release,
         asset: ReleaseAsset,
         base: java.net.URI,
@@ -101,6 +102,7 @@ object Installer {
         pid: Long,
         onProgress: (DownloadProgress) -> Unit = {},
     ): List<String> {
+        managed.requireUpdates()
         val install = asset.install ?: throw Failure("LingoSmash ${release.version} cannot install itself; download it from its page")
         val folder = updates.resolve(release.version.toString())
         val source = object : ModelSource {
@@ -131,9 +133,10 @@ object Installer {
      * (process [oldPid]) as it ended: waits for it to end, moves the installation aside, copies the new one in,
      * starts it (hop 3, [finish]) and waits for it to come up. When anything fails the old version goes back
      * and is started again, told why. [start] starts a program (tests replace it); the exit code: 0 when the new
-     * version came up.
+     * version came up. Where [managed] has updates off, the old version stays and is started again.
      */
     fun install(
+        managed: ManagedSettings,
         staged: Path,
         oldApp: Path,
         oldPid: Long,
@@ -164,6 +167,12 @@ object Installer {
             // it still runs: nothing is changed, and nothing is started beside it
             log("the old version did not end within $waitForOld s; nothing was changed")
             return 1
+        }
+        // the old version may be one that does not know these settings
+        try {
+            managed.requireUpdates()
+        } catch (e: Failure) {
+            return failed("${e.message}")
         }
         try {
             deleteTree(installation.aside)

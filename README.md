@@ -18,7 +18,8 @@ Welcome! LingoSmash is a translator for your desktop that runs on your own compu
 and its translation appears next to it while you type; copy a text twice (<kbd>Ctrl</kbd>+<kbd>C</kbd>+<kbd>C</kbd>)
 anywhere, and the window comes up with the translation. The translation model runs locally through
 [llama.cpp](https://github.com/ggml-org/llama.cpp), on your GPU when you have one, so the text stays with you;
-it leaves your computer only if you point LingoSmash at a server of your own.
+it leaves your computer only if you point LingoSmash at a server of your own, or the organisation that manages your
+computer has set one.
 
 <p align="center">
   <picture>
@@ -42,6 +43,9 @@ it leaves your computer only if you point LingoSmash at a server of your own.
   for smaller machines, TranslateGemma 4B as an alternative.
 - **Your own server, when the computer is too small**: run llama.cpp's `llama-server` on a bigger one and
   start LingoSmash with `--server http://that-machine:8080`. The same model gives the same translations there.
+- **For organisations**: an administrator can set the server for a computer, and that no model runs or is downloaded
+  there, in the Windows registry or a file on Linux
+  ([how](app/README.md#settings-an-organisation-sets)).
 - **No account, no installer.** Unpack and run; the model is downloaded on first use and checked.
 - **Linux, Windows and macOS**: x86-64 for Linux and Windows, Apple silicon for macOS.
 

@@ -5,6 +5,7 @@ import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.Installation
 import eu.hlavki.lingosmash.Installer
 import eu.hlavki.lingosmash.Locations
+import eu.hlavki.lingosmash.ManagedSettings
 import eu.hlavki.lingosmash.UpdateCheck
 import eu.hlavki.lingosmash.Updates
 import eu.hlavki.lingosmash.Version
@@ -25,9 +26,10 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * The starts that are a step of an update and no window: hop 2 (`--install-update`), the update's smoke test
  * (`--smoke-test-update`), and at the end of that test the old version, started again and told why the update
- * failed. Does the step and returns the exit code; null when this start is none of them.
+ * failed. Does the step, where [managed] lets the program be updated, and returns the exit code; null when this start
+ * is none of them.
  */
-internal fun runUpdateStep(options: UiOptions): Int? {
+internal fun runUpdateStep(options: UiOptions, managed: ManagedSettings): Int? {
     // hop 2 of an update: this is the new version, started from where it was unpacked, and the old one is ending
     options.installUpdate?.let { staged ->
         val old = options.oldApp
@@ -36,9 +38,9 @@ internal fun runUpdateStep(options: UiOptions): Int? {
             System.err.println("lingosmash-ui: --install-update needs --old-app and --wait-for-pid")
             return 2
         }
-        return Installer.install(staged, old, pid, log = { System.err.println("lingosmash-ui: $it") })
+        return Installer.install(managed, staged, old, pid, log = { System.err.println("lingosmash-ui: $it") })
     }
-    options.smokeTestUpdate?.let { return smokeTestUpdate(it) }
+    options.smokeTestUpdate?.let { return smokeTestUpdate(it, managed) }
     val result = smokeUpdateResult()
     val why = options.updateFailed
     if (result != null && why != null) {
@@ -55,6 +57,7 @@ internal fun runUpdateStep(options: UiOptions): Int? {
  */
 internal class SelfUpdate(
     private val options: UiOptions,
+    private val managed: ManagedSettings,
     private val log: (String) -> Unit,
     /** Ends the window: once the new version has taken over, and at the end of an update's smoke test. */
     private val quit: () -> Unit,
@@ -62,11 +65,11 @@ internal class SelfUpdate(
     /** The window's launcher, in a distribution. */
     private val app: Path? = System.getProperty("jpackage.app-path")?.let { Path.of(it) }
 
-    /**
-     * Whether the window looks for new versions: in a distribution, or with a test's own server
-     * (`-Dlingosmash.updates.url`); never in a smoke test.
-     */
-    val active: Boolean = !options.isSmokeTest && (app != null || System.getProperty("lingosmash.updates.url") != null)
+    /** Whether this copy could look for new versions: a distribution, or one with a test's own server (`-Dlingosmash.updates.url`). */
+    private val updatable = !options.isSmokeTest && (app != null || System.getProperty("lingosmash.updates.url") != null)
+
+    /** Whether the window looks for new versions; never in a smoke test, and not where the organisation has updates off. */
+    val active: Boolean = updatable && managed.updates
 
     private val installation: Installation? = app?.let { Installer.locate(it) }
 
@@ -83,11 +86,11 @@ internal class SelfUpdate(
         return UpdateNotice(
             scope, current, settings,
             active = active,
-            check = { withContext(Dispatchers.IO) { Updates.check(current!!, updateSource(), updateKeys()) } },
+            check = { withContext(Dispatchers.IO) { Updates.check(managed, current!!, updateSource(), updateKeys()) } },
             log = log,
             open = ::openInBrowser,
             // without an obstacle there is an installation, and so its launcher
-            install = if (app != null && obstacle == null) {
+            install = if (app != null && obstacle == null && managed.updates) {
                 { available, progress -> handOver(app, available, progress) }
             } else {
                 null
@@ -106,7 +109,7 @@ internal class SelfUpdate(
     private suspend fun handOver(app: Path, available: UpdateCheck.Available, progress: (DownloadProgress) -> Unit) {
         val command = withContext(Dispatchers.IO) {
             Installer.stage(
-                available.release, available.asset!!, updateSource(), Locations.updatesDir(),
+                managed, available.release, available.asset!!, updateSource(), Locations.updatesDir(),
                 app, ProcessHandle.current().pid(), progress,
             )
         }
@@ -134,7 +137,7 @@ internal class SelfUpdate(
                 Files.writeString(result, "ok: updated to ${version()}\n")
                 quit()
             }
-        } else if (active && installation != null) {
+        } else if (updatable && installation != null) {
             Installer.sweep(installation, Locations.updatesDir(), log)
         }
     }
@@ -148,7 +151,7 @@ private fun smokeUpdateResult(): Path? = System.getenv("LINGOSMASH_SMOKE_UPDATE"
  * it and hands over to it; the new version writes `ok: ...` to FILE once it runs installed (or the old one,
  * started again, `failed: ...`).
  */
-private fun smokeTestUpdate(result: Path): Int {
+private fun smokeTestUpdate(result: Path, managed: ManagedSettings): Int {
     fun fail(why: String): Int {
         System.err.println("lingosmash-ui: update smoke test: $why")
         Files.writeString(result, "failed: $why\n")
@@ -160,10 +163,10 @@ private fun smokeTestUpdate(result: Path): Int {
         val installation = Installer.locate(app) ?: return fail("$app is in no installation")
         Installer.obstacle(installation)?.let { return fail(it) }
         val current = Version.parse(version()) ?: return fail("this build has no version")
-        val found = Updates.check(current, updateSource(), updateKeys())
+        val found = Updates.check(managed, current, updateSource(), updateKeys())
         if (found !is UpdateCheck.Available) return fail("no newer version: $found")
         val asset = found.asset ?: return fail("no build for ${Updates.platform()}")
-        val command = Installer.stage(found.release, asset, updateSource(), Locations.updatesDir(), app, ProcessHandle.current().pid())
+        val command = Installer.stage(managed, found.release, asset, updateSource(), Locations.updatesDir(), app, ProcessHandle.current().pid())
         System.err.println("lingosmash-ui: update smoke test: handing over: $command")
         Installer.startDetached(command, mapOf("LINGOSMASH_SMOKE_UPDATE" to result.toAbsolutePath().toString()))
         0
