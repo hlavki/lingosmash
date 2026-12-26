@@ -1,0 +1,93 @@
+# A glossary: design
+
+Status: proposed, not built. Waiting for the owner's word on the questions at the end.
+
+Issue #34. The measurements are in `../research/glossary.md`.
+
+## What the user sees
+
+```console
+$ cat lease.tsv
+notice period	výpovedná lehota
+landlord	prenajímateľ
+$ lingosmash --to sk --glossary lease.tsv --document contract.docx
+lingosmash: the translation is in contract.sk.docx
+```
+
+Wherever the text has *notice period*, the translation has *výpovedná lehota*, in the case the sentence needs:
+*počas výpovednej lehoty*. The same with a text given as an argument or on standard input, and in the window, where the
+file is chosen in the settings and named in the status line.
+
+## Decisions
+
+**A file of two columns with a tab between them**: the term, and its translation. A spreadsheet saves it, a text editor
+writes it, and it needs no rules for quotes. An empty line and a line starting with `#` are skipped; a line without a
+tab is refused at the start, with its number. The file is for one direction: the one the user translates in.
+
+**`--glossary FILE`.** It is the word DeepL and the translators' tools use.
+
+**Only the terms that are in a text go to the model with it.** A paragraph with none gets today's prompt and today's
+translation, word for word. Given the whole glossary, sentences without a term changed (2 of 4 with the 7B model, 4 of 4
+with the 1.8B).
+
+**A term is in a text when its words are, in their order, whatever their endings.** *repositories* is *repository*,
+*výpovednej lehoty* is *výpovedná lehota*: letters are compared without regard to case, and a word's last letters may
+differ. A term found where it is not costs little (forty terms that were not in a text
+changed no word of its translation); a term not found is lost. How many letters may differ is measured when it is built, with words that only look alike
+(*nájomca*, *nájomné*).
+
+**After the paragraph before, as background information.** Hy-MT3's "Terminology" template has no place for the
+context, and alone it loses it: "the doctor" is a man again after "Dr. Anna Novak". As lines of background after the
+context, both hold. A text with no context (the first paragraph, a single sentence) gets the "Terminology" template, which
+made one error fewer.
+
+**When a paragraph is too long for its context and its terms, the context goes first.** The terms are what the user
+asked for.
+
+**The second answer of a paragraph with formatting is asked as today**: it takes its words from the first, which had
+the terms.
+
+**Hy-MT3 only.** TranslateGemma has no template for it; with `--glossary` it is refused at the start, in words that name
+the models that take one. The 1.8B model uses the terms and declines most of them (30 of 32); the README says so.
+
+**The glossary is the user's text**: nothing logs or prints a term. `-v` says how many terms the file has and how many
+texts got one.
+
+**What it is not, and the README says**: a word of the glossary meant otherwise gets the term as well (a *deposit* of
+copper became a *kaucia*), and a paragraph with terms is at times worded otherwise than without. A glossary is for one
+subject.
+
+## Where it lives
+
+- `core/`: `Glossary` (the terms, and which of them are in a text) and the two prompts in `Profile`, beside
+  `prefixParts` and `referenceParts`. `Translator` takes a glossary as it takes a `Formality`.
+- `app/`: reading the file (`Options`, `Main`), and in the window a file in the settings (`SettingsDialog`,
+  `WindowMenu`), kept in the preferences as a path.
+- A llama-server (`--server http://`) gets the prompts the app builds, so it needs nothing new.
+
+## Weighed and refused
+
+- **The whole glossary with every text**: it changes texts that have none of its terms, and costs its length in tokens
+  for each paragraph.
+- **The "Terminology" template for everything**: it loses the context.
+- **Both templates in one prompt**: the model was not trained for it, and it lost the context too.
+- **The term put in after the translation, by the program**: it would have to find the model's own word for it and
+  decline the new one.
+- **CSV, TBX, or the formats of translators' tools**: rules for quotes, or XML, for two columns of words.
+- **Terms found by the model in a document, to keep them alike**: another feature, and one that needs a model which
+  answers questions.
+
+## Limits of the first version
+
+- One glossary at a time, for one direction; the file does not say which.
+- No way to mark a word as "never translate", other than a term that is its own translation.
+- No editing of terms in the window: the file is the user's, in the user's editor.
+
+## Questions for the owner
+
+1. **The window in the first version, or the command line first?** The note assumes both, the window as a second pull
+   request.
+2. **A LingoSmash server (`--server grpc://`).** Its `Translate` and `TranslateDocument` take a text, not a prompt, so
+   terms need a new field in `proto/` and a server that knows it. In the first version: refused with `grpc://`, in
+   words that say so; or the field, in a pull request of its own?
+3. **The file's format**: two columns with a tab, as above?
