@@ -43,7 +43,7 @@ computer has set one.
 - **Your own server, when the computer is too small**: run llama.cpp's `llama-server` on a bigger one and
   start LingoSmash with `--server http://that-machine:8080`. The same model gives the same translations there.
 - **For organisations**: an administrator can set the server for a computer, and that no model runs or is downloaded
-  there, in the Windows registry or a file on Linux
+  there, in the Windows registry, managed preferences on macOS or a file on Linux
   ([how](app/README.md#settings-an-organisation-sets)).
 - **No account, no installer.** Unpack and run; the model is downloaded on first use and checked.
 - **Linux, Windows and macOS**: x86-64 for Linux and Windows, Apple silicon for macOS.
