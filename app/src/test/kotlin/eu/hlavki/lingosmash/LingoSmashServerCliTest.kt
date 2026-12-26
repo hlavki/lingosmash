@@ -6,6 +6,7 @@ import io.grpc.Status
 import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -112,5 +113,17 @@ class LingoSmashServerCliTest {
         val request = fake.documentRequests.first()
         assertEquals(ApiFormality.FORMALITY_FORMAL, request.formality)
         assertTrue(request.noContext)
+    }
+
+    @Test
+    fun `--glossary is refused for a LingoSmash server before anything is sent to it`(@TempDir dir: Path) {
+        val glossary = Files.writeString(dir.resolve("lease.tsv"), "deposit\tkaucia\n").toString()
+        val file = DocumentFiles.docx(dir, "<w:p><w:r><w:t>The deposit</w:t></w:r></w:p>").toString()
+        for (asked in listOf(listOf("The deposit"), listOf("--document", file))) {
+            val run = lingosmash("--server", fake.url, "--to", "sk", "--glossary", glossary, *asked.toTypedArray())
+            assertEquals(2, run.status)
+            assertEquals("lingosmash: --glossary is for a model here or a llama-server: a LingoSmash server takes no terms yet\n", run.err)
+        }
+        assertEquals(0, fake.requests.size + fake.documentRequests.size)
     }
 }

@@ -1,6 +1,7 @@
 # A glossary: design
 
-Status: proposed, not built. Waiting for the owner's word on the questions at the end.
+Status: built for the command line, with a model here or a llama-server. The window is a second pull request; a LingoSmash server
+refuses it. What was decided while it was built is in "Decided when it was built".
 
 Issue #34. The measurements are in `../research/glossary.md`.
 
@@ -57,11 +58,35 @@ texts got one.
 copper became a *kaucia*), and a paragraph with terms is at times worded otherwise than without. A glossary is for one
 subject.
 
+## Decided when it was built
+
+**How many letters may differ.** The term's last letter may give way, and up to four may follow, no more than the two words
+have in common, which is three at least. So *nájomca* is *nájomcovia* and not *nájomné*. Two refinements: a vowel gives way to
+a vowel, because *lease* was in every "at least", and misspelled a word there; and the vowel before the last letter may go
+(*zamestnanec*, *zamestnanca*). Accents do not count (*lehota*, *lehôt*). A word with a digit has no endings. The words stand one
+after the other. What is found and what is not is the table in `GlossaryTest`.
+
+**Of a term inside a longer one, the longer goes.** *notice* does not go with "notice period", unless it is also elsewhere
+in the text. With both the translations were as good, but in one order "uploads" was *nahrádza* again.
+
+**The form of address goes into the "Terminology" template** as its sentence of the "Style" template: all of 12 answers had
+the term and the form of address.
+
+**The language of the source is background**, so with `--from` a text gets the background template, the terms last. Ahead of the
+language, or in the "Terminology" template, "Gift im Lager" was a present again.
+
+**Formatting that is lost twice**: the third answer of a paragraph with formatting, asked for from its text with tags alone, gets
+the terms too. It does not see the first answer.
+
+**A paragraph too long with its terms is refused** as any other, rather than translated without them unsaid.
+
+**The same term twice is refused**, by the numbers of both lines: the model would be told both.
+
 ## Where it lives
 
 - `core/`: `Glossary` (the terms, and which of them are in a text) and the two prompts in `Profile`, beside
   `prefixParts` and `referenceParts`. `Translator` takes a glossary as it takes a `Formality`.
-- `app/`: reading the file (`Options`, `Main`), and in the window a file in the settings (`SettingsDialog`,
+- `app/`: reading the file (`GlossaryFile`, `Options`, `Main`), and later in the window a file in the settings (`SettingsDialog`,
   `WindowMenu`), kept in the preferences as a path.
 - A llama-server (`--server http://`) gets the prompts the app builds, so it needs nothing new.
 
@@ -84,6 +109,8 @@ subject.
 - No editing of terms in the window: the file is the user's, in the user's editor.
 
 ## Questions for the owner
+
+The first pull request takes the second half of 1, the refusal of 2, and 3 as it is above.
 
 1. **The window in the first version, or the command line first?** The note assumes both, the window as a second pull
    request.

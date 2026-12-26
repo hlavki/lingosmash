@@ -1,5 +1,6 @@
 package eu.hlavki.lingosmash
 
+import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -7,6 +8,8 @@ import java.io.OutputStream
 import java.io.PrintStream
 import java.nio.channels.Channels
 import java.nio.channels.Pipe
+import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -84,6 +87,14 @@ class CliTest {
         val result = cli(*small(), "--to", "de", stdin = "Good morning.\r\n\r\n\r\nThank you very much.\n\n".byteInputStream())
         assertEquals(0, result.status, result.err)
         assertTrue(Regex("""[^\n]*Morgen[^\n]*\n\n\n[^\n]*(?i:dank)[^\n]*\n""").matches(result.out), "<${result.out}>")
+    }
+
+    @Test
+    fun `a term of the glossary is in the translation`(@TempDir dir: Path) {
+        val glossary = Files.writeString(dir.resolve("lease.tsv"), "deposit\tSicherheitsleistung\n").toString()
+        val result = cli(*small(), "--to", "de", "--glossary", glossary, "The tenant pays the deposit before moving in.")
+        assertEquals(0, result.status, result.err)
+        assertContains(result.out, "Sicherheitsleistung")
     }
 
     @Test

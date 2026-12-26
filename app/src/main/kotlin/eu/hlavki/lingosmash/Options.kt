@@ -54,6 +54,15 @@ class Options {
     var output: Path? = null
 
     @Option(
+        names = ["--glossary"], paramLabel = "FILE",
+        description = [
+            "use the terms of FILE: on every line a term, a tab and its translation",
+            "(Hy-MT3 only, here or on a llama-server)",
+        ],
+    )
+    var glossary: Path? = null
+
+    @Option(
         names = ["-m", "--model"], paramLabel = "MODEL",
         description = [
             "hymt3-7b (the default), hymt3-1.8b, translategemma-4b or translategemma-12b, downloaded on first use; or a GGUF file",
@@ -102,7 +111,7 @@ class Options {
     @Option(names = ["--stats"], description = ["print timing to standard error"])
     var stats = false
 
-    @Option(names = ["-v", "--verbose"], description = ["show llama.cpp's own log (INFO and above; default: errors only)"])
+    @Option(names = ["-v", "--verbose"], description = ["show llama.cpp's own log (INFO and above; default: errors only), and in how many texts --glossary had a term"])
     var verbose = false
 
     @Option(names = ["--list-languages"], description = ["print the languages of the selected model's profile and exit"])

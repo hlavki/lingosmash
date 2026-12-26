@@ -37,7 +37,8 @@ class OptionsTest {
     fun `every option, long form`() {
         val options = parse(
             "--to", "sk", "--from", "en", "--model", "m.gguf", "--lib-dir", "lib", "--profile", "translategemma",
-            "--threads", "4", "--ctx", "2048", "--max-tokens", "100", "--cpu", "--stats", "--verbose", "Hello",
+            "--threads", "4", "--ctx", "2048", "--max-tokens", "100", "--cpu", "--stats", "--verbose",
+            "--glossary", "lease.tsv", "Hello",
         )
         assertEquals("sk", options.to)
         assertEquals("en", options.from)
@@ -47,6 +48,7 @@ class OptionsTest {
         assertEquals(4, options.threads)
         assertEquals(2048, options.contextSize)
         assertEquals(100, options.maxTokens)
+        assertEquals("lease.tsv", options.glossary.toString())
         assertTrue(options.cpuOnly && options.stats && options.verbose)
         assertEquals("Hello", options.text)
     }
@@ -107,7 +109,7 @@ class OptionsTest {
 
     @Test
     fun `a missing value is a usage error`() {
-        for (option in listOf("--to", "--from", "--model", "--lib-dir", "--profile", "--threads", "--ctx", "--max-tokens")) {
+        for (option in listOf("--to", "--from", "--model", "--lib-dir", "--profile", "--threads", "--ctx", "--max-tokens", "--glossary")) {
             assertContains(usageError(option), "Missing required parameter for option '$option'")
         }
         // picocli names the option by its long form
@@ -143,7 +145,7 @@ class OptionsTest {
         assertContains(help, "Usage: lingosmash")
         for (option in listOf(
             "--to", "--from", "--model", "--lib-dir", "--profile", "--threads", "--ctx", "--max-tokens", "--cpu",
-            "--stats", "--verbose", "--list-languages", "--info", "--help", "--version",
+            "--stats", "--verbose", "--list-languages", "--info", "--help", "--version", "--glossary",
         )) {
             assertContains(help, option)
         }
