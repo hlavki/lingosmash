@@ -172,4 +172,48 @@ class UpdatesTest {
         assertContains(assertIs<UpdateCheck.Failed>(result).message, "your organisation has set")
         assertEquals(emptyList(), agents)
     }
+
+    /** Releases as GitHub has them: each under its tag, and the latest, 99.0.0, under latest/download/. */
+    private fun releases(vararg tagged: Pair<String, String>): URI {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).also { this.server = it }
+        val versions = mapOf("latest/download" to "99.0.0") + tagged.associate { (tag, version) -> "download/app/v$tag" to version }
+        server.createContext("/releases/") { exchange ->
+            val path = exchange.requestURI.path.removePrefix("/releases/")
+            asked += path
+            val json = versions[path.substringBeforeLast('/')]?.let { manifest(it).toByteArray() }
+            val body = if (json != null && path.endsWith(".sig")) sign(json).toByteArray() else json
+            exchange.sendResponseHeaders(if (body == null) 404 else 200, body?.size?.toLong() ?: -1)
+            body?.let { bytes -> exchange.responseBody.use { it.write(bytes) } }
+            exchange.close()
+        }
+        server.start()
+        return URI("http://127.0.0.1:${server.address.port}/releases/")
+    }
+
+    private val asked = mutableListOf<String>()
+
+    private fun checkFor(version: String, current: String, releases: URI): UpdateCheck {
+        val managed = ManagedSettings(version = v(version))
+        return Updates.check(managed, v(current), Updates.source(managed.version, releases), listOf(publicKey), "linux-x86_64")
+    }
+
+    @Test
+    fun `the version the organisation sets is the one that is looked for, and a newer release is not offered`() {
+        val releases = releases("0.9.0" to "0.9.0")
+        assertEquals(v("0.9.0"), assertIs<UpdateCheck.Available>(checkFor("0.9.0", "0.8.0", releases)).release.version)
+        assertEquals(listOf("download/app/v0.9.0/update.json", "download/app/v0.9.0/update.json.sig"), asked)
+        assertIs<UpdateCheck.UpToDate>(checkFor("0.9.0", "0.9.0", releases), "never to the same one")
+        assertIs<UpdateCheck.UpToDate>(checkFor("0.9.0", "0.10.0", releases), "and never backwards")
+        val latest = Updates.check(ManagedSettings.NONE, v("0.8.0"), Updates.source(null, releases), listOf(publicKey), "linux-x86_64")
+        assertEquals(v("99.0.0"), assertIs<UpdateCheck.Available>(latest).release.version, "it is there for everybody else")
+        assertEquals("https://github.com/hlavki/lingosmash/releases/download/app/v0.9.0/", Updates.source(v("0.9.0")).toString())
+        assertEquals("https://github.com/hlavki/lingosmash/releases/latest/download/", Updates.source(null).toString())
+    }
+
+    @Test
+    fun `a signed answer for another version than the one that is set is refused, and one that is not there is named`() {
+        val releases = releases("0.9.0" to "0.9.1")
+        assertContains(assertIs<UpdateCheck.Failed>(checkFor("0.9.0", "0.8.0", releases)).message, "updated to 0.9.0 only")
+        assertContains(assertIs<UpdateCheck.Failed>(checkFor("0.9.5", "0.8.0", releases)).message, "LingoSmash 0.9.5, which your organisation has set, has no update.json")
+    }
 }

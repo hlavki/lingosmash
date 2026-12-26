@@ -151,6 +151,8 @@ interface Texts {
     val thisWindow: String
     val lookDaily: String
     val asksGitHubDaily: String
+    /** In place of the switch where the organisation has set the one version that is looked for. */
+    fun onlyVersion(version: String): String
     /** Under a setting an administrator has set for this computer: it is shown and cannot be changed. */
     val setByOrganisation: String
     val translateWith: String
@@ -198,6 +200,8 @@ interface Texts {
     val noBuildHere: String
     fun cannotUpdateItself(obstacle: String): String
     fun latestVersion(current: String): String
+    /** In place of [latestVersion] where the organisation has set [version]. */
+    fun versionIsSet(version: String, current: String): String
     fun checkFailed(message: String): String
     val noVersionToCompare: String
     val lookingForUpdate: String

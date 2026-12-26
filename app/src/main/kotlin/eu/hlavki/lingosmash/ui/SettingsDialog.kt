@@ -177,7 +177,7 @@ private fun GeneralPage(menu: WindowMenu, updates: UpdateNotice?, translator: Tr
                 Segments(menu.doubleCopyPopup, listOf(true to texts.aPopup, false to texts.thisWindow), menu::chooseDoubleCopyPopup)
             }
         }
-        if (updates != null && updates.active) add {
+        if (updates != null && updates.active && updates.only == null) add {
             // the row is the switch: a click anywhere on it turns it
             Setting(
                 texts.lookDaily, texts.asksGitHubDaily,
@@ -194,8 +194,10 @@ private fun GeneralPage(menu: WindowMenu, updates: UpdateNotice?, translator: Tr
                 )
             }
         }
-        if (updates != null && updates.off) add {
-            Setting(texts.lookDaily, texts.setByOrganisation) { Text(texts.no, style = MaterialTheme.typography.bodyLarge) }
+        if (updates != null && (updates.off || (updates.active && updates.only != null))) add {
+            Setting(texts.lookDaily, texts.setByOrganisation) {
+                Text(updates.only?.let { texts.onlyVersion("$it") } ?: texts.no, style = MaterialTheme.typography.bodyLarge)
+            }
         }
     }
     settings.forEachIndexed { i, setting ->

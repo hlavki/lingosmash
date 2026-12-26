@@ -81,7 +81,7 @@ download, llama-server, a paragraph too long; the message says which and what to
 | `--info` | Print what your organisation has set (see "Settings an organisation sets"), then library version, backends, devices and model details, and exit |
 | `--check` | Check whether this computer can run the models (memory, disk, speed), recommend one and exit (see "Will it run here?") |
 | `--models` | List the models, which are downloaded and the space they take, and exit (see "Models") |
-| `--check-update` | Say whether there is a newer version of LingoSmash (asks GitHub, see "New versions" under the window) and exit |
+| `--check-update` | Say whether there is a newer version of LingoSmash (asks GitHub, see "New versions" under the window; for the version your organisation has set, if it has) and exit |
 | `--remove-model MODEL` | Remove a downloaded model to free its space (it is downloaded again when used), or `old`: the files of earlier versions; then exit |
 | `-y`, `--yes` | Download a model without asking first (the question comes only in a terminal) |
 | `--no-check` | Download a model even when the check before the download finds it too big or too slow here |
@@ -755,8 +755,14 @@ that is running takes a change at its next start.
 | `LocalModels` | `0` | No model runs on this computer and none is downloaded: `--model` and `LINGOSMASH_MODEL` are refused (exit code 2). Needs `Server` |
 | `ModelDownloads` | `0` | Models are not downloaded. One that is there runs; one that is not is refused, with the folder it was looked for in |
 | `Updates` | `0` | The program does not look for a new version, does not ask whether it should, and does not install one |
+| `Version` | a version, `0.9.0` | The only version the program looks for and installs, in place of the latest. Not together with `Updates` `0` |
 
 `1` is the same as not set. With `Server` alone, `--model` still runs a model on this computer.
+
+With `Version` an organisation keeps its own pace. The window looks for that version once a day, without asking whether it
+should, and offers it when it is newer than the one that runs; installing it stays the user's click. A release that is
+newer still is offered nowhere. It never goes backwards: an older version is no update, and going back is a new
+installation. A version that was never released is said by the check, and stops nothing.
 
 - **Windows**: strings (`REG_SZ`) and DWORDs in the registry, under `HKEY_LOCAL_MACHINE\Software\Policies\LingoSmash`,
   with Group Policy, Intune, or as an administrator:
@@ -795,12 +801,12 @@ uses the computer can read these settings, so a server's API key is not among th
 
 **In the window** the settings show what is set as text, with *Set by your organisation* under it: the server's address,
 beside which only the key can be typed; no choice of this computer and no models where none may run; no new versions to
-look for. Where models are not downloaded, one that is not here cannot be chosen, and none is offered for removal, since
+look for, or the one version. Where models are not downloaded, one that is not here cannot be chosen, and none is offered for removal, since
 it could not come back. A server that is set is the one the window starts with, whatever was chosen last, and a key that
 was typed for another server is not sent to it. Settings that cannot be understood end the start with a window that says
 why: started from the desktop, nobody sees standard error.
 
-`ManagedSettings.kt` has the four settings and what they refuse, `WindowsRegistry.kt`, `MacPreferences.kt` and
+`ManagedSettings.kt` has the settings and what they refuse, `WindowsRegistry.kt`, `MacPreferences.kt` and
 `PolicyFile` read them; the reasons are in `../docs/design/managed-settings.md`. `ManagedSettingsTest` and
 `PolicyFileTest` read made-up settings, `ManagedCliTest` runs the command line with them and `ManagedWindowTest` the
 window's engine and settings; the build on GitHub sets real ones on all three systems and runs the packaged program.
@@ -944,9 +950,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 604 tests: 132 in `../core` (languages, prompts, a glossary's terms in a text,
+`./mvnw -pl app -am verify` (in the repository root) runs 609 tests: 132 in `../core` (languages, prompts, a glossary's terms in a text,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 472 in 60 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
+which need nothing, and 477 in 60 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
@@ -1048,6 +1054,6 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   image). The native window was not tried with one, nor with documents.
 - A server's API key is stored in clear text, not in the system's keyring.
 - Settings an organisation sets were tried on macOS with a property list in `/Library/Managed Preferences`, not with a
-  profile of an MDM. There is no ADMX template for Group Policy's editor and no configuration profile, and the models'
+  profile of an MDM. There is no address of an organisation's own for updates (a mirror, where GitHub cannot be reached). There is no ADMX template for Group Policy's editor and no configuration profile, and the models'
   folder cannot be set.
 - The scripts that made `oracle.json` and `layouts.tsv` belong to the research, not to this project.

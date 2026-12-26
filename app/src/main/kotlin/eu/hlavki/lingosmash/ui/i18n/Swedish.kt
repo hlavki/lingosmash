@@ -127,6 +127,7 @@ object Swedish : Texts {
     override val thisWindow = "Det här fönstret"
     override val lookDaily = "Sök efter nya versioner dagligen"
     override val asksGitHubDaily = "Frågar GitHub en gång om dagen"
+    override fun onlyVersion(version: String) = "Bara $version"
     override val setByOrganisation = "Inställt av din organisation"
     override val translateWith = "Översätt med"
     override val aServer = "En server"
@@ -170,6 +171,8 @@ object Swedish : Texts {
     override val noBuildHere = "Det finns ingen version för den här datorn."
     override fun cannotUpdateItself(obstacle: String) = "Den här kopian kan inte uppdatera sig själv: $obstacle."
     override fun latestVersion(current: String) = "LingoSmash $current är den senaste versionen."
+    override fun versionIsSet(version: String, current: String) =
+        "Det här är LingoSmash $current. Din organisation har ställt in version $version, som inte är nyare."
     override fun checkFailed(message: String) = "Kunde inte söka efter en ny version: $message."
     override val noVersionToCompare = "Det här bygget har ingen version att jämföra."
     override val lookingForUpdate = "Söker efter uppdateringen…"

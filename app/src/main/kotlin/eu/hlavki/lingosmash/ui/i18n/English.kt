@@ -120,6 +120,7 @@ object English : Texts {
     override val thisWindow = "This window"
     override val lookDaily = "Look for new versions daily"
     override val asksGitHubDaily = "Asks GitHub once a day"
+    override fun onlyVersion(version: String) = "Only $version"
     override val setByOrganisation = "Set by your organisation"
     override val translateWith = "Translate with"
     override val aServer = "A server"
@@ -162,6 +163,8 @@ object English : Texts {
     override val noBuildHere = "It has no build for this computer."
     override fun cannotUpdateItself(obstacle: String) = "This copy cannot update itself: $obstacle."
     override fun latestVersion(current: String) = "LingoSmash $current is the latest version."
+    override fun versionIsSet(version: String, current: String) =
+        "This is LingoSmash $current. Your organisation has set version $version, which is not newer."
     override fun checkFailed(message: String) = "Could not check for a new version: $message."
     override val noVersionToCompare = "This build has no version to compare."
     override val lookingForUpdate = "Looking for the update…"

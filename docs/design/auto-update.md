@@ -88,6 +88,8 @@ package of a package manager will need a way to say "managed": a marker file the
   for updates…" in the menu. Never during a translation, a download of a model, or in a smoke test.
 - **What:** one GET of `update.json` and one of its signature, with `User-Agent: lingosmash/0.2.1`. Nothing
   else: no identifier, no text, no model. GitHub sees the computer's address, as it does at a model download.
+- **Where an organisation has a say** (`managed-settings.md`): not at all with `Updates` `0`; with `Version`, daily without
+  the question, and in the `update.json` of that release's tag in place of the latest's.
 - **Newer:** semantic versions; pre-releases are offered only to a user who asked for them (a setting, later).
   The same or an older version is no update.
 - **Remembered:** the last check and the version found (Java preferences, as the model choice), so that a
