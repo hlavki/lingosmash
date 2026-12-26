@@ -162,8 +162,14 @@ class ScreenshotTest {
         model.replace(source)
         val status = "Hy-MT3-7B-Q4_K_M.gguf  ·  CPU: Intel(R) Core(TM) Ultra X9 388H"
         val menu = menu()
-        draw("readme-light") { WithMenu(menu) { TranslatorScreen(model, status, copy = {}, paste = { null }) } }
-        draw("readme-dark", dark = true) { WithMenu(menu) { TranslatorScreen(model, status, copy = {}, paste = { null }) } }
+        // none given yet, as the window starts: the pane offers "Document…"
+        val documents = Documents(recorded, CoroutineScope(Dispatchers.Unconfined), model = { model })
+        draw("readme-light") {
+            WithMenu(menu) { TranslatorScreen(model, status, copy = {}, paste = { null }, documents = documents) }
+        }
+        draw("readme-dark", dark = true) {
+            WithMenu(menu) { TranslatorScreen(model, status, copy = {}, paste = { null }, documents = documents) }
+        }
     }
 
     /**
