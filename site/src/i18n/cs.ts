@@ -80,6 +80,10 @@ const cs: Texts = {
         text: 'Dva panely, přes sto jazyků a překlad, který se zobrazuje už při psaní. V textu zkopírovaném z PDF nejdřív spojí zalomené řádky.',
       },
       {
+        title: 'Celé dokumenty',
+        text: 'Přetáhněte <code>.docx</code> nebo <code>.odt</code> do okna: vrátí se tentýž dokument v překladu, se styly, tabulkami a obrázky, uložený vedle originálu. Z PDF přeloží text, do <code>.docx</code>, bez obrázků a rozvržení.',
+      },
+      {
         title: 'Váš text patří vám',
         text: 'Žádný účet, žádný cloud. Model běží na vašem počítači nebo na vašem vlastním serveru: nikdo jiný nevidí, co překládáte.',
       },

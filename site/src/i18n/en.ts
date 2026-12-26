@@ -82,6 +82,10 @@ const en = {
         text: 'Two panes, over a hundred languages, the translation appearing as you write. Text copied from a PDF has its broken lines joined first.',
       },
       {
+        title: 'Whole documents',
+        text: 'Drop a <code>.docx</code> or <code>.odt</code> on the window: the same document comes back translated, with its styles, tables and pictures, saved next to the original. Of a PDF it translates the text, into a <code>.docx</code>, without the pictures and layout.',
+      },
+      {
         title: 'Your text stays yours',
         text: 'No account, no cloud. The model runs on your computer, or on a server of yours: nothing else sees what you translate.',
       },

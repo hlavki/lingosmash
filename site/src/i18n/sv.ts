@@ -80,6 +80,10 @@ const sv: Texts = {
         text: 'Två rutor, över hundra språk, och översättningen växer fram medan du skriver. I text som kopierats från en PDF fogas avbrutna rader ihop först.',
       },
       {
+        title: 'Hela dokument',
+        text: 'Dra en <code>.docx</code> eller <code>.odt</code> till fönstret: du får tillbaka samma dokument översatt, med formatmallar, tabeller och bilder, sparat bredvid originalet. Ur en PDF översätts texten, till en <code>.docx</code>, utan bilder och layout.',
+      },
+      {
         title: 'Din text förblir din',
         text: 'Inget konto, inget moln. Modellen körs på din dator eller på din egen server. Det du översätter skickas ingen annanstans.',
       },
