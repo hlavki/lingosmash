@@ -77,6 +77,33 @@ env:
   SMOKE_MODEL_SHA256: bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942
 
 jobs:
+  # A pull request that touches only tests and documents cannot change a distribution: its tests run, and the
+  # distributions are neither built nor tried. Their jobs are skipped, which a pull request counts as passed. A
+  # push to main, a run by hand and a release always build them.
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      distributions: ${{ steps.changed.outputs.distributions }}
+    steps:
+      # the pull request's merge commit and its parents: the first parent is the base
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+      # the names are only read from a file, never run: a pull request chooses them
+      - name: Whether the distributions can have changed
+        id: changed
+        run: |
+          distributions=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+              git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed.txt"
+              cat "$RUNNER_TEMP/changed.txt"
+              # this workflow's paths, less the tests and the documents among them
+              grep -E '^(app/|core/|proto/|branding/|\.mvn/|(pom\.xml|mvnw|mvnw\.cmd|\.github/workflows/app\.yml)$)' \
+                  "$RUNNER_TEMP/changed.txt" | grep -q -v -E '\.md$|^(app|core)/src/test/' || distributions=false
+          fi
+          echo "distributions=$distributions" | tee -a "$GITHUB_OUTPUT"
+
   test:
     runs-on: ubuntu-24.04
     defaults:
@@ -107,7 +134,8 @@ jobs:
             core/target/surefire-reports
 
   linux:
-    needs: test
+    needs: [test, changes]
+    if: needs.changes.outputs.distributions == 'true'
     # The oldest supported Ubuntu: jpackage's launchers then need no newer glibc than this one.
     runs-on: ubuntu-22.04
     defaults:
@@ -136,6 +164,8 @@ jobs:
 
   # The LingoSmash server of the same commit, for linux-smoke: the command line through it, --server grpc://
   server-jar:
+    needs: changes
+    if: needs.changes.outputs.distributions == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -154,8 +184,8 @@ jobs:
 
   # GraalVM native executables of the command line and the window, on demand (see the top of this file)
   linux-native:
-    needs: test
-    if: inputs.native || vars.NATIVE_BUILDS == 'true'
+    needs: [test, changes]
+    if: (inputs.native || vars.NATIVE_BUILDS == 'true') && needs.changes.outputs.distributions == 'true'
     runs-on: ubuntu-22.04
     defaults:
       run:
@@ -323,7 +353,8 @@ jobs:
         run: bash src/app/scripts/update-smoke.sh lingosmash-linux-x86_64.tar.gz
 
   windows:
-    needs: test
+    needs: [test, changes]
+    if: needs.changes.outputs.distributions == 'true'
     # Built on Linux, as locally: jlink links the Windows runtime from Temurin's Windows jmods.
     runs-on: ubuntu-24.04
     defaults:
@@ -520,7 +551,8 @@ jobs:
 
   # jpackage makes app bundles only on macOS: built on an Apple silicon runner
   macos:
-    needs: test
+    needs: [test, changes]
+    if: needs.changes.outputs.distributions == 'true'
     runs-on: macos-15
     defaults:
       run:
