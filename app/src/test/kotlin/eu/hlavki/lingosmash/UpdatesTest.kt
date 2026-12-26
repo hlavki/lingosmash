@@ -142,25 +142,34 @@ class UpdatesTest {
     fun `it asks the latest release through its redirect, and trusts only a signed answer`() {
         val json = manifest("0.3.0").toByteArray()
         var base = serve(mapOf("update.json" to json, "update.json.sig" to sign(json).toByteArray()))
-        val found = assertIs<UpdateCheck.Available>(Updates.check(v("0.2.1"), base, listOf(publicKey), "windows-x64"))
+        val found = assertIs<UpdateCheck.Available>(Updates.check(ManagedSettings.NONE, v("0.2.1"), base, listOf(publicKey), "windows-x64"))
         assertEquals(v("0.3.0"), found.release.version)
         assertEquals("lingosmash-windows-x64.zip", found.asset!!.file)
         assertEquals(listOf("lingosmash/0.2.1", "lingosmash/0.2.1"), agents, "only the program's name and version")
-        assertIs<UpdateCheck.UpToDate>(Updates.check(v("0.3.0"), base, listOf(publicKey), "windows-x64"))
+        assertIs<UpdateCheck.UpToDate>(Updates.check(ManagedSettings.NONE, v("0.3.0"), base, listOf(publicKey), "windows-x64"))
 
         stop()
         base = serve(mapOf("update.json" to manifest("9.0.0").toByteArray(), "update.json.sig" to sign(json).toByteArray()))
-        assertContains(assertIs<UpdateCheck.Failed>(Updates.check(v("0.2.1"), base, listOf(publicKey))).message, "could not be verified")
+        assertContains(assertIs<UpdateCheck.Failed>(Updates.check(ManagedSettings.NONE, v("0.2.1"), base, listOf(publicKey))).message, "could not be verified")
 
         stop()
         base = serve(mapOf("update.json" to json))
-        assertContains(assertIs<UpdateCheck.Failed>(Updates.check(v("0.2.1"), base, listOf(publicKey))).message, "no update.json.sig")
+        assertContains(assertIs<UpdateCheck.Failed>(Updates.check(ManagedSettings.NONE, v("0.2.1"), base, listOf(publicKey))).message, "no update.json.sig")
 
         stop()
         base = serve(mapOf("update.json" to ByteArray(70_000), "update.json.sig" to ByteArray(10)))
-        assertContains(assertIs<UpdateCheck.Failed>(Updates.check(v("0.2.1"), base, listOf(publicKey))).message, "larger than")
+        assertContains(assertIs<UpdateCheck.Failed>(Updates.check(ManagedSettings.NONE, v("0.2.1"), base, listOf(publicKey))).message, "larger than")
 
         stop()
-        assertContains(assertIs<UpdateCheck.Failed>(Updates.check(v("0.2.1"), base, listOf(publicKey))).message, "could not be reached")
+        assertContains(assertIs<UpdateCheck.Failed>(Updates.check(ManagedSettings.NONE, v("0.2.1"), base, listOf(publicKey))).message, "could not be reached")
+    }
+
+    @Test
+    fun `where the organisation has updates off nobody is asked`() {
+        val json = manifest("0.3.0").toByteArray()
+        val base = serve(mapOf("update.json" to json, "update.json.sig" to sign(json).toByteArray()))
+        val result = Updates.check(ManagedSettings(updates = false), v("0.2.1"), base, listOf(publicKey), "windows-x64")
+        assertContains(assertIs<UpdateCheck.Failed>(result).message, "your organisation has set")
+        assertEquals(emptyList(), agents)
     }
 }

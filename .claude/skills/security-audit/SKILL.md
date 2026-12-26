@@ -53,6 +53,12 @@ matters is what it **runs**, what it **sends**, and what **other local users or 
       `TranslatorWindows`), never content. An error message that quotes a server answer is cut short and
       comes from the server, not from the user's text.
 
+### What an organisation sets
+- [ ] Every way to choose a server, run or download a model, look for a version or install one asks `ManagedSettings`:
+      a new option, variable or button that does not is Medium. What cannot be read or understood ends the program.
+- [ ] They come only from a place a user cannot write (`PolicySource`), never from a variable, an option or a system
+      property, a test's included.
+
 ### Local controls
 - [ ] The single-instance socket (`SingleInstance`) lives in `$XDG_RUNTIME_DIR` (per user, mode 0700).
       Its fallback is `java.io.tmpdir`: on Linux a shared `/tmp`, where another user could bind the name

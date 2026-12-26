@@ -5,6 +5,7 @@ import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.LingoSmashServer
 import eu.hlavki.lingosmash.LlamaServer
 import eu.hlavki.lingosmash.Locations
+import eu.hlavki.lingosmash.ManagedSettings
 import eu.hlavki.lingosmash.ModelChoice
 import eu.hlavki.lingosmash.ModelStore
 import eu.hlavki.lingosmash.NativeLog
@@ -30,7 +31,8 @@ import kotlin.system.exitProcess
 fun main(args: Array<String>) {
     completeSystemProperties()
     val options = parseOptions(args) ?: return
-    runUpdateStep(options)?.let { exitProcess(it) }
+    val managed = managedSettings()
+    runUpdateStep(options, managed)?.let { exitProcess(it) }
     val server = serverOf(options)
 
     // A window that is already running takes the request, and this start is done; else this start becomes the
@@ -38,7 +40,7 @@ fun main(args: Array<String>) {
     val instance = if (options.isSmokeTest) null else SingleInstance()
     if (instance != null && handedOver(instance, options)) return
 
-    runWindow(options, server, instance)
+    runWindow(options, managed, server, instance)
     exitProcess(0)
 }
 
@@ -71,6 +73,14 @@ private fun parseOptions(args: Array<String>): UiOptions? {
         return null
     }
     return options
+}
+
+/** What the organisation has set for this computer; what cannot be understood ends the program. */
+private fun managedSettings(): ManagedSettings = try {
+    ManagedSettings.read()
+} catch (e: Failure) {
+    System.err.println("lingosmash-ui: ${e.message}")
+    exitProcess(e.exitCode)
 }
 
 /**
@@ -127,7 +137,7 @@ private fun requestOf(word: String): Request = when (word) {
  * model, the tray) and draws it until it is quit. A smoke test takes the model it is given and the defaults,
  * and neither the socket of a running window ([instance] is null) nor, unless it asks, the clipboard and the tray.
  */
-private fun runWindow(options: UiOptions, givenServer: ServerAddress?, instance: SingleInstance?) {
+private fun runWindow(options: UiOptions, managed: ManagedSettings, givenServer: ServerAddress?, instance: SingleInstance?) {
     NativeLog.verbose = options.verbose
     fun log(message: String) {
         if (options.verbose) System.err.println("lingosmash-ui: $message")
@@ -145,7 +155,7 @@ private fun runWindow(options: UiOptions, givenServer: ServerAddress?, instance:
     val settings = WindowSettings()
     val memory = settings.takeIf { !options.isSmokeTest }
     val language = windowLanguage(memory, ::log)
-    val selfUpdate = SelfUpdate(options, ::log, quit = { requests.trySend(Request.Quit) })
+    val selfUpdate = SelfUpdate(options, managed, ::log, quit = { requests.trySend(Request.Quit) })
 
     // files of earlier versions whose replacement is there are not used any more
     if (!options.isSmokeTest) {

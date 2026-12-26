@@ -29,9 +29,16 @@ fun main(args: Array<String>) {
 
 /**
  * The whole program but the exit; returns the exit code. The translation goes to [stdout] as UTF-8 bytes,
- * whatever the locale says, and unbuffered: every token shows at once.
+ * whatever the locale says, and unbuffered: every token shows at once. [managed] is what the organisation has set
+ * for this computer, read once and before anything but `--help` and `--version` is done.
  */
-fun run(args: Array<String>, stdin: InputStream, stdout: OutputStream, stderr: PrintStream): Int {
+fun run(
+    args: Array<String>,
+    stdin: InputStream,
+    stdout: OutputStream,
+    stderr: PrintStream,
+    managed: () -> ManagedSettings = { ManagedSettings.read() },
+): Int {
     var status = 1
     // The work is done by a thread with a stack of 512 MB (address space; only the pages that are used
     // take memory). llama.cpp splits the text for Hy-MT3-1.8B into words with std::regex, which calls
@@ -39,13 +46,19 @@ fun run(args: Array<String>, stdin: InputStream, stdout: OutputStream, stderr: P
     // overflow it, and that kills the process. (Translator.prompt() refuses what is too long for this stack
     // as well.) All calls into llama.cpp come from this one thread; libgomp keeps a team of worker threads
     // for each thread that calls it.
-    val worker = Thread(null, { status = runCommand(args, stdin, stdout, stderr) }, "lingosmash", 512L shl 20)
+    val worker = Thread(null, { status = runCommand(args, stdin, stdout, stderr, managed) }, "lingosmash", 512L shl 20)
     worker.start()
     worker.join()
     return status
 }
 
-private fun runCommand(args: Array<String>, stdin: InputStream, rawStdout: OutputStream, stderr: PrintStream): Int =
+private fun runCommand(
+    args: Array<String>,
+    stdin: InputStream,
+    rawStdout: OutputStream,
+    stderr: PrintStream,
+    readManaged: () -> ManagedSettings,
+): Int =
     try {
         val stdout = ReaderGuard(rawStdout)
         val options = Options()
@@ -57,22 +70,7 @@ private fun runCommand(args: Array<String>, stdin: InputStream, rawStdout: Outpu
         when {
             options.help -> commandLine.usage(out)
             options.version -> out.println("lingosmash ${version()}")
-            options.info -> when (val url = LlamaServer.urlOf(options.server, options.model)) {
-                null -> printInfo(out, loadLlama(options), Locations.model(options.model), options.cpuOnly)
-                else -> if (LingoSmashServer.isNamedBy(url)) {
-                    lingoSmashServer(url, options).use { printServerInfo(out, it) }
-                } else {
-                    LlamaServer(url, LlamaServer.keyOf()).use { printServerInfo(out, it) }
-                }
-            }
-
-            options.listLanguages -> listLanguages(options, out)
-            options.check -> check(options, out)
-            options.models -> ModelStore.report(out, Locations.modelsDir())
-            options.checkUpdate -> checkUpdate(out)
-            options.removeModel != null -> removeModel(options.removeModel!!, out)
-            options.document != null -> translateDocument(options.document!!, options, stderr)
-            else -> translate(options, stdin, stdout, stderr)
+            else -> runManaged(options, readManaged(), stdin, stdout, out, stderr)
         }
         0
     } catch (e: CommandLine.ParameterException) {
@@ -92,6 +90,34 @@ private fun runCommand(args: Array<String>, stdin: InputStream, rawStdout: Outpu
         1
     }
 
+/** What [options] ask for, as far as [managed] leaves it to the user. The translation goes to [stdout], everything else to [out]. */
+private fun runManaged(
+    options: Options, managed: ManagedSettings, stdin: InputStream, stdout: OutputStream, out: PrintStream, stderr: PrintStream,
+) {
+    if (managed.replaces(options.server)) stderr.println("lingosmash: warning: your organisation has set the server; --server is ignored")
+    when {
+        options.info -> info(options, managed, out)
+        options.listLanguages -> listLanguages(options, managed, out)
+        options.check -> check(options, out)
+        options.models -> ModelStore.report(out, Locations.modelsDir())
+        options.checkUpdate -> checkUpdate(managed, out)
+        options.removeModel != null -> removeModel(options.removeModel!!, out)
+        options.document != null -> translateDocument(options.document!!, options, managed, stderr)
+        else -> translate(options, managed, stdin, stdout, stderr)
+    }
+}
+
+/** `--info`: what the organisation has set, then the server, or the libraries and the model here. */
+private fun info(options: Options, managed: ManagedSettings, out: PrintStream) {
+    printManagedSettings(out, managed)
+    val url = managed.serverUrl(options.server, options.model)
+    when {
+        url == null -> printInfo(out, loadLlama(options), Locations.model(options.model), options.cpuOnly, managed)
+        LingoSmashServer.isNamedBy(url) -> lingoSmashServer(url, options).use { printServerInfo(out, it) }
+        else -> LlamaServer(url, LlamaServer.keyOf()).use { printServerInfo(out, it) }
+    }
+}
+
 /** A failed write to standard output: the reader has gone. Not an IOException, so that no other one passes for it. */
 private class ReaderGone(cause: IOException) : RuntimeException(cause)
 
@@ -110,7 +136,7 @@ private class ReaderGuard(private val out: OutputStream) : OutputStream() {
     }
 }
 
-private fun translate(options: Options, stdin: InputStream, stdout: OutputStream, stderr: PrintStream) {
+private fun translate(options: Options, managed: ManagedSettings, stdin: InputStream, stdout: OutputStream, stderr: PrintStream) {
     // Standard input is read as UTF-8 whatever the locale says.
     val text = options.text ?: try {
         // without the byte order mark Windows editors put at the start of UTF-8 files
@@ -132,13 +158,13 @@ private fun translate(options: Options, stdin: InputStream, stdout: OutputStream
         )
     }
 
-    val url = LlamaServer.urlOf(options.server, options.model)
+    val url = managed.serverUrl(options.server, options.model)
     val glossary = glossaryOf(options, url)
     if (url != null && LingoSmashServer.isNamedBy(url)) {
         lingoSmashServer(url, options).use { server -> translate(server, text, options, stdout, stderr) }
         return
     }
-    withGenerator(url, options, stderr) { generator, profile ->
+    withGenerator(url, options, managed, stderr) { generator, profile ->
         val translator = translatorOf(generator, profile, wishesOf(profile, options), options, glossary)
         if (!translator.translateParagraphs(text, stdout)) {
             stderr.println("lingosmash: warning: the token limit cut the translation short (raise --max-tokens or --ctx)")
@@ -156,13 +182,17 @@ private fun report(translator: Translator, glossary: Glossary?, options: Options
 }
 
 /** Gives [use] the model of the llama-server at [url], or without one the model here, with its profile. */
-private fun withGenerator(url: String?, options: Options, stderr: PrintStream, use: (Generator, Profile) -> Unit) {
+private fun withGenerator(
+    url: String?, options: Options, managed: ManagedSettings, stderr: PrintStream, use: (Generator, Profile) -> Unit,
+) {
     if (url != null) {
         LlamaServer(url, LlamaServer.keyOf()).use { server -> use(server, serverProfile(server, options)) }
         return
     }
+    val choice = Locations.model(options.model)
+    managed.requireAllowed(choice)
     loadLlama(options)
-    val modelFile = ensureModel(Locations.model(options.model), options, stderr)
+    val modelFile = ensureModel(choice, options, stderr)
     val loadStarted = System.nanoTime()
     Model.load(modelFile, options.cpuOnly).use { model ->
         if (options.stats) stderr.println("model load: ${seconds(System.nanoTime() - loadStarted)}")
@@ -220,9 +250,9 @@ private fun requireTerms(profile: Profile) {
  * `--document`: the translation of [file] is a file next to it, or `--output`. What can be refused is refused
  * before anything is translated, and the file is written when every paragraph is done.
  */
-private fun translateDocument(file: Path, options: Options, stderr: PrintStream) {
+private fun translateDocument(file: Path, options: Options, managed: ManagedSettings, stderr: PrintStream) {
     if (options.text != null) throw usageError("--document takes no text besides the file")
-    val url = LlamaServer.urlOf(options.server, options.model)
+    val url = managed.serverUrl(options.server, options.model)
     options.output?.let(::requireNew)
     val glossary = glossaryOf(options, url)
     val document = TextDocument.open(file)
@@ -257,7 +287,7 @@ private fun translateDocument(file: Path, options: Options, stderr: PrintStream)
         }
         return
     }
-    withGenerator(url, options, stderr) { generator, profile ->
+    withGenerator(url, options, managed, stderr) { generator, profile ->
         val wishes = wishesOf(profile, options)
         val translator = translatorOf(generator, profile, wishes, options, glossary)
         translateInto(wishes.target) { onProgress -> document.translate(translator::translateFormatted, onProgress) }
@@ -352,9 +382,9 @@ private fun serverProfile(server: LlamaServer, options: Options): Profile =
                 "of a known profile (${Profile.ids}; --profile forces the prompt of one of them)",
     )
 
-private fun listLanguages(options: Options, out: PrintStream) {
+private fun listLanguages(options: Options, managed: ManagedSettings, out: PrintStream) {
     // A known model's profile is known without the model; another model has to be loaded to tell.
-    LlamaServer.urlOf(options.server, options.model)?.let { url ->
+    managed.serverUrl(options.server, options.model)?.let { url ->
         val profile = when {
             LingoSmashServer.isNamedBy(url) -> lingoSmashServer(url, options).use { it.profile }
             else -> options.profile ?: LlamaServer(url, LlamaServer.keyOf()).use { serverProfile(it, options) }
@@ -458,10 +488,11 @@ private fun stats(translator: Translator): String {
 private fun seconds(nanos: Long): String = "%.2f s".format(Locale.ROOT, nanos / 1e9)
 
 /** `--check-update`: whether the latest release is newer than this one. */
-private fun checkUpdate(out: PrintStream) {
+private fun checkUpdate(managed: ManagedSettings, out: PrintStream) {
+    managed.requireUpdates()
     val current = Version.parse(version())
         ?: throw Failure("this build has no version (it is not packaged), so there is nothing to compare; lingosmash --version")
-    when (val result = Updates.check(current, updateSource(), updateKeys())) {
+    when (val result = Updates.check(managed, current, updateSource(), updateKeys())) {
         is UpdateCheck.Available -> {
             val build = if (result.asset == null) " (it has no build for this computer)" else ""
             out.println("LingoSmash ${result.release.version} is available$build; this is $current. ${Updates.notesOf(result.release.version)}")

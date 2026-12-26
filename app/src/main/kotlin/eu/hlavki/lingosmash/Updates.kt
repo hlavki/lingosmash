@@ -155,15 +155,16 @@ object Updates {
 
     /**
      * Asks [base] (the latest release) whether there is a release newer than [current]: its `update.json` and
-     * `update.json.sig`, trusted only with a signature of one of [keys].
+     * `update.json.sig`, trusted only with a signature of one of [keys]. Where [managed] has updates off, nobody is asked.
      */
-    fun check(current: Version, base: URI = LATEST, keys: List<String> = KEYS, platform: String? = platform()): UpdateCheck {
+    fun check(managed: ManagedSettings, current: Version, base: URI = LATEST, keys: List<String> = KEYS, platform: String? = platform()): UpdateCheck {
         val client = HttpClient.newBuilder()
             .followRedirects(HttpClient.Redirect.NORMAL) // releases/latest/download/... is a redirect to the file
             .connectTimeout(Duration.ofSeconds(15))
             .proxy(ModelDownload.proxy())
             .build()
         return try {
+            managed.requireUpdates()
             val json = fetch(client, base.resolve("update.json"), current)
             val signature = fetch(client, base.resolve("update.json.sig"), current)
             if (!verified(json, String(signature, Charsets.US_ASCII), keys)) {

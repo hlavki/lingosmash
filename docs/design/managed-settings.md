@@ -1,7 +1,9 @@
 # Settings an organisation sets for its computers: design
 
-Status: proposed, not built. The decisions below are the designer's until the owner says otherwise; the questions at the
-end are his.
+Status: built for the command line and for updates, on Linux and Windows; the window's settings do not show them yet. The
+decisions below are the designer's until the owner says otherwise; the questions at the end are his, and what was built
+takes the note's own answer to each. Where the build says more than the note, or something else, "Decided when it was
+built" has it.
 
 Issue #35. The owner's words: "forced ui settings like remote server url without possibility to use local model".
 
@@ -90,6 +92,28 @@ without `Server`. A program that went on as if nothing were set would do what th
   bundle's identifier is `eu.hlavki.lingosmash` today (`make-dist-macos.sh` does not name one).
 - **Windows**: who may write under `HKLM\Software\Policies` on a Windows as installed is taken from Microsoft's
   description of the key, not looked at with `Get-Acl`. The runner's smoke test can write the key and read it.
+
+## Decided when it was built
+
+- **Only `0` forbids.** `1` is the same as not set, so that an administrator can take a rule back without removing it;
+  any other value stops the program. In `policy.json`, `false` and `true` are the same as the two numbers.
+- **Names count in small letters too**, as the registry has them on Windows. A name twice in `policy.json` stops the
+  program.
+- **`Server` alone leaves `--model` to the user**, as `LINGOSMASH_SERVER` does; `LocalModels` is what forbids a model. A
+  `--server` that gives way is said on standard error, a variable is not.
+- **On Linux what is not root's stops the program** instead of not counting. Only root can have made `/etc/lingosmash`, so a
+  file others can write is an administrator's mistake, and the settings meant to be there. The folder is checked as well:
+  who can write it can put another file in the place of this one.
+- **Settings that cannot be read stop the program**, as those that cannot be understood do.
+- **`--help` and `--version` do not look at them**; everything else does, before it does anything.
+- **The refusals are `ManagedSettings`' own functions**, asked where a model is chosen and where an update begins
+  (`Updates.check`, `Installer.stage`, `Installer.install`), not in `ModelDownload`: the question before a download comes
+  earlier than the download, and nobody should be asked about one that is then refused. `Locations` still says only where
+  things are.
+- **An update that was begun is not installed either**: a new version started to install itself, by an old one that knows
+  nothing of these settings, starts the old one again with the reason.
+- **On Windows `RegOpenKeyExW` and `RegEnumValueW` as well**: `RegGetValueW` reads a value whose name is known, and
+  `--info` names those that are not.
 
 ## Limits of the first version
 

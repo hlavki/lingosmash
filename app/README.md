@@ -19,7 +19,8 @@ Core Ultra X9 388H under openSUSE Tumbleweed.
 - The libraries load from a directory chosen at run time, with no `LD_LIBRARY_PATH` or `java.library.path`.
 - Generated bindings are enough: jextract output for 49 functions, 3 structs that cross the boundary by value
   and 1 callback, checked in. Written by hand: libc's `setenv`, and on Windows the kernel32 and shell32 calls
-  for the command line (`WindowsCommandLine.kt`) and the DLL search order (`NativeLibs.kt`).
+  for the command line (`WindowsCommandLine.kt`) and the DLL search order (`NativeLibs.kt`), and advapi32's for the
+  registry (`WindowsRegistry.kt`).
 - The results are those of llama.cpp's own tools: for 30 recorded prompts (10 texts × 3 models) the token ids
   equal those of `llama-tokenize` and the translations equal the output of `llama-completion` byte for byte.
 - What runs is one 12.8 MB jar (project classes, kotlin-stdlib, picocli and org.json, for a LingoSmash
@@ -76,7 +77,7 @@ download, llama-server, a paragraph too long; the message says which and what to
 | `--stats` | Print timing to standard error |
 | `-v`, `--verbose` | Show llama.cpp's own log, INFO and above, and with `--glossary` how many texts had a term. Default: errors only |
 | `--list-languages` | Print the languages of the selected model's profile and exit |
-| `--info` | Print library version, backends, devices and model details and exit |
+| `--info` | Print what your organisation has set (see "Settings an organisation sets"), then library version, backends, devices and model details, and exit |
 | `--check` | Check whether this computer can run the models (memory, disk, speed), recommend one and exit (see "Will it run here?") |
 | `--models` | List the models, which are downloaded and the space they take, and exit (see "Models") |
 | `--check-update` | Say whether there is a newer version of LingoSmash (asks GitHub, see "New versions" under the window) and exit |
@@ -280,7 +281,7 @@ objects, so that picocli creates nothing by reflection but reads the fields of `
 `~/.jdks/graalvm-jdk-25`) compiles the jar ahead of time, and such an image can only do what it was told when
 it was built. That is in the jar, in
 `META-INF/native-image/eu.hlavki.lingosmash/lingosmash/reachability-metadata.json`: the signature of every
-foreign call (29 downcalls, 1 upcall, written like `struct(jint,padding(4),void*)`), `Options` for
+foreign call (35 downcalls, 1 upcall, written like `struct(jint,padding(4),void*)`), `Options` for
 reflection, and the resources. `NativeImageMetadataTest` derives the signatures from the bindings and fails
 when the file lists other ones, printing the lines it should have. `native-image` links with gcc and needs
 the libc headers and zlib, so on a host without them the script runs it in a container with GraalVM mounted.
@@ -741,6 +742,57 @@ GitHub runs the window's smoke test through a real server.
 
 A document goes to the server as well ("Documents"). A server older than that call says so: "it needs an update".
 
+## Settings an organisation sets
+
+An administrator can set, for a whole computer, how LingoSmash translates there. The command line and the window read it
+once, at their start, and it goes before their options, their environment variables and the window's settings. A window
+that is running takes a change at its next start.
+
+| Name | Value | What it does |
+|---|---|---|
+| `Server` | an address, as `--server` takes it: `https://host`, `grpcs://host`, `grpc://host:8070` | The program translates with this server. It takes the place of `--server` and `LINGOSMASH_SERVER`; the command line warns when `--server` names another |
+| `LocalModels` | `0` | No model runs on this computer and none is downloaded: `--model` and `LINGOSMASH_MODEL` are refused (exit code 2). Needs `Server` |
+| `ModelDownloads` | `0` | Models are not downloaded. One that is there runs; one that is not is refused, with the folder it was looked for in |
+| `Updates` | `0` | The program does not look for a new version, does not ask whether it should, and does not install one |
+
+`1` is the same as not set. With `Server` alone, `--model` still runs a model on this computer.
+
+- **Windows**: strings (`REG_SZ`) and DWORDs in the registry, under `HKEY_LOCAL_MACHINE\Software\Policies\LingoSmash`,
+  with Group Policy, Intune, or as an administrator:
+
+  ```bat
+  reg add HKLM\Software\Policies\LingoSmash /v Server /t REG_SZ /d https://translate.example.org
+  reg add HKLM\Software\Policies\LingoSmash /v LocalModels /t REG_DWORD /d 0
+  ```
+
+- **Linux**: `/etc/lingosmash/policy.json`, a file and a folder that belong to root and that nobody else may write
+  (`chown root`, `chmod go-w`); every user must be able to read them.
+
+  ```json
+  {"Server": "https://translate.example.org", "LocalModels": 0, "Updates": 0}
+  ```
+
+`lingosmash --info` says what is set, and names what this version does not know:
+
+```console
+$ lingosmash --info
+Set by your organisation: the server https://translate.example.org, no model on this computer, no updates
+```
+
+A setting that cannot be understood, a `policy.json` that others can write, or settings that cannot be read stop the program with the
+reason (exit code 1): going on as if nothing were set would do what the organisation forbade. Only `--help` and
+`--version` do not look at them.
+
+**What it does not do.** It makes the organisation's way the only one in this program. It does not stop a user who runs
+another program, or a copy of this one that was built without it, and it is no protection of the texts. Everybody who
+uses the computer can read these settings, so a server's API key is not among them: each user has it in
+`LINGOSMASH_SERVER_KEY` or in the window's settings.
+
+`ManagedSettings.kt` has the four settings and what they refuse, `WindowsRegistry.kt` and `PolicyFile` read them; the
+reasons are in `../docs/design/managed-settings.md`. `ManagedSettingsTest` and `PolicyFileTest` read made-up settings,
+`ManagedCliTest` runs the command line with them; the build on GitHub sets real ones on Linux and Windows and runs the
+packaged program.
+
 ## Distribution
 
 Every platform gets the same shape: one jpackage application (`--type app-image`) with two launchers on one
@@ -879,9 +931,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 579 tests: 132 in `../core` (languages, prompts, a glossary's terms in a text,
+`./mvnw -pl app -am verify` (in the repository root) runs 598 tests: 132 in `../core` (languages, prompts, a glossary's terms in a text,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 447 in 56 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
+which need nothing, and 466 in 59 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
@@ -982,4 +1034,6 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
 - The native command line does not work with a LingoSmash server: the call is given up (grpc-java or protobuf in the native
   image). The native window was not tried with one, nor with documents.
 - A server's API key is stored in clear text, not in the system's keyring.
+- Settings an organisation sets are not looked for on macOS. There is no ADMX template for Group Policy's editor and no
+  configuration profile, and the models' folder cannot be set.
 - The scripts that made `oracle.json` and `layouts.tsv` belong to the research, not to this project.
