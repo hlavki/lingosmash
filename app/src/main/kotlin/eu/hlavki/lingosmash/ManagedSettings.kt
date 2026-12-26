@@ -21,6 +21,8 @@ class ManagedSettings(
     val modelDownloads: Boolean = true,
     /** Whether the program may look for a new version and install one. */
     val updates: Boolean = true,
+    /** The only version the program looks for and installs; null: the latest. Never together with [updates] off. */
+    val version: Version? = null,
     /** The names that are set and that this version does not know. */
     val unknown: List<String> = emptyList(),
 ) {
@@ -31,6 +33,7 @@ class ManagedSettings(
             "no model on this computer".takeUnless { localModels },
             "no model downloads".takeUnless { modelDownloads },
             "no updates".takeUnless { updates },
+            version?.let { "updates to $it only" },
         ).ifEmpty { null }?.joinToString()
 
     /**
@@ -63,6 +66,12 @@ class ManagedSettings(
         if (!updates) throw Failure("your organisation has set that LingoSmash is not updated from here")
     }
 
+    /** Refuses to install [release] where updates are off, or where another version is set. */
+    fun requireUpdateTo(release: Version?) {
+        requireUpdates()
+        if (version != null && release != version) throw Failure("your organisation has set that LingoSmash is updated to $version only")
+    }
+
     companion object {
         /** Nothing is set. */
         val NONE = ManagedSettings()
@@ -73,7 +82,8 @@ class ManagedSettings(
         private const val LOCAL_MODELS = "LocalModels"
         private const val MODEL_DOWNLOADS = "ModelDownloads"
         private const val UPDATES = "Updates"
-        private val NAMES = listOf(SERVER, LOCAL_MODELS, MODEL_DOWNLOADS, UPDATES)
+        private const val VERSION = "Version"
+        private val NAMES = listOf(SERVER, LOCAL_MODELS, MODEL_DOWNLOADS, UPDATES, VERSION)
 
         /**
          * What [source] has. A setting that cannot be understood is a [Failure] with its name: to go on as if it were
@@ -95,8 +105,11 @@ class ManagedSettings(
             }
             val localModels = isAllowed(LOCAL_MODELS)
             if (!localModels && server == null) throw notUnderstood(LOCAL_MODELS, "0 needs a $SERVER to translate with")
+            val updates = isAllowed(UPDATES)
+            val version = source.value(VERSION)?.let { Version.parse(it) ?: throw notUnderstood(VERSION, "it needs a version such as 0.9.0") }
+            if (!updates && version != null) throw notUnderstood(VERSION, "$UPDATES is 0, which is no version at all")
             return ManagedSettings(
-                server, localModels, isAllowed(MODEL_DOWNLOADS), isAllowed(UPDATES),
+                server, localModels, isAllowed(MODEL_DOWNLOADS), updates, version,
                 unknown = source.names().filter { name -> NAMES.none { it.equals(name, ignoreCase = true) } }.sorted(),
             )
         }
@@ -148,7 +161,7 @@ class PolicyFile(
             is String -> value
             is Boolean -> if (value) "1" else "0"
             is Int -> value.toString()
-            else -> throw Failure("cannot understand the setting $name of your organisation, in $place: it is neither a text nor a number")
+            else -> throw Failure("cannot understand the setting $name of your organisation, in $place: it is neither a text nor a whole number")
         }
     }
 

@@ -21,7 +21,7 @@ internal class FakePolicy(vararg settings: Pair<String, String>) : PolicySource 
     override fun names(): List<String> = settings.keys.toList()
 }
 
-/** The four settings of an organisation: read, not understood, and put before what the user gives. */
+/** The settings of an organisation: read, not understood, and put before what the user gives. */
 class ManagedSettingsTest {
     private fun read(vararg settings: Pair<String, String>) = ManagedSettings.read(FakePolicy(*settings))
 
@@ -46,6 +46,7 @@ class ManagedSettingsTest {
     fun `the summary names everything that is set`() {
         val all = read("Server" to " https://translate.example.org ", "LocalModels" to "0", "ModelDownloads" to "0", "Updates" to "0")
         assertEquals("the server https://translate.example.org, no model on this computer, no model downloads, no updates", all.summary)
+        assertEquals("updates to 0.9.0 only", read("Version" to "0.9.0").summary)
         assertNull(read("Updates" to "1", "ModelDownloads" to "1", "LocalModels" to "1").summary, "1 is the same as not set")
     }
 
@@ -60,6 +61,8 @@ class ManagedSettingsTest {
             assertContains(refusal("Server" to "https://host", name to "nope"), "setting $name ")
         }
         assertContains(refusal("LocalModels" to "0"), "setting LocalModels ")
+        assertContains(refusal("Version" to "latest"), "setting Version ")
+        assertContains(refusal("Updates" to "0", "Version" to "0.9.0"), "setting Version ", message = "one says never, the other this one")
     }
 
     @Test

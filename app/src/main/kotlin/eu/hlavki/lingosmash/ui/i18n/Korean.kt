@@ -139,6 +139,7 @@ object Korean : Texts {
     override val originalAbove = "각 문단 뒤에 번역문"
     override val lookDaily = "매일 새 버전 확인"
     override val asksGitHubDaily = "하루에 한 번 GitHub에서 확인합니다"
+    override fun onlyVersion(version: String) = "${version}만"
     override val setByOrganisation = "조직에서 설정함"
     override val translateWith = "번역 방법"
     override val aServer = "서버"
@@ -179,6 +180,8 @@ object Korean : Texts {
     override val noBuildHere = "이 컴퓨터용 빌드가 없습니다."
     override fun cannotUpdateItself(obstacle: String) = "이 사본은 스스로 업데이트할 수 없습니다: $obstacle."
     override fun latestVersion(current: String) = "LingoSmash ${current}은(는) 최신 버전입니다."
+    override fun versionIsSet(version: String, current: String) =
+        "현재 LingoSmash ${current}입니다. 조직에서 설정한 버전 ${version}은(는) 더 최신 버전이 아닙니다."
     override fun checkFailed(message: String) = "새 버전을 확인할 수 없습니다: $message."
     override val noVersionToCompare = "이 빌드에는 비교할 버전이 없습니다."
     override val lookingForUpdate = "업데이트를 찾는 중…"

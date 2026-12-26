@@ -139,6 +139,7 @@ object ChineseSimplified : Texts {
     override val originalAbove = "每段原文后接其译文"
     override val lookDaily = "每天检查新版本"
     override val asksGitHubDaily = "每天向 GitHub 查询一次"
+    override fun onlyVersion(version: String) = "仅 $version"
     override val setByOrganisation = "由你所在的组织设置"
     override val translateWith = "翻译方式"
     override val aServer = "服务器"
@@ -179,6 +180,8 @@ object ChineseSimplified : Texts {
     override val noBuildHere = "没有适用于这台电脑的构建。"
     override fun cannotUpdateItself(obstacle: String) = "此副本无法自行更新：$obstacle。"
     override fun latestVersion(current: String) = "LingoSmash $current 是最新版本。"
+    override fun versionIsSet(version: String, current: String) =
+        "当前为 LingoSmash $current。你所在的组织设置了版本 $version，该版本不比当前版本新。"
     override fun checkFailed(message: String) = "无法检查新版本：$message。"
     override val noVersionToCompare = "此构建没有可比较的版本号。"
     override val lookingForUpdate = "正在查找更新…"

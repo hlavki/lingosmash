@@ -228,6 +228,24 @@ class InstallerTest {
     }
 
     @Test
+    fun `a new version that is not the one the organisation sets does not install itself`() {
+        val setup = Setup()
+        val managed = ManagedSettings(version = Version.parse("0.9.0"))
+        fun install(version: String) = Installer.install(
+            managed, setup.staged, setup.launcher, gone(), log = {}, platform = LINUX, version = Version.parse(version),
+        ) { command ->
+            setup.started.add(command)
+            if ("--update-done" in command) Files.writeString(setup.update.resolve("started"), "ok")
+            FakeProcess(true)
+        }
+        assertEquals(1, install("1.0.0"))
+        assertTrue(Files.exists(setup.root.resolve("lib/app/old.jar")))
+        assertEquals("your organisation has set that LingoSmash is updated to 0.9.0 only", setup.started.single().last())
+        assertEquals(0, install("0.9.0"))
+        assertTrue(Files.exists(setup.root.resolve("lib/app/new.jar")))
+    }
+
+    @Test
     fun `a usual start clears what an interrupted update left`() {
         val setup = Setup()
         Files.createDirectories(setup.installation.aside.resolve("lib"))
@@ -294,6 +312,11 @@ class InstallerTest {
         // where the organisation has updates off, one that is here already is not unpacked again
         val off = assertFailsWith<Failure> { Installer.stage(ManagedSettings(updates = false), release, asset, base, updates, app, 4242) }
         assertContains(off.message!!, "your organisation has set")
+        // nor a release that is not the version it sets
+        val other = assertFailsWith<Failure> {
+            Installer.stage(ManagedSettings(version = Version.parse("0.2.9")), release, asset, base, updates, app, 4242)
+        }
+        assertContains(other.message!!, "updated to 0.2.9 only")
 
         // a download that is not the file update.json names is not unpacked
         val wrong = ReleaseAsset("lingosmash-linux-x86_64.tar.gz", bytes.size.toLong(), "0".repeat(64), install = install)

@@ -140,6 +140,7 @@ object Japanese : Texts {
     override val originalAbove = "各段落の後にその訳文"
     override val lookDaily = "新しいバージョンを毎日確認"
     override val asksGitHubDaily = "1日1回、GitHubに問い合わせます"
+    override fun onlyVersion(version: String) = "${version}のみ"
     override val setByOrganisation = "組織によって設定されています"
     override val translateWith = "翻訳方法"
     override val aServer = "サーバー"
@@ -181,6 +182,8 @@ object Japanese : Texts {
     override val noBuildHere = "このコンピューター用のビルドはありません。"
     override fun cannotUpdateItself(obstacle: String) = "このコピーは自動で更新できません：$obstacle。"
     override fun latestVersion(current: String) = "LingoSmash ${current}は最新バージョンです。"
+    override fun versionIsSet(version: String, current: String) =
+        "これは LingoSmash ${current}です。組織が設定したバージョン ${version}は、これより新しくありません。"
     override fun checkFailed(message: String) = "新しいバージョンを確認できませんでした：$message。"
     override val noVersionToCompare = "このビルドには比較できるバージョンがありません。"
     override val lookingForUpdate = "更新を探しています…"

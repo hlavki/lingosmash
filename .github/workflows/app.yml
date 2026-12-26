@@ -357,12 +357,12 @@ jobs:
           policy=/etc/lingosmash/policy.json
           d=lingosmash-linux-x86_64
           set_policy() { echo "$1" | sudo tee "$policy"; sudo chmod 644 "$policy"; }
-          # refused STATUS WORDS COMMAND...: the command ends with that exit code and says that
-          refused() {
+          # says STATUS WORDS COMMAND...: the command ends with that exit code and says that
+          says() {
               local expected="$1" words="$2" status=0; shift 2
-              "$@" > /dev/null 2> refused.txt || status=$?
-              cat refused.txt
-              [ "$status" = "$expected" ] && grep -qF "$words" refused.txt
+              "$@" > /dev/null 2> said.txt || status=$?
+              cat said.txt
+              [ "$status" = "$expected" ] && grep -qF "$words" said.txt
           }
           sudo mkdir -p -m 755 /etc/lingosmash
           set_policy '{"Server": "grpc://127.0.0.1:8070", "LocalModels": 0, "Updates": 0, "Sever": 1}'
@@ -372,18 +372,26 @@ jobs:
           grep -q "$SMOKE_MODEL_FILE" info.txt
           LINGOSMASH_SERVER=http://127.0.0.1:1 $d/lingosmash --to de "Dobrý deň, ako sa máte?" | tee out.txt
           grep -q -i 'tag\|morgen' out.txt
-          refused 2 '(no --model)' $d/lingosmash -m "$SMOKE_MODEL" --to de "Good morning"
-          refused 2 '(no LINGOSMASH_MODEL)' env LINGOSMASH_MODEL="$SMOKE_MODEL" $d/lingosmash --to de "Good morning"
-          refused 2 '(no --model)' $d/lingosmash-ui -m "$SMOKE_MODEL"
-          refused 1 'not updated from here' $d/lingosmash --check-update
+          says 2 '(no --model)' $d/lingosmash -m "$SMOKE_MODEL" --to de "Good morning"
+          says 2 '(no LINGOSMASH_MODEL)' env LINGOSMASH_MODEL="$SMOKE_MODEL" $d/lingosmash --to de "Good morning"
+          says 2 '(no --model)' $d/lingosmash-ui -m "$SMOKE_MODEL"
+          says 1 'not updated from here' $d/lingosmash --check-update
           SKIKO_RENDER_API=SOFTWARE xvfb-run -a $d/lingosmash-ui \
               --smoke-test "$PWD/window-managed.txt" --server http://127.0.0.1:1 -v || { cat window-managed.txt; exit 1; }
           cat window-managed.txt
           set_policy '{"ModelDownloads": 0}'
-          refused 1 'models are not downloaded' env LINGOSMASH_MODELS="$PWD/none" $d/lingosmash -m "$SMOKE_MODEL" --to de "Good morning"
+          says 1 'models are not downloaded' env LINGOSMASH_MODELS="$PWD/none" $d/lingosmash -m "$SMOKE_MODEL" --to de "Good morning"
           [ ! -e none ]
+          # an older release than the latest, from GitHub; one that was never made; and a contradiction
+          set_policy '{"Version": "0.7.0"}'
+          $d/lingosmash --check-update | tee update.txt
+          grep -qF '0.7.0' update.txt
+          set_policy '{"Version": "99.9.9"}'
+          says 1 'LingoSmash 99.9.9, which your organisation has set, has no update.json' $d/lingosmash --check-update
+          set_policy '{"Version": "0.7.0", "Updates": 0}'
+          says 1 'the setting Version ' $d/lingosmash --check-update
           sudo chown "$(id -u)" "$policy"
-          refused 1 "it must be root's" $d/lingosmash --info
+          says 1 "it must be root's" $d/lingosmash --info
           sudo rm -r /etc/lingosmash
       # the update, end to end: this build, offered as 99.0.0 by a web server on localhost with a signed
       # update.json, installs itself over an unpacked copy of itself and runs (app/scripts/update-smoke.sh)
@@ -492,6 +500,10 @@ jobs:
               if ($window.ExitCode -ne 2) { throw "the window did not refuse a model ($($window.ExitCode))" }
               Set-Policy Updates REG_BINARY '00'
               Test-Run 1 'neither a string nor a DWORD' @('--models')
+              # an older release than the latest, from GitHub
+              reg delete $key /v Updates /f | Out-Null
+              Set-Policy Version REG_SZ '0.7.0'
+              Test-Run 0 '0.7.0' @('--check-update')
           } finally {
               reg delete $key /f
           }
@@ -717,8 +729,8 @@ jobs:
               sudo killall cfprefsd || true
               sleep 2
           }
-          # refused STATUS WORDS COMMAND...: the command ends with that exit code and says that
-          refused() {
+          # says STATUS WORDS COMMAND...: the command ends with that exit code and says that
+          says() {
               local expected="$1" words="$2" status=0; shift 2
               "$@" > said.txt 2>&1 || status=$?
               cat said.txt
@@ -727,12 +739,15 @@ jobs:
           sudo mkdir -p "/Library/Managed Preferences"
           set_policy Server -string https://127.0.0.1:1 LocalModels -int 0 Updates -bool false
           # nobody is at that address: what is set is said first
-          refused 1 'Set by your organisation: the server https://127.0.0.1:1, no model on this computer, no updates' $d/lingosmash --info
-          refused 2 '(no --model)' $d/lingosmash -m "$SMOKE_MODEL" --to de "Good morning"
-          refused 2 '(no --model)' $d/LingoSmash.app/Contents/MacOS/lingosmash-ui -m "$SMOKE_MODEL"
-          refused 1 'not updated from here' $d/lingosmash --check-update
+          says 1 'Set by your organisation: the server https://127.0.0.1:1, no model on this computer, no updates' $d/lingosmash --info
+          says 2 '(no --model)' $d/lingosmash -m "$SMOKE_MODEL" --to de "Good morning"
+          says 2 '(no --model)' $d/LingoSmash.app/Contents/MacOS/lingosmash-ui -m "$SMOKE_MODEL"
+          says 1 'not updated from here' $d/lingosmash --check-update
           set_policy Updates -array 0
-          refused 1 'neither a string nor a whole number' $d/lingosmash --models
+          says 1 'neither a string nor a whole number' $d/lingosmash --models
+          # an older release than the latest, from GitHub
+          set_policy Version -string 0.7.0
+          says 0 '0.7.0' $d/lingosmash --check-update
           sudo rm "$plist"
           sudo killall cfprefsd || true
           defaults delete "$app"

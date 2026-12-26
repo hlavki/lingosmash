@@ -143,6 +143,7 @@ object French : Texts {
     override val originalAbove = "Chaque paragraphe, puis sa traduction"
     override val lookDaily = "Chercher les nouvelles versions chaque jour"
     override val asksGitHubDaily = "Interroge GitHub une fois par jour"
+    override fun onlyVersion(version: String) = "Seulement $version"
     override val setByOrganisation = "Défini par votre organisation"
     override val translateWith = "Traduire avec"
     override val aServer = "Un serveur"
@@ -186,6 +187,8 @@ object French : Texts {
     override val noBuildHere = "Elle n’existe pas pour cet ordinateur."
     override fun cannotUpdateItself(obstacle: String) = "Cette copie ne peut pas se mettre à jour elle-même$NB: $obstacle."
     override fun latestVersion(current: String) = "LingoSmash $current est la dernière version."
+    override fun versionIsSet(version: String, current: String) =
+        "Ceci est LingoSmash $current. Votre organisation a défini la version $version, qui n’est pas plus récente."
     override fun checkFailed(message: String) = "Impossible de chercher une nouvelle version$NB: $message."
     override val noVersionToCompare = "Cette compilation n’a pas de version à comparer."
     override val lookingForUpdate = "Recherche de la mise à jour…"

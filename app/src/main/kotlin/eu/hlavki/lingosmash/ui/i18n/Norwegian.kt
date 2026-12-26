@@ -134,6 +134,7 @@ object Norwegian : Texts {
     override val originalAbove = "Hvert avsnitt, deretter oversettelsen"
     override val lookDaily = "Se etter nye versjoner daglig"
     override val asksGitHubDaily = "Spør GitHub én gang om dagen"
+    override fun onlyVersion(version: String) = "Bare $version"
     override val setByOrganisation = "Angitt av organisasjonen din"
     override val translateWith = "Oversett med"
     override val aServer = "En server"
@@ -177,6 +178,8 @@ object Norwegian : Texts {
     override val noBuildHere = "Det finnes ingen versjon for denne datamaskinen."
     override fun cannotUpdateItself(obstacle: String) = "Denne kopien kan ikke oppdatere seg selv: $obstacle."
     override fun latestVersion(current: String) = "LingoSmash $current er den nyeste versjonen."
+    override fun versionIsSet(version: String, current: String) =
+        "Dette er LingoSmash $current. Organisasjonen din har angitt versjon $version, som ikke er nyere."
     override fun checkFailed(message: String) = "Kunne ikke se etter en ny versjon: $message."
     override val noVersionToCompare = "Dette bygget har ingen versjon å sammenligne med."
     override val lookingForUpdate = "Ser etter oppdateringen…"
