@@ -86,7 +86,7 @@ internal class SelfUpdate(
         return UpdateNotice(
             scope, current, settings,
             active = active,
-            check = { withContext(Dispatchers.IO) { Updates.check(managed, current!!, updateSource(), updateKeys()) } },
+            check = { withContext(Dispatchers.IO) { Updates.check(managed, current!!, updateSource(managed), updateKeys()) } },
             log = log,
             open = ::openInBrowser,
             // without an obstacle there is an installation, and so its launcher
@@ -100,6 +100,7 @@ internal class SelfUpdate(
             failedBefore = options.updateFailed,
             texts = texts,
             off = updatable && !managed.updates,
+            only = managed.version,
         )
     }
 
@@ -110,7 +111,7 @@ internal class SelfUpdate(
     private suspend fun handOver(app: Path, available: UpdateCheck.Available, progress: (DownloadProgress) -> Unit) {
         val command = withContext(Dispatchers.IO) {
             Installer.stage(
-                managed, available.release, available.asset!!, updateSource(), Locations.updatesDir(),
+                managed, available.release, available.asset!!, updateSource(managed), Locations.updatesDir(),
                 app, ProcessHandle.current().pid(), progress,
             )
         }
@@ -164,10 +165,10 @@ private fun smokeTestUpdate(result: Path, managed: ManagedSettings): Int {
         val installation = Installer.locate(app) ?: return fail("$app is in no installation")
         Installer.obstacle(installation)?.let { return fail(it) }
         val current = Version.parse(version()) ?: return fail("this build has no version")
-        val found = Updates.check(managed, current, updateSource(), updateKeys())
+        val found = Updates.check(managed, current, updateSource(managed), updateKeys())
         if (found !is UpdateCheck.Available) return fail("no newer version: $found")
         val asset = found.asset ?: return fail("no build for ${Updates.platform()}")
-        val command = Installer.stage(managed, found.release, asset, updateSource(), Locations.updatesDir(), app, ProcessHandle.current().pid())
+        val command = Installer.stage(managed, found.release, asset, updateSource(managed), Locations.updatesDir(), app, ProcessHandle.current().pid())
         System.err.println("lingosmash-ui: update smoke test: handing over: $command")
         Installer.startDetached(command, mapOf("LINGOSMASH_SMOKE_UPDATE" to result.toAbsolutePath().toString()))
         0

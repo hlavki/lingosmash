@@ -82,8 +82,14 @@ sealed interface UpdateCheck {
  * its signature, with nothing in them but the program's name and version.
  */
 object Updates {
-    /** Where the latest release's files are: GitHub sends releases/latest to the newest that is no pre-release. */
-    val LATEST: URI = URI("https://github.com/hlavki/lingosmash/releases/latest/download/")
+    private val RELEASES = URI("https://github.com/hlavki/lingosmash/releases/")
+
+    /**
+     * Where the files of the release of [version] are, under [releases]; without one the latest's: GitHub sends
+     * releases/latest to the newest that is no pre-release. Every release has an `update.json` of its own.
+     */
+    fun source(version: Version?, releases: URI = RELEASES): URI =
+        releases.resolve(if (version == null) "latest/download/" else "download/app/v$version/")
 
     /**
      * The public keys (X.509, base64) whose signature an `update.json` may carry. The release workflow signs with
@@ -154,23 +160,28 @@ object Updates {
         ) else UpdateCheck.UpToDate(release.version)
 
     /**
-     * Asks [base] (the latest release) whether there is a release newer than [current]: its `update.json` and
-     * `update.json.sig`, trusted only with a signature of one of [keys]. Where [managed] has updates off, nobody is asked.
+     * Asks [base] (the [source] of the version [managed] sets, else of the latest release) whether its release is newer
+     * than [current]: its `update.json` and `update.json.sig`, trusted only with a signature of one of [keys], and, where a
+     * version is set, only when they are that version's. Where updates are off, nobody is asked.
      */
-    fun check(managed: ManagedSettings, current: Version, base: URI = LATEST, keys: List<String> = KEYS, platform: String? = platform()): UpdateCheck {
+    fun check(managed: ManagedSettings, current: Version, base: URI = source(managed.version), keys: List<String> = KEYS, platform: String? = platform()): UpdateCheck {
         val client = HttpClient.newBuilder()
             .followRedirects(HttpClient.Redirect.NORMAL) // releases/latest/download/... is a redirect to the file
             .connectTimeout(Duration.ofSeconds(15))
             .proxy(ModelDownload.proxy())
             .build()
+        val asked = managed.version?.let { "LingoSmash $it, which your organisation has set," } ?: "the latest release"
         return try {
             managed.requireUpdates()
-            val json = fetch(client, base.resolve("update.json"), current)
-            val signature = fetch(client, base.resolve("update.json.sig"), current)
+            val json = fetch(client, base.resolve("update.json"), current, asked)
+            val signature = fetch(client, base.resolve("update.json.sig"), current, asked)
             if (!verified(json, String(signature, Charsets.US_ASCII), keys)) {
                 UpdateCheck.Failed("the answer about the latest version could not be verified (its signature is not LingoSmash's)")
             } else {
-                compare(current, parse(String(json, Charsets.UTF_8)), platform)
+                val release = parse(String(json, Charsets.UTF_8))
+                // the signature is LingoSmash's for every release: a redirect could hand over another one
+                managed.requireUpdateTo(release.version)
+                compare(current, release, platform)
             }
         } catch (e: Failure) {
             UpdateCheck.Failed(e.message ?: "no answer")
@@ -182,7 +193,8 @@ object Updates {
         }
     }
 
-    private fun fetch(client: HttpClient, uri: URI, current: Version): ByteArray {
+    /** The file at [uri] of the release that is [asked] for, in words. */
+    private fun fetch(client: HttpClient, uri: URI, current: Version, asked: String): ByteArray {
         val request = HttpRequest.newBuilder(uri)
             .header("User-Agent", "lingosmash/$current")
             .timeout(Duration.ofSeconds(30))
@@ -190,7 +202,7 @@ object Updates {
             .build()
         val response = client.send(request, HttpResponse.BodyHandlers.ofInputStream())
         response.body().use { body ->
-            if (response.statusCode() == 404) throw Failure("the latest release has no ${uri.path.substringAfterLast('/')} yet")
+            if (response.statusCode() == 404) throw Failure("$asked has no ${uri.path.substringAfterLast('/')} yet")
             if (response.statusCode() != 200) throw Failure("GitHub answered ${response.statusCode()} for ${uri.path.substringAfterLast('/')}")
             // a few hundred bytes; more is no update.json
             val bytes = body.readNBytes(MAX_SIZE + 1)

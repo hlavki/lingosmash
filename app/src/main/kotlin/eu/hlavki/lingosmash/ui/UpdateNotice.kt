@@ -54,6 +54,8 @@ class UpdateNotice(
     private val texts: () -> Texts = { English },
     /** Whether the organisation has updates off ([eu.hlavki.lingosmash.ManagedSettings]), which the settings say; not [active] then. */
     val off: Boolean = false,
+    /** The version the organisation has set, or null: only it is offered, and it is looked for daily without a question. */
+    val only: Version? = null,
 ) {
     /** The last check's find, with what an update needs; null before a check found one. */
     private var found: UpdateCheck.Available? = null
@@ -85,11 +87,11 @@ class UpdateNotice(
     val canInstall: Boolean get() = install != null
 
     /** A newer version that a check found, also an earlier one (remembered), or null. */
-    var available by mutableStateOf(settings.latestVersion?.let(Version::parse)?.takeIf { !off && current != null && it > current })
+    var available by mutableStateOf(settings.latestVersion?.let(Version::parse)?.takeIf { !off && current != null && it > current && (only == null || it == only) })
         private set
 
     /** Whether it looks once a day. */
-    var daily by mutableStateOf(settings.checkForUpdates == true)
+    var daily by mutableStateOf(only != null || settings.checkForUpdates == true)
         private set
 
     /** Whether the question about looking for new versions is shown. */
@@ -107,7 +109,7 @@ class UpdateNotice(
 
     /** Asks whether to look for new versions, when the user was never asked. */
     fun askIfNeeded() {
-        if (active && current != null && settings.checkForUpdates == null) asking = true
+        if (active && current != null && only == null && settings.checkForUpdates == null) asking = true
     }
 
     fun answer(yes: Boolean) {
@@ -119,6 +121,7 @@ class UpdateNotice(
     }
 
     fun toggleDaily() {
+        if (only != null) return
         daily = !daily
         settings.checkForUpdates = daily
         if (daily) scope.launch { checkIfDue() }
@@ -299,7 +302,7 @@ class UpdateNotice(
             },
         )
 
-        Outcome.UpToDate -> texts.latestVersion("$current")
+        Outcome.UpToDate -> if (only == null) texts.latestVersion("$current") else texts.versionIsSet("$only", "$current")
         is Outcome.CheckFailed -> texts.checkFailed(outcome.message)
         Outcome.NoVersion -> texts.noVersionToCompare
         is Outcome.FailedUpdate ->

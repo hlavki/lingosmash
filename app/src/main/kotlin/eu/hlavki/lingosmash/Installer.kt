@@ -102,7 +102,7 @@ object Installer {
         pid: Long,
         onProgress: (DownloadProgress) -> Unit = {},
     ): List<String> {
-        managed.requireUpdates()
+        managed.requireUpdateTo(release.version)
         val install = asset.install ?: throw Failure("LingoSmash ${release.version} cannot install itself; download it from its page")
         val folder = updates.resolve(release.version.toString())
         val source = object : ModelSource {
@@ -133,7 +133,8 @@ object Installer {
      * (process [oldPid]) as it ended: waits for it to end, moves the installation aside, copies the new one in,
      * starts it (hop 3, [finish]) and waits for it to come up. When anything fails the old version goes back
      * and is started again, told why. [start] starts a program (tests replace it); the exit code: 0 when the new
-     * version came up. Where [managed] has updates off, the old version stays and is started again.
+     * version came up. Where [managed] has updates off, or sets another version than this one ([version]), the old one
+     * stays and is started again.
      */
     fun install(
         managed: ManagedSettings,
@@ -142,6 +143,7 @@ object Installer {
         oldPid: Long,
         log: (String) -> Unit = System.err::println,
         platform: String? = Updates.platform(),
+        version: Version? = Version.parse(version()),
         start: (List<String>) -> Process = { startDetached(it) },
     ): Int {
         val installation = locate(oldApp, platform) ?: run {
@@ -170,7 +172,7 @@ object Installer {
         }
         // the old version may be one that does not know these settings
         try {
-            managed.requireUpdates()
+            managed.requireUpdateTo(version)
         } catch (e: Failure) {
             return failed("${e.message}")
         }

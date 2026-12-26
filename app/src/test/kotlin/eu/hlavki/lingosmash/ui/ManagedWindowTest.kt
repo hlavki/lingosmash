@@ -13,12 +13,15 @@ import eu.hlavki.lingosmash.Fit
 import eu.hlavki.lingosmash.KnownModel
 import eu.hlavki.lingosmash.ManagedSettings
 import eu.hlavki.lingosmash.ModelChoice
+import eu.hlavki.lingosmash.Release
+import eu.hlavki.lingosmash.ReleaseAsset
 import eu.hlavki.lingosmash.UpdateCheck
 import eu.hlavki.lingosmash.Verdict
 import eu.hlavki.lingosmash.Version
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.io.TempDir
@@ -152,5 +155,46 @@ class ManagedWindowTest {
         onNodeWithText("Look for new versions daily").assertExists()
         onNodeWithText("Set by your organisation").assertExists()
         onNodeWithText("Asks GitHub once a day").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the version that is set is looked for daily without a question, and no other is offered`() = runComposeUiTest {
+        memory.latestVersion = "9.0.0"
+        memory.checkForUpdates = false
+        var checks = 0
+        var installed: Version? = null
+        val only = Version.parse("0.9.0")!!
+        val asset = ReleaseAsset("x.tar.gz", 1, "0".repeat(64), install = listOf("x"))
+        val updates = UpdateNotice(
+            scope, Version.parse("0.8.0"), memory, active = true, only = only,
+            check = { checks++; UpdateCheck.Available(Release(only, "", emptyMap()), asset) },
+            install = { available, _ -> installed = available.release.version },
+        )
+        assertNull(updates.available, "9.0.0 was found before a version was set")
+        val watching = scope.launch { updates.watch(firstDelay = 0) }
+        waitUntil(timeoutMillis = 10_000) { checks == 1 }
+        watching.cancel()
+        assertEquals(only, updates.available)
+        assertNull(installed, "installing is the user's click")
+        updates.toggleDaily()
+        assertTrue(updates.daily)
+        show(SettingsPage.GENERAL, updates = updates)
+        onNodeWithText("Only 0.9.0").assertExists()
+        onNodeWithText("Set by your organisation").assertExists()
+        memory.checkForUpdates = null
+        updates.askIfNeeded()
+        assertFalse(updates.asking)
+        updates.update()
+        assertEquals(only, installed)
+    }
+
+    @Test
+    fun `where the version that is set is not newer the check says which it is, and not that this is the latest`() {
+        val updates = UpdateNotice(
+            scope, Version.parse("0.9.1"), memory, active = true, only = Version.parse("0.9.0"),
+            check = { UpdateCheck.UpToDate(Version.parse("0.9.0")!!) },
+        )
+        updates.checkNow()
+        assertEquals("This is LingoSmash 0.9.1. Your organisation has set version 0.9.0, which is not newer.", updates.outcome)
     }
 }

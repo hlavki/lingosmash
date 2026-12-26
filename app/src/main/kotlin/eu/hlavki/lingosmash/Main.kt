@@ -493,14 +493,19 @@ private fun checkUpdate(managed: ManagedSettings, out: PrintStream) {
     managed.requireUpdates()
     val current = Version.parse(version())
         ?: throw Failure("this build has no version (it is not packaged), so there is nothing to compare; lingosmash --version")
-    when (val result = Updates.check(managed, current, updateSource(), updateKeys())) {
+    when (val result = Updates.check(managed, current, updateSource(managed), updateKeys())) {
         is UpdateCheck.Available -> {
             val build = if (result.asset == null) " (it has no build for this computer)" else ""
             out.println("LingoSmash ${result.release.version} is available$build; this is $current. ${Updates.notesOf(result.release.version)}")
         }
 
-        is UpdateCheck.UpToDate ->
-            out.println(if (result.latest == current) "LingoSmash $current is the latest version" else "LingoSmash $current is newer than the latest release, ${result.latest}")
+        is UpdateCheck.UpToDate -> out.println(
+            when {
+                managed.version != null -> "this is LingoSmash $current; your organisation has set ${managed.version}, which is not newer"
+                result.latest == current -> "LingoSmash $current is the latest version"
+                else -> "LingoSmash $current is newer than the latest release, ${result.latest}"
+            },
+        )
 
         is UpdateCheck.Failed -> throw Failure("cannot check for a new version: ${result.message}")
     }
@@ -514,9 +519,9 @@ internal fun updateKeys(): List<String> =
     System.getProperty("lingosmash.updates.key")?.takeIf { System.getProperty("lingosmash.updates.url") != null }?.let(::listOf)
         ?: Updates.KEYS
 
-/** Where releases are looked for: the latest on GitHub, or `-Dlingosmash.updates.url` (a test's own server). */
-internal fun updateSource(): java.net.URI =
-    System.getProperty("lingosmash.updates.url")?.let { java.net.URI(it.trimEnd('/') + "/") } ?: Updates.LATEST
+/** Where releases are looked for: on GitHub the latest, or the version [managed] sets; or `-Dlingosmash.updates.url` (a test's own server). */
+internal fun updateSource(managed: ManagedSettings): java.net.URI =
+    System.getProperty("lingosmash.updates.url")?.let { java.net.URI(it.trimEnd('/') + "/") } ?: Updates.source(managed.version)
 
 /** `--remove-model MODEL`, or `--remove-model old`: the files of earlier versions. */
 private fun removeModel(id: String, out: PrintStream) {

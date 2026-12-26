@@ -143,6 +143,7 @@ object Slovak : Texts {
     override val originalAbove = "Každý odsek a za ním jeho preklad"
     override val lookDaily = "Denne hľadať nové verzie"
     override val asksGitHubDaily = "Raz denne sa opýta GitHubu"
+    override fun onlyVersion(version: String) = "Len $version"
     override val setByOrganisation = "Nastavila vaša organizácia"
     override val translateWith = "Prekladať bude"
     override val aServer = "Server"
@@ -186,6 +187,8 @@ object Slovak : Texts {
     override val noBuildHere = "Pre tento počítač nemá zostavenie."
     override fun cannotUpdateItself(obstacle: String) = "Táto kópia sa nedokáže aktualizovať sama: $obstacle."
     override fun latestVersion(current: String) = "LingoSmash $current je najnovšia verzia."
+    override fun versionIsSet(version: String, current: String) =
+        "Toto je LingoSmash $current. Vaša organizácia nastavila verziu $version, ktorá nie je novšia."
     override fun checkFailed(message: String) = "Nepodarilo sa zistiť, či je k dispozícii nová verzia: $message."
     override val noVersionToCompare = "Toto zostavenie nemá verziu na porovnanie."
     override val lookingForUpdate = "Hľadá sa aktualizácia…"

@@ -185,11 +185,13 @@ private fun GeneralPage(menu: WindowMenu, updates: UpdateNotice?, translator: Tr
             }
         }
         add { SwitchSetting(texts.keepOriginal, texts.originalAbove, menu.bilingualDocuments, menu::toggleBilingualDocuments) }
-        if (updates != null && updates.active) add {
+        if (updates != null && updates.active && updates.only == null) add {
             SwitchSetting(texts.lookDaily, texts.asksGitHubDaily, updates.daily, updates::toggleDaily)
         }
-        if (updates != null && updates.off) add {
-            Setting(texts.lookDaily, texts.setByOrganisation) { Text(texts.no, style = MaterialTheme.typography.bodyLarge) }
+        if (updates != null && (updates.off || (updates.active && updates.only != null))) add {
+            Setting(texts.lookDaily, texts.setByOrganisation) {
+                Text(updates.only?.let { texts.onlyVersion("$it") } ?: texts.no, style = MaterialTheme.typography.bodyLarge)
+            }
         }
     }
     settings.forEachIndexed { i, setting ->
