@@ -53,7 +53,8 @@ class ManagedSettings(
     /**
      * The address of the server to translate with, null for a model on this computer: [LlamaServer.urlOf] of what the
      * user gives, `--server` ([option]), `--model` ([model]) and the environment, as far as it is the user's to choose.
-     * [server] takes the place of `--server` and `$LINGOSMASH_SERVER`; a model is a usage error where none may run.
+     * [server] takes the place of `--server` and `$LINGOSMASH_SERVER`. Where models may run here, one that is named, also by
+     * `$LINGOSMASH_MODEL`, goes before it; where none may, it is a usage error.
      */
     fun serverUrl(option: String?, model: String?, env: Map<String, String> = System.getenv()): String? {
         if (!localModels) {
@@ -61,7 +62,9 @@ class ManagedSettings(
             if (!env["LINGOSMASH_MODEL"].isNullOrEmpty()) throw usageError("$SERVER_ONLY (no LINGOSMASH_MODEL)")
         }
         val given = LlamaServer.urlOf(option, model, env)
-        return if (model == null) server ?: given else given
+        if (server == null) return given
+        val namesModel = model != null || (option == null && !env["LINGOSMASH_MODEL"].isNullOrEmpty())
+        return server.takeUnless { namesModel }
     }
 
     /** Whether `--server` ([option]) names a server that gives way to [server]. */
