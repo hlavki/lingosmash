@@ -116,6 +116,12 @@ without `Server`. A program that went on as if nothing were set would do what th
   there by an administrator inherits all of it. So a user reads these settings and cannot write them. The packaged
   programs found the key, a string, a DWORD and an unknown name in it, refused a value of another type, and saw nothing
   once it was removed.
+- **Ubuntu 24.04**: the packaged programs obeyed a `policy.json` of root's in `/etc/lingosmash`, translated with the
+  LingoSmash server it named, and stopped once the file belonged to another user. With `Version` `0.7.0` the check found that
+  release on GitHub, not the newer 0.8.0.
+- **macOS 15**: the bundle's identifier is `eu.hlavki.lingosmash`, and a value in the user's own preferences does not
+  count. Whether a property list in `/Library/Managed Preferences` does was not seen yet: `sudo defaults write` left no
+  file there, and the next run got no runner.
 
 ## Decided when it was built
 
