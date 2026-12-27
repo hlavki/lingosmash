@@ -14,7 +14,7 @@
 # field of UiOptions, so all of them are registered, the options a new version adds included; the tables of the
 # languages' names, which a window reads only in a language other than English; and the JDK's normalization
 # data, which the language list reads only when it is opened (its search ignores accents, its order is a
-# Collator's).
+# Collator's); and String as something to serialize, as AWT hands the window a text that it copied itself.
 #
 # The result is target/native-ui: the executable, the JDK libraries native-image puts beside it (libawt*.so,
 # libfontmanager.so, ...), and lib/libjawt.so from the GraalVM, which Skia loads from java.home/lib and

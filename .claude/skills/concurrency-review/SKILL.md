@@ -19,7 +19,7 @@ timing bugs pass them.
 | `Generator` implementations | `LocalGenerator` checks nothing itself: cancellation arrives as the exception `onText` throws (`job.ensureActive()` in `OverGenerator`'s generator, at every token). `LlamaServer` closes the HTTP body on that exception, which drops the connection and stops the server. |
 | `LingoSmashServer` | One gRPC call per translation, or per 20,000 characters of a document, inside a `Context.CancellableContext`: the exception `onPiece` throws, `abort` from another thread and its own watchdog all cancel that context, and the server sees the call go and stops its llama-server. |
 | `ui/SingleInstance` | A daemon thread accepts on a Unix socket and hands words to a `Channel`. |
-| `ui/DoubleCopy` | A `wl-paste --watch` child process and its reader thread; destroyed by a shutdown hook. |
+| `ui/DoubleCopy` | A `wl-paste --watch` child process and its reader thread; destroyed by a shutdown hook. Under X11 a daemon thread that waits in `XNextEvent` on a connection only it uses (`X11Clipboard`). |
 | `ModelDownload` | One download per model across processes: an OS lock (`FileChannel.lock`) on a lock file next to the `.part`; the file is deleted in `finally`, the lock dies with its process. |
 | `SystemCheck.bandwidth` | A fixed pool of N threads reading one array, shut down in `finally`. |
 | `ui/TranslatorApp` | One loop, keyed on `Unit`, takes every `Request` from the channel on the UI thread: later starts, the tray, the clipboard watcher and an update only send. |

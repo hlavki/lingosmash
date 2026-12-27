@@ -241,7 +241,7 @@ private fun startChoice(options: UiOptions, server: ServerAddress?, memory: Wind
 private fun watchDoubleCopy(options: UiOptions, requests: SendChannel<Request>, log: (String) -> Unit): Boolean {
     if (options.noDoubleCopy || (options.isSmokeTest && !options.smokeTestDoubleCopy)) return false
     val watching = watchForDoubleCopy { requests.trySend(Request.Translate(it)) }
-    log(if (watching) "watching the clipboard for Ctrl+C+C" else "no Ctrl+C+C: on Linux that needs a Wayland session and wl-paste")
+    log(if (watching) "watching the clipboard for Ctrl+C+C" else "no Ctrl+C+C: on Linux that needs wl-paste under Wayland, libXfixes under X11")
     return watching
 }
 

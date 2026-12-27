@@ -1,7 +1,9 @@
 package eu.hlavki.lingosmash.ui
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DoubleCopyTest {
@@ -46,5 +48,34 @@ class DoubleCopyTest {
         assertFalse(detector.isSecond("text", 300))
         assertFalse(detector.isSecond("", 400))
         assertFalse(detector.isSecond("text", 500))
+    }
+
+    @Test
+    fun `on Linux wl-paste watches a Wayland session and the X server an X11 one`() {
+        val wayland = mapOf("WAYLAND_DISPLAY" to "wayland-0", "DISPLAY" to ":0", "XDG_SESSION_TYPE" to "wayland")
+        assertEquals(LinuxClipboardWatch.WL_PASTE, linuxClipboardWatch(wayland, hasWlPaste = true))
+        for (session in listOf(mapOf("DISPLAY" to ":0"), mapOf("DISPLAY" to ":0", "XDG_SESSION_TYPE" to "x11", "WAYLAND_DISPLAY" to ""))) {
+            assertEquals(LinuxClipboardWatch.X11, linuxClipboardWatch(session, hasWlPaste = true), "$session")
+        }
+        assertNull(linuxClipboardWatch(emptyMap(), hasWlPaste = true))
+    }
+
+    @Test
+    fun `a Wayland session is not watched through its X server`() {
+        assertNull(linuxClipboardWatch(mapOf("WAYLAND_DISPLAY" to "wayland-0", "DISPLAY" to ":0"), hasWlPaste = false))
+        assertNull(linuxClipboardWatch(mapOf("XDG_SESSION_TYPE" to "wayland", "DISPLAY" to ":0"), hasWlPaste = false))
+    }
+
+    @Test
+    fun `a copy whose text was refused because of the next one is read again`() {
+        val answers = mutableListOf(null, "Good morning")
+        assertEquals("Good morning", copiedText({ answers.removeFirst() }, overtaken = { true }))
+    }
+
+    @Test
+    fun `a copy that is no text is read once`() {
+        var reads = 0
+        assertNull(copiedText({ reads++; null }, overtaken = { false }))
+        assertEquals(1, reads)
     }
 }
