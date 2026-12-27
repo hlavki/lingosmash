@@ -454,7 +454,7 @@ jobs:
           findstr /c:"Bratislava" out.txt > nul || exit /b 1
           if defined CONSOLE (chcp | findstr /c:"437" > nul || (echo the console's code page was not set back & exit /b 1))
       # drawn by Skia in software: the runner has no graphics card; Ctrl+C+C: the test copies a text twice; the
-      # tray: its icon in the notification area, and a click on it that reaches the window
+      # tray: its icon in the notification area, a message by it, and a click on it that reaches the window
       - name: Window
         timeout-minutes: 10
         shell: pwsh

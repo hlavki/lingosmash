@@ -65,6 +65,19 @@ interface DBusMenu : DBusInterface {
     class LayoutUpdated(path: String, val revision: UInt32, val parent: Int) : DBusSignal(path, revision, parent)
 }
 
+/** The desktop's messages, which on Linux are no part of the tray: a service of their own on the same bus. */
+@Suppress("FunctionName")
+@DBusInterfaceName("org.freedesktop.Notifications")
+interface Notifications : DBusInterface {
+    fun GetCapabilities(): List<String>
+
+    /** Shows a message and returns its id; an [expireTimeout] of -1 leaves its time to the desktop. */
+    fun Notify(
+        appName: String, replacesId: UInt32, appIcon: String, summary: String, body: String,
+        actions: List<String>, hints: Map<String, Variant<*>>, expireTimeout: Int,
+    ): UInt32
+}
+
 /** `(iiay)`: an icon of [width] x [height] pixels, ARGB32 in network byte order. */
 class Pixmap(
     @field:Position(0) @JvmField val width: Int,
@@ -116,6 +129,15 @@ class LinuxTray private constructor(private val connection: DBusConnection, priv
     override fun simulateClick() {
         connection.getRemoteObject(name, ITEM_PATH, StatusNotifierItem::class.java).Activate(0, 0)
     }
+
+    override fun show(message: TrayMessage) {
+        val desktop = connection.getRemoteObject(NOTIFICATIONS, NOTIFICATIONS_PATH, Notifications::class.java)
+        // where the text may have markup, a file called "a<b>.docx" would lose a part of its name
+        val body = if ("body-markup" in desktop.GetCapabilities()) escaped(message.text) else message.text
+        desktop.Notify("LingoSmash", UInt32(0), "", message.title, body, emptyList(), emptyMap(), -1)
+    }
+
+    private fun escaped(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
     override fun relabel() {
         connection.sendMessage(DBusMenu.LayoutUpdated(MENU_PATH, menu.relabel(), 0))
@@ -242,6 +264,8 @@ class LinuxTray private constructor(private val connection: DBusConnection, priv
     companion object {
         const val ITEM_PATH = "/StatusNotifierItem"
         const val MENU_PATH = "/MenuBar"
+        private const val NOTIFICATIONS = "org.freedesktop.Notifications"
+        private const val NOTIFICATIONS_PATH = "/org/freedesktop/Notifications"
         private const val STATUS_NOTIFIER_ITEM = "org.kde.StatusNotifierItem"
         private const val WATCHER = "org.kde.StatusNotifierWatcher"
         /** The sizes the desktop chooses from; Plasma's panel takes 22 to 32 pixels at a scale of 1. */

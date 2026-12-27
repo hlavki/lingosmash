@@ -54,6 +54,7 @@ object Danish : Texts {
     override fun notWhollyTranslated(paragraphs: Int) = "$paragraphs afsnit er ikke fuldt oversat"
     override val open = "Åbn"
     override val showInFolder = "Vis i mappe"
+    override val notTranslated = "Kunne ikke oversættes. Vinduet viser hvorfor."
     override val tryAgain = "Prøv igen"
     override fun takeOffList(name: String) = "Fjern $name fra listen"
 

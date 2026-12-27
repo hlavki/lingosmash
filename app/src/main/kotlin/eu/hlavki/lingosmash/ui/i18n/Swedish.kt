@@ -56,6 +56,7 @@ object Swedish : Texts {
         "$paragraphs ${if (paragraphs == 1) "stycke är inte helt översatt" else "stycken är inte helt översatta"}"
     override val open = "Öppna"
     override val showInFolder = "Visa i mappen"
+    override val notTranslated = "Kunde inte översättas. Fönstret visar varför."
     override val tryAgain = "Försök igen"
     override fun takeOffList(name: String) = "Ta bort $name från listan"
 

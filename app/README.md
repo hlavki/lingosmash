@@ -541,7 +541,8 @@ them without a display.
   file. A text typed meanwhile goes first: the document's paragraph under way stops at its next token and is begun
   again after it. On a LingoSmash server neither waits: the document has a connection of its own. A document that already is in the target goes into the second language: the start of its longest
   paragraph is translated first and shows it, as a typed text does. Another model chosen before a document is finished
-  ends it, and Try again starts it with the new one. Closing the window to the tray lets documents go on; Quit does not
+  ends it, and Try again starts it with the new one. Closing the window to the tray lets documents go on, and the tray
+  tells of each that ends while the window is hidden (see Tray icon); Quit does not
   wait for them. There is no library for the window's part of this: Compose takes the drop, AWT opens the dialog, and
   `Desktop` or `xdg-open` the file. Tried with a real drag from another program, the dialog and both buttons on a
   virtual X display (Xvfb, icewm); not under Wayland, on Windows or macOS.
@@ -557,7 +558,13 @@ them without a display.
   cannot start (no StatusNotifierWatcher on the bus; the experimental native window): AWT draws its menu
   itself, with Java's fonts, on Linux through XEmbed and xembedsniproxy. `LinuxTrayTest` runs the Linux tray
   on a bus of its own with a stand-in watcher; on Plasma here `busctl` read its icon and menu, and its Quit
-  ended the window; the build on GitHub starts the Windows tray and clicks its icon (`--smoke-test-tray`).
+  ended the window; the build on GitHub starts the Windows tray, has it show a message and clicks its icon (`--smoke-test-tray`).
+  **A document that ends while the window is hidden** is told of in a message: its name, and where the translation is or that there
+  is none. Why it failed is said in the window only: the desktop keeps its messages, and an error may quote the document. On
+  Linux the desktop's notifications show it (`org.freedesktop.Notifications`, on the tray's connection to the bus),
+  on Windows the tray's icon (`Shell_NotifyIconW`), elsewhere Compose's tray, which is AWT's. A desktop without
+  notifications shows nothing. On Windows the build on GitHub sees only that the system takes the message; on macOS, and with
+  AWT's tray on Linux, it was not tried.
 - **Ctrl+C+C** (Cmd+C+C on macOS). Copying the same text twice within 0.9 s shows its translation in a small
   popup (`TranslationPopup.kt`): borderless, above the other windows, a tool window without a button in the
   taskbar, with both languages (the text's as in the window), the translation as it comes ("Translating…" until its first words, never
@@ -872,9 +879,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 574 tests: 132 in `../core` (languages, prompts, a glossary's terms in a text,
+`./mvnw -pl app -am verify` (in the repository root) runs 579 tests: 132 in `../core` (languages, prompts, a glossary's terms in a text,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 442 in 55 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
+which need nothing, and 447 in 56 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
@@ -953,8 +960,8 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   Oracle GraalVM 25 (in a container here, directly on GitHub), and are tried only by the smoke tests of the
   build on GitHub. It was not run on a CPU without
   AVX2, and the distribution was not run outside containers on this machine.
-- Documents: the window tells nobody that a document is finished while it is in the tray,
-  and one under way does not survive the program's end. Text in charts, SmartArt and comments stays
+- Documents: one under way does not survive the program's end, and a click on the tray's message of a finished one does
+  not open it. Text in charts, SmartArt and comments stays
   as it is, and the proofing language is not changed. The translations were not opened in Word. A PDF is not
   translated into a PDF, and a scan not at all (no text recognition).
 - A glossary: not in the window, not on a LingoSmash server, not with TranslateGemma. One file at a time, for one direction, and

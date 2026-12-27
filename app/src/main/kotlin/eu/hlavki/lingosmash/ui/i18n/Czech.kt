@@ -64,6 +64,7 @@ object Czech : Texts {
     override fun notWhollyTranslated(paragraphs: Int) = "odstavce nepřeložené do konce: $paragraphs"
     override val open = "Otevřít"
     override val showInFolder = "Zobrazit ve složce"
+    override val notTranslated = "Nepodařilo se přeložit. Důvod je v okně."
     override val tryAgain = "Zkusit znovu"
     override fun takeOffList(name: String) = "Odebrat $name ze seznamu"
 

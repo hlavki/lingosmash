@@ -20,8 +20,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ApplicationScope
+import androidx.compose.ui.window.Notification
 import androidx.compose.ui.window.Tray
+import androidx.compose.ui.window.TrayState
 import androidx.compose.ui.window.isTraySupported
+import androidx.compose.ui.window.rememberTrayState
 import eu.hlavki.lingosmash.KnownModel
 import eu.hlavki.lingosmash.Locations
 import eu.hlavki.lingosmash.ModelChoice
@@ -32,10 +35,12 @@ import eu.hlavki.lingosmash.ui.i18n.LocalTexts
 import eu.hlavki.lingosmash.ui.i18n.Texts
 import eu.hlavki.lingosmash.ui.i18n.WindowLanguage
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -106,13 +111,19 @@ internal fun ApplicationScope.TranslatorApp(
         updates.askIfNeeded()
     }
 
+    // Compose's tray shows its messages through this; one without that tray shows none
+    val composeTray = rememberTrayState()
     val currentState by rememberUpdatedState(state)
     val documents = remember {
         Documents(
             engine, scope,
             // none between two models: until the next composition, `model` is still the one before
             model = { currentModel.takeIf { currentState === engine.state.value } },
-            askForFiles = ::askForDocuments, openFile = ::openFile, openFolderOf = ::showInFolder, log = log,
+            askForFiles = ::askForDocuments, openFile = ::openFile, openFolderOf = ::showInFolder,
+            ended = { document ->
+                messageAbout(document, windows.visible, texts())?.let { showByTray(it, nativeTray, composeTray, scope, log) }
+            },
+            log = log,
         )
     }
 
@@ -163,7 +174,7 @@ internal fun ApplicationScope.TranslatorApp(
 
     CompositionLocalProvider(LocalTexts provides language.texts) {
         // with the system's own tray there is no second one
-        if (nativeTray == null && isTraySupported) ComposeTray(options.trayIcon, trayActions, onClick = windows::show)
+        if (nativeTray == null && isTraySupported) ComposeTray(options.trayIcon, composeTray, trayActions, onClick = windows::show)
 
         TranslatorWindow(windows, hidesToTray = nativeTray != null || isTraySupported, quit = ::quit, scale = scale, dark = dark) {
             // Read here, in the window's own composition: when the model is ready, the window can be drawn before
@@ -291,12 +302,25 @@ private fun windowMenu(
     language = language,
 )
 
+/** Shows [message] by the tray there is: the system's own ([native]), else Compose's. */
+private fun showByTray(message: TrayMessage, native: NativeTray?, compose: TrayState, scope: CoroutineScope, log: (String) -> Unit) {
+    if (native == null) return compose.sendNotification(Notification(message.title, message.text))
+    scope.launch(Dispatchers.IO) {
+        try {
+            native.show(message)
+            log("the desktop was told of a document")
+        } catch (e: Exception) {
+            log("the desktop shows no messages: ${e.javaClass.simpleName}")
+        }
+    }
+}
+
 /**
  * Compose's icon in the tray, with the menu AWT draws: where the system has none of its own for the window
  * ([startNativeTray]). [kind] is `--tray-icon`.
  */
 @Composable
-private fun ApplicationScope.ComposeTray(kind: TrayIcon, actions: TrayActions, onClick: () -> Unit) {
+private fun ApplicationScope.ComposeTray(kind: TrayIcon, state: TrayState, actions: TrayActions, onClick: () -> Unit) {
     val density = LocalDensity.current
     val texts = LocalTexts.current
     val systemDark = isSystemInDarkTheme()
@@ -310,6 +334,7 @@ private fun ApplicationScope.ComposeTray(kind: TrayIcon, actions: TrayActions, o
     }
     Tray(
         icon = icon,
+        state = state,
         tooltip = "LingoSmash",
         onAction = onClick,
         menu = {

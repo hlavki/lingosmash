@@ -17,6 +17,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -126,6 +127,51 @@ class LinuxTrayTest {
                     assertContentEquals(listOf("Otvoriť prekladač", "Preložiť schránku", "-", "Ukončiť"), after.b.children.map(::labelOf))
                     val tooltip = item.GetAll("org.kde.StatusNotifierItem").getValue("ToolTip").value
                     assertContains(tooltipText(tooltip), Slovak.descriptor)
+                }
+            }
+        }
+    }
+
+    /** A stand-in for the desktop's messages, which keeps what it is asked to show. */
+    private class Desktop(private val capabilities: List<String>) : Notifications {
+        val shown = LinkedBlockingQueue<Pair<String, String>>()
+
+        override fun GetCapabilities() = capabilities
+
+        override fun Notify(
+            appName: String, replacesId: UInt32, appIcon: String, summary: String, body: String,
+            actions: List<String>, hints: Map<String, Variant<*>>, expireTimeout: Int,
+        ): UInt32 {
+            shown.add(summary to body)
+            return UInt32(1)
+        }
+
+        override fun getObjectPath() = "/org/freedesktop/Notifications"
+    }
+
+    @Test
+    fun `a message reaches the desktop, with a file's name whole also where the text has markup`() {
+        if (!System.getProperty("os.name").startsWith("Linux")) return
+        val message = TrayMessage("a<b>.docx", "Saved as a<b> & c.sk.docx")
+        for ((capabilities, text) in listOf(
+            listOf("body") to "Saved as a<b> & c.sk.docx",
+            listOf("body", "body-markup") to "Saved as a&lt;b&gt; &amp; c.sk.docx",
+        )) {
+            val address = "unix:path=${createTempDirectory("lingosmash-bus")}/bus"
+            EmbeddedDBusDaemon("$address,listen=true").use { daemon ->
+                daemon.startInBackgroundAndWait(10_000)
+                DBusConnectionBuilder.forAddress(address).withShared(false).build().use { bus ->
+                    bus.requestBusName("org.kde.StatusNotifierWatcher")
+                    bus.exportObject("/StatusNotifierWatcher", Watcher())
+                    val image = { size: Int -> BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB) }
+                    LinuxTray.start(image, TrayActions(open = {}, translateClipboard = {}, quit = {}), address).use { tray ->
+                        assertFailsWith<Exception>("nobody shows messages yet") { tray.show(message) }
+                        val desktop = Desktop(capabilities)
+                        bus.requestBusName("org.freedesktop.Notifications")
+                        bus.exportObject("/org/freedesktop/Notifications", desktop)
+                        tray.show(message)
+                        assertEquals("a<b>.docx" to text, desktop.shown.poll(5, TimeUnit.SECONDS))
+                    }
                 }
             }
         }

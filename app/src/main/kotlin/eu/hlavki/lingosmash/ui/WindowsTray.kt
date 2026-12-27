@@ -47,6 +47,12 @@ class WindowsTray private constructor(
         Win32.postMessage.invoke(window, WM_TRAY, 0L, WM_LBUTTONUP.toLong())
     }
 
+    override fun show(message: TrayMessage) = Arena.ofConfined().use { local ->
+        check(!closed && Win32.shellNotifyIcon.invoke(NIM_MODIFY, balloon(local, window, message)) as Int != 0) {
+            "Shell_NotifyIconW refused the message"
+        }
+    }
+
     // the menu is made anew at each opening: nothing to do
     override fun relabel() {}
 
@@ -284,10 +290,12 @@ class WindowsTray private constructor(
         private const val WM_CLOSE_TRAY = 0x8002 // WM_APP + 2: close()
         private const val WS_EX_TOOLWINDOW = 0x00000080
         private const val NIM_ADD = 0
+        private const val NIM_MODIFY = 1
         private const val NIM_DELETE = 2
         private const val NIF_MESSAGE = 0x1
         private const val NIF_ICON = 0x2
         private const val NIF_TIP = 0x4
+        private const val NIF_INFO = 0x10
         private const val MF_STRING = 0x0
         private const val MF_SEPARATOR = 0x800
         private const val TPM_RIGHTBUTTON = 0x0002
@@ -299,6 +307,28 @@ class WindowsTray private constructor(
         private const val WNDCLASSEX_SIZE = 80L
         private const val MSG_SIZE = 48L
         private const val NOTIFYICONDATA_SIZE = 976L
+
+        /**
+         * A NOTIFYICONDATAW that shows [message] at the icon of [window] and changes nothing else of it. It is not the
+         * tray's own, which adds the icon again when Explorer starts again: the message would come again with it.
+         */
+        internal fun balloon(arena: Arena, window: MemorySegment, message: TrayMessage): MemorySegment {
+            val data = arena.allocate(NOTIFYICONDATA_SIZE)
+            data.set(JAVA_INT, 0, NOTIFYICONDATA_SIZE.toInt())
+            data.set(ADDRESS, 8, window)
+            data.set(JAVA_INT, 16, 1)
+            data.set(JAVA_INT, 20, NIF_INFO)
+            putText(data, 304, 256, message.text) // szInfo
+            putText(data, 820, 64, message.title) // szInfoTitle
+            return data
+        }
+
+        /** Writes [text] into a field of [size] UTF-16 characters, its closing zero included; a longer one ends in dots. */
+        private fun putText(data: MemorySegment, offset: Long, size: Int, text: String) {
+            val fitting = if (text.length < size) text else text.take(size - 2).trimEnd { it.isHighSurrogate() } + "…"
+            val bytes = fitting.toByteArray(Charsets.UTF_16LE)
+            MemorySegment.copy(bytes, 0, data, JAVA_BYTE, offset, bytes.size)
+        }
 
         /** Starts the tray thread and waits for the icon; throws when Windows refused any of it. */
         fun start(image: (Int) -> BufferedImage, actions: TrayActions, texts: () -> Texts): WindowsTray {

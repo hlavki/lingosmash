@@ -8,6 +8,7 @@ import androidx.compose.runtime.snapshotFlow
 import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.document.TextDocument
+import eu.hlavki.lingosmash.ui.i18n.Texts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +34,8 @@ class Documents(
     private val askForFiles: suspend () -> List<Path> = { emptyList() },
     private val openFile: (Path) -> Unit = {},
     private val openFolderOf: (Path) -> Unit = {},
+    /** Told of each document that is translated or has failed; not of one that is stopped. */
+    private val ended: (GivenDocument) -> Unit = {},
     /** Told how each document ended, without its name; for --verbose. */
     private val log: (String) -> Unit = {},
 ) {
@@ -109,6 +112,7 @@ class Documents(
             log("a document failed: ${e.javaClass.simpleName}")
             DocumentState.Failed(e.message ?: e.javaClass.simpleName, unexpected = e !is Failure)
         }
+        ended(document)
     }
 
     /** Writes the translation of [document]. Stopped meanwhile, the file is written to its end, and then taken away. */
@@ -162,6 +166,19 @@ class GivenDocument internal constructor(val file: Path, internal val source: La
 
     var state by mutableStateOf<DocumentState>(DocumentState.Waiting)
         internal set
+}
+
+/**
+ * What the tray says of a [document] that has ended; null while the window is visible, whose rows say it. Why it
+ * failed stays in the window: the desktop keeps its messages, and an error's words may quote the document.
+ */
+internal fun messageAbout(document: GivenDocument, windowVisible: Boolean, texts: Texts): TrayMessage? {
+    if (windowVisible) return null
+    return when (val state = document.state) {
+        is DocumentState.Translated -> TrayMessage(document.name, texts.savedAs(state.file.fileName.toString()))
+        is DocumentState.Failed -> TrayMessage(document.name, texts.notTranslated)
+        is DocumentState.Waiting, is DocumentState.Translating -> null
+    }
 }
 
 sealed interface DocumentState {

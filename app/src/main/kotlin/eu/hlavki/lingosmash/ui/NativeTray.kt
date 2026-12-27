@@ -33,6 +33,9 @@ internal fun trayMenu(actions: TrayActions, texts: Texts = English): List<Pair<S
     add(texts.quit to actions.quit)
 }
 
+/** A message by the tray: what it is about, and what happened. */
+class TrayMessage(val title: String, val text: String)
+
 /**
  * A tray icon of the system's own, with a menu the system draws, as JetBrains Toolbox has: on Linux a
  * StatusNotifierItem over D-Bus ([LinuxTray]), on Windows a notification-area icon with a Win32 menu
@@ -41,6 +44,9 @@ internal fun trayMenu(actions: TrayActions, texts: Texts = English): List<Pair<S
 interface NativeTray : AutoCloseable {
     /** A click on the icon, through the system's own way to the program: for the smoke test. */
     fun simulateClick()
+
+    /** Shows [message] the desktop's way. It may take a while and fail (no desktop that shows any): not for the UI thread. */
+    fun show(message: TrayMessage)
 
     /** The window speaks another language: the menu's words, and the tooltip's, are asked for again. */
     fun relabel()

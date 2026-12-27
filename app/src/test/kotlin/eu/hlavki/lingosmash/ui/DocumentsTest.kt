@@ -6,6 +6,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import eu.hlavki.lingosmash.Languages
 import eu.hlavki.lingosmash.document.DocumentFiles
+import eu.hlavki.lingosmash.document.TextDocument
+import eu.hlavki.lingosmash.ui.i18n.English
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,12 +17,14 @@ import org.junit.jupiter.api.Assumptions.assumeFalse
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -134,6 +138,38 @@ class DocumentsTest {
         await("and so is the finished one") { names(dir) == listOf("report.docx") }
         Thread.sleep(200)
         assertEquals(listOf("report.docx"), names(dir))
+    }
+
+    @Test
+    fun `each that ends is told of once, translated or failed, and one that is stopped is not`() {
+        val engine = FakeEngine().apply { holdAt = 0 to CompletableDeferred() }
+        val model = model(engine)
+        val told = CopyOnWriteArrayList<String>()
+        val documents = Documents(
+            engine, scope, model = { model },
+            ended = { told += "${it.file.parent.fileName}: ${it.state::class.simpleName}" },
+        )
+        documents.add(listOf(file("stopped", "One"), dir.resolve("missing/report.docx"), file("done", "Two")))
+        await("the first") { (documents.all.first().state as? DocumentState.Translating)?.total == 1 }
+        engine.holdAt = null
+        documents.remove(documents.all.first())
+        await("the others") { told.size == 2 }
+        assertEquals(listOf("missing: Failed", "done: Translated"), told.toList())
+    }
+
+    @Test
+    fun `the tray says where a translation is and that one failed, only while the window is hidden`() {
+        val document = GivenDocument(Path.of("/home/me/report.docx"), source = null, target = languages.resolve("sk"))
+        assertNull(messageAbout(document, windowVisible = false, English), "it has not ended")
+
+        document.state = DocumentState.Translated(Path.of("/home/me/report.sk.docx"), TextDocument.Outcome(0, 0, 0))
+        val translated = assertNotNull(messageAbout(document, windowVisible = false, English))
+        assertEquals("report.docx" to "Saved as report.sk.docx, next to the original", translated.title to translated.text)
+        assertNull(messageAbout(document, windowVisible = true, English))
+
+        document.state = DocumentState.Failed("unexpected <w:t>My salary</w:t>", unexpected = true)
+        val failed = assertNotNull(messageAbout(document, windowVisible = false, English))
+        assertEquals("report.docx" to "Could not be translated. The window says why.", failed.title to failed.text, "no word of the error")
     }
 
     @Test

@@ -79,9 +79,14 @@ internal fun checkDoubleCopy(watching: Boolean, popup: PopupFrame): String? {
     return if (popup.shows.get() > before) "Ctrl+C+C: the popup did not come up" else "Ctrl+C+C: two copies of the same text were not noticed"
 }
 
-/** `--smoke-test-tray`: the system's own tray is there, and a click on its icon reaches the window. */
+/** `--smoke-test-tray`: the system's own tray is there, shows a message, and a click on its icon reaches the window. */
 internal fun checkTray(tray: NativeTray?, clicks: AtomicInteger): String? {
     tray ?: return "the tray: there is no tray of the system's own (${nativeTrayFailure ?: "not started"})"
+    try {
+        tray.show(TrayMessage("LingoSmash", "A message by the tray"))
+    } catch (e: Exception) {
+        return "the tray: no message (${e.message})"
+    }
     val before = clicks.get()
     tray.simulateClick()
     repeat(50) {
