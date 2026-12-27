@@ -132,6 +132,8 @@ first), and settings that point at a server that never answers, to have updates 
   the window and when its icon is clicked. When they are not the ones it started with, it starts itself again, over the
   launcher an update uses, with `--wait-for-pid` so that the new one finds the old one gone. A build without a launcher
   says so and ends. A document under way is finished first. The text in the window is lost, as with an update.
+- **`LINGOSMASH_MODEL` chooses a model here as `--model` does**, where models may run here. That is what `Server` without
+  `LocalModels` means: the organisation's server unless a model is named. The licence is asked for all the same.
 - **The one line of the app** is `ManagedSettings.ofThisComputer()`, which both programs call; `OrganisationPolicyTest` counts it.
 - **The signature is checked with `Updates.verified`**, the one place of the app that does it.
 - **`ee/issue-licence.sh --new-key`** makes the pair and prints the public key. It refuses to write into the repository or over a

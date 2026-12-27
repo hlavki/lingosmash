@@ -97,7 +97,18 @@ class ManagedSettingsTest {
         assertEquals("https://ours", managed.serverUrl(null, null, mapOf("LINGOSMASH_SERVER" to "http://other:1")))
         assertTrue(managed.replaces("http://other:1"))
         assertFalse(managed.replaces("https://ours"))
-        assertNull(managed.serverUrl(null, "hymt3-7b", emptyMap()), "models here are not forbidden")
+    }
+
+    @Test
+    fun `where models may run here one that is named goes before the server that is set, by the option or the variable`() {
+        val managed = read("Server" to "https://ours")
+        val variable = mapOf("LINGOSMASH_MODEL" to "x.gguf")
+        assertNull(managed.serverUrl(null, "hymt3-7b", emptyMap()))
+        assertNull(managed.serverUrl(null, null, variable))
+        assertNull(managed.serverUrl(null, null, variable + ("LINGOSMASH_SERVER" to "http://other:1")), "whose place the server that is set takes")
+        assertEquals("https://ours", managed.serverUrl("http://other:1", null, variable), "who names a server wants one")
+        assertEquals("https://ours", managed.serverUrl(null, null, mapOf("LINGOSMASH_MODEL" to "")))
+        assertFailsWith<Failure> { managed.serverUrl("http://other:1", "hymt3-7b", emptyMap()) }
     }
 
     @Test

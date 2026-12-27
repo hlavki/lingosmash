@@ -809,8 +809,8 @@ none. No key that signs licences is pinned yet, so no licence is valid today.
 | `Updates` | `0` | The program does not look for a new version, does not ask whether it should, and does not install one |
 | `Version` | a version, `0.9.0` | The only version the program looks for and installs, in place of the latest. Not together with `Updates` `0` |
 
-`1` is the same as not set. Without `LocalModels` `0`, `--model` still runs a model on this computer; `LINGOSMASH_MODEL` by
-itself does not, as it does not where `LINGOSMASH_SERVER` is set.
+`1` is the same as not set. Without `LocalModels` `0` a model that is named, with `--model` or `LINGOSMASH_MODEL`, runs on this
+computer in place of the server; what is not named translates there. The licence is asked for either way.
 
 With `Version` an organisation keeps its own pace. The window looks for that version once a day, without asking whether it
 should, and offers it when it is newer than the one that runs; installing it stays the user's click. A release that is
@@ -1028,9 +1028,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 717 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
+`./mvnw -pl app -am verify` (in the repository root) runs 718 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 583 in 68 classes here, those of `../ee` among them. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
+which need nothing, and 584 in 68 classes here, those of `../ee` among them. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eleven languages, the command line and the window's glossary against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need

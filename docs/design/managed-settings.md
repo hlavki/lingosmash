@@ -130,7 +130,7 @@ and starts itself again when they changed (`enterprise.md`).
   is `NSUserDefaults`', which has the forced preferences of the bundle the program runs from;
   `CFPreferencesCopyKeyList` named only the user's own, for any user and host. A copy that runs from no bundle, a build
   of the sources, obeys the names as they are documented.
-- **`Server` alone leaves `--model` to the user**, as `LINGOSMASH_SERVER` does; `LocalModels` is what forbids a model. A
+- **`Server` alone leaves `--model` and `LINGOSMASH_MODEL` to the user**; `LocalModels` is what forbids a model. A
   `--server` that gives way is said on standard error, a variable is not.
 - **On Linux what is not root's stops the program** instead of not counting. Only root can have made `/etc/lingosmash`, so a
   file others can write is an administrator's mistake, and the settings meant to be there. The folder is checked as well:
