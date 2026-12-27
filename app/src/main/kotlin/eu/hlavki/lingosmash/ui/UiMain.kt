@@ -165,7 +165,6 @@ private fun runWindow(options: UiOptions, managed: ManagedSettings, givenServer:
     val requests = Channel<Request>(Channel.UNLIMITED)
     instance?.listen { word -> requests.trySend(requestOf(word)) }
     if (options.clipboard) requests.trySend(Request.Clipboard)
-    val watchingDoubleCopy = watchDoubleCopy(options, requests, ::log)
 
     val scale = options.scale ?: desktopScale()
     log("window scale: $scale")
@@ -175,17 +174,19 @@ private fun runWindow(options: UiOptions, managed: ManagedSettings, givenServer:
     val language = windowLanguage(memory, ::log)
     val selfUpdate = SelfUpdate(options, managed, ::log, quit = { requests.trySend(Request.Quit) })
 
-    // files of earlier versions whose replacement is there are not used any more
-    if (!options.isSmokeTest) {
-        ModelStore.removeReplaced(Locations.modelsDir()).forEach { log("removed $it, an earlier version, no longer used") }
-    }
     managed.summary?.let { log("set by the organisation: $it") }
+    // first of all that is done: without a licence the program removes no file and watches no clipboard
     val licence = try {
         managed.askForLicence(LlamaServer.keyOf() ?: memory?.keyOf(managed.server))
     } catch (e: Failure) {
         System.err.println("lingosmash-ui: ${e.message}")
         if (!options.isSmokeTest) showLastWindow(e.message.orEmpty())
         return e.exitCode
+    }
+    val watchingDoubleCopy = watchDoubleCopy(options, requests, ::log)
+    // files of earlier versions whose replacement is there are not used any more
+    if (!options.isSmokeTest) {
+        ModelStore.removeReplaced(Locations.modelsDir()).forEach { log("removed $it, an earlier version, no longer used") }
     }
     val server = startServer(givenServer, options, managed, memory)
     val startChoice = startChoice(options, server, memory, ::log)
