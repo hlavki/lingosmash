@@ -413,8 +413,8 @@ declined.
 
 - **The file** (`GlossaryFile.kt`): two columns with a tab between them, in UTF-8, as a spreadsheet saves "text with tabs". An
   empty line and one starting with `#` are skipped. A line without a tab, without a translation, with a third column, or with
-  a term that is there already is refused at the start, by its number. The file is for one direction, and the program cannot
-  tell which.
+  a term that is there already is refused at the start, by its number, and a file of more than 10 MB is not read. The file is
+  for one direction, and the program cannot tell which.
 - **Only the terms that are in a paragraph go to the model with it** (`Glossary` in `../core`). A paragraph with none has the
   prompt, and the translation, it has without a glossary.
 - **A term is found whatever its endings and its case**: *repository* in "repositories", *výpovedná lehota* in "výpovednej
@@ -880,9 +880,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 582 tests: 133 in `../core` (languages, prompts, a glossary's terms in a text,
+`./mvnw -pl app -am verify` (in the repository root) runs 583 tests: 133 in `../core` (languages, prompts, a glossary's terms in a text,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 449 in 56 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
+which need nothing, and 450 in 56 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need

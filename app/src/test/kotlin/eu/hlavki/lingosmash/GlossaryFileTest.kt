@@ -1,6 +1,7 @@
 package eu.hlavki.lingosmash
 
 import org.junit.jupiter.api.io.TempDir
+import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
@@ -42,6 +43,13 @@ class GlossaryFileTest {
         assertContains(refusal("--\tsecret\n"), "has no word before the tab")
         assertContains(refusal("Secret\ttajomstvo\ta note\n"), "has more than two columns")
         assertContains(refusal("Secret\ta\nother\tb\nsecret\tc\n"), Regex("line 3 of .* has the term of line 1 again"))
+    }
+
+    @Test
+    fun `a file far too big for a glossary is not read`() {
+        val film = dir.resolve("film.mkv")
+        RandomAccessFile(film.toFile(), "rw").use { it.setLength(5_000_000_000) }
+        assertContains(assertFailsWith<Failure> { GlossaryFile.read(film) }.message!!, "is no glossary: it has more than 10 MB")
     }
 
     @Test
