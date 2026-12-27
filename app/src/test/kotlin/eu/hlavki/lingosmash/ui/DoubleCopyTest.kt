@@ -67,6 +67,19 @@ class DoubleCopyTest {
     }
 
     @Test
+    fun `two presses while the X server's clock starts again are a pair`() {
+        val detector = DoubleCopy()
+        val first = X11Clipboard.timeAfter(previous = 0, serverTime = 0xFFFF_FF80)
+        assertEquals(0xFFFF_FF80, first)
+        assertFalse(detector.isSecond("Good morning", first))
+        // 128 ms to the clock's end, and 172 after it
+        val second = X11Clipboard.timeAfter(first, serverTime = 172)
+        assertEquals(300, second - first)
+        assertTrue(detector.isSecond("Good morning", second))
+        assertEquals(1_000, X11Clipboard.timeAfter(second, serverTime = 1_172) - second, "and it goes on from there")
+    }
+
+    @Test
     fun `a copy whose text was refused because of the next one is read again`() {
         val answers = mutableListOf(null, "Good morning")
         assertEquals("Good morning", copiedText({ answers.removeFirst() }, overtaken = { true }))
