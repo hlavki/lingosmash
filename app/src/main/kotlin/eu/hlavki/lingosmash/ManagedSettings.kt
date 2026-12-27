@@ -141,6 +141,13 @@ interface PolicySource {
     fun names(): List<String>
 }
 
+/** The one of [names] that is [name] in whatever case, or null; more than one is a [Failure], as nobody can tell which counts. */
+internal fun PolicySource.spellingOf(name: String, names: List<String>): String? {
+    val found = names.filter { it.equals(name, ignoreCase = true) }
+    if (found.size > 1) throw Failure("$place has $name more than once")
+    return found.firstOrNull()
+}
+
 /**
  * Linux: a JSON object in [file]. It counts only when nobody but the [administrator] (a user number; root) can have
  * written it, and one that others can write is a [Failure]: the administrator meant to set something.
@@ -154,9 +161,7 @@ class PolicyFile(
     private val settings: JSONObject? by lazy(::read)
 
     override fun value(name: String): String? {
-        val found = names().filter { it.equals(name, ignoreCase = true) }
-        if (found.size > 1) throw Failure("$place has $name more than once")
-        return when (val value = found.firstOrNull()?.let { settings!!.get(it) }) {
+        return when (val value = spellingOf(name, names())?.let { settings!!.get(it) }) {
             null -> null
             is String -> value
             is Boolean -> if (value) "1" else "0"
