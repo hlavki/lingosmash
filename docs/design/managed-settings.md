@@ -108,15 +108,21 @@ without `Server`. A program that went on as if nothing were set would do what th
 - **macOS**: whether a plist written as root to `/Library/Managed Preferences` on GitHub's runner counts as forced, so
   that the smoke test can try it; if not, macOS is tried by hand, on a managed Mac nobody here has. The app bundle's
   identifier is `eu.hlavki.lingosmash` already: `make-dist-macos.sh` gives it to jpackage.
-- **Windows**: who may write under `HKLM\Software\Policies` on a Windows as installed is taken from Microsoft's
-  description of the key, not looked at with `Get-Acl`. The runner's smoke test can write the key and read it.
+
+## What GitHub's runners showed
+
+- **Windows Server 2025** (`Get-Acl`, 2026-12-27): `HKLM\Software\Policies` belongs to `SYSTEM`; `SYSTEM` and
+  `Administrators` have full control, `Authenticated Users` and application packages may only read. A `LingoSmash` key made
+  there by an administrator inherits all of it. So a user reads these settings and cannot write them. The packaged
+  programs found the key, a string, a DWORD and an unknown name in it, refused a value of another type, and saw nothing
+  once it was removed.
 
 ## Decided when it was built
 
 - **Only `0` forbids.** `1` is the same as not set, so that an administrator can take a rule back without removing it;
   any other value stops the program. In `policy.json`, `false` and `true` are the same as the two numbers.
-- **Names count in small letters too**, as the registry has them on Windows. A name twice in `policy.json` stops the
-  program.
+- **Names count in small letters too**, as the registry has them on Windows; not on macOS, which finds a preference only
+  by its exact name. A name twice in `policy.json` stops the program.
 - **`Server` alone leaves `--model` to the user**, as `LINGOSMASH_SERVER` does; `LocalModels` is what forbids a model. A
   `--server` that gives way is said on standard error, a variable is not.
 - **On Linux what is not root's stops the program** instead of not counting. Only root can have made `/etc/lingosmash`, so a
