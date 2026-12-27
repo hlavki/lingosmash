@@ -112,11 +112,12 @@ class OrganisationPolicyTest {
 
     @Test
     fun `settings without a valid licence stop the program and say where to get one`() {
-        for (licence in listOf(null, "damaged", keyPair().licence(PAYLOAD))) {
+        for ((licence, why) in listOf(null to "is not among them", "damaged" to "is damaged", keyPair().licence(PAYLOAD) to "not one of LingoSmash's")) {
             val settings = listOfNotNull("LocalModels" to "0", "Server" to "https://ours", licence?.let { "Licence" to it })
             val failure = assertFailsWith<Failure> { read(*settings.toTypedArray()) }
             assertEquals(1, failure.exitCode)
             assertContains(failure.message!!, "the settings of your organisation need a licence of LingoSmash Enterprise")
+            assertContains(failure.message!!, why)
             assertContains(failure.message!!, "https://lingosmash.app")
         }
     }
