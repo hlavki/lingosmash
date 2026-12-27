@@ -780,8 +780,9 @@ installation. A version that was never released is said by the check, and stops 
   ```
 
 - **macOS**: the managed preferences of `eu.hlavki.lingosmash`, which a configuration profile sets. Only a value that is
-  forced counts, not one of `defaults write`. A string, an integer or a boolean (`false` is `0`). `--info` does not tell
-  the names it does not know there: macOS lists only those of the user's own preferences.
+  forced counts, not one of `defaults write`. A string, an integer or a boolean (`false` is `0`). The names
+  are written exactly as above, and `--info` does not tell one it does not know: macOS lists only those of the user's own
+  preferences.
 
 `lingosmash --info` says what is set, and on Windows and Linux names what this version does not know:
 
