@@ -671,7 +671,7 @@ system's dialog, and what opens a file, a folder or a page),
 settings), `Scrolling.kt` (a dialog longer than its room), `ServerSettings.kt` (this computer or a server, as they choose it), `GlossarySettings.kt` (the file with the user's terms), `WindowSettings.kt` (what is remembered), `UiMain.kt` (the start: what ends before there is a window, and
 what the window is made of), `UiOptions.kt` (the command line), `TranslatorApp.kt` (tray, window and popup put
 together, and the requests they answer), `TranslatorWindows.kt` (which of the two windows shows, and the windows
-themselves), `SelfUpdate.kt` (the window's steps of an update), `SmokeTest.kt`, `StartFailure.kt` (the window that says why there is none), `Brand.kt`, `SingleInstance.kt`,
+themselves), `SelfUpdate.kt` (the window's steps of an update), `SmokeTest.kt`, `OrganisationWatch.kt` (what the organisation sets, while the window runs), `LastWindow.kt` (the last words of a program that ends), `Brand.kt`, `SingleInstance.kt`,
 `DoubleCopy.kt`, `DesktopScale.kt`. The words of the window, its dialogs, the popup and the tray's menu are in
 `i18n/`: `Texts.kt` (every text, as a member each language implements, and how a language writes numbers),
 `English.kt`, their source, a file for each other language (`French.kt`, `German.kt`, `Slovak.kt`, `Czech.kt`,
@@ -791,23 +791,25 @@ A document goes to the server as well ("Documents"). A server older than that ca
 ## Settings an organisation sets
 
 An administrator can set, for a whole computer, how LingoSmash translates there. The command line and the window read it
-once, at their start, and it goes before their options, their environment variables and the window's settings. A window
-that is running takes a change at its next start.
+at their start, and it goes before their options, their environment variables and the window's settings. **A window that is
+running** reads it again once an hour, and when LingoSmash is started or its icon clicked meanwhile. When something else is
+set by then, it starts itself again, without the text in it; a document under way is finished first, and the change waits for the next look. A build of the
+sources cannot start itself: it says so and ends.
 
 This is LingoSmash Enterprise, the paid part, whose code is in [`../ee`](../ee/README.md) and not under the AGPL. **The
-settings need a licence**, the text in the setting `Licence`; without a valid one they stop the program. No key that signs
-licences is pinned yet, so that is what they do today.
+settings need a LingoSmash server of the organisation with a licence**: `Server` must be there and name one, `grpc://` or
+`grpcs://`. The licence is on that server only (`LINGOSMASH_LICENCE`, see [`../server`](../server/README.md)); a computer has
+none. No key that signs licences is pinned yet, so no licence is valid today.
 
 | Name | Value | What it does |
 |---|---|---|
-| `Server` | an address, as `--server` takes it: `https://host`, `grpcs://host`, `grpc://host:8070` | The program translates with this server. It takes the place of `--server` and `LINGOSMASH_SERVER`; the command line warns when `--server` names another |
-| `LocalModels` | `0` | No model runs on this computer and none is downloaded: `--model` and `LINGOSMASH_MODEL` are refused (exit code 2). Needs `Server` |
+| `Server` | the address of a LingoSmash server, `grpcs://host` or `grpc://host:8070` | The program translates with this server. Needed with every other setting. It takes the place of `--server` and `LINGOSMASH_SERVER`; the command line warns when `--server` names another |
+| `LocalModels` | `0` | No model runs on this computer and none is downloaded: `--model` and `LINGOSMASH_MODEL` are refused (exit code 2) |
 | `ModelDownloads` | `0` | Models are not downloaded. One that is there runs; one that is not is refused, with the folder it was looked for in |
 | `Updates` | `0` | The program does not look for a new version, does not ask whether it should, and does not install one |
-| `Licence` | the text you got | The licence of LingoSmash Enterprise. By itself it sets nothing. It is checked on the computer, and nobody is asked |
 | `Version` | a version, `0.9.0` | The only version the program looks for and installs, in place of the latest. Not together with `Updates` `0` |
 
-`1` is the same as not set. With `Server` alone, `--model` still runs a model on this computer; `LINGOSMASH_MODEL` by
+`1` is the same as not set. Without `LocalModels` `0`, `--model` still runs a model on this computer; `LINGOSMASH_MODEL` by
 itself does not, as it does not where `LINGOSMASH_SERVER` is set.
 
 With `Version` an organisation keeps its own pace. The window looks for that version once a day, without asking whether it
@@ -819,16 +821,15 @@ installation. A version that was never released is said by the check, and stops 
   with Group Policy, Intune, or as an administrator:
 
   ```bat
-  reg add HKLM\Software\Policies\LingoSmash /v Server /t REG_SZ /d https://translate.example.org
+  reg add HKLM\Software\Policies\LingoSmash /v Server /t REG_SZ /d grpcs://translate.example.org
   reg add HKLM\Software\Policies\LingoSmash /v LocalModels /t REG_DWORD /d 0
-  reg add HKLM\Software\Policies\LingoSmash /v Licence /t REG_SZ /d eyJpZCI6...
   ```
 
 - **Linux**: `/etc/lingosmash/policy.json`, a file and a folder that belong to root and that nobody else may write
   (`chown root`, `chmod go-w`); every user must be able to read them.
 
   ```json
-  {"Licence": "eyJpZCI6...", "Server": "https://translate.example.org", "LocalModels": 0, "Updates": 0}
+  {"Server": "grpcs://translate.example.org", "LocalModels": 0, "Updates": 0}
   ```
 
 - **macOS**: the managed preferences of `eu.hlavki.lingosmash`, which a configuration profile sets. Only a value that is
@@ -839,16 +840,27 @@ installation. A version that was never released is said by the check, and stops 
 
 ```console
 $ lingosmash --info
-Set by your organisation (Example s.r.o., licence until 2027-12-31): the server https://translate.example.org, no model on this computer, no updates
+Set by your organisation (Example s.r.o., licence until 2027-12-31): the server grpcs://translate.example.org, no model on this computer, no updates
 ```
 
-A licence is good through its last day by the computer's clock. **One that ran out keeps the settings in force**: `--info` and the
-window's settings say when it did. Settings with no licence, a damaged one or one signed by nobody known stop the program:
+**The licence.** At its start the program asks the server for it, as it asks every LingoSmash server what it is, with the
+user's API key and for 5 s at most, and checks its signature and its day itself:
+
+| The server | The program |
+|---|---|
+| gives a valid licence | obeys the settings; `--info` and the window's settings name the organisation and the last day |
+| gives one that ran out, by the computer's clock | obeys them, and says when it ran out: a late invoice stops nobody |
+| gives none, a damaged one or one signed by nobody known | stops (exit code 1) |
+| does not answer, or not to this API key | obeys them, and says that the licence could not be checked; the window asks again once the server answers |
+
+`Server` missing, or naming a llama-server, stops the program in the same words:
 
 ```console
 $ lingosmash --to sk "Good morning"
-lingosmash: the settings of your organisation need a licence of LingoSmash Enterprise: Licence is not among them (see https://lingosmash.app)
+lingosmash: the settings of your organisation need a LingoSmash server with a licence of LingoSmash Enterprise: Server is not set (see https://lingosmash.app)
 ```
+
+Nothing of the licence is kept on the computer between starts.
 
 A setting that cannot be understood, a `policy.json` that others can write, or settings that cannot be read stop the
 program with the reason (exit code 1): going on as if nothing were set would do what the organisation forbade. Only
@@ -862,17 +874,20 @@ uses the computer can read these settings, so a server's API key is not among th
 **In the window** the settings show what is set as text, with *Set by your organisation* under it: the server's address,
 beside which only the key can be typed; no choice of this computer and no models where none may run; no new versions to
 look for, or the one version, also in a build that never looks. Where models are not downloaded, one that is not here
-cannot be chosen, and none is offered for removal, since it could not come back. A server that is set is the one the window starts with, whatever was chosen last, and a key that
-was typed for another server is not sent to it. Settings that cannot be understood end the start with a window that says
-why: started from the desktop, nobody sees standard error.
+cannot be chosen, and none is offered for removal, since it could not come back. A server that is set is the one the
+window starts with, whatever was chosen last, and a key that was typed for another server is not sent to it. Settings that
+cannot be understood, or a server without a licence, end the start with a window that says why: started from the desktop,
+nobody sees standard error.
 
 `ManagedSettings.kt` has the settings and what they refuse. In `../ee`, `WindowsRegistry.kt`, `MacPreferences.kt` and
-`PolicyFile.kt` read them, `Licence.kt` checks the licence and `OrganisationPolicy.kt` puts the two together; the reasons are
+`PolicyFile.kt` read them, `Licence.kt` checks a licence and `OrganisationPolicy.kt` asks the server for it; the reasons are
 in `../docs/design/managed-settings.md` and `../docs/design/enterprise.md`. `ManagedSettingsTest`, `PolicyFileTest` and
-`MacPreferencesTest` read made-up settings, `OrganisationPolicyTest` with licences signed by a key of the test's own,
-`ManagedCliTest` runs the command line with them and `ManagedWindowTest` the window's engine and settings. The build on
-GitHub sets real ones without a licence on all three systems, which must stop the packaged programs; with one only where the
-repository has a licence in its secret `LINGOSMASH_CI_LICENCE`.
+`MacPreferencesTest` read made-up settings. `OrganisationPolicyTest` has every row of the table above against a fake LingoSmash
+server, on the command line and in the window, with licences signed by a key of its own; `ManagedCliTest` runs the command
+line with settings and `ManagedWindowTest` the window's engine, its settings and `OrganisationWatch.kt`, which looks for
+changes. The build on GitHub sets real ones on all three systems: without a server, with one that does not answer, and on
+Linux with a LingoSmash server that has no licence or a bad one. A good one is tried only where the repository has a
+licence in its secret `LINGOSMASH_CI_LICENCE`.
 
 ## Distribution
 
@@ -1013,9 +1028,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 702 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
+`./mvnw -pl app -am verify` (in the repository root) runs 717 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 568 in 68 classes here, those of `../ee` among them. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
+which need nothing, and 583 in 68 classes here, those of `../ee` among them. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eleven languages, the command line and the window's glossary against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need

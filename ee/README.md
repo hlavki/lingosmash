@@ -10,7 +10,7 @@ It holds what lets an organisation set how LingoSmash translates on its computer
 
 | File | What |
 |---|---|
-| `OrganisationPolicy.kt` | Reads the settings where the system keeps them, checks the licence, and gives the app its `ManagedSettings` |
+| `OrganisationPolicy.kt` | Reads the settings where the system keeps them, asks the server for its licence, and gives the app its `ManagedSettings` |
 | `WindowsRegistry.kt`, `MacPreferences.kt`, `PolicyFile.kt` | The places: the registry, managed preferences, `/etc/lingosmash/policy.json` |
 | `PolicyCalls.kt` | The native functions the first two call, as FFM sees them |
 | `Licence.kt` | A licence: its form, its signature, its day; and the public keys that count |
@@ -23,17 +23,21 @@ does not look for a licence.
 
 ## The licence
 
-A text in the setting `Licence`, deployed as the others are. It is checked on the computer, against the public keys in
-`Licence.kt`. Nobody is asked, and nothing is sent.
+A line of text, on the organisation's LingoSmash server and nowhere else: its administrator gives it to the server as
+`LINGOSMASH_LICENCE` ([`../server`](../server/README.md#configuration)), and renews it there. The server passes it on
+unchecked. A computer for which something is set asks the server of the setting `Server` and checks the answer against the
+public keys in `Licence.kt`; it asks nobody else.
 
-| Settings | `Licence` | The program |
+| Settings | The organisation's server | The program |
 |---|---|---|
-| none | any or none | is as it always was |
-| some | none, damaged, or signed by nobody known | stops, and says that the settings need a licence and where to get one; `--help` and `--version` answer |
-| some | valid | obeys them; `--info` names the organisation and the last day |
-| some | ran out | obeys them; `--info` and the window's settings say when it ran out |
+| none | any | is as it always was, and asks for no licence |
+| some, without `Server` or with one that is no LingoSmash server | | stops, and says what the settings need and where to get it; `--help` and `--version` answer |
+| some | without a licence, or with one that is damaged or signed by nobody known | stops, in the same words |
+| some | with a valid one | obeys them; `--info` and the window's settings name the organisation and the last day |
+| some | with one that ran out | obeys them, and says when it ran out |
+| some | does not answer | obeys them, and says that the licence could not be checked; the window asks again |
 
-**No key is pinned yet**, so today no licence is valid and settings stop the program.
+**No key is pinned yet**, so today no licence is valid, and a LingoSmash server that answers stops the program.
 
 ## Issuing one
 
@@ -49,6 +53,8 @@ write it into the repository. Then for each organisation:
 ```bash
 ee/issue-licence.sh "Example s.r.o." 2027-12-31 --key ~/keys/lingosmash-licences.pem    # prints the licence
 ```
+
+The organisation starts its server with it: `LINGOSMASH_LICENCE=eyJpZCI6...`.
 
 A trial is a licence of thirty days. A licence that was issued cannot be taken back before its last day, except by
 taking its key out of `Licence.KEYS`, which ends every licence that key signed.

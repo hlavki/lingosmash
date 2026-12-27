@@ -4,9 +4,9 @@ import java.nio.file.Files
 import java.time.LocalDate
 
 /**
- * What an administrator has set for this computer (`docs/design/managed-settings.md`): both programs ask for it once
- * ([ofThisComputer]), at the start, and it goes before their options, their environment variables and the window's settings. It makes the
- * organisation's way the only one in this program, and protects against nothing outside it.
+ * What an administrator has set for this computer (`docs/design/managed-settings.md`): both programs read it at the
+ * start ([ofThisComputer]), and it goes before their options, their environment variables and the window's settings. It
+ * makes the organisation's way the only one in this program, and protects against nothing outside it.
  *
  * What a setting forbids is here; where a computer keeps the settings, and the licence they need, is LingoSmash
  * Enterprise's.
@@ -24,9 +24,22 @@ class ManagedSettings(
     val version: Version? = null,
     /** The names that are set and that this version does not know. */
     val unknown: List<String> = emptyList(),
-    /** Whose licence the settings are in force with; null where nothing is set. */
-    val licence: LicensedTo? = null,
+    /** Asks for the licence the settings need, with the API key of [server]: see [askForLicence]. */
+    private val licence: (key: String?) -> LicensedTo? = { null },
 ) {
+    /** Whether anything is set, also something this version does not know. */
+    val isSet: Boolean get() = summary != null || unknown.isNotEmpty()
+
+    /** Whether [other] sets the same. */
+    fun isSameAs(other: ManagedSettings): Boolean = summary == other.summary && unknown == other.unknown
+
+    /**
+     * Whom the settings are licensed to, as the organisation's server tells it to a caller with the API [key]; null when it
+     * did not answer, and where nothing is set, which nobody is asked about. A server without a valid licence is a
+     * [Failure]. It is a call over the network.
+     */
+    fun askForLicence(key: String?): LicensedTo? = if (isSet) licence(key) else null
+
     /** What is set, in words, for `--info`; null when nothing is. */
     val summary: String?
         get() = listOfNotNull(
@@ -91,10 +104,11 @@ class ManagedSettings(
 
         /**
          * What [source] has. A setting that cannot be understood is a [Failure] with its name: to go on as if it were
-         * not set would do what the organisation forbade. [licence] is asked only where something is set; without one it is
-         * a [Failure] too, for the same reason.
+         * not set would do what the organisation forbade. [licensing] is
+         * called only where something is set: it gets the `Server`, says who is to be asked for a licence there
+         * ([askForLicence]), and throws a [Failure] where nobody is.
          */
-        fun read(source: PolicySource, licence: () -> LicensedTo): ManagedSettings {
+        fun read(source: PolicySource, licensing: (server: String?) -> (key: String?) -> LicensedTo?): ManagedSettings {
             fun notUnderstood(name: String, needs: String) =
                 Failure("cannot understand the setting $name of your organisation, in ${source.place}: $needs")
 
@@ -106,18 +120,19 @@ class ManagedSettings(
 
             val server = source.value(SERVER)?.trim()
             if (server != null && !isAddress(server)) {
-                throw notUnderstood(SERVER, "it needs an address such as https://host or grpc://host:8070")
+                throw notUnderstood(SERVER, "it needs an address such as grpc://host:8070 or grpcs://host")
             }
             val localModels = isAllowed(LOCAL_MODELS)
-            if (!localModels && server == null) throw notUnderstood(LOCAL_MODELS, "0 needs a $SERVER to translate with")
             val updates = isAllowed(UPDATES)
             val version = source.value(VERSION)?.let { Version.parse(it) ?: throw notUnderstood(VERSION, "it needs a version such as 0.9.0") }
             if (!updates && version != null) throw notUnderstood(VERSION, "$UPDATES is 0, which is no version at all")
             val modelDownloads = isAllowed(MODEL_DOWNLOADS)
             val unknown = source.names().filter { name -> NAMES.none { it.equals(name, ignoreCase = true) } }.sorted()
             // a name this version does not know was meant to set something as well
-            val isSet = server != null || !localModels || !modelDownloads || !updates || version != null || unknown.isNotEmpty()
-            return if (isSet) ManagedSettings(server, localModels, modelDownloads, updates, version, unknown, licence()) else NONE
+            if (!ManagedSettings(server, localModels, modelDownloads, updates, version, unknown).isSet) return NONE
+            val licence = licensing(server)
+            if (!localModels && server == null) throw notUnderstood(LOCAL_MODELS, "0 needs a $SERVER to translate with")
+            return ManagedSettings(server, localModels, modelDownloads, updates, version, unknown, licence)
         }
 
         private fun isAddress(address: String): Boolean = try {
@@ -129,8 +144,11 @@ class ManagedSettings(
     }
 }
 
-/** The [organisation] a licence of LingoSmash Enterprise was issued to, the last day it is good for, and whether that day is over. */
-class LicensedTo(val organisation: String, val expires: LocalDate, val ranOut: Boolean)
+/** The [organisation] a licence of LingoSmash Enterprise was issued to, and the last day it is good for. */
+class LicensedTo(val organisation: String, val expires: LocalDate) {
+    /** Whether that day is over on the day [today]. */
+    fun ranOut(today: LocalDate = LocalDate.now()): Boolean = today > expires
+}
 
 /** Where a system keeps what an administrator sets, a place a user cannot write. What cannot be read is a [Failure]. */
 interface PolicySource {

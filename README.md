@@ -44,7 +44,8 @@ computer has set one.
 - **Your own server, when the computer is too small**: run llama.cpp's `llama-server` on a bigger one and
   start LingoSmash with `--server http://that-machine:8080`. The same model gives the same translations there.
 - **For organisations**, with a paid licence: an administrator can set the server for a computer, and that no model runs
-  or is downloaded there, in the Windows registry, managed preferences on macOS or a file on Linux
+  or is downloaded there, in the Windows registry, managed preferences on macOS or a file on Linux. It takes a
+  [LingoSmash server](server/README.md) of theirs, which has the licence
   ([how](app/README.md#settings-an-organisation-sets)).
 - **No account, no installer.** Unpack and run; the model is downloaded on first use and checked.
 - **Linux, Windows and macOS**: x86-64 for Linux and Windows, Apple silicon for macOS.
@@ -216,7 +217,8 @@ a service, you share your changes under the same licence.
 
 One folder is not: [`ee/`](ee/README.md), LingoSmash Enterprise, has [a commercial licence of its own](ee/LICENSE). Its code
 is in every download and does nothing until an administrator sets something for a computer, which needs a paid licence.
-That licence is checked on the computer; nobody is asked, and nothing is sent.
+The organisation's own LingoSmash server has that licence; the computer asks it, checks the answer itself, and asks nobody
+else.
 
 ## Thanks
 

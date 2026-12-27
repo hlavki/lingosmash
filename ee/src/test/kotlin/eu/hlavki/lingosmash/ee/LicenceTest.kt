@@ -1,9 +1,5 @@
 package eu.hlavki.lingosmash.ee
 
-import eu.hlavki.lingosmash.Failure
-import eu.hlavki.lingosmash.LicensedTo
-import eu.hlavki.lingosmash.ManagedSettings
-import eu.hlavki.lingosmash.PolicySource
 import eu.hlavki.lingosmash.Updates
 import org.json.JSONObject
 import org.junit.jupiter.api.Assumptions.assumeTrue
@@ -25,14 +21,11 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Whom the settings of a test are licensed to, where the licence is not what it is about. */
-internal val LICENSED = LicensedTo("Example s.r.o.", LocalDate.of(2027, 12, 31), ranOut = false)
+internal fun keyPair(): KeyPair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
 
-private fun keyPair(): KeyPair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
+internal val KeyPair.pinned: String get() = Base64.getEncoder().encodeToString(public.encoded)
 
-private val KeyPair.pinned: String get() = Base64.getEncoder().encodeToString(public.encoded)
-
-private fun KeyPair.licence(payload: String): String {
+internal fun KeyPair.licence(payload: String): String {
     val signature = Signature.getInstance("Ed25519").run {
         initSign(private)
         update(payload.toByteArray())
@@ -42,30 +35,26 @@ private fun KeyPair.licence(payload: String): String {
     return "${base64.encodeToString(payload.toByteArray())}.${base64.encodeToString(signature)}"
 }
 
-private const val PAYLOAD = """{"id": "7", "organisation": "Škola & syn s.r.o.", "expires": "2027-12-31"}"""
-private val day = LocalDate.of(2027, 1, 1)
+internal const val PAYLOAD = """{"id": "7", "organisation": "Škola & syn s.r.o.", "expires": "2099-12-31"}"""
 
 /** A licence: signed by a key made for the test, read, and refused when it is damaged. */
 class LicenceTest {
     private val owner = keyPair()
 
-    private fun check(text: String, today: LocalDate = day) = Licence.check(text, listOf(owner.pinned), today)
+    private fun check(text: String) = Licence.check(text, listOf(owner.pinned))
 
     @Test
-    fun `a signed licence tells the organisation and is good through its last day`() {
+    fun `a signed licence tells the organisation and its last day`() {
         val licence = assertNotNull(check(" ${owner.licence(PAYLOAD)}\n"))
         assertEquals("Škola & syn s.r.o.", licence.organisation)
-        assertEquals(LocalDate.of(2027, 12, 31), licence.expires)
-        assertFalse(licence.ranOut)
-        assertFalse(check(owner.licence(PAYLOAD), LocalDate.of(2027, 12, 31))!!.ranOut)
-        assertTrue(check(owner.licence(PAYLOAD), LocalDate.of(2028, 1, 1))!!.ranOut)
+        assertEquals(LocalDate.of(2099, 12, 31), licence.expires)
     }
 
     @Test
     fun `what is damaged, or signed by another key, is no licence`() {
         val licence = owner.licence(PAYLOAD)
         val (payload, signature) = licence.split('.')
-        val longer = Base64.getUrlEncoder().withoutPadding().encodeToString(PAYLOAD.replace("2027-12", "2099-12").toByteArray())
+        val longer = Base64.getUrlEncoder().withoutPadding().encodeToString(PAYLOAD.replace("2099-12", "2199-12").toByteArray())
         for (text in listOf("", "x", payload, "$payload.", ".$signature", "$payload.$signature.$signature", "$longer.$signature", "č.č", "$signature.$payload")) {
             assertNull(check(text), text)
         }
@@ -78,72 +67,6 @@ class LicenceTest {
     @Test
     fun `the pinned keys are none of the update's`() {
         assertEquals(emptySet(), Licence.KEYS.toSet() intersect Updates.KEYS.toSet())
-    }
-}
-
-/** What the program does with the settings of an organisation, with a licence and without one. */
-class OrganisationPolicyTest {
-    private val owner = keyPair()
-
-    private class Settings(private val settings: Map<String, String>) : PolicySource {
-        override val place = "the test's settings"
-        val asked = mutableListOf<String>()
-        override fun value(name: String): String? = settings[name].also { asked += name }
-        override fun names(): List<String> = settings.keys.toList()
-    }
-
-    private fun read(settings: Settings, today: LocalDate = day) = OrganisationPolicy.read(settings, listOf(owner.pinned), today)
-
-    private fun read(vararg settings: Pair<String, String>, today: LocalDate = day) = read(Settings(mapOf(*settings)), today)
-
-    @Test
-    fun `without settings the licence is not looked at, and one alone sets nothing`() {
-        val none = Settings(emptyMap())
-        assertNull(read(none).summary)
-        assertFalse("Licence" in none.asked)
-        for (licence in listOf("damaged", owner.licence(PAYLOAD))) {
-            val alone = Settings(mapOf("licence" to licence))
-            val managed = read(alone)
-            assertNull(managed.licence)
-            assertEquals(emptyList(), managed.unknown)
-            assertFalse("Licence" in alone.asked)
-        }
-    }
-
-    @Test
-    fun `settings without a valid licence stop the program and say where to get one`() {
-        for ((licence, why) in listOf(null to "is not among them", "damaged" to "is damaged", keyPair().licence(PAYLOAD) to "not one of LingoSmash's")) {
-            val settings = listOfNotNull("LocalModels" to "0", "Server" to "https://ours", licence?.let { "Licence" to it })
-            val failure = assertFailsWith<Failure> { read(*settings.toTypedArray()) }
-            assertEquals(1, failure.exitCode)
-            assertContains(failure.message!!, "the settings of your organisation need a licence of LingoSmash Enterprise")
-            assertContains(failure.message!!, why)
-            assertContains(failure.message!!, "https://lingosmash.app")
-        }
-    }
-
-    @Test
-    fun `with a licence they are in force, also when it ran out`() {
-        val settings = arrayOf("Server" to "https://ours", "LocalModels" to "0", "Licence" to owner.licence(PAYLOAD))
-        val managed = read(*settings)
-        assertEquals("the server https://ours, no model on this computer", managed.summary)
-        assertEquals("Škola & syn s.r.o.", managed.licence?.organisation)
-        assertEquals(emptyList(), managed.unknown)
-        val later = read(*settings, today = LocalDate.of(2028, 1, 1))
-        assertEquals(managed.summary, later.summary)
-        assertTrue(later.licence!!.ranOut)
-    }
-
-    @Test
-    fun `one line of the app names this folder's code`() {
-        val app = Path.of("src/main")
-        val naming = Files.walk(app).use { files ->
-            files.filter { it.toString().endsWith(".kt") || it.toString().endsWith(".java") }.toList()
-        }.flatMap { file -> Files.readAllLines(file).filter { "lingosmash.ee" in it }.map { "${file.fileName}: ${it.trim()}" } }
-        assertEquals(
-            listOf("ManagedSettings.kt: fun ofThisComputer(): ManagedSettings = eu.hlavki.lingosmash.ee.OrganisationPolicy.read()"), naming,
-            "a build under the AGPL alone changes this line (ee/README.md)",
-        )
     }
 }
 
@@ -177,7 +100,7 @@ class IssueLicenceTest {
         val organisation = """Škola "U dvoch" \ syn, s.r.o."""
         val (signed, licence) = script(organisation, "2027-12-31", "--key", "$key")
         assertEquals(0, signed, Files.readString(dir.resolve("err")))
-        val licensed = assertNotNull(Licence.check(licence, listOf(public), day))
+        val licensed = assertNotNull(Licence.check(licence, listOf(public)))
         assertEquals(organisation, licensed.organisation)
         assertEquals(LocalDate.of(2027, 12, 31), licensed.expires)
         val payload = JSONObject(String(Base64.getUrlDecoder().decode(licence.substringBefore('.')), Charsets.UTF_8))

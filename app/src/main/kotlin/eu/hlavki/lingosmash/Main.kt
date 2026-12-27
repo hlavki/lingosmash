@@ -94,9 +94,10 @@ private fun runCommand(
 private fun runManaged(
     options: Options, managed: ManagedSettings, stdin: InputStream, stdout: OutputStream, out: PrintStream, stderr: PrintStream,
 ) {
+    val licence = managed.askForLicence(LlamaServer.keyOf())
     if (managed.replaces(options.server)) stderr.println("lingosmash: warning: your organisation has set the server; --server is ignored")
     when {
-        options.info -> info(options, managed, out)
+        options.info -> info(options, managed, licence, out)
         options.listLanguages -> listLanguages(options, managed, out)
         options.check -> check(options, out)
         options.models -> ModelStore.report(out, Locations.modelsDir())
@@ -108,8 +109,8 @@ private fun runManaged(
 }
 
 /** `--info`: what the organisation has set, then the server, or the libraries and the model here. */
-private fun info(options: Options, managed: ManagedSettings, out: PrintStream) {
-    printManagedSettings(out, managed)
+private fun info(options: Options, managed: ManagedSettings, licence: LicensedTo?, out: PrintStream) {
+    printManagedSettings(out, managed, licence)
     val url = managed.serverUrl(options.server, options.model)
     when {
         url == null -> printInfo(out, loadLlama(options), Locations.model(options.model), options.cpuOnly, managed)

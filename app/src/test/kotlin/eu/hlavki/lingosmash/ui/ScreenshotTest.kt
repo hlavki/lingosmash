@@ -23,6 +23,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import org.jetbrains.skia.EncodedImageFormat
+import eu.hlavki.lingosmash.ManagedSettings
+import eu.hlavki.lingosmash.LicensedTo
 import eu.hlavki.lingosmash.Gpu
 import eu.hlavki.lingosmash.KnownModel
 import eu.hlavki.lingosmash.Language
@@ -35,6 +37,7 @@ import eu.hlavki.lingosmash.ui.i18n.InterfaceLanguage
 import eu.hlavki.lingosmash.ui.i18n.LocalTexts
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -206,7 +209,7 @@ class ScreenshotTest {
     }
 
     /** The window's menu: models as this computer would run them (all but one downloaded), and the check of the computer. */
-    private fun menu(server: ServerSettings = ServerSettings(CoroutineScope(Dispatchers.Unconfined))) = WindowMenu(
+    private fun menu(server: ServerSettings = ServerSettings(CoroutineScope(Dispatchers.Unconfined)), organisation: OrganisationWatch? = null) = WindowMenu(
         CoroutineScope(Dispatchers.Unconfined), server,
         options = {
             checkResult.verdicts.map { verdict ->
@@ -217,6 +220,7 @@ class ScreenshotTest {
         measure = { checkResult },
         choose = {},
         version = "0.1.0",
+        organisation = organisation,
     )
 
     private val storedBytes = mapOf(
@@ -396,12 +400,15 @@ class ScreenshotTest {
             }
         }
         val byOrganisation = ServerSettings(
-            CoroutineScope(Dispatchers.Unconfined), address = "https://translate.example.org", inUse = true,
+            CoroutineScope(Dispatchers.Unconfined), address = "grpc://translate.example.org", inUse = true,
             addressIsSet = true, offersThisComputer = false,
+        )
+        val organisation = OrganisationWatch(
+            ManagedSettings(server = "grpc://translate.example.org"), LicensedTo("Example s.r.o.", LocalDate.of(2099, 12, 31)), texts = { language.texts },
         )
         draw("${language.code}-settings-organisation") {
             InLanguage {
-                WithMenu(menu(byOrganisation).also { it.showSettings(SettingsPage.MODELS) }, updates = updates, translator = model) {
+                WithMenu(menu(byOrganisation, organisation).also { it.showSettings(SettingsPage.MODELS) }, updates = updates, translator = model) {
                     TranslatorScreen(model, status, copy = {}, paste = { null })
                 }
             }
@@ -460,6 +467,8 @@ class ScreenshotTest {
     fun `loading and failure`() {
         draw("loading") { LoadingScreen() }
         draw("loading-dark", dark = true) { LoadingScreen() }
+        draw("last-failure") { LastScreen("the settings of your organisation need a LingoSmash server with a licence of LingoSmash Enterprise: Server is not set (see https://lingosmash.app)", isFailure = true) }
+        draw("last-words") { LastScreen(German.settingsChanged, isFailure = false) }
         draw("failed") { FailedScreen("model file not found: /data/models/my-model.gguf") {} }
     }
 

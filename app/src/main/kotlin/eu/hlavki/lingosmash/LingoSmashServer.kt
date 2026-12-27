@@ -36,6 +36,8 @@ class LingoSmashServer(
     private val apiKey: String? = null,
     /** How long a translation goes on trying a server that cannot be reached any more, or cannot translate. */
     private val patience: Duration = Duration.ofSeconds(60),
+    /** How long it may take to say what it runs: it asks its llama-server too, as long as [LlamaServer] waits for /props. */
+    infoPatience: Duration = Duration.ofSeconds(30),
 ) : AutoCloseable {
     val url: URI = parse(url)
 
@@ -57,6 +59,9 @@ class LingoSmashServer(
     val modelName: String
     val profile: Profile
 
+    /** The licence of LingoSmash Enterprise it was given, as it stands there and unchecked; empty: none. */
+    val licence: String
+
     /**
      * Whether the server is older than the contract this program speaks: it does not say that its model takes a
      * form of address, or can tell which language a text is in, where the model's profile can. Such a server
@@ -68,9 +73,10 @@ class LingoSmashServer(
 
     init {
         try {
-            val info = call { stub.withDeadlineAfter(INFO_SECONDS, TimeUnit.SECONDS).getServerInfo(GetServerInfoRequest.getDefaultInstance()) }
+            val info = call { stub.withDeadlineAfter(infoPatience.toMillis(), TimeUnit.MILLISECONDS).getServerInfo(GetServerInfoRequest.getDefaultInstance()) }
             version = info.version
             modelName = info.model
+            licence = info.licence
             profile = Profile.byId(info.profile) ?: throw Failure(
                 "the LingoSmash server at ${this.url} runs a model of the profile ${info.profile}, which this version of " +
                         "LingoSmash does not know: update it",
@@ -405,9 +411,6 @@ class LingoSmashServer(
         /** gRPC's port of a LingoSmash server (its quarkus.http.port), and that of a TLS proxy in front of it. */
         private const val PORT = 8070
         private const val TLS_PORT = 443
-
-        /** GetServerInfo asks the server's llama-server too: as long as [LlamaServer] waits for /props. */
-        private const val INFO_SECONDS = 30L
 
         /** The first piece can take as long as a model's load on the server, then each the next as llama-server's. */
         private const val FIRST_ANSWER_SECONDS = 600L

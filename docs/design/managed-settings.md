@@ -1,7 +1,7 @@
 # Settings an organisation sets for its computers: design
 
 Status: built for the command line and the window, on Linux, Windows and macOS; since 2026-12-27 a part of LingoSmash
-Enterprise, which needs a licence (`enterprise.md`). What reads the settings is in `ee/`, what they forbid in `app/`. The
+Enterprise, which needs a LingoSmash server with a licence (`enterprise.md`): `Server` names one, and is there with every other setting. What reads the settings is in `ee/`, what they forbid in `app/`. The
 decisions below are the designer's until the owner says otherwise; the questions at the end are his, and what was built
 takes the note's own answer to each. Where the build says more than the note, or something else, "Decided when it was
 built" has it.
@@ -16,7 +16,7 @@ cannot be chosen, no model is offered and none is downloaded. On the command lin
 
 ```console
 $ lingosmash --info
-Set by your organisation: the server https://translate.example.org, no model on this computer, no updates
+Set by your organisation: the server grpcs://translate.example.org, no model on this computer, no updates
 $ lingosmash -m hymt3-7b --to sk "Good morning"
 lingosmash: your organisation has set that this computer translates with its server only (no --model)
 ```
@@ -33,7 +33,7 @@ without it; the README says so, and no text of the program or the website calls 
 
 | Name | Value | What it does |
 |---|---|---|
-| `Server` | an address, `https://...` or `grpc://...` | The program translates with this server. `--server`, `LINGOSMASH_SERVER` and the window's field give way to it. |
+| `Server` | the address of a LingoSmash server, `grpcs://...` or `grpc://...` | The program translates with this server. `--server`, `LINGOSMASH_SERVER` and the window's field give way to it. |
 | `LocalModels` | `0` | No model runs on this computer: `--model`, `LINGOSMASH_MODEL` and the window's choice of this computer are refused, and nothing is downloaded. Needs `Server`. |
 | `ModelDownloads` | `0` | Models are not downloaded: one that is there runs, one that is not is refused with the folder it was looked for in. For organisations that give out the models themselves. |
 | `Updates` | `0` | The program does not look for a new version, does not ask whether it should, and does not install one. |
@@ -78,7 +78,8 @@ program checks.
 **A setting that cannot be understood stops the program**, with its name: an address that is no address, `LocalModels`
 without `Server`. A program that went on as if nothing were set would do what the organisation forbade.
 
-**Read once, at the start**, by both programs, before anything is downloaded or loaded.
+**Read at the start**, by both programs, before anything is downloaded or loaded; a window reads them again while it runs
+and starts itself again when they changed (`enterprise.md`).
 
 ## Where it lives
 
@@ -157,7 +158,7 @@ without `Server`. A program that went on as if nothing were set would do what th
   the row of `Version` are there in every build, also in one that never looks for a new version: what is set is shown.
 - **Without downloads no model can be removed in the window**, and no space is offered to be freed: both say that a model
   is downloaded again when it is chosen, and it would not be.
-- **The window says why it does not start** (`StartFailure.kt`), when a setting cannot be understood: on Windows a program
+- **The window says why it does not start** (`LastWindow.kt`), when a setting cannot be understood: on Windows a program
   with a window has no standard error anybody sees.
 
 ## Limits of the first version

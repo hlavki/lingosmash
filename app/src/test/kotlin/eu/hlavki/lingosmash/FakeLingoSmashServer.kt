@@ -26,6 +26,7 @@ import io.grpc.stub.StreamObserver
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * A LingoSmash server for the tests: gRPC on 127.0.0.1 with the contract of `proto/`, made with grpc-okhttp's own
@@ -69,6 +70,17 @@ class FakeLingoSmashServer(
     @Volatile
     var spoil: (TranslatedText.Builder) -> Unit = {}
 
+    /** The licence of LingoSmash Enterprise it was given, as `lingosmash.licence` of the server; empty: none. */
+    @Volatile
+    var licence = ""
+
+    /** Whether it answers GetServerInfo; one whose llama-server is away does not. */
+    @Volatile
+    var isAway = false
+
+    /** How often it was asked what it is. */
+    val asked = AtomicInteger()
+
     val requests = CopyOnWriteArrayList<TranslateRequest>()
     val documentRequests = CopyOnWriteArrayList<TranslateDocumentRequest>()
     val authorizations = CopyOnWriteArrayList<String?>()
@@ -80,10 +92,12 @@ class FakeLingoSmashServer(
 
     private val service = object : TranslationServiceGrpc.TranslationServiceImplBase() {
         override fun getServerInfo(request: GetServerInfoRequest, answer: StreamObserver<GetServerInfoResponse>) {
+            asked.incrementAndGet()
+            if (isAway) return answer.onError(Status.UNAVAILABLE.withDescription("no llama-server answers").asRuntimeException())
             val info = GetServerInfoResponse.newBuilder().setModel("Hy-MT3-7B-IQ2.gguf").setProfile(profile).setNeedsSourceLanguage(false)
             answer.onNext(
                 if (outdated) info.setVersion("0.4.0").build()
-                else info.setVersion("0.9.0").setTakesFormality(true).setDetectsSourceLanguage(true).build(),
+                else info.setVersion("0.9.0").setTakesFormality(true).setDetectsSourceLanguage(true).setLicence(licence).build(),
             )
             answer.onCompleted()
         }

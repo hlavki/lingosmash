@@ -192,19 +192,34 @@ fun AskDownloadScreen(
 
 /**
  * The translator could not start: libraries, model, download, the check before it, a server. The way on is in the
- * settings ([openSettings]): another model, another server, this computer in place of a server. Null: nothing there helps.
+ * settings ([openSettings]): another model, another server, this computer in place of a server.
  */
 @Composable
-fun FailedScreen(message: String, openSettings: (() -> Unit)?) = Centered {
+fun FailedScreen(message: String, openSettings: () -> Unit) = Centered {
+    WhyNot(message)
+    Spacer(Modifier.height(16.dp))
+    TextButton(onClick = openSettings) { Text(LocalTexts.current.settingsItem) }
+}
+
+/** The last thing a program says that ends: why it cannot start ([isFailure]), or what is to be done. */
+@Composable
+internal fun LastScreen(message: String, isFailure: Boolean) = Centered {
+    if (isFailure) {
+        WhyNot(message)
+    } else {
+        Symbol(64.dp)
+        Spacer(Modifier.height(24.dp))
+        Text(message, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+private fun WhyNot(message: String) {
     Symbol(64.dp)
     Spacer(Modifier.height(24.dp))
     Text(LocalTexts.current.cannotStart, style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(8.dp))
     SelectionContainer { Text(message, color = MaterialTheme.colorScheme.error) }
-    if (openSettings != null) {
-        Spacer(Modifier.height(16.dp))
-        TextButton(onClick = openSettings) { Text(LocalTexts.current.settingsItem) }
-    }
 }
 
 @Composable

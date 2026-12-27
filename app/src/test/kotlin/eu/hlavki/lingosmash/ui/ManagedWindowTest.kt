@@ -2,6 +2,7 @@ package eu.hlavki.lingosmash.ui
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
+import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.Fit
 import eu.hlavki.lingosmash.KnownModel
 import eu.hlavki.lingosmash.LicensedTo
@@ -37,6 +39,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 /** The window on a computer an organisation has set up: where it starts, what its engine refuses, and what its settings show. */
 @OptIn(ExperimentalTestApi::class)
@@ -104,11 +107,11 @@ class ManagedWindowTest {
 
     private fun ComposeUiTest.show(
         page: SettingsPage, server: ServerSettings = ServerSettings(scope), modelDownloads: Boolean = true, updates: UpdateNotice? = null,
-        ranOut: LicensedTo? = null,
+        organisation: OrganisationWatch? = null,
     ) {
         val menu = WindowMenu(
             scope, server, options = { models }, measure = { error("not measured") }, choose = {}, version = "1",
-            modelDownloads = modelDownloads, ranOut = ranOut,
+            modelDownloads = modelDownloads, organisation = organisation,
         )
         menu.showSettings(page)
         setContent { TranslatorTheme { SettingsDialog(menu, current = null, updates = updates) } }
@@ -222,13 +225,100 @@ class ManagedWindowTest {
         onNodeWithText("No").assertExists()
     }
 
+    private fun watch(
+        licence: LicensedTo?, managed: ManagedSettings = ManagedSettings(server = "grpc://ours", updates = false),
+        now: () -> ManagedSettings = { managed }, isBusy: () -> Boolean = { false }, startAgain: (List<String>) -> Boolean = { false },
+        end: (String, Boolean) -> Unit = { _, _ -> error("not ended") },
+    ) = OrganisationWatch(managed, licence, read = now, isBusy = isBusy, startAgain = startAgain, end = end, texts = { English })
+
+    private val licence = LicensedTo("Example s.r.o.", LocalDate.of(2099, 12, 31))
+
     @Test
-    fun `the settings say when the organisation's licence ran out, on every page`() = runComposeUiTest {
-        show(SettingsPage.MODELS, ranOut = LicensedTo("Example s.r.o.", LocalDate.of(2027, 12, 31), ranOut = true))
-        val notice = "The LingoSmash Enterprise licence of Example s.r.o. ran out on 2027-12-31"
-        onNodeWithText(notice).assertExists()
+    fun `the settings name whom the licence is for and until when, on every page`() = runComposeUiTest {
+        show(SettingsPage.MODELS, organisation = watch(licence))
+        val line = "Set by your organisation (Example s.r.o., licence until 2099-12-31)"
+        onNodeWithText(line).assertExists()
         onNodeWithText("General").performClick()
         waitForIdle()
-        onNodeWithText(notice).assertExists()
+        onNodeWithText(line).assertExists()
+    }
+
+    @Test
+    fun `the settings say when the licence ran out`() = runComposeUiTest {
+        show(SettingsPage.MODELS, organisation = watch(LicensedTo("Example s.r.o.", LocalDate.of(2020, 12, 31))))
+        onNodeWithText("The LingoSmash Enterprise licence of Example s.r.o. ran out on 2020-12-31").assertExists()
+    }
+
+    @Test
+    fun `the settings say that the licence could not be checked`() = runComposeUiTest {
+        show(SettingsPage.MODELS, organisation = watch(null))
+        onNodeWithText("The licence of your organisation could not be checked: its server did not answer").assertExists()
+    }
+
+    @Test
+    fun `where nothing is set the settings speak of no licence`() = runComposeUiTest {
+        show(SettingsPage.MODELS, organisation = watch(null, managed = ManagedSettings.NONE))
+        onAllNodes(hasText("licence", substring = true, ignoreCase = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `settings that changed start the program again, with what it was asked for`() = runBlocking {
+        val started = mutableListOf<List<String>>()
+        var now = ManagedSettings(server = "grpc://ours", updates = false)
+        val watch = watch(licence, now = { now }, startAgain = { started += it; true })
+        assertFalse(watch.hasChanged())
+        now = ManagedSettings(server = "grpc://ours", localModels = false)
+        assertTrue(watch.hasChanged(listOf("--clipboard")))
+        assertEquals(listOf(listOf("--clipboard")), started)
+        // also where something is set for the first time, and where it cannot be understood any more
+        assertTrue(watch(null, managed = ManagedSettings.NONE, now = { now }, startAgain = { true }).hasChanged())
+        assertTrue(watch(licence, now = { throw Failure("cannot understand the setting") }, startAgain = { true }).hasChanged())
+    }
+
+    @Test
+    fun `a build that cannot start itself says that the settings changed, and ends`() = runBlocking {
+        val ended = mutableListOf<Pair<String, Boolean>>()
+        val watch = watch(licence, now = { ManagedSettings.NONE }, end = { message, isFailure -> ended += message to isFailure })
+        assertTrue(watch.hasChanged())
+        assertEquals(listOf("Your organisation's settings changed. Start LingoSmash again." to false), ended)
+    }
+
+    @Test
+    fun `a change waits while a document is translated`() = runBlocking {
+        var busy = true
+        val watch = watch(licence, now = { ManagedSettings.NONE }, isBusy = { busy }, startAgain = { true })
+        assertFalse(watch.hasChanged())
+        busy = false
+        assertTrue(watch.hasChanged())
+    }
+
+    @Test
+    fun `it looks again and again, and a window that is hidden starts hidden`() = runBlocking {
+        val started = mutableListOf<List<String>>()
+        var looks = 0
+        val managed = ManagedSettings(server = "grpc://ours")
+        val watch = watch(licence, managed, now = { if (++looks < 3) managed else ManagedSettings.NONE }, startAgain = { started += it; true })
+        withTimeout(10_000) { watch.watch(every = 5.milliseconds, isHidden = { true }) }
+        assertEquals(3, looks)
+        assertEquals(listOf(listOf("--hidden")), started)
+    }
+
+    @Test
+    fun `a build of the sources has nothing to start again`() {
+        assertFalse(SelfUpdate(UiOptions(), ManagedSettings.NONE, log = {}, quit = { error("it goes on") }).startAgain(emptyList()))
+    }
+
+    @Test
+    fun `a start in another's place waits until that one has ended, and not for ever`() {
+        val before = ProcessBuilder("sleep", "1").start()
+        waitForEnd(before.pid())
+        assertFalse(before.isAlive)
+        val hanging = ProcessBuilder("sleep", "30").start()
+        try {
+            waitForEnd(hanging.pid(), 50.milliseconds)
+            assertTrue(hanging.isAlive)
+        } finally {
+            hanging.destroy()
+        }
     }
 }
