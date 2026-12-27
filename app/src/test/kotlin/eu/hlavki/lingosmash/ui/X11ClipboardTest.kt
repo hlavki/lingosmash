@@ -15,7 +15,7 @@ import java.lang.foreign.ValueLayout.JAVA_LONG
 import java.lang.invoke.MethodHandle
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
-import kotlin.test.assertFalse
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -43,22 +43,28 @@ class X11ClipboardTest {
         val program = Program(display)
         program.copy()
         val first = clipboard.nextCopy()
-        program.own("PRIMARY")
+        // right after a copy: Xlib gives this event the memory of the last one, with the copy's selection in it
         program.turnMouseButtons()
+        program.own("PRIMARY")
         Thread.sleep(300)
         program.copy()
         assertApart(first, clipboard.nextCopy())
     }
 
     @Test
-    fun `a copy tells whether there was a newer one`() {
+    fun `a copy tells whether there was a newer one, and whether other text was selected before it`() {
         val clipboard = assertNotNull(X11Clipboard.open(display))
         val program = Program(display)
+        program.own("PRIMARY")
         repeat(2) { program.copy() }
+        program.own("PRIMARY")
+        program.copy()
         clipboard.nextCopy()
-        assertTrue(clipboard.hasNewerCopy())
+        assertEquals(NewerCopy.OF_THE_SAME, clipboard.newerCopy())
         clipboard.nextCopy()
-        assertFalse(clipboard.hasNewerCopy())
+        assertEquals(NewerCopy.OF_ANOTHER_SELECTION, clipboard.newerCopy())
+        clipboard.nextCopy()
+        assertEquals(NewerCopy.NONE, clipboard.newerCopy())
     }
 
     @Test
