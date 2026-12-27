@@ -67,7 +67,6 @@
       {"returnType": "void*", "parameterTypes": ["void*", "struct(jint,jint,jint,jint,jint,jint,jint,jint,jint,jint,jint,jint,jint,jint,jfloat,jfloat,jfloat,jfloat,jfloat,jfloat,jint,padding(4),void*,void*,jint,jint,jlong,jfloat,padding(4),void*,void*,jboolean,jboolean,jboolean,jboolean,jboolean,jboolean,padding(2),void*,jlong,void*)"]},
       {"returnType": "void*", "parameterTypes": ["void*", "struct(void*,void*,jint,jint,jint,jint,jint,padding(4),void*,void*,void*,void*,jboolean,jboolean,jboolean,jboolean,jboolean,jboolean,padding(2))"]},
       {"returnType": "void*", "parameterTypes": ["void*", "void*", "jint"]},
-      {"returnType": "void*", "parameterTypes": ["void*", "void*", "void*"]},
       {"returnType": "void*", "parameterTypes": ["void*", "void*"]},
       {"returnType": "void*", "parameterTypes": ["void*"]},
       {"returnType": "void*", "parameterTypes": []}

@@ -5,7 +5,6 @@ import java.lang.foreign.FunctionDescriptor
 import java.lang.foreign.Linker
 import java.lang.foreign.MemorySegment
 import java.lang.foreign.SymbolLookup
-import java.lang.foreign.ValueLayout.ADDRESS
 import java.lang.foreign.ValueLayout.JAVA_LONG
 
 /**
@@ -29,15 +28,18 @@ class MacPreferences internal constructor(private val preferences: Preferences) 
 
     override val place = "the managed preferences of $APPLICATION"
 
+    /** Asked once: there are the system's keys among them as well, some hundred. */
+    private val forced: List<String> by lazy { preferences.keys().filter(preferences::isForced) }
+
     override fun value(name: String): String? {
-        // The name as it is in the documents is asked for in any case, listed or not
-        val key = spellingOf(name, (preferences.keys() + name).distinct().filter(preferences::isForced)) ?: return null
+        // the name as it is in the documents is asked for in any case, listed or not
+        val key = spellingOf(name, (forced + listOf(name).filter(preferences::isForced)).distinct()) ?: return null
         return preferences.text(key) ?: throw Failure(
             "cannot understand the setting $name of your organisation, in $place: it is neither a string nor a whole number",
         )
     }
 
-    override fun names(): List<String> = preferences.keys().filter(preferences::isForced)
+    override fun names(): List<String> = forced
 
     private companion object {
         /** The app bundle's identifier (`make-dist-macos.sh`). */
@@ -45,16 +47,15 @@ class MacPreferences internal constructor(private val preferences: Preferences) 
     }
 }
 
-/** The preferences of [application], through CoreFoundation and FFM. What goes wrong is a [Failure]: nobody knows then what is set. */
+/** The preferences of [application], through CoreFoundation, Foundation and FFM. What goes wrong is a [Failure]: nobody knows then what is set. */
 private class CoreFoundation(private val application: String) : MacPreferences.Preferences {
 
-    override fun keys(): List<String> = call { app ->
-        // both users and both hosts: which of them has the managed ones is macOS's to know
-        val lists = listOf("kCFPreferencesAnyUser", "kCFPreferencesCurrentUser").flatMap { user ->
-            listOf("kCFPreferencesAnyHost", "kCFPreferencesCurrentHost").map { host -> user to host }
-        }
-        lists.flatMap { (user, host) -> keysOf(app, constant(user), constant(host)) }.distinct()
-    }
+    /**
+     * The keys of `[NSUserDefaults standardUserDefaults]`, which searches the forced preferences of the bundle the program
+     * runs from, the user's and the system's. `CFPreferencesCopyKeyList` has no forced ones, whatever user and host it is
+     * asked for (tried on macOS 15).
+     */
+    override fun keys(): List<String> = call { userDefaultsKeys() }
 
     /** Boolean CFPreferencesAppValueIsForced(CFStringRef key, CFStringRef applicationID) */
     override fun isForced(key: String): Boolean = call { app ->
@@ -87,9 +88,6 @@ private class CoreFoundation(private val application: String) : MacPreferences.P
 
         fun function(name: String, descriptor: FunctionDescriptor) = Linker.nativeLinker().downcallHandle(library.findOrThrow(name), descriptor)
 
-        /** The CFStringRef that the global variable [name] holds. */
-        fun constant(name: String): MemorySegment = library.findOrThrow(name).reinterpret(ADDRESS.byteSize()).get(ADDRESS, 0)
-
         /** [reference], a new one of the caller's, released with the arena: `void CFRelease(CFTypeRef cf)`. */
         fun owned(reference: MemorySegment): MemorySegment {
             if (reference == MemorySegment.NULL) return reference
@@ -102,15 +100,29 @@ private class CoreFoundation(private val application: String) : MacPreferences.P
             function("CFStringCreateWithCString", HandWrittenCalls.CF_STRING_CREATE).invoke(MemorySegment.NULL, arena.allocateFrom(text), UTF_8) as MemorySegment,
         )
 
-        fun keysOf(app: MemorySegment, user: MemorySegment, host: MemorySegment): List<String> {
-            // CFArrayRef CFPreferencesCopyKeyList(CFStringRef applicationID, CFStringRef userName, CFStringRef hostName)
-            val keys = owned(function("CFPreferencesCopyKeyList", HandWrittenCalls.CF_PREFERENCES_KEYS).invoke(app, user, host) as MemorySegment)
-            if (keys == MemorySegment.NULL) return emptyList()
-            // CFIndex CFArrayGetCount(CFArrayRef theArray)
-            val count = function("CFArrayGetCount", HandWrittenCalls.CF_GET_LONG).invoke(keys) as Long
-            // const void *CFArrayGetValueAtIndex(CFArrayRef theArray, CFIndex idx)
-            val valueAt = function("CFArrayGetValueAtIndex", HandWrittenCalls.CF_ARRAY_GET)
-            return (0 until count).mapNotNull { textOf(valueAt.invoke(keys, it) as MemorySegment) }
+        fun userDefaultsKeys(): List<String> {
+            // the class is Foundation's, the functions are the Objective-C runtime's
+            SymbolLookup.libraryLookup(FOUNDATION, Arena.global())
+            val runtime = SymbolLookup.libraryLookup(OBJECTIVE_C, Arena.global())
+            fun objc(name: String, descriptor: FunctionDescriptor) = Linker.nativeLinker().downcallHandle(runtime.findOrThrow(name), descriptor)
+            // Class objc_getClass(const char *name), SEL sel_registerName(const char *str), id objc_msgSend(id self, SEL op)
+            val selector = objc("sel_registerName", HandWrittenCalls.OBJC_LOOKUP)
+            val send = objc("objc_msgSend", HandWrittenCalls.OBJC_SEND_FOR_OBJECT)
+            fun MemorySegment.send(message: String) = send.invoke(this, selector.invoke(arena.allocateFrom(message)) as MemorySegment) as MemorySegment
+
+            // void *objc_autoreleasePoolPush(void), void objc_autoreleasePoolPop(void *pool): what the messages return is the pool's
+            val pool = objc("objc_autoreleasePoolPush", HandWrittenCalls.OBJC_POOL_PUSH).invoke() as MemorySegment
+            try {
+                val defaults = objc("objc_getClass", HandWrittenCalls.OBJC_LOOKUP).invoke(arena.allocateFrom("NSUserDefaults")) as MemorySegment
+                // an NSArray is a CFArray, and an NSString a CFString
+                val keys = defaults.send("standardUserDefaults").send("dictionaryRepresentation").send("allKeys")
+                // CFIndex CFArrayGetCount(CFArrayRef theArray), const void *CFArrayGetValueAtIndex(CFArrayRef theArray, CFIndex idx)
+                val count = function("CFArrayGetCount", HandWrittenCalls.CF_GET_LONG).invoke(keys) as Long
+                val valueAt = function("CFArrayGetValueAtIndex", HandWrittenCalls.CF_ARRAY_GET)
+                return (0 until count).mapNotNull { textOf(valueAt.invoke(keys, it) as MemorySegment) }
+            } finally {
+                objc("objc_autoreleasePoolPop", HandWrittenCalls.OBJC_POOL_POP).invoke(pool)
+            }
         }
 
         /** A CFString, CFBoolean or CFNumber as text; null for anything else. */
@@ -145,6 +157,8 @@ private class CoreFoundation(private val application: String) : MacPreferences.P
 
     private companion object {
         const val LIBRARY = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"
+        const val FOUNDATION = "/System/Library/Frameworks/Foundation.framework/Foundation"
+        const val OBJECTIVE_C = "/usr/lib/libobjc.A.dylib"
 
         /** `kCFStringEncodingUTF8` */
         const val UTF_8 = 0x08000100

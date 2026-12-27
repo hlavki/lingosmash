@@ -283,7 +283,7 @@ objects, so that picocli creates nothing by reflection but reads the fields of `
 `~/.jdks/graalvm-jdk-25`) compiles the jar ahead of time, and such an image can only do what it was told when
 it was built. That is in the jar, in
 `META-INF/native-image/eu.hlavki.lingosmash/lingosmash/reachability-metadata.json`: the signature of every
-foreign call (47 downcalls, 1 upcall, written like `struct(jint,padding(4),void*)`), `Options` for
+foreign call (46 downcalls, 1 upcall, written like `struct(jint,padding(4),void*)`), `Options` for
 reflection, and the resources. `NativeImageMetadataTest` derives the signatures from the bindings and fails
 when the file lists other ones, printing the lines it should have. `native-image` links with gcc and needs
 the libc headers and zlib, so on a host without them the script runs it in a container with GraalVM mounted.

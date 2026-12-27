@@ -748,13 +748,6 @@ jobs:
           # names in another case count, and one the program does not know is told; the user's own is neither
           set_policy server -string https://127.0.0.1:1 localmodels -integer 0 Sever -string x
           defaults write "$app" Mine -string x
-          printf '%s\n' 'import Foundation' 'let app = "eu.hlavki.lingosmash" as CFString' \
-              'for (u, user) in [("any user", kCFPreferencesAnyUser), ("current user", kCFPreferencesCurrentUser)] {' \
-              '    for (h, host) in [("any host", kCFPreferencesAnyHost), ("current host", kCFPreferencesCurrentHost)] {' \
-              '        print(u, h, CFPreferencesCopyKeyList(app, user, host) as? [String] ?? [])' '    }' '}' \
-              'print("search list", UserDefaults(suiteName: app as String)!.dictionaryRepresentation().keys.filter { CFPreferencesAppValueIsForced($0 as CFString, app) })' \
-              > keys.swift
-          swift keys.swift
           says 1 'Set by your organisation: the server https://127.0.0.1:1, no model on this computer' $d/lingosmash --info
           grep -qxF 'Set by your organisation and not known to this version: Sever' said.txt
           defaults delete "$app" Mine

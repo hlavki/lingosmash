@@ -75,6 +75,12 @@ object HandWrittenCalls {
     /** `void XFixesSelectSelectionInput(Display *dpy, Window win, Atom selection, unsigned long eventMask)`, libXfixes */
     val X_FIXES_SELECT_SELECTION_INPUT: FunctionDescriptor = FunctionDescriptor.ofVoid(ADDRESS, JAVA_LONG, JAVA_LONG, JAVA_LONG)
 
+    /** `void *objc_autoreleasePoolPush(void)`, libobjc: the managed preferences on macOS */
+    val OBJC_POOL_PUSH: FunctionDescriptor = FunctionDescriptor.of(ADDRESS)
+
+    /** `void objc_autoreleasePoolPop(void *pool)`, libobjc */
+    val OBJC_POOL_POP: FunctionDescriptor = FunctionDescriptor.ofVoid(ADDRESS)
+
     /** `LSTATUS RegGetValueW(HKEY, LPCWSTR, LPCWSTR, DWORD, LPDWORD, PVOID, LPDWORD)`, advapi32: what an organisation sets */
     val REG_GET_VALUE_W: FunctionDescriptor = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, JAVA_INT, ADDRESS, ADDRESS, ADDRESS)
 
@@ -96,9 +102,6 @@ object HandWrittenCalls {
 
     /** `CFPropertyListRef CFPreferencesCopyAppValue(CFStringRef, CFStringRef)`, CoreFoundation */
     val CF_PREFERENCES_COPY: FunctionDescriptor = FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS)
-
-    /** `CFArrayRef CFPreferencesCopyKeyList(CFStringRef, CFStringRef, CFStringRef)`, CoreFoundation */
-    val CF_PREFERENCES_KEYS: FunctionDescriptor = FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, ADDRESS)
 
     /** `const void *CFArrayGetValueAtIndex(CFArrayRef, CFIndex)`, CoreFoundation */
     val CF_ARRAY_GET: FunctionDescriptor = FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_LONG)
@@ -127,7 +130,7 @@ object HandWrittenCalls {
         X_INIT_THREADS, X_OPEN_DISPLAY, X_CLOSE_DISPLAY, X_DEFAULT_ROOT_WINDOW, X_INTERN_ATOM, X_SYNC, X_PENDING, X_NEXT_EVENT,
         X_FIXES_QUERY_EXTENSION, X_FIXES_SELECT_SELECTION_INPUT,
         REG_GET_VALUE_W, REG_OPEN_KEY_EX_W, REG_ENUM_VALUE_W, REG_CLOSE_KEY,
-        CF_STRING_CREATE, CF_PREFERENCES_IS_FORCED, CF_PREFERENCES_COPY, CF_PREFERENCES_KEYS, CF_ARRAY_GET, CF_GET_LONG, CF_TYPE_ID, CF_STRING_GET, CF_BOOLEAN_GET,
+        CF_STRING_CREATE, CF_PREFERENCES_IS_FORCED, CF_PREFERENCES_COPY, CF_ARRAY_GET, CF_GET_LONG, CF_TYPE_ID, CF_STRING_GET, CF_BOOLEAN_GET,
         CF_NUMBER_GET, CF_RELEASE,
     )
 }
