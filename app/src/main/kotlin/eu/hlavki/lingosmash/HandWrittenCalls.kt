@@ -45,6 +45,12 @@ object HandWrittenCalls {
     /** `objc_msgSend(id self, SEL op)` for a method that returns an NSInteger, libobjc */
     val OBJC_SEND_FOR_LONG: FunctionDescriptor = FunctionDescriptor.of(JAVA_LONG, ADDRESS, ADDRESS)
 
+    /** `void *objc_autoreleasePoolPush(void)`, libobjc: the managed preferences on macOS */
+    val OBJC_POOL_PUSH: FunctionDescriptor = FunctionDescriptor.of(ADDRESS)
+
+    /** `void objc_autoreleasePoolPop(void *pool)`, libobjc */
+    val OBJC_POOL_POP: FunctionDescriptor = FunctionDescriptor.ofVoid(ADDRESS)
+
     /** `LSTATUS RegGetValueW(HKEY, LPCWSTR, LPCWSTR, DWORD, LPDWORD, PVOID, LPDWORD)`, advapi32: what an organisation sets */
     val REG_GET_VALUE_W: FunctionDescriptor = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, JAVA_INT, ADDRESS, ADDRESS, ADDRESS)
 
@@ -66,9 +72,6 @@ object HandWrittenCalls {
 
     /** `CFPropertyListRef CFPreferencesCopyAppValue(CFStringRef, CFStringRef)`, CoreFoundation */
     val CF_PREFERENCES_COPY: FunctionDescriptor = FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS)
-
-    /** `CFArrayRef CFPreferencesCopyKeyList(CFStringRef, CFStringRef, CFStringRef)`, CoreFoundation */
-    val CF_PREFERENCES_KEYS: FunctionDescriptor = FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, ADDRESS)
 
     /** `const void *CFArrayGetValueAtIndex(CFArrayRef, CFIndex)`, CoreFoundation */
     val CF_ARRAY_GET: FunctionDescriptor = FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_LONG)
@@ -93,9 +96,9 @@ object HandWrittenCalls {
 
     val ALL = listOf(
         SETENV, GET_COMMAND_LINE_W, COMMAND_LINE_TO_ARGV_W, LOCAL_FREE, SET_DLL_DIRECTORY_W, GET_CODE_PAGE, SET_CODE_PAGE,
-        GET_CLIPBOARD_SEQUENCE_NUMBER, OBJC_LOOKUP, OBJC_SEND_FOR_OBJECT, OBJC_SEND_FOR_LONG,
+        GET_CLIPBOARD_SEQUENCE_NUMBER, OBJC_LOOKUP, OBJC_SEND_FOR_OBJECT, OBJC_SEND_FOR_LONG, OBJC_POOL_PUSH, OBJC_POOL_POP,
         REG_GET_VALUE_W, REG_OPEN_KEY_EX_W, REG_ENUM_VALUE_W, REG_CLOSE_KEY,
-        CF_STRING_CREATE, CF_PREFERENCES_IS_FORCED, CF_PREFERENCES_COPY, CF_PREFERENCES_KEYS, CF_ARRAY_GET, CF_GET_LONG, CF_TYPE_ID, CF_STRING_GET, CF_BOOLEAN_GET,
+        CF_STRING_CREATE, CF_PREFERENCES_IS_FORCED, CF_PREFERENCES_COPY, CF_ARRAY_GET, CF_GET_LONG, CF_TYPE_ID, CF_STRING_GET, CF_BOOLEAN_GET,
         CF_NUMBER_GET, CF_RELEASE,
     )
 }
