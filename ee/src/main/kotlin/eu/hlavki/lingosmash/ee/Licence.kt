@@ -26,7 +26,8 @@ object Licence {
         val (payload, signature) = parts.map(Base64.getUrlDecoder()::decode)
         if (parts.size == 2 && Updates.verified(payload, Base64.getEncoder().encodeToString(signature), keys)) {
             val json = JSONObject(String(payload, Charsets.UTF_8))
-            LicensedTo(json.getString("organisation"), LocalDate.parse(json.getString("expires")))
+            val organisation = json.getString("organisation")
+            LicensedTo(organisation, LocalDate.parse(json.getString("expires"))).takeUnless { organisation.isBlank() || json.getString("id").isBlank() }
         } else {
             null
         }

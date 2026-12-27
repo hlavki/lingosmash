@@ -59,7 +59,9 @@ class LicenceTest {
             assertNull(check(text), text)
         }
         assertNull(check(keyPair().licence(PAYLOAD)))
-        for (other in listOf("no json", "{}", """{"organisation": "x", "expires": "soon"}""", """{"expires": "2027-12-31"}""")) {
+        for (other in listOf("no json", "{}", """{"id": "7", "organisation": "x", "expires": "soon"}""", """{"id": "7", "expires": "2099-12-31"}""",
+            """{"organisation": "x", "expires": "2099-12-31"}""", """{"id": " ", "organisation": "x", "expires": "2099-12-31"}""",
+            """{"id": "7", "organisation": "", "expires": "2099-12-31"}""")) {
             assertNull(check(owner.licence(other)), other)
         }
     }

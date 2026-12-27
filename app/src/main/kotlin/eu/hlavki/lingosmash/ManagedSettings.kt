@@ -38,7 +38,7 @@ class ManagedSettings(
      * did not answer, and where nothing is set, which nobody is asked about. A server without a valid licence is a
      * [Failure]. It is a call over the network.
      */
-    fun askForLicence(key: String?): LicensedTo? = if (isSet) licence(key) else null
+    fun askForLicence(key: String?): LicensedTo? = licence(key)
 
     /** What is set, in words, for `--info`; null when nothing is. */
     val summary: String?
