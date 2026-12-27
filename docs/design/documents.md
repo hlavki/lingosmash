@@ -131,7 +131,8 @@ Decided when it was built:
   second reference to a footnote would be a second footnote.
 - **A field is a field in both lines when it only shows something** (a page number, a reference, a name in a form letter).
   One that counts, asks, or belongs to a form or another program is its words in the translation: a second `SEQ` would
-  make every later figure's number wrong. Those words do not follow when the document is edited and the figures move.
+  make every later figure's number wrong, and a second form field would be one more to fill in.
+  Those words do not follow when the document is edited and the figures move.
 - **A formula in a line of a `.docx` is in both lines**, because the sentence needs it. In an `.odt` it is an object as a
   picture is, and stays with the original.
 - **Tracked changes are accepted in the original too**, or it would show a word that the translation does not have, and
