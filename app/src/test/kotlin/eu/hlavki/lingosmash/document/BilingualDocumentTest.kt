@@ -101,9 +101,6 @@ class BilingualDocumentTest {
             val body = docx("<w:p>${run("Figure ")}$counting${run(": a cat")}</w:p>", "Figure 3: a cat" to "Obrázok 3: mačka", "Figure <1/>: a cat" to "Obrázok <1/>: mačka", "Figure <1>3</1>: a cat" to "Obrázok <1>3</1>: mačka")
             assertEquals("<w:p>${run("Figure ")}$counting${run(": a cat")}${next("Obrázok ")}${run("3")}${run(": mačka")}</w:p>", body)
         }
-        // a form's field has a name, which is there once
-        val form = field(" FORMTEXT ", "Anna", """<w:fldChar w:fldCharType="begin"><w:ffData><w:name w:val="Text1"/></w:ffData></w:fldChar>""")
-        assertEquals("<w:p>${run("Dear ")}$form${next("Milá ")}${run("Anna")}</w:p>", docx("<w:p>${run("Dear ")}$form</w:p>", "Dear <1>Anna</1>" to "Milá <1>Anna</1>"))
 
         val number = "<text:page-number>7</text:page-number>"
         val figure = """<text:sequence text:formula="ooow:Figure+1" text:name="Figure">3</text:sequence>"""
@@ -111,6 +108,19 @@ class BilingualDocumentTest {
             "<text:p>Page $number<text:line-break/>Strana $number</text:p><text:p>Figure $figure<text:line-break/>Obrázok 3</text:p>",
             odt("<text:p>Page $number</text:p><text:p>Figure $figure</text:p>", "Page" to "Strana", "Figure" to "Obrázok"),
         )
+    }
+
+    @Test
+    fun `a form's field is one in the original alone, however it is written, and its words are in both lines`() {
+        val named = """<w:fldChar w:fldCharType="begin"><w:ffData><w:name w:val="Text1"/></w:ffData></w:fldChar>"""
+        val forms = listOf(" FORMTEXT ", " FORMDROPDOWN ", " formcheckbox ").flatMap { code ->
+            listOf(field(code, "Anna", named), field(code, "Anna"), """<w:fldSimple w:instr="$code">${run("Anna")}</w:fldSimple>""")
+        }
+        // and one that only shows something, but has a name in it that can be there once
+        val bookmark = field(" REF a ", "Anna").replace(run("Anna"), """<w:bookmarkStart w:id="1" w:name="b"/>${run("Anna")}<w:bookmarkEnd w:id="1"/>""")
+        for (field in forms + bookmark) {
+            assertEquals("<w:p>${run("Dear ")}$field${next("Milá ")}${run("Anna")}</w:p>", docx("<w:p>${run("Dear ")}$field</w:p>", "Dear <1>Anna</1>" to "Milá <1>Anna</1>"))
+        }
     }
 
     @Test

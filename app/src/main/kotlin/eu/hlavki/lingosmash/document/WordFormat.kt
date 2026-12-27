@@ -114,9 +114,9 @@ object WordFormat : DocumentFormat {
         else -> element.elements.joinToString("", transform = ::instructionsOf)
     }
 
-    /** Fields that do something each time they are there: count on, set or ask for a value, make a table, belong to another program. */
+    /** Fields that do something each time they are there: count on, set or ask for a value, are a form's, make a table, belong to another program. */
     private val COUNTING_FIELD = Regex(
-        """^\s*(?:SEQ|LISTNUM|AUTONUM\w*|SET|ASK|FILLIN|NEXT|NEXTIF|SKIPIF|TOC|TOA|INDEX|ADDIN)\b""",
+        """^\s*(?:SEQ|LISTNUM|AUTONUM\w*|SET|ASK|FILLIN|NEXT|NEXTIF|SKIPIF|FORMTEXT|FORMCHECKBOX|FORMDROPDOWN|TOC|TOA|INDEX|ADDIN)\b""",
         setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE),
     )
 
