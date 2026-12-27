@@ -22,7 +22,7 @@ import kotlin.test.assertTrue
 
 /**
  * What the X server tells of copies, on an X server of the tests' own (Xvfb, never the desktop's), where a
- * second connection copies as a program does. Skipped where there is no Xvfb.
+ * second connection copies as a program does. Skipped where there is no Xvfb, or no Xlib.
  */
 @Timeout(30, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class X11ClipboardTest {
@@ -84,6 +84,9 @@ class X11ClipboardTest {
         /** Starts an Xvfb with [options] and returns its display. */
         private fun startServer(vararg options: String): String {
             assumeTrue(System.getenv("PATH").orEmpty().split(':').any { File(it, "Xvfb").canExecute() }, "no Xvfb")
+            for (library in listOf("libX11.so.6", "libXfixes.so.3")) {
+                assumeTrue(runCatching { SymbolLookup.libraryLookup(library, Arena.global()) }.isSuccess, "no $library")
+            }
             // Xvfb takes a free display and writes its number to the standard output
             val server = ProcessBuilder("Xvfb", "-displayfd", "1", "-nolisten", "tcp", *options)
                 .redirectError(ProcessBuilder.Redirect.DISCARD).start()
