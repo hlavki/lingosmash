@@ -52,7 +52,9 @@ class FakeEngine(
     /** Why documents fail; null: they do not. */
     var documentFailure: String? = null
 
-    override suspend fun translate(document: TextDocument, source: Language?, target: Language, onProgress: (Int) -> Unit): TextDocument.Outcome =
+    override suspend fun translate(
+        document: TextDocument, source: Language?, target: Language, withGlossary: Boolean, onProgress: (Int) -> Unit,
+    ): TextDocument.Outcome =
         withContext(Dispatchers.IO) {
             val job = coroutineContext.job
             document.translate({ text, _, _ ->

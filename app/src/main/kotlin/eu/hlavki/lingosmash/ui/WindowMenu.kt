@@ -91,6 +91,8 @@ class WindowMenu(
      * removal's outcome, a check that failed). English and nothing else where none is given.
      */
     val language: WindowLanguage = WindowLanguage(system = InterfaceLanguage.ENGLISH),
+    /** The file with the user's own terms. */
+    val glossary: GlossarySettings = GlossarySettings(scope),
 ) {
     private fun texts(): Texts = language.texts
 
@@ -128,6 +130,7 @@ class WindowMenu(
     fun showSettings(page: SettingsPage = SettingsPage.GENERAL) {
         open = false
         removal = null
+        glossary.forgetFailure()
         settings = page
         scope.launch { models = attempt { options() } ?: models }
     }

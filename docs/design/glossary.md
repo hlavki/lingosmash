@@ -1,7 +1,7 @@
 # A glossary: design
 
-Status: built for the command line, with a model here or a llama-server. The window is a second pull request; a LingoSmash server
-refuses it. What was decided while it was built is in "Decided when it was built".
+Status: built, for the command line and the window, with Hy-MT3 here or on a llama-server. Not on a LingoSmash server, which has
+no place for it yet (question 2). What was decided while it was built is in "Decided when it was built" and "The window".
 
 Issue #34. The measurements are in `../research/glossary.md`.
 
@@ -82,12 +82,40 @@ the terms too. It does not see the first answer.
 
 **The same term twice is refused**, by the numbers of both lines: the model would be told both.
 
+## The window
+
+**One file, in the settings** (*General*, under the form of address), chosen in the system's dialog and taken away with the cross
+beside its name. The dialog shows every file: programs save two columns as `.tsv`, `.txt` or `.csv`. So a film can be chosen by
+mistake, and a file of more than 10 MB is refused unread. The preferences keep the path, never a term.
+
+**A file is read when it is chosen**, and one that is no glossary is refused there, in `GlossaryFile`'s words, by the number of
+its line. The one in use stays, as with a server that does not answer.
+
+**It is read again for every text, and at the start of every document.** No restart and no watching of the file: what the user
+changes in their editor counts from the next translation on. 10,000 terms take less than a tenth of a second (67 ms once Java
+had warmed up). A document keeps the terms it began with, as it keeps the form of address. A text that is translated already
+stays as it is until it is translated again; choosing the same file again does that.
+
+**A file that is gone or broken by then fails the translation**, where the window shows every failure: under the pane, in the popup,
+in the document's row, which has *Try again*. To go on without the terms would be a translation that looks as if it had them.
+
+**With TranslateGemma or a LingoSmash server the window translates without it and says so**, in the status line, in the colour of a
+problem, and in the settings: "Glossary not used: only Hy-MT3 takes one". The command line refuses, because there the glossary
+was asked for in the same breath. In the window it was chosen once, and another model later: a window that translated nothing
+until the glossary is taken away would be worse than one that says what it does. The file is then not read, so it fails nothing.
+
+**The second language gets no terms.** A text that already is in the target goes into the second language, and the file is for
+the target: a Slovak word for *leasing* has no business in an English translation. The command line has no second language.
+
+**The popup does not name it.** It has no status line, and says nothing of an out-of-date server either.
+
 ## Where it lives
 
 - `core/`: `Glossary` (the terms, and which of them are in a text) and the two prompts in `Profile`, beside
   `prefixParts` and `referenceParts`. `Translator` takes a glossary as it takes a `Formality`.
-- `app/`: reading the file (`GlossaryFile`, `Options`, `Main`), and later in the window a file in the settings (`SettingsDialog`,
-  `WindowMenu`), kept in the preferences as a path.
+- `app/`: reading the file (`GlossaryFile`), the option (`Options`, `Main`), and the window's part: the choice (`GlossarySettings`,
+  drawn by `SettingsDialog`), its path (`WindowSettings`), and the engine, which reads the file and knows what takes no terms
+  (`TranslationEngine`, `TranslationSide`).
 - A llama-server (`--server http://`) gets the prompts the app builds, so it needs nothing new.
 
 ## Weighed and refused

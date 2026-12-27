@@ -9,9 +9,9 @@ import java.nio.file.Path
 private const val MAX_BYTES = 10_000_000L
 
 /**
- * The file of `--glossary`: a term, a tab and its translation on every line, as a spreadsheet saves two columns. An
- * empty line and one that starts with `#` are skipped. What is wrong is told by the number of its line, without a
- * word of it: the terms are the user's.
+ * The file of `--glossary`, or of the window's settings: a term, a tab and its translation on every line, as a
+ * spreadsheet saves two columns. An empty line and one that starts with `#` are skipped. What is wrong is told by the
+ * number of its line, without a word of it: the terms are the user's.
  */
 object GlossaryFile {
     /** Reads [file]; a [Failure] says why it is no glossary. */

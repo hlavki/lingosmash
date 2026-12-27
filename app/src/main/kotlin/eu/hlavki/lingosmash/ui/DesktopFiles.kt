@@ -10,15 +10,23 @@ import java.io.IOException
 import java.net.URI
 import java.nio.file.Path
 
-/** The system's own dialog to open files, for documents; none when it is cancelled. Not on the UI thread, which goes on drawing. */
-internal suspend fun askForDocuments(): List<Path> {
+/** Asks for documents; none when the dialog is cancelled. */
+internal suspend fun askForDocuments(): List<Path> = askForFiles { dialog ->
+    dialog.isMultipleMode = true
+    dialog.setFilenameFilter { _, name -> DOCUMENTS.any { name.endsWith(it, ignoreCase = true) } }
+    // Windows has no use for the filter, and takes patterns as the name
+    if (System.getProperty("os.name").startsWith("Windows")) dialog.file = DOCUMENTS.joinToString(";") { "*$it" }
+}
+
+/** Asks for the file of a glossary, whatever its name ends in: programs save two columns as .tsv, .txt or .csv. Null when cancelled. */
+internal suspend fun askForGlossary(): Path? = askForFiles {}.firstOrNull()
+
+/** The system's own dialog to open files, as [prepare] wants it. Not on the UI thread, which goes on drawing. */
+private suspend fun askForFiles(prepare: (FileDialog) -> Unit): List<Path> {
     val window = KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow as? Frame
     return withContext(Dispatchers.IO) {
         val dialog = FileDialog(window, "LingoSmash", FileDialog.LOAD)
-        dialog.isMultipleMode = true
-        dialog.setFilenameFilter { _, name -> DOCUMENTS.any { name.endsWith(it, ignoreCase = true) } }
-        // Windows has no use for the filter, and takes patterns as the name
-        if (System.getProperty("os.name").startsWith("Windows")) dialog.file = DOCUMENTS.joinToString(";") { "*$it" }
+        prepare(dialog)
         dialog.isVisible = true
         dialog.files.map { it.toPath() }.also { dialog.dispose() }
     }

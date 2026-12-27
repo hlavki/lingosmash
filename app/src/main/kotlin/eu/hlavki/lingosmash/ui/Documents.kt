@@ -97,7 +97,7 @@ class Documents(
             val source = document.source?.let { now.languages.find(it.code) } ?: now.source.takeIf { now.needsSource }
             document.into = languageFor(text, source, document.target, now)
             document.state = DocumentState.Translating(0, text.passageCount)
-            val outcome = engine.translate(text, source, document.into) { done ->
+            val outcome = engine.translate(text, source, document.into, withGlossary = document.into.code == document.target.code) { done ->
                 document.state = DocumentState.Translating(done, text.passageCount)
             }
             val file = write(text, document.into)

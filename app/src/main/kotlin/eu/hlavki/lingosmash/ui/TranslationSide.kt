@@ -4,6 +4,7 @@ import eu.hlavki.lingosmash.Formality
 import eu.hlavki.lingosmash.FormattedText
 import eu.hlavki.lingosmash.FormattedTranslation
 import eu.hlavki.lingosmash.Generator
+import eu.hlavki.lingosmash.Glossary
 import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.LanguageQuestion
 import eu.hlavki.lingosmash.LingoSmashServer
@@ -21,14 +22,24 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal class GaveWay : RuntimeException(null, null, false, false)
 
 /**
+ * Whose doing it is that the user's glossary is not used: the model was not trained for terms, or a LingoSmash
+ * server's requests have no place for them.
+ */
+enum class NoTerms { MODEL, SERVER }
+
+/**
  * How the window's engine translates once it is ready: over a [Generator] (a model here, a llama-server), where
  * the window follows core's rules itself, or by a LingoSmash server, which follows them on its side. Called on the
  * engine's thread; [abort] from any. Both notice at every piece that nobody waits for [job]'s work any more (the
  * text has changed, or the window closes: [closing]).
  */
 internal sealed interface TranslationSide {
+    /** Why it takes no terms of a glossary; null: it takes them. */
+    val noTerms: NoTerms?
+
+    /** [glossary] is for the way into [target], and null where the side has [noTerms]. */
     fun translate(
-        text: String, source: Language?, target: Language, second: Language?, formality: Formality?, job: Job,
+        text: String, source: Language?, target: Language, second: Language?, formality: Formality?, glossary: Glossary?, job: Job,
         onText: (String) -> Unit,
     ): Translated
 
@@ -45,11 +56,15 @@ internal class OverGenerator(
     private val profile: Profile,
     private val closing: AtomicBoolean,
 ) : TranslationSide {
+    override val noTerms: NoTerms? get() = if (profile.takesHints) null else NoTerms.MODEL
+
     override fun translate(
-        text: String, source: Language?, target: Language, second: Language?, formality: Formality?, job: Job,
+        text: String, source: Language?, target: Language, second: Language?, formality: Formality?, glossary: Glossary?, job: Job,
         onText: (String) -> Unit,
     ): Translated {
-        val translator = RoutedTranslator(cancellable(job), profile, source, target, second, formality = formality, context = true)
+        val translator = RoutedTranslator(
+            cancellable(job), profile, source, target, second, formality = formality, context = true, glossary = glossary,
+        )
         // The translator writes the answer token by token, each time whole characters.
         val answer = object : OutputStream() {
             val bytes = ByteArrayOutputStream()
@@ -72,10 +87,11 @@ internal class OverGenerator(
 
     /** Text [i] of a document's [texts] with its formatting ([Translator.translateFormatted]); [GaveWay] once [giveWay] says so. */
     fun <F : Any> translateFormatted(
-        text: FormattedText<F>, texts: List<String>, i: Int, source: Language?, target: Language, formality: Formality?, job: Job,
-        giveWay: () -> Boolean,
+        text: FormattedText<F>, texts: List<String>, i: Int, source: Language?, target: Language, formality: Formality?,
+        glossary: Glossary?, job: Job, giveWay: () -> Boolean,
     ): FormattedTranslation<F> =
-        Translator(cancellable(job, giveWay), profile, source, target, formality = formality, context = true).translateFormatted(text, texts, i)
+        Translator(cancellable(job, giveWay), profile, source, target, formality = formality, context = true, glossary = glossary)
+            .translateFormatted(text, texts, i)
 
     // a few tokens; nobody waits for them once the text has changed
     override fun languageOf(text: String, job: Job): Language? = LanguageQuestion(cancellable(job), profile).ask(text)
@@ -103,8 +119,10 @@ internal class OverGenerator(
  * in the target into the second language and, when no source is given, names the one its model took the text for.
  */
 internal class ByLingoSmashServer(private val server: LingoSmashServer, private val closing: AtomicBoolean) : TranslationSide {
+    override val noTerms: NoTerms get() = NoTerms.SERVER
+
     override fun translate(
-        text: String, source: Language?, target: Language, second: Language?, formality: Formality?, job: Job,
+        text: String, source: Language?, target: Language, second: Language?, formality: Formality?, glossary: Glossary?, job: Job,
         onText: (String) -> Unit,
     ): Translated {
         val asked = System.nanoTime()

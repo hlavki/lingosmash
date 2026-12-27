@@ -166,7 +166,7 @@ class ServerEngineTest {
             engine.state.first { it is EngineState.Ready }
             val progress = CopyOnWriteArrayList<Int>()
             val document = document("One", "Two")
-            val outcome = async(Dispatchers.Default) { engine.translate(document, null, slovak, progress::add) }
+            val outcome = async(Dispatchers.Default) { engine.translate(document, null, slovak, onProgress = progress::add) }
             until("the document begins") { fake.calls.any { it.path == "/completion" } }
             engine.translate("Hello", null, slovak) {}
             assertEquals(emptyList(), progress.toList(), "the text did not wait for the document's")

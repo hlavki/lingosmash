@@ -164,8 +164,11 @@ private fun runWindow(options: UiOptions, givenServer: ServerAddress?, instance:
         checkFirst = !options.noCheck,
         askBeforeDownload = !options.isSmokeTest,
     )
-    // the form of address chosen last in the settings
-    memory?.let { engine.formality = it.formality }
+    // the form of address and the glossary chosen last in the settings
+    memory?.let {
+        engine.formality = it.formality
+        engine.glossary = it.glossary
+    }
 
     val popupFrame = PopupFrame()
     val trayClicks = AtomicInteger()

@@ -564,6 +564,19 @@ class WindowSettingsTest {
     }
 
     @Test
+    fun `the glossary is remembered by its path, and leaves no entry when it is taken away`() {
+        val store = MemoryPreferences()
+        val settings = WindowSettings { store }
+        assertNull(settings.glossary)
+        val file = Path.of("/home/user/môj slovník/lease.tsv")
+        settings.glossary = file
+        assertEquals("$file", store.values["glossary"])
+        assertEquals(file, WindowSettings { store }.glossary)
+        settings.glossary = null
+        assertNull(store.values["glossary"])
+    }
+
+    @Test
     fun `the interface language is remembered, and Default leaves no entry`() {
         val store = MemoryPreferences()
         val settings = WindowSettings { store }

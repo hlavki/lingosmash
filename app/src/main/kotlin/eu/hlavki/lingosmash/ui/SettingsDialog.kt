@@ -26,6 +26,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -44,6 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -57,8 +60,8 @@ import eu.hlavki.lingosmash.ui.i18n.LocalTexts
 import eu.hlavki.lingosmash.ui.i18n.WindowLanguage
 
 /**
- * As high as the longer page, so that the dialog keeps its size from tab to tab; a page that needs more (a small
- * window) scrolls.
+ * The height of both pages, or less in a window that has less room, so that the dialog keeps its size from tab to tab.
+ * A page that needs more (the general one in a distribution, which has every setting) scrolls.
  */
 private val PAGE_HEIGHT = 364.dp
 
@@ -80,6 +83,8 @@ fun SettingsDialog(
     formality: Boolean = false,
     /** The model of the server in use, once it has answered; else null. */
     serverModel: String? = null,
+    /** Why what translates now takes no glossary; null: it takes one, or nothing is loaded. */
+    noTerms: NoTerms? = null,
 ) {
     val page = menu.settings ?: return
     val texts = LocalTexts.current
@@ -92,7 +97,7 @@ fun SettingsDialog(
                 PageTabs(page, menu::showPage)
                 ScrollingPage(page) {
                     when (page) {
-                        SettingsPage.GENERAL -> GeneralPage(menu, updates, translator, formality)
+                        SettingsPage.GENERAL -> GeneralPage(menu, updates, translator, formality, noTerms)
                         SettingsPage.MODELS -> ModelsPage(menu, current, serverModel)
                     }
                 }
@@ -141,10 +146,11 @@ private fun PageTabs(shown: SettingsPage, show: (SettingsPage) -> Unit) = Column
 /**
  * One row per setting, with a line between them: the interface language first, as every build and model has it.
  * A setting the loaded model or this build does not have is left out: the form of address (Hy-MT3 only), the
- * second language (no model loaded), the look for new versions (not a distribution).
+ * second language (no model loaded), the look for new versions (not a distribution). The glossary stays, and says
+ * that it is not used: it can be taken away there.
  */
 @Composable
-private fun GeneralPage(menu: WindowMenu, updates: UpdateNotice?, translator: TranslatorModel?, formality: Boolean) {
+private fun GeneralPage(menu: WindowMenu, updates: UpdateNotice?, translator: TranslatorModel?, formality: Boolean, noTerms: NoTerms?) {
     val texts = LocalTexts.current
     val settings = buildList<@Composable () -> Unit> {
         add {
@@ -161,6 +167,7 @@ private fun GeneralPage(menu: WindowMenu, updates: UpdateNotice?, translator: Tr
                 )
             }
         }
+        add { GlossarySetting(menu.glossary, noTerms) }
         if (translator != null) {
             val target = translator.target
             translator.secondFor(target)?.let { second ->
@@ -197,6 +204,23 @@ private fun GeneralPage(menu: WindowMenu, updates: UpdateNotice?, translator: Tr
     settings.forEachIndexed { i, setting ->
         if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
         setting()
+    }
+}
+
+/** The glossary: its file, why it is not used ([noTerms]) or why another one was not taken, and what changes it. */
+@Composable
+private fun GlossarySetting(glossary: GlossarySettings, noTerms: NoTerms?) {
+    val texts = LocalTexts.current
+    val name = glossary.file?.fileName?.toString()
+    val problem = glossary.failure ?: noTerms?.takeIf { name != null }?.wordedIn(texts)
+    Setting(texts.glossary, name ?: texts.glossaryExplained, problem = problem) {
+        TextButton(onClick = glossary::choose) { Text(texts.chooseFile) }
+        if (name != null) {
+            IconButton(
+                onClick = glossary::remove,
+                modifier = Modifier.semantics { contentDescription = texts.stopUsing(name) },
+            ) { CloseMark() }
+        }
     }
 }
 
@@ -366,13 +390,14 @@ private fun InterfaceLanguagePicker(language: WindowLanguage) {
     }
 }
 
-/** One setting: what it is on the left, with a line that explains it, and its control on the right. */
+/** One setting: what it is on the left, with a line that explains it and a [problem] with it, and its control on the right. */
 @Composable
 private fun Setting(
     title: String,
     details: String?,
     modifier: Modifier = Modifier,
     minHeight: Dp = 64.dp,
+    problem: String? = null,
     control: @Composable () -> Unit,
 ) = Row(
     modifier.fillMaxWidth().heightIn(min = minHeight).padding(vertical = 8.dp),
@@ -383,6 +408,7 @@ private fun Setting(
         if (details != null) {
             Text(details, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        if (problem != null) Text(problem, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
     }
     control()
 }

@@ -19,6 +19,8 @@ import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.Formality
 import eu.hlavki.lingosmash.FormattedText
 import eu.hlavki.lingosmash.FormattedTranslation
+import eu.hlavki.lingosmash.Glossary
+import eu.hlavki.lingosmash.GlossaryFile
 import eu.hlavki.lingosmash.KnownModel
 import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.DownloadProgress
@@ -84,8 +86,11 @@ interface Engine {
      * Translates every text of [document] into [target], with the model there is at its start; [onProgress] is told
      * how many are done, on another thread. It takes minutes or hours, so everything else asked of the engine goes
      * first: the document's text under way stops for it and is begun again. Cancelling stops it as it does a text.
+     * [withGlossary] is false for one that goes into the second language: the user's glossary is for the target.
      */
-    suspend fun translate(document: TextDocument, source: Language?, target: Language, onProgress: (Int) -> Unit): TextDocument.Outcome
+    suspend fun translate(
+        document: TextDocument, source: Language?, target: Language, withGlossary: Boolean = true, onProgress: (Int) -> Unit,
+    ): TextDocument.Outcome
 }
 
 sealed interface EngineState {
@@ -97,11 +102,12 @@ sealed interface EngineState {
     /**
      * [device] says where the model computes, for the status line; [known] is the known model loaded (null for
      * a file of the user's, and for a server's model); [serverOutdated]: a LingoSmash server older than this program,
-     * which ignores some of the settings ([LingoSmashServer.isOutdated]).
+     * which ignores some of the settings ([LingoSmashServer.isOutdated]); [noTerms]: why a glossary is not used, or
+     * null when it is.
      */
     class Ready(
         val profile: Profile, val modelName: String, val device: String, val known: KnownModel? = null,
-        val serverOutdated: Boolean = false,
+        val serverOutdated: Boolean = false, val noTerms: NoTerms? = null,
     ) : EngineState
 
     class Failed(val message: String) : EngineState
@@ -157,6 +163,24 @@ class TranslationEngine(
     /** How translations address the reader (the menu's choice); null: as the model chooses. */
     @Volatile
     var formality: Formality? = null
+
+    /**
+     * The file with the user's terms (the settings' choice), or null. Read anew for every text and at the start of
+     * every document, so that what was changed in it counts from the next one on. One that cannot be read by then is a
+     * [Failure]: nothing is translated as if there were no glossary.
+     */
+    @Volatile
+    var glossary: Path? = null
+
+    /** The terms that go with a translation by [side]; null without a glossary, and where the side takes none ([NoTerms]). */
+    private fun termsFor(side: TranslationSide): Glossary? {
+        val file = glossary?.takeIf { side.noTerms == null } ?: return null
+        return try {
+            GlossaryFile.read(file)
+        } catch (e: Failure) {
+            throw Failure("the glossary chosen in the settings cannot be used: ${e.message}")
+        }
+    }
 
     /** The model loaded last, to go back to when the user does not want the next one downloaded. */
     @Volatile
@@ -370,9 +394,13 @@ class TranslationEngine(
     private fun connect(address: String, key: String?): Connection {
         if (LingoSmashServer.isNamedBy(address)) {
             val server = LingoSmashServer(address, key)
+            val side = ByLingoSmashServer(server, closing)
             return Connection(
-                server, ByLingoSmashServer(server, closing),
-                EngineState.Ready(server.profile, server.modelName, "LingoSmash server ${server.url.authority}", serverOutdated = server.isOutdated),
+                server, side,
+                EngineState.Ready(
+                    server.profile, server.modelName, "LingoSmash server ${server.url.authority}",
+                    serverOutdated = server.isOutdated, noTerms = side.noTerms,
+                ),
             )
         }
         val server = LlamaServer(address, key)
@@ -384,9 +412,9 @@ class TranslationEngine(
                         "its chat template is not that of a known profile (${Profile.ids})",
             )
         }
+        val side = OverGenerator(server, profile, closing)
         return Connection(
-            server, OverGenerator(server, profile, closing),
-            EngineState.Ready(profile, server.modelName, "llama-server ${server.url.authority}"),
+            server, side, EngineState.Ready(profile, server.modelName, "llama-server ${server.url.authority}", noTerms = side.noTerms),
         )
     }
 
@@ -427,30 +455,34 @@ class TranslationEngine(
         val model = Model.load(modelFile, cpuOnly).also { this.model = it }
         val profile = Profile.detect(model.chatTemplate)
             ?: throw Failure("unsupported model $modelFile: its chat template is not that of a known profile (${Profile.ids})")
-        context = model.newContext(contextSize, threads).also { side = OverGenerator(LocalGenerator(model, it), profile, closing) }
+        val context = model.newContext(contextSize, threads).also { this.context = it }
+        val side = OverGenerator(LocalGenerator(model, context), profile, closing).also { this.side = it }
         loaded = choice
-        return EngineState.Ready(profile, modelFile.fileName.toString(), device(cpuOnly), known)
+        return EngineState.Ready(profile, modelFile.fileName.toString(), device(cpuOnly), known, noTerms = side.noTerms)
     }
 
     override suspend fun translate(text: String, source: Language?, target: Language, second: Language?, onText: (String) -> Unit): Translated =
         ahead {
             val side = side ?: throw notLoaded()
-            side.translate(text, source, target, second, formality, coroutineContext.job, onText)
+            side.translate(text, source, target, second, formality, termsFor(side), coroutineContext.job, onText)
         }
 
     override suspend fun languageOf(text: String): Language? = ahead { side?.languageOf(text, coroutineContext.job) }
 
     override suspend fun translate(
-        document: TextDocument, source: Language?, target: Language, onProgress: (Int) -> Unit,
+        document: TextDocument, source: Language?, target: Language, withGlossary: Boolean, onProgress: (Int) -> Unit,
     ): TextDocument.Outcome = withContext(Dispatchers.IO) {
-        // as it is now: half a document in "Sie" and half in "du" would be no help
+        // as they are now, this and the glossary: half a document in "Sie" and half in "du" would be no help
         val formality = formality
         val job = coroutineContext.job
         when (val side = side ?: throw notLoaded()) {
-            is OverGenerator -> document.translate(
-                { text, texts, i -> runBlocking(job) { translate(text, texts, i, side, source, target, formality) } },
-                onProgress,
-            )
+            is OverGenerator -> {
+                val glossary = if (withGlossary) termsFor(side) else null
+                document.translate(
+                    { text, texts, i -> runBlocking(job) { translate(text, texts, i, side, source, target, formality, glossary) } },
+                    onProgress,
+                )
+            }
 
             is ByLingoSmashServer -> translate(document, side, source, target, formality, onProgress)
         }
@@ -502,13 +534,13 @@ class TranslationEngine(
     /** One text of a document, with [side]; begun again as often as it gave way. */
     private suspend fun <F : Any> translate(
         text: FormattedText<F>, texts: List<String>, i: Int, side: OverGenerator, source: Language?, target: Language,
-        formality: Formality?,
+        formality: Formality?, glossary: Glossary?,
     ): FormattedTranslation<F> {
         while (true) {
             try {
                 return onEngine {
                     if (this@TranslationEngine.side !== side) throw modelChanged()
-                    side.translateFormatted(text, texts, i, source, target, formality, coroutineContext.job) {
+                    side.translateFormatted(text, texts, i, source, target, formality, glossary, coroutineContext.job) {
                         waiting.get() > 0 || switches.get() > 0
                     }
                 }
