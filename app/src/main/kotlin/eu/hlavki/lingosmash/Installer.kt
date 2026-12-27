@@ -133,8 +133,8 @@ object Installer {
      * (process [oldPid]) as it ended: waits for it to end, moves the installation aside, copies the new one in,
      * starts it (hop 3, [finish]) and waits for it to come up. When anything fails the old version goes back
      * and is started again, told why. [start] starts a program (tests replace it); the exit code: 0 when the new
-     * version came up. Where [managed] has updates off, or sets another version than this one ([version]), the old one
-     * stays and is started again.
+     * version came up. Where [managed] has updates off, sets another version than this one ([version]) or has no licence,
+     * the old one stays and is started again.
      */
     fun install(
         managed: ManagedSettings,
@@ -170,9 +170,11 @@ object Installer {
             log("the old version did not end within $waitForOld s; nothing was changed")
             return 1
         }
-        // the old version may be one that does not know these settings
+        // The old version may be one that does not know these settings. And without a licence the new one would not come
+        // up: the old one would be back only after two minutes, and could not say why.
         try {
             managed.requireUpdateTo(version)
+            managed.askForLicence(LlamaServer.keyOf())
         } catch (e: Failure) {
             return failed("${e.message}")
         }
