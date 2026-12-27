@@ -132,6 +132,8 @@ object German : Texts {
     override val copyTwice = "Einen Text zweimal kopieren, um ihn zu übersetzen"
     override val aPopup = "Ein Pop-up"
     override val thisWindow = "Dieses Fenster"
+    override val keepOriginal = "Original in übersetzten Dokumenten behalten"
+    override val originalAbove = "Jeder Absatz, danach seine Übersetzung"
     override val lookDaily = "Täglich nach neuen Versionen suchen"
     override val asksGitHubDaily = "Fragt GitHub einmal am Tag"
     override val translateWith = "Wer soll übersetzen?"

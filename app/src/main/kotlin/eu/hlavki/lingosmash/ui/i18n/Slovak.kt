@@ -139,6 +139,8 @@ object Slovak : Texts {
     override val copyTwice = "Text skopírovaný dvakrát sa preloží"
     override val aPopup = "Okienko"
     override val thisWindow = "Toto okno"
+    override val keepOriginal = "Ponechať originál v preložených dokumentoch"
+    override val originalAbove = "Každý odsek a za ním jeho preklad"
     override val lookDaily = "Denne hľadať nové verzie"
     override val asksGitHubDaily = "Raz denne sa opýta GitHubu"
     override val translateWith = "Prekladať bude"

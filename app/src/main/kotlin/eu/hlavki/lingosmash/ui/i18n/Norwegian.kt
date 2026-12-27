@@ -130,6 +130,8 @@ object Norwegian : Texts {
     override val copyTwice = "Kopier en tekst to ganger for å oversette den"
     override val aPopup = "Et sprettoppvindu"
     override val thisWindow = "Dette vinduet"
+    override val keepOriginal = "Behold originalen i oversatte dokumenter"
+    override val originalAbove = "Hvert avsnitt, deretter oversettelsen"
     override val lookDaily = "Se etter nye versjoner daglig"
     override val asksGitHubDaily = "Spør GitHub én gang om dagen"
     override val translateWith = "Oversett med"

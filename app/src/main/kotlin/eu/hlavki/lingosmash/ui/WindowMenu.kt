@@ -86,6 +86,10 @@ class WindowMenu(
     formality: Formality? = null,
     /** Told when the form of address changes; the window remembers it and translates again. */
     private val onFormality: (Formality?) -> Unit = {},
+    /** Whether translated documents keep the original at the start. */
+    bilingualDocuments: Boolean = false,
+    /** Told when that choice changes; the window remembers it. */
+    private val onBilingualDocuments: (Boolean) -> Unit = {},
     /**
      * The language the window speaks, which the settings choose; also that of what the menu says itself (a
      * removal's outcome, a check that failed). English and nothing else where none is given.
@@ -117,6 +121,15 @@ class WindowMenu(
         if (popup == doubleCopyPopup) return
         doubleCopyPopup = popup
         onDoubleCopyPopup(popup)
+    }
+
+    /** Whether the documents given from now on keep the original, each paragraph with its translation. */
+    var bilingualDocuments by mutableStateOf(bilingualDocuments)
+        private set
+
+    fun toggleBilingualDocuments() {
+        bilingualDocuments = !bilingualDocuments
+        onBilingualDocuments(bilingualDocuments)
     }
 
     var open by mutableStateOf(false)

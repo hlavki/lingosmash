@@ -496,7 +496,7 @@ them without a display.
   preferences: `~/.java/.userPrefs` on Linux, the registry on Windows), and there is nothing to save. *General*
   has one row per setting: the interface language (see Languages), the form of address (Hy-MT3 only), the glossary (its
   file, see "Glossary"), the
-  language for text that already is in the target, what Ctrl+C+C opens (a popup or the window), and whether to look for new versions daily (in a
+  language for text that already is in the target, what Ctrl+C+C opens (a popup or the window), whether translated documents keep the original, and whether to look for new versions daily (in a
   distribution). *Models* begins with where translations are made, on this computer or by a server (below), and
   lists the models with how each would run on this computer ("Runs well here, about 17
   tokens/s", "Slow here", "Needs more memory than this computer has"), whether it still has to be downloaded,
@@ -554,7 +554,8 @@ them without a display.
 - **Errors** in the window appear in Compose's error dialog and on standard error.
 - **Documents.** One or more `.docx`, `.odt` and `.pdf` files dropped anywhere on the window, or chosen with *Document…* (the
   system's own dialog), are translated into the language above the right pane, one after the other, each into a new
-  file next to it: `report.sk.docx`, or `report.sk-2.docx` when there is one already. Each has a row under the panes
+  file next to it: `report.sk.docx`, or `report.sk-2.docx` when there is one already. With **Keep the original in translated documents** in the settings, those given from
+  then on have both languages, as with `--bilingual`, in `report.sk.bilingual.docx`. Each has a row under the panes
   with its progress and **Stop**, then **Open** and **Show in folder**, or why it failed and **Try again**; the row also
   says how many paragraphs lost their formatting or are not translated to their end, and that of a PDF it is the text only. Stopped, a document leaves no
   file. A text typed meanwhile goes first: the document's paragraph under way stops at its next token and is begun
@@ -910,9 +911,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 629 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
+`./mvnw -pl app -am verify` (in the repository root) runs 632 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 495 in 60 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
+which need nothing, and 498 in 60 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line and the window's glossary against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need

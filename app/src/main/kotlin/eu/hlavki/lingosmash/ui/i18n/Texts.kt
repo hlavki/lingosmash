@@ -159,6 +159,9 @@ interface Texts {
     val copyTwice: String
     val aPopup: String
     val thisWindow: String
+    /** Whether the translation of a document has the original in it. */
+    val keepOriginal: String
+    val originalAbove: String
     val lookDaily: String
     val asksGitHubDaily: String
     val translateWith: String
