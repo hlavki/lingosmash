@@ -6,9 +6,11 @@ import eu.hlavki.lingosmash.document.DocumentFiles.Answers
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.zip.ZipFile
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 /** The original with its translation, in both formats: what a paragraph had is still there as it was, and what comes after it. */
 class BilingualDocumentTest {
@@ -203,6 +205,7 @@ class BilingualDocumentTest {
     fun `the last line of a justified original is not spread over the page, by the setting each format has for it`() {
         fun wordSettings(content: String): String {
             docx("<w:p>${run("One")}</w:p>", parts = mapOf("settings" to content))
+            assertEquals(1, names(translated).count { "settings" in it }, "a file has its settings once")
             return DocumentFiles.read(translated, "word/settings.xml").replace(Regex("""<w:settings [^>]*>"""), "<w:settings>")
         }
         // where the standard has it: Word refuses a file with its settings in another order
@@ -215,10 +218,10 @@ class BilingualDocumentTest {
         assertContains(wordSettings("<w:zoom/><w:rsids/>"), "<w:settings><w:zoom/><w:compat><w:doNotExpandShiftReturn/></w:compat><w:rsids/></w:settings>")
         assertContains(wordSettings("<w:compat><w:ulTrailSpace/><w:compatSetting/></w:compat>"), "<w:compat><w:ulTrailSpace/><w:doNotExpandShiftReturn/><w:compatSetting/></w:compat>")
 
-        val names = """xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0""""
+        val names = """xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" xmlns:ooo="http://openoffice.org/2004/office""""
         val item = { value: String -> """<config:config-item config:name="DoNotJustifyLinesWithManualBreak" config:type="boolean">$value</config:config-item>""" }
         for (before in listOf(item("false"), "")) {
-            val settings = """<office:document-settings $names><config:config-item-set config:name="ooo:configuration-settings">$before</config:config-item-set></office:document-settings>"""
+            val settings = """<office:document-settings $names><office:settings><config:config-item-set config:name="ooo:configuration-settings">$before</config:config-item-set></office:settings></office:document-settings>"""
             odt("<text:p>One</text:p>", others = mapOf("settings.xml" to settings.toByteArray()))
             assertContains(DocumentFiles.read(translated, "settings.xml"), """configuration-settings">${item("true")}</""")
             val alone = dir.resolve("alone.odt").also(Files::deleteIfExists)
@@ -226,6 +229,79 @@ class BilingualDocumentTest {
             assertEquals(settings, DocumentFiles.read(alone, "settings.xml"))
         }
     }
+
+    @Test
+    fun `a docx without settings gets them, listed where Word looks, and only with its original kept`() {
+        val type = """<Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml" PartName="/word/settings%s.xml"/>"""
+        val relation = """<Relationship Id="settings%s" Target="settings%s.xml" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings"/>"""
+        val narrow = "<w:compat><w:doNotExpandShiftReturn/></w:compat></w:settings>"
+
+        // no relationships at all
+        docx("<w:p>${run("One")}</w:p>")
+        assertContains(DocumentFiles.read(translated, "word/settings.xml"), narrow)
+        assertContains(DocumentFiles.read(translated, "[Content_Types].xml"), type.format(""))
+        assertContains(DocumentFiles.read(translated, "word/_rels/document.xml.rels"), relation.format("", ""))
+
+        // a file and a relationship that have the names already
+        fun relationships(content: String) = """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">$content</Relationships>""".toByteArray()
+        fun translate(vararg others: Pair<String, ByteArray>, bilingual: Boolean = true): Path {
+            val document = TextDocument.open(DocumentFiles.docx(dir, "<w:p>${run("One")}</w:p>", others = others.toMap()), bilingual)
+            Answers().translate(document)
+            return dir.resolve("translated.docx").also(Files::deleteIfExists).also(document::write)
+        }
+        val link = """<Relationship Id="settings" Target="https://example.com" TargetMode="External" Type="x/hyperlink"/>"""
+        val taken = translate("word/_rels/document.xml.rels" to relationships(link), "word/settings.xml" to "not XML".toByteArray())
+        assertContains(DocumentFiles.read(taken, "word/settings1.xml"), narrow)
+        assertContains(DocumentFiles.read(taken, "[Content_Types].xml"), type.format("1"))
+        assertContains(DocumentFiles.read(taken, "word/_rels/document.xml.rels"), link + relation.format("1", "1"))
+        assertEquals("not XML", DocumentFiles.read(taken, "word/settings.xml"))
+
+        // two would be one too many
+        val named = """<Relationship Id="a" Target="elsewhere.xml" Type="x/settings"/>"""
+        assertFalse("word/settings.xml" in names(translate("word/_rels/document.xml.rels" to relationships(named))))
+        assertEquals(names(dir.resolve("report.docx")), names(translate("word/_rels/document.xml.rels" to relationships(link), bilingual = false)))
+    }
+
+    @Test
+    fun `a docx of the strict standard gets strict settings`() {
+        val strict = "http://purl.oclc.org/ooxml/wordprocessingml/main"
+        val plain = DocumentFiles.docx(dir, "<w:p>${run("One")}</w:p>")
+        val entries = names(plain).associateWith { DocumentFiles.read(plain, it).replace("http://schemas.openxmlformats.org/wordprocessingml/2006/main", strict).toByteArray() }
+        val document = TextDocument.open(DocumentFiles.zip(dir.resolve("strict.docx"), entries), bilingual = true)
+        val out = dir.resolve("out.docx").also(document::write)
+        assertContains(DocumentFiles.read(out, "word/settings.xml"), strict)
+        assertContains(DocumentFiles.read(out, "word/_rels/document.xml.rels"), "http://purl.oclc.org/ooxml/officeDocument/relationships/settings")
+    }
+
+    @Test
+    fun `an odt gets the settings it lacks, some or all, and only with its original kept`() {
+        val office = """xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0""""
+        val narrow = Regex("""<office:settings><config:config-item-set config:name="ooo:configuration-settings" [^>]*xmlns:ooo="http://openoffice.org/2004/office"[^>]*>(<config:config-item [^>]*>[^<]*</config:config-item>)+<config:config-item config:name="DoNotJustifyLinesWithManualBreak" config:type="boolean">true</config:config-item></config:config-item-set></office:settings>""")
+        // the first as Word saves it
+        for (settings in listOf("<office:document-settings $office/>", "<office:document-settings $office><office:settings/></office:document-settings>")) {
+            odt("<text:p>One</text:p>", others = mapOf("settings.xml" to settings.toByteArray()))
+            assertContains(DocumentFiles.read(translated, "settings.xml"), narrow)
+            // with one setting alone, LibreOffice takes the others for an old version's and draws the document another way
+            assertContains(DocumentFiles.read(translated, "settings.xml"), """config:name="UseFormerLineSpacing" config:type="boolean">false<""")
+            assertContains(DocumentFiles.read(translated, "settings.xml"), """config:name="PrinterIndependentLayout" config:type="string">high-resolution<""")
+        }
+        val manifest = { entry: String -> """<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0">$entry</manifest:manifest>""" }
+        val entry = """<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>"""
+        for (before in listOf("", entry)) {
+            odt("<text:p>One</text:p>", others = mapOf("META-INF/manifest.xml" to manifest(before).toByteArray()))
+            assertContains(DocumentFiles.read(translated, "settings.xml"), narrow)
+            assertContains(DocumentFiles.read(translated, "META-INF/manifest.xml"), manifest(entry))
+        }
+        val alone = dir.resolve("alone.odt")
+        TextDocument.open(dir.resolve("report.odt")).also { Answers().translate(it) }.write(alone)
+        assertEquals(names(dir.resolve("report.odt")), names(alone))
+
+        // as the first OpenOffice.org wrote it
+        odt("<text:p>One</text:p>", others = mapOf("META-INF/manifest.xml" to ("<!DOCTYPE manifest:manifest>" + manifest("")).toByteArray()))
+        assertFalse("settings.xml" in names(translated))
+    }
+
+    private fun names(file: Path): List<String> = ZipFile(file.toFile()).use { zip -> zip.entries().asSequence().map { it.name }.toList() }
 
     @Test
     fun `the number of a heading is the paragraph's, not the translation's`() {

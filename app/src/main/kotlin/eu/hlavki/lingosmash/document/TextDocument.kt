@@ -151,11 +151,12 @@ class TextDocument private constructor(
                         out.write(parts[name]?.let(Xml::write) ?: content)
                         out.closeEntry()
                     }
+                    out.addPartsBeside(made.keys)
                 }
             } else ZipFile(file.toFile()).use { zip ->
                 archive().use { out ->
                     // a file can list a name twice; the last one counts, as it does for whoever reads it
-                    for (entry in zip.entries().asSequence().map { it.name }.distinct().map(zip::getEntry)) {
+                    for (entry in zip.names.map(zip::getEntry)) {
                         val part = parts[entry.name]
                         val copy = ZipEntry(entry.name).apply { time = entry.time }
                         // an .odt begins with its type, stored as it is, so that the file can be told by its first bytes
@@ -168,6 +169,7 @@ class TextDocument private constructor(
                         if (part != null) out.write(Xml.write(part)) else zip.getInputStream(entry).use { it.copyTo(out) }
                         out.closeEntry()
                     }
+                    out.addPartsBeside(zip.names)
                 }
             }
             Files.move(unfinished, target)
@@ -178,11 +180,22 @@ class TextDocument private constructor(
         }
     }
 
+    /** Writes the parts that the file did not have ([MissingSettings]): their names are not among [names]. */
+    private fun ZipOutputStream.addPartsBeside(names: Set<String>) {
+        for ((name, part) in parts) if (name !in names) {
+            putNextEntry(ZipEntry(name))
+            write(Xml.write(part))
+            closeEntry()
+        }
+    }
+
     companion object {
         /** The most bytes the texts of the file may have unpacked, together: thousands of pages. A small file can hold any size. */
         private const val MAX_TEXT = 128 shl 20
 
         private val WORD_PARTS = Regex(""".*wordprocessingml\.(?:document\.main|template\.main|header|footer|footnotes|endnotes)\+xml|application/vnd\.ms-word\.(?:document|template)\.macroEnabled\.main\+xml""")
+
+        private val WORD_MAIN = Regex(""".*\.main\+xml""")
 
         /** Changed only where a translation follows its original ([DocumentFormat.leaveBrokenLinesNarrow]). */
         private val WORD_SETTINGS = Regex(""".*wordprocessingml\.settings\+xml""")
@@ -199,7 +212,9 @@ class TextDocument private constructor(
             try {
                 if (PdfLines.isPdf(file)) {
                     val made = WordFile.of(PdfParagraphs.of(PdfLines.read(file)))
-                    return TextDocument(file, WordFormat, mapOf(WordFile.TEXT to Xml.parse(made.getValue(WordFile.TEXT))), made, bilingual)
+                    val text = Xml.parse(made.getValue(WordFile.TEXT))
+                    val settings = if (bilingual) MissingSettings.ofWord(WordFile.TEXT, text, made.keys) { Xml.parse(made.getValue(it)) } else emptyMap()
+                    return TextDocument(file, WordFormat, mapOf(WordFile.TEXT to text) + settings, made, bilingual)
                 }
                 ZipFile(file.toFile()).use { zip ->
                     val type = zip.getEntry("mimetype")?.let { zip.read(it).toString(Charsets.US_ASCII).trim() }
@@ -207,16 +222,23 @@ class TextDocument private constructor(
                         val manifest = zip.getEntry("META-INF/manifest.xml")?.let { zip.read(it).toString(Charsets.UTF_8) }.orEmpty()
                         if ("encryption-data" in manifest) throw protected(file)
                         // the text, and the headers and footers, which are part of the page styles
-                        return TextDocument(file, OpenDocumentFormat, zip.parse(listOfNotNull("content.xml", "styles.xml", "settings.xml".takeIf { bilingual }), file), bilingual = bilingual)
+                        val parts = zip.parse(listOfNotNull("content.xml", "styles.xml", "settings.xml".takeIf { bilingual }), file)
+                        val settings = if (bilingual && "settings.xml" !in parts) MissingSettings.ofOpenDocument(parts.values.first(), manifest) else emptyMap()
+                        return TextDocument(file, OpenDocumentFormat, parts + settings, bilingual = bilingual)
                     }
-                    val types = zip.getEntry("[Content_Types].xml")?.let { Xml.parse(zip.read(it)) }
+                    val types = zip.getEntry(MissingSettings.TYPES)?.let { Xml.parse(zip.read(it)) }
                     fun named(type: Regex) = types?.documentElement?.elements.orEmpty()
                         .filter { it.localName == "Override" && type.matches(it.getAttribute("ContentType")) }
                         .map { it.getAttribute("PartName").removePrefix("/") }
                     val texts = named(WORD_PARTS)
                     if (texts.isEmpty()) throw notADocument(file)
                     val names = if (bilingual) texts + named(WORD_SETTINGS) else texts
-                    return TextDocument(file, WordFormat, zip.parse(names, file), bilingual = bilingual)
+                    val parts = zip.parse(names, file)
+                    val main = named(WORD_MAIN).firstOrNull(parts::containsKey)
+                    val settings = if (bilingual && names == texts && main != null) {
+                        MissingSettings.ofWord(main, parts.getValue(main), zip.names) { Xml.parse(zip.read(zip.getEntry(it))) }
+                    } else emptyMap()
+                    return TextDocument(file, WordFormat, parts + settings, bilingual = bilingual)
                 }
             } catch (_: ZipException) {
                 // a .docx with a password is no zip archive but, as a .doc, the container of the old formats
@@ -249,6 +271,9 @@ class TextDocument private constructor(
             if (parts.isEmpty()) throw Failure("$file is damaged: it has no text part")
             return parts
         }
+
+        /** The names of what is in the file, in their order, each once. */
+        private val ZipFile.names: Set<String> get() = entries().asSequence().map { it.name }.toCollection(LinkedHashSet())
 
         private fun ZipFile.read(entry: ZipEntry, most: Int = MAX_TEXT): ByteArray {
             val bytes = getInputStream(entry).use { it.readNBytes(most) }

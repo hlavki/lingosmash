@@ -145,6 +145,15 @@ Decided when it was built:
   `DoNotJustifyLinesWithManualBreak` in LibreOffice's. It counts for line breaks the document had as well. Only a
   document with the original kept gets it; the settings of a translation alone are copied. LibreOffice follows it in both formats;
   it could not be tried in Word.
+- **A file without settings gets them** (`MissingSettings`), entered in the file's own lists: 2 of the 94 .docx tried have
+  none, and 299 of the 530 .odt lack them or LibreOffice's set in them, Word's among them. In an .odt it takes 24
+  settings and not one: where the set is there, LibreOffice takes what is missing in it for an old version's, and with one
+  setting alone it drew 59 of 60 files another way. With the values it uses for a file without the set, all 60 were as
+  before, but for the time that one shows. In a .docx LibreOffice draws a file with a settings part a little otherwise than
+  without one, also when the part is empty: of 26 files whose settings were taken away and made anew, words moved in 6,
+  by 10 points at most.
+- **Two kinds of file go without**, rather than be refused or damaged: a .docx whose text names settings that its list of
+  types does not have, and an .odt whose manifest has a `DOCTYPE`, which is not read.
 - **A paragraph has one direction**, the original's. A line of Slovak under one of Arabic has its full stop on the
   wrong side, and the other way round; the letters are in order.
 - **`--bilingual` without `--document` is refused**: standard output carries the translation alone.
@@ -154,7 +163,8 @@ Decided when it was built:
 - `core/`: `FormattedText` (the tags) and `Translator.translateFormatted` (how a model is asked). It knows no file.
 - `proto/`: `TranslateDocument`. `server/`: `LlamaServerBackend.translateDocument`, a text a paragraph's turn in the line.
 - `app/`, package `document`: `TextDocument` (the archive), `Xml` (its XML), `WordFormat` and `OpenDocumentFormat` (a paragraph's
-  XML; `append` puts a translation after its original), `Passage` (what is translated as one text). For a PDF `PdfLines` (letters to lines, the only file that knows PDFBox),
+  XML; `append` puts a translation after its original), `Passage` (what is translated as one text), `MissingSettings` (for a file that
+  has none). For a PDF `PdfLines` (letters to lines, the only file that knows PDFBox),
   `PdfParagraphs` (lines to paragraphs) and `WordFile` (paragraphs to a .docx).
 - `app/`, package `ui`: `Documents` (the list and its order), `DocumentRows` (what is drawn), and
   `TranslationEngine.translate(document)`, where a document gives way.
