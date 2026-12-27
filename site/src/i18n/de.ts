@@ -33,7 +33,7 @@ const de: Texts = {
       '<strong>Lies die Übersetzung.</strong> Ein kleines Pop-up zeigt sie am Mauszeiger, während sie entsteht – in der Sprache, die du zuletzt gewählt hast.',
       '<strong>Kopiere sie oder mach weiter.</strong> Ein Klick kopiert die Übersetzung. Wähle <em>Im Fenster öffnen</em>, um sie im Hauptfenster anzuzeigen. Mit <kbd>Esc</kbd> oder einem Klick außerhalb schließt du das Pop-up.',
     ],
-    note: 'Du musst weder ein Tastenkürzel einrichten noch etwas in anderen Apps installieren. Unter Linux brauchst du eine Wayland-Sitzung und wl-clipboard.',
+    note: 'Du musst weder ein Tastenkürzel einrichten noch etwas in anderen Apps installieren.',
     alt: 'Das Pop-up von Strg+C+C: eine slowakische Übersetzung mit den Schaltflächen Copy und Open in window',
   },
   modes: {
@@ -123,7 +123,7 @@ const de: Texts = {
   download: {
     title: 'Download',
     lead: 'Entpacken und starten. Du brauchst kein Installationsprogramm und musst Java nicht installieren. Bei der ersten Übersetzung fragt dich LingoSmash, ob es das Modell herunterladen soll. Der Download ist nur einmal nötig (5,1 GB, bei den anderen Modellen 1,3 bis 7,3 GB). Danach hält sich LingoSmash selbst aktuell.',
-    linux: 'x86-64, glibc 2.34 oder neuer: Ubuntu 22.04, Debian 12, Fedora und andere.',
+    linux: 'x86-64: Ubuntu 22.04, Debian 12, Fedora und andere.',
     windows: 'x64. <code>lingosmash.exe</code> für die Kommandozeile, <code>lingosmash-ui.exe</code> für das Fenster.',
     macos: 'Apple silicon, die GPU über Metal. Öffne <code>LingoSmash.app</code>.',
     all: 'Alle Versionen und ihre Prüfsummen: {releases}.',

@@ -33,7 +33,7 @@ const no: Texts = {
       '<strong>Les oversettelsen.</strong> Et lite sprettoppvindu viser den ved musepekeren mens den skrives, på språket du valgte sist.',
       '<strong>Kopier den eller fortsett.</strong> Du kopierer oversettelsen med ett klikk. Velg <em>Åpne i vinduet</em> for å vise den i hovedvinduet. Lukk sprettoppvinduet med <kbd>Esc</kbd> eller ved å klikke utenfor det.',
     ],
-    note: 'Du trenger ikke å konfigurere en hurtigtast eller installere noe i andre programmer. På Linux trenger du en Wayland-økt og wl-clipboard.',
+    note: 'Du trenger ikke å konfigurere en hurtigtast eller installere noe i andre programmer.',
     alt: 'Sprettoppvinduet til Ctrl+C+C: en slovakisk oversettelse, med knappene Copy og Open in window',
   },
   modes: {
@@ -123,7 +123,7 @@ const no: Texts = {
   download: {
     title: 'Last ned',
     lead: 'Pakk ut og kjør. Du trenger ikke noe installasjonsprogram, og du trenger ikke å installere Java. Første gang du oversetter, spør LingoSmash om du vil laste ned modellen. Den lastes bare ned én gang (5,1 GB for standardmodellen, 1,3–7,3 GB for de andre). Deretter holder LingoSmash seg oppdatert.',
-    linux: 'x86-64, glibc 2.34 eller nyere: Ubuntu 22.04, Debian 12, Fedora og andre.',
+    linux: 'x86-64: Ubuntu 22.04, Debian 12, Fedora og andre.',
     windows: 'x64. <code>lingosmash.exe</code> for kommandolinjen, <code>lingosmash-ui.exe</code> for vinduet.',
     macos: 'Apple silicon, GPU-en via Metal. Åpne <code>LingoSmash.app</code>.',
     all: 'Alle versjoner og sjekksummene deres: {releases}.',

@@ -33,7 +33,7 @@ const fr: Texts = {
       '<strong>Lisez la traduction.</strong> Elle s’affiche progressivement dans une petite fenêtre près du pointeur de la souris, dans la dernière langue que vous avez choisie.',
       '<strong>Copiez-la ou continuez.</strong> Un clic suffit pour copier la traduction. Choisissez <em>Ouvrir dans la fenêtre</em> pour l’afficher dans la fenêtre principale. Pour fermer la petite fenêtre, appuyez sur <kbd>Esc</kbd> ou cliquez ailleurs.',
     ],
-    note: 'Aucun raccourci à configurer, rien à installer dans les autres applications. Sous Linux, il faut une session Wayland et wl-clipboard.',
+    note: 'Aucun raccourci à configurer, rien à installer dans les autres applications.',
     alt: 'La petite fenêtre de Ctrl+C+C : une traduction en slovaque, avec Copy et Open in window',
   },
   modes: {
@@ -123,7 +123,7 @@ const fr: Texts = {
   download: {
     title: 'Téléchargement',
     lead: 'Décompressez l’archive et lancez l’application. Pas de programme d’installation. Inutile d’installer Java. Lors de la première traduction, LingoSmash vous demande si vous souhaitez télécharger le modèle. Ce téléchargement n’a lieu qu’une fois (5,1 Go pour ce modèle, de 1,3 à 7,3 Go pour les autres). Ensuite, LingoSmash se met à jour tout seul.',
-    linux: 'x86-64, glibc 2.34 ou plus récente : Ubuntu 22.04, Debian 12, Fedora et d’autres.',
+    linux: 'x86-64 : Ubuntu 22.04, Debian 12, Fedora et d’autres.',
     windows: 'x64. <code>lingosmash.exe</code> pour la ligne de commande, <code>lingosmash-ui.exe</code> pour la fenêtre.',
     macos: 'Apple silicon, le GPU via Metal. Ouvrez <code>LingoSmash.app</code>.',
     all: 'Toutes les versions et leurs sommes de contrôle : {releases}.',
