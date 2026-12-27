@@ -127,7 +127,7 @@ class TextDocument private constructor(
                     passage.inlines(translation)
                 }
                 // not translated, or an answer that is the text itself (a name): nothing to put beside the original
-                if (!bilingual) format.write(paragraph.element, translated) else if (isTranslated) format.append(paragraph.element, translated)
+                if (!bilingual) format.write(paragraph.element, translated) else format.append(paragraph.element, if (isTranslated) translated else emptyList())
             }
         }
         // the settings are among the parts only when the original is kept

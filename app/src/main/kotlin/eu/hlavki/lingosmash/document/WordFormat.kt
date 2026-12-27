@@ -24,9 +24,9 @@ object WordFormat : DocumentFormat {
     }
 
     override fun append(paragraph: Element, translation: List<Inline>) {
+        acceptChangesIn(paragraph)
         val line = lineAfterOriginal(translation) { again(paragraph, it) }
         val first = line.firstNotNullOfOrNull { it as? Words } ?: return
-        acceptChangesIn(paragraph)
         // a page break that ends the paragraph stays its end: the translation is not on another page than its original
         val breaks = read(paragraph).takeLastWhile { it is Tab && it.isBreak || it is Words && it.text.isBlank() || it is Kept && it.place != Place.BETWEEN_WORDS }
             .filterIsInstance<Tab>().flatMap { it.nodes }

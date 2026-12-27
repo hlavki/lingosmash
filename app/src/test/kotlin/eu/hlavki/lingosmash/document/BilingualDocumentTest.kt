@@ -333,6 +333,17 @@ class BilingualDocumentTest {
     }
 
     @Test
+    fun `tracked changes are accepted too where the original stays single`() {
+        val name = """<w:p><w:del w:id="1"><w:r><w:delText>Lingo</w:delText></w:r></w:del><w:ins w:id="2">${run("LingoSmash")}</w:ins></w:p>"""
+        assertEquals("<w:p>${run("LingoSmash")}</w:p>", docx(name, "LingoSmash" to "LingoSmash"))
+
+        val document = TextDocument.open(DocumentFiles.docx(dir, name), bilingual = true)
+        document.translate({ _, _, _ -> throw ParagraphTooLong("too long", 5000, 4096) })
+        val out = dir.resolve("long.docx").also(document::write)
+        assertEquals("<w:p>${run("LingoSmash")}</w:p>", DocumentFiles.inside(DocumentFiles.read(out, "word/document.xml"), "w:body"))
+    }
+
+    @Test
     fun `an odt has no marks of tracked changes left, and the original is the text with them accepted`() {
         val body = odt(
             """<text:tracked-changes><text:changed-region text:id="c1"><text:deletion><text:p>not </text:p></text:deletion></text:changed-region>""" +
