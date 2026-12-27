@@ -567,7 +567,8 @@ them without a display.
   AWT's tray on Linux, it was not tried.
 - **Ctrl+C+C** (Cmd+C+C on macOS). Copying the same text twice within 0.9 s shows its translation in a small
   popup (`TranslationPopup.kt`): borderless, above the other windows, a tool window without a button in the
-  taskbar, with both languages (the text's as in the window), the translation as it comes ("Translating…" until its first words, never
+  taskbar, with both languages (the text's as in the window), the window's arrows between them (see Swap),
+  the translation as it comes ("Translating…" until its first words, never
   the translation of the text before), **Copy** (copies it and closes the popup) and
   **Open in window** (the window, with the same text and translation: both show one `TranslatorModel`). Esc,
   its close button, or a click elsewhere closes it. Its top bar moves it and the grip in its lower right corner
@@ -879,9 +880,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 579 tests: 132 in `../core` (languages, prompts, a glossary's terms in a text,
+`./mvnw -pl app -am verify` (in the repository root) runs 581 tests: 132 in `../core` (languages, prompts, a glossary's terms in a text,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 447 in 56 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
+which need nothing, and 449 in 56 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
@@ -974,8 +975,7 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   another machine or CPU apart from GitHub's runners (CPU only). There is no speed check that would prefer the
   CPU where a GPU is slower; `--check` estimates speeds, it does not measure them.
 - The window: Ctrl+C+C on Linux needs a Wayland session with wl-clipboard; it was not tried with real key presses;
-  whether the window gets the focus when it comes up is the desktop's decision. The popup does not swap
-  languages. Its native executable is experimental (see "Distribution"),
+  whether the window gets the focus when it comes up is the desktop's decision. Its native executable is experimental (see "Distribution"),
   and Linux only.
 - Translation quality was not assessed beyond the few texts above.
 - The window's texts in the seven languages besides English were not read by native speakers.

@@ -364,7 +364,7 @@ private fun TranslationPane(model: TranslatorModel, copy: (String) -> Unit, modi
 
 /** Two arrows, one each way: [TranslatorModel.swap]; dimmed while it cannot be done. */
 @Composable
-private fun SwapButton(model: TranslatorModel) {
+internal fun SwapButton(model: TranslatorModel) {
     val description = LocalTexts.current.swapLanguages
     IconButton(
         onClick = model::swap,

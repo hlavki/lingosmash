@@ -54,7 +54,7 @@ import java.lang.foreign.ValueLayout.JAVA_INT
 
 /**
  * What Ctrl+C+C shows: a small window with the translation of the copied text as it comes, the languages (the
- * text's, detected unless one is chosen, and the target), Copy (which copies the translation and closes it) and
+ * text's, detected unless one is chosen, and the target) with the window's swap between them, Copy (which copies the translation and closes it) and
  * Open in window. [model] is the main window's, so the
  * window shows the same text and translation; null while the model loads.
  */
@@ -82,7 +82,7 @@ fun TranslationPopup(
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 if (model != null) {
                     Box(Modifier.weight(1f, fill = false)) { SourcePicker(model) }
-                    Text("→", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SwapButton(model)
                     LanguagePicker(model.target, model.languages, model::chooseTarget)
                 } else {
                     Text("LingoSmash", Modifier.padding(start = 6.dp), fontWeight = FontWeight.SemiBold)

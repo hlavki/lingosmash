@@ -1,12 +1,17 @@
 package eu.hlavki.lingosmash.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +47,35 @@ class TranslationPopupTest {
     }
 
     @Test
+    fun `the arrows between the languages swap them and translate the translation back`() = runComposeUiTest {
+        val model = model().also { it.replace("Good morning") }
+        setContent { TranslatorTheme { TranslationPopup(model, copy = {}, openWindow = {}, close = {}) } }
+        onNodeWithText("[sk] Good morning").assertExists()
+        onNodeWithContentDescription("Swap languages").performClick()
+        onNodeWithText("[en] [sk] Good morning").assertExists()
+        onNodeWithText("English").assertExists()
+        // the window, which shows the same model, has the text that is translated now
+        assertEquals("[sk] Good morning", model.text)
+    }
+
+    @Test
+    fun `at its smallest the popup still shows the target, the arrows and the close button`() = runComposeUiTest {
+        val model = TranslatorModel(
+            FakeEngine(named = Languages.HYMT3.resolve("zh-Hant")), Languages.HYMT3, needsSource = false,
+            CoroutineScope(Dispatchers.Unconfined), typingPause = 0,
+        ).also { it.chooseTarget(Languages.HYMT3.resolve("sk")) }
+        model.replace("早安")
+        setContent {
+            TranslatorTheme { Box(Modifier.size(360.dp, 180.dp)) { TranslationPopup(model, copy = {}, openWindow = {}, close = {}) } }
+        }
+        val target = onNodeWithText("Slovak").getBoundsInRoot()
+        val swap = onNodeWithContentDescription("Swap languages").getBoundsInRoot()
+        val close = onNodeWithContentDescription("Close").getBoundsInRoot()
+        assertTrue(swap.right <= target.left + 8.dp && target.right <= close.left + 1.dp && close.right <= 360.dp, "$swap, $target, $close")
+        assertTrue(target.right - target.left > 40.dp, "the target's name is cut: $target")
+    }
+
+    @Test
     fun `the text copied next starts with Translating, not with the translation before`() = runComposeUiTest {
         val held = CompletableDeferred<Unit>()
         val fake = FakeEngine()
@@ -61,6 +95,7 @@ class TranslationPopupTest {
         runOnIdle { model.replace("Thank you") }
         onNodeWithText("Translating…").assertExists()
         onNodeWithText("[sk] Good morning").assertDoesNotExist()
+        onNodeWithContentDescription("Swap languages").assertIsNotEnabled()
         onNodeWithText("Copy").assertIsNotEnabled()
         runOnIdle { held.complete(Unit) }
         onNodeWithText("[sk] Thank you").assertExists()
