@@ -78,6 +78,52 @@ no headings, lists or tables.
 **What a PDF loses is never silent.** A running title is kept once instead of dropped, because a letter to three people
 has its greeting at the same place on three pages.
 
+## The original with its translation (proposed, not built)
+
+Issue #38. A translation is checked against its original, paragraph against paragraph, and a reader of one language
+wants to see what was there.
+
+```console
+$ lingosmash --to sk --bilingual --document report.docx
+lingosmash: the translation is in report.sk.bilingual.docx
+```
+
+**Each paragraph keeps its text, and its translation follows in the same paragraph, on a new line.** A line break, not
+a second paragraph and not a table of two columns:
+
+- it is the same everywhere a paragraph can be: in a table's cell, a header, a footnote, a text box. A table of two
+  columns has no place for a table, and a header has no place for one at all;
+- a list's item stays one item. A second paragraph would be item 2, and taking its number away is a rule for every
+  kind of list the two formats have;
+- the paragraph's spacing keeps the pair together and apart from the next pair, with nothing added to the document's
+  styles;
+- it is the edit the program makes already: the paragraph's words are written anew, now with the old ones before them.
+
+**The original's words keep their formatting**, as they are copied, not read and written again: what the program does
+not know about, it cannot lose. The translation's formatting is placed as in a translation alone.
+
+**Nothing marks which is which.** They are two languages, the original always first. A colour or italics would be
+formatting the document did not have, in a text that may be italic already.
+
+**A paragraph that is not translated stays single**: a number, an address, a paragraph the model was not asked about.
+
+**`--bilingual`, and a file of its own**, `report.sk.bilingual.docx`, so that it stands beside `report.sk.docx` and
+neither is refused because the other exists. In the window it is a choice in the settings, **Keep the original in
+translated documents**, for the documents given from then on.
+
+**A PDF** becomes a .docx first, as before, and then the same.
+
+**A LingoSmash server** notices nothing: it gets texts and gives texts.
+
+Refused, with the reason:
+
+- **Two columns in a table**: above.
+- **A second document's worth of paragraphs after the first**: it is the two files side by side, which the user has.
+- **Sentence against sentence**: the model translates a paragraph, and where a sentence of it went is not known.
+
+What it costs the reader: a heading has two lines, and a table of contents made from headings shows both; a document
+of ten pages has about twenty.
+
 ## Where it lives
 
 - `core/`: `FormattedText` (the tags) and `Translator.translateFormatted` (how a model is asked). It knows no file.
