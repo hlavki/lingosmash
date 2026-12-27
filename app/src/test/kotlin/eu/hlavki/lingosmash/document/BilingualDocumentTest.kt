@@ -309,6 +309,10 @@ class BilingualDocumentTest {
         // as the first OpenOffice.org wrote it
         odt("<text:p>One</text:p>", others = mapOf("META-INF/manifest.xml" to ("<!DOCTYPE manifest:manifest>" + manifest("")).toByteArray()))
         assertFalse("settings.xml" in names(translated))
+
+        // a file that lists none of its parts gets none that nobody would list
+        odt("<text:p>One</text:p>")
+        assertFalse("settings.xml" in names(translated))
     }
 
     private fun names(file: Path): List<String> = ZipFile(file.toFile()).use { zip -> zip.entries().asSequence().map { it.name }.toList() }

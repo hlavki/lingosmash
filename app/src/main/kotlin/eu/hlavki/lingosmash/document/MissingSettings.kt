@@ -46,12 +46,12 @@ internal object MissingSettings {
 
     /**
      * The parts that give an .odt its settings, by name: the new one, and the file's [manifest] with an entry for it.
-     * [text] is a part of the same file, whose version of the format they take. Empty when the manifest cannot be read.
+     * [text] is a part of the same file, whose version of the format they take. Empty when there is no manifest, or it cannot be read.
      */
     fun ofOpenDocument(text: Document, manifest: String): Map<String, Document> {
         val settings = Xml.parse("""<office:document-settings xmlns:office="$OFFICE"/>""".toByteArray())
         text.documentElement.getAttributeNS(OFFICE, "version").ifEmpty { null }?.let { settings.documentElement.setAttributeNS(OFFICE, "office:version", it) }
-        if (manifest.isEmpty()) return mapOf("settings.xml" to settings)
+        if (manifest.isEmpty()) return emptyMap() // no list of parts to add it to: a part nobody lists is left out
         val listed = try {
             Xml.parse(manifest.toByteArray())
         } catch (_: SAXException) {

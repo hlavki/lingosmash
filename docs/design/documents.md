@@ -153,8 +153,9 @@ Decided when it was built:
   before, but for the time that one shows. In a .docx LibreOffice draws a file with a settings part a little otherwise than
   without one, also when the part is empty: of 26 files whose settings were taken away and made anew, words moved in 6,
   by 10 points at most.
-- **Two kinds of file go without**, rather than be refused or damaged: a .docx whose text names settings that its list of
-  types does not have, and an .odt whose manifest has a `DOCTYPE`, which is not read.
+- **Three kinds of file go without**, rather than be refused or damaged: a .docx whose text names settings that its list of
+  types does not have, an .odt whose manifest has a `DOCTYPE`, which is not read, and an .odt without a manifest, where
+  the new part would be listed nowhere.
 - **A paragraph has one direction**, the original's. A line of Slovak under one of Arabic has its full stop on the
   wrong side, and the other way round; the letters are in order.
 - **`--bilingual` without `--document` is refused**: standard output carries the translation alone.
