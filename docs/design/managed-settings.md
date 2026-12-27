@@ -1,6 +1,7 @@
 # Settings an organisation sets for its computers: design
 
-Status: built for the command line and the window, on Linux, Windows and macOS. The
+Status: built for the command line and the window, on Linux, Windows and macOS; since 2026-12-27 a part of LingoSmash
+Enterprise, which needs a licence (`enterprise.md`). What reads the settings is in `ee/`, what they forbid in `app/`. The
 decisions below are the designer's until the owner says otherwise; the questions at the end are his, and what was built
 takes the note's own answer to each. Where the build says more than the note, or something else, "Decided when it was
 built" has it.
@@ -82,7 +83,7 @@ without `Server`. A program that went on as if nothing were set would do what th
 ## Where it lives
 
 - `app/`, `eu.hlavki.lingosmash`: `ManagedSettings` (the values, and none), read by `WindowsRegistry`,
-  `MacPreferences` and a file reader, each behind the same small interface so that tests give their own. `Main` and
+  `MacPreferences` and `PolicyFile` of `ee/`, each behind the same small interface so that tests give their own. `Main` and
   `Locations` ask it where they take `--server`, `--model` and the environment; `ModelDownload` and `Updates` before they
   fetch.
 - The window: `ServerSettings`, `WindowMenu` and `UpdateNotice` get it as state; `SettingsDialog` draws a set value as

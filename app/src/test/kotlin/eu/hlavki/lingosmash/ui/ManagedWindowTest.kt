@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import eu.hlavki.lingosmash.Fit
 import eu.hlavki.lingosmash.KnownModel
+import eu.hlavki.lingosmash.LicensedTo
 import eu.hlavki.lingosmash.ManagedSettings
 import eu.hlavki.lingosmash.ModelChoice
 import eu.hlavki.lingosmash.Release
@@ -28,6 +29,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -102,10 +104,11 @@ class ManagedWindowTest {
 
     private fun ComposeUiTest.show(
         page: SettingsPage, server: ServerSettings = ServerSettings(scope), modelDownloads: Boolean = true, updates: UpdateNotice? = null,
+        ranOut: LicensedTo? = null,
     ) {
         val menu = WindowMenu(
             scope, server, options = { models }, measure = { error("not measured") }, choose = {}, version = "1",
-            modelDownloads = modelDownloads,
+            modelDownloads = modelDownloads, ranOut = ranOut,
         )
         menu.showSettings(page)
         setContent { TranslatorTheme { SettingsDialog(menu, current = null, updates = updates) } }
@@ -217,5 +220,15 @@ class ManagedWindowTest {
         show(SettingsPage.GENERAL, updates = off)
         onNodeWithText("Set by your organisation").assertExists()
         onNodeWithText("No").assertExists()
+    }
+
+    @Test
+    fun `the settings say when the organisation's licence ran out, on every page`() = runComposeUiTest {
+        show(SettingsPage.MODELS, ranOut = LicensedTo("Example s.r.o.", LocalDate.of(2027, 12, 31), ranOut = true))
+        val notice = "The LingoSmash Enterprise licence of Example s.r.o. ran out on 2027-12-31"
+        onNodeWithText(notice).assertExists()
+        onNodeWithText("General").performClick()
+        waitForIdle()
+        onNodeWithText(notice).assertExists()
     }
 }

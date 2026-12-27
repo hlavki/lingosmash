@@ -2,10 +2,12 @@
 
 LingoSmash is a translator for the desktop that runs on the user's own computer: a command line and a window
 with a tray icon, translating with a model that llama.cpp runs in the same process, on the GPU when there is
-one. The text leaves the computer only when the user points the program at a llama-server of their own.
+one. The text leaves the computer only when the user points the program at a server of their own, or the
+organisation that manages the computer has set one.
 
 Kotlin on JDK 25, llama.cpp's C API through Java's Foreign Function & Memory API, Compose Multiplatform for the
-window, Maven. The repository is public, and the code is under the GNU AGPL, version 3 or later.
+window, Maven. The repository is public, and the code is under the GNU AGPL, version 3 or later, except `ee/`,
+which has a commercial licence of its own (`ee/LICENSE`).
 
 The READMEs are the documentation, and they are kept true: the root `README.md` says what the program is,
 `app/README.md` what the app does and why, with its measurements and the traps met on the way; `core/`,
@@ -24,6 +26,9 @@ The READMEs are the documentation, and they are kept true: the root `README.md` 
   of a llama-server. Kotlin's standard library and org.json, nothing else.
 - `server/`: the LingoSmash server, a skeleton: Quarkus and gRPC in front of a llama-server.
 - `proto/`: the gRPC contract between clients and the server; the app compiles it as a client.
+- `ee/`: LingoSmash Enterprise, the paid part: what an organisation sets for its computers and the licence for it,
+  `eu.hlavki.lingosmash.ee`, a source folder of the app's build. One line of the app names it. Never a private key
+  here, in a secret or in a test (`docs/design/enterprise.md`).
 - `site/`: the website, Astro, on GitHub Pages. English is the source of its texts (`site/src/i18n/en.ts`), as
   it is of the window's (`app/.../ui/i18n/English.kt`), which speaks these eight languages and three
   more (Simplified Chinese, Japanese, Korean).
@@ -94,7 +99,7 @@ when the code it cites changes, it changes in the same commit.
 ## Commits and pull requests
 
 - **Subjects**: `area: what changed`, the area in lower case, such as `app:`, `window:`, `translation:`,
-  `models:`, `core:`, `server:`, `site:`, `ci:`, `docs:`, `skills:` or `repo:`; under 50 characters and never
+  `models:`, `core:`, `ee:`, `server:`, `site:`, `ci:`, `docs:`, `skills:` or `repo:`; under 50 characters and never
   past 72.
 - **A body that says why, and how it was verified**, in prose, with the numbers (`Tests run:`, what was
   measured) and what was not run. No list of files: the diff shows them.

@@ -37,7 +37,7 @@ fun run(
     stdin: InputStream,
     stdout: OutputStream,
     stderr: PrintStream,
-    managed: () -> ManagedSettings = { ManagedSettings.read() },
+    managed: () -> ManagedSettings = { ManagedSettings.ofThisComputer() },
 ): Int {
     var status = 1
     // The work is done by a thread with a stack of 512 MB (address space; only the pages that are used

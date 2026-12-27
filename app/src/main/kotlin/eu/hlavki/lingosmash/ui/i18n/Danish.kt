@@ -136,6 +136,7 @@ object Danish : Texts {
     override val asksGitHubDaily = "Spørger GitHub én gang om dagen"
     override fun onlyVersion(version: String) = "Kun $version"
     override val setByOrganisation = "Angivet af din organisation"
+    override fun licenceRanOut(organisation: String, day: String) = "LingoSmash Enterprise-licensen for $organisation udløb $day"
     override val translateWith = "Oversæt med"
     override val aServer = "En server"
     override val serverAddress = "Adresse"

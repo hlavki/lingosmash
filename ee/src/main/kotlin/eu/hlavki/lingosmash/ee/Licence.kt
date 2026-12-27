@@ -1,0 +1,43 @@
+package eu.hlavki.lingosmash.ee
+
+import eu.hlavki.lingosmash.LicensedTo
+import eu.hlavki.lingosmash.Updates
+import org.json.JSONException
+import org.json.JSONObject
+import java.time.DateTimeException
+import java.time.LocalDate
+import java.util.Base64
+
+/**
+ * A licence of LingoSmash Enterprise, as `issue-licence.sh` prints it: `BASE64URL(payload).BASE64URL(signature)`, the
+ * payload JSON with an id, the organisation and the last day, the signature Ed25519 over the payload's bytes. It is
+ * checked here, with the public keys below, and nobody is asked.
+ */
+object Licence {
+    /**
+     * The public keys (X.509, base64) a licence may be signed for; `issue-licence.sh --new-key` prints one. Another pair than
+     * the update's ([Updates.KEYS]), and its private half is only with the owner. None is pinned yet, so no licence is valid.
+     */
+    val KEYS: List<String> = emptyList()
+
+    /** Whom [text] was issued to, with a signature of one of [keys], as it is on the day [today]; null when it is no licence. */
+    fun check(text: String, keys: List<String> = KEYS, today: LocalDate = LocalDate.now()): LicensedTo? = try {
+        val parts = text.trim().split('.')
+        val (payload, signature) = parts.map(Base64.getUrlDecoder()::decode)
+        if (parts.size == 2 && Updates.verified(payload, Base64.getEncoder().encodeToString(signature), keys)) {
+            val json = JSONObject(String(payload, Charsets.UTF_8))
+            val expires = LocalDate.parse(json.getString("expires"))
+            LicensedTo(json.getString("organisation"), expires, ranOut = today > expires)
+        } else {
+            null
+        }
+    } catch (_: IndexOutOfBoundsException) {
+        null // one part
+    } catch (_: IllegalArgumentException) {
+        null // no base64
+    } catch (_: JSONException) {
+        null
+    } catch (_: DateTimeException) {
+        null
+    }
+}

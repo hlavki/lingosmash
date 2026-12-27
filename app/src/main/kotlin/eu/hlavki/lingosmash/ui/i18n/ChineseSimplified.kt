@@ -141,6 +141,7 @@ object ChineseSimplified : Texts {
     override val asksGitHubDaily = "每天向 GitHub 查询一次"
     override fun onlyVersion(version: String) = "仅 $version"
     override val setByOrganisation = "由你所在的组织设置"
+    override fun licenceRanOut(organisation: String, day: String) = "$organisation 的 LingoSmash Enterprise 许可证已于 $day 到期"
     override val translateWith = "翻译方式"
     override val aServer = "服务器"
     override val serverAddress = "地址"

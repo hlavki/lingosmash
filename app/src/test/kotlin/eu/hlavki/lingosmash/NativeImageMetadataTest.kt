@@ -1,5 +1,6 @@
 package eu.hlavki.lingosmash
 
+import eu.hlavki.lingosmash.ee.PolicyCalls
 import org.json.JSONObject
 import eu.hlavki.lingosmash.ffi.ggml_log_callback
 import eu.hlavki.lingosmash.ffi.llama_h
@@ -31,7 +32,7 @@ class NativeImageMetadataTest {
         // The generated class of a callback also makes a downcall handle, for calling such a pointer from Java.
         val downcalls = llama_h::class.java.methods
             .filter { it.name.endsWith("\$descriptor") }
-            .map { it.invoke(null) as FunctionDescriptor } + HandWrittenCalls.ALL + upcalls
+            .map { it.invoke(null) as FunctionDescriptor } + HandWrittenCalls.ALL + PolicyCalls.ALL + upcalls
 
         val foreign = metadata.getJSONObject("foreign")
         for ((kind, descriptors) in listOf("downcalls" to downcalls, "upcalls" to upcalls)) {

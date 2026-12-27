@@ -142,6 +142,7 @@ object Japanese : Texts {
     override val asksGitHubDaily = "1日1回、GitHubに問い合わせます"
     override fun onlyVersion(version: String) = "${version}のみ"
     override val setByOrganisation = "組織によって設定されています"
+    override fun licenceRanOut(organisation: String, day: String) = "${organisation}の LingoSmash Enterprise ライセンスは${day}に期限が切れました"
     override val translateWith = "翻訳方法"
     override val aServer = "サーバー"
     override val serverAddress = "アドレス"

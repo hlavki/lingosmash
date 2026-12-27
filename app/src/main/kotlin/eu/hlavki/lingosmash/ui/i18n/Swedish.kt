@@ -138,6 +138,7 @@ object Swedish : Texts {
     override val asksGitHubDaily = "Frågar GitHub en gång om dagen"
     override fun onlyVersion(version: String) = "Bara $version"
     override val setByOrganisation = "Inställt av din organisation"
+    override fun licenceRanOut(organisation: String, day: String) = "LingoSmash Enterprise-licensen för $organisation gick ut $day"
     override val translateWith = "Översätt med"
     override val aServer = "En server"
     override val serverAddress = "Adress"

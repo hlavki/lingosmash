@@ -6,6 +6,7 @@ import java.io.ByteArrayOutputStream
 import java.io.PrintStream
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -59,6 +60,16 @@ class ManagedCliTest {
         val away = lingosmash("--info") { ManagedSettings(server = "http://127.0.0.1:1", unknown = listOf("Sever")) }
         assertEquals(1, away.status)
         assertEquals("Set by your organisation: the server http://127.0.0.1:1\nSet by your organisation and not known to this version: Sever\n", away.out)
+    }
+
+    @Test
+    fun `info names whom the licence is for and until when, and says when it ran out`() {
+        fun info(ranOut: Boolean) = lingosmash("--info") {
+            ManagedSettings(server = fake.url, unknown = listOf("Sever"), licence = LicensedTo("Example s.r.o.", LocalDate.of(2027, 12, 31), ranOut))
+        }.out.lines()
+        assertEquals("Set by your organisation (Example s.r.o., licence until 2027-12-31): the server ${fake.url}", info(ranOut = false)[0])
+        assertEquals("Set by your organisation (Example s.r.o., the licence ran out on 2027-12-31): the server ${fake.url}", info(ranOut = true)[0])
+        assertEquals("Set by your organisation (Example s.r.o., the licence ran out on 2027-12-31) and not known to this version: Sever", info(ranOut = true)[1])
     }
 
     @Test

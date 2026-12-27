@@ -56,6 +56,8 @@ matters is what it **runs**, what it **sends**, and what **other local users or 
 ### What an organisation sets
 - [ ] Every way to choose a server, run or download a model, look for a version or install one asks `ManagedSettings`:
       a new option, variable or button that does not is Medium. What cannot be read or understood ends the program.
+- [ ] A licence (`ee/`, `Licence`) counts only with a signature of a key pinned in the code: no option, variable or
+      property adds one, a private key is nowhere in the repository, its secrets or its tests, and nobody is asked.
 - [ ] They come only from a place a user cannot write (`PolicySource`), never from a variable, an option or a system
       property, a test's included.
 

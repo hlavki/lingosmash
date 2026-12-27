@@ -1,16 +1,15 @@
 package eu.hlavki.lingosmash
 
-import org.json.JSONException
-import org.json.JSONObject
-import java.io.IOException
 import java.nio.file.Files
-import java.nio.file.NoSuchFileException
-import java.nio.file.Path
+import java.time.LocalDate
 
 /**
- * What an administrator has set for this computer (`docs/design/managed-settings.md`): both programs [read] it once,
- * at the start, and it goes before their options, their environment variables and the window's settings. It makes the
+ * What an administrator has set for this computer (`docs/design/managed-settings.md`): both programs ask for it once
+ * ([ofThisComputer]), at the start, and it goes before their options, their environment variables and the window's settings. It makes the
  * organisation's way the only one in this program, and protects against nothing outside it.
+ *
+ * What a setting forbids is here; where a computer keeps the settings, and the licence they need, is LingoSmash
+ * Enterprise's.
  */
 class ManagedSettings(
     /** The address of the server to translate with, as it was set; null: not set. */
@@ -25,6 +24,8 @@ class ManagedSettings(
     val version: Version? = null,
     /** The names that are set and that this version does not know. */
     val unknown: List<String> = emptyList(),
+    /** Whose licence the settings are in force with; null where nothing is set. */
+    val licence: LicensedTo? = null,
 ) {
     /** What is set, in words, for `--info`; null when nothing is. */
     val summary: String?
@@ -76,6 +77,9 @@ class ManagedSettings(
         /** Nothing is set. */
         val NONE = ManagedSettings()
 
+        /** What is set for the computer the program runs on. For a build under the AGPL alone, make it [NONE] (`ee/README.md`). */
+        fun ofThisComputer(): ManagedSettings = eu.hlavki.lingosmash.ee.OrganisationPolicy.read()
+
         private const val SERVER_ONLY = "your organisation has set that this computer translates with its server only"
 
         private const val SERVER = "Server"
@@ -87,9 +91,10 @@ class ManagedSettings(
 
         /**
          * What [source] has. A setting that cannot be understood is a [Failure] with its name: to go on as if it were
-         * not set would do what the organisation forbade.
+         * not set would do what the organisation forbade. [licence] is asked only where something is set; without one it is
+         * a [Failure] too, for the same reason.
          */
-        fun read(source: PolicySource = sourceOf(System.getProperty("os.name"))): ManagedSettings {
+        fun read(source: PolicySource, licence: () -> LicensedTo): ManagedSettings {
             fun notUnderstood(name: String, needs: String) =
                 Failure("cannot understand the setting $name of your organisation, in ${source.place}: $needs")
 
@@ -108,10 +113,11 @@ class ManagedSettings(
             val updates = isAllowed(UPDATES)
             val version = source.value(VERSION)?.let { Version.parse(it) ?: throw notUnderstood(VERSION, "it needs a version such as 0.9.0") }
             if (!updates && version != null) throw notUnderstood(VERSION, "$UPDATES is 0, which is no version at all")
-            return ManagedSettings(
-                server, localModels, isAllowed(MODEL_DOWNLOADS), updates, version,
-                unknown = source.names().filter { name -> NAMES.none { it.equals(name, ignoreCase = true) } }.sorted(),
-            )
+            val modelDownloads = isAllowed(MODEL_DOWNLOADS)
+            val unknown = source.names().filter { name -> NAMES.none { it.equals(name, ignoreCase = true) } }.sorted()
+            // a name this version does not know was meant to set something as well
+            val isSet = server != null || !localModels || !modelDownloads || !updates || version != null || unknown.isNotEmpty()
+            return if (isSet) ManagedSettings(server, localModels, modelDownloads, updates, version, unknown, licence()) else NONE
         }
 
         private fun isAddress(address: String): Boolean = try {
@@ -120,14 +126,11 @@ class ManagedSettings(
         } catch (_: Failure) {
             false
         }
-
-        private fun sourceOf(os: String): PolicySource = when {
-            os.startsWith("Windows") -> WindowsRegistry()
-            os.startsWith("Mac") -> MacPreferences()
-            else -> PolicyFile()
-        }
     }
 }
+
+/** The [organisation] a licence of LingoSmash Enterprise was issued to, the last day it is good for, and whether that day is over. */
+class LicensedTo(val organisation: String, val expires: LocalDate, val ranOut: Boolean)
 
 /** Where a system keeps what an administrator sets, a place a user cannot write. What cannot be read is a [Failure]. */
 interface PolicySource {
@@ -146,54 +149,4 @@ internal fun PolicySource.spellingOf(name: String, names: List<String>): String?
     val found = names.filter { it.equals(name, ignoreCase = true) }
     if (found.size > 1) throw Failure("$place has $name more than once")
     return found.firstOrNull()
-}
-
-/**
- * Linux: a JSON object in [file]. It counts only when nobody but the [administrator] (a user number; root) can have
- * written it, and one that others can write is a [Failure]: the administrator meant to set something.
- */
-class PolicyFile(
-    private val file: Path = Path.of("/etc/lingosmash/policy.json"),
-    private val administrator: Int = 0,
-) : PolicySource {
-    override val place = file.toString()
-
-    private val settings: JSONObject? by lazy(::read)
-
-    override fun value(name: String): String? {
-        return when (val value = spellingOf(name, names())?.let { settings!!.get(it) }) {
-            null -> null
-            is String -> value
-            is Boolean -> if (value) "1" else "0"
-            is Int -> value.toString()
-            else -> throw Failure("cannot understand the setting $name of your organisation, in $place: it is neither a text nor a whole number")
-        }
-    }
-
-    override fun names(): List<String> = settings?.keySet()?.toList().orEmpty()
-
-    private fun read(): JSONObject? = try {
-        // the folder first: who can write it can put another file in the place of this one
-        requireProtected(file.parent)
-        requireProtected(file)
-        JSONObject(Files.readString(file))
-    } catch (_: NoSuchFileException) {
-        null
-    } catch (e: IOException) {
-        throw Failure("cannot read the settings of your organisation: ${describe(e)}")
-    } catch (e: JSONException) {
-        throw Failure("cannot understand the settings of your organisation in $place: ${e.message}")
-    }
-
-    private fun requireProtected(path: Path) {
-        val attributes = Files.readAttributes(path, "unix:uid,mode")
-        if (attributes["uid"] != administrator || (attributes["mode"] as Int) and WRITABLE_BY_OTHERS != 0) {
-            throw Failure("$path has the settings of your organisation, and somebody else than root can write it: it must be root's (chown root, chmod go-w)")
-        }
-    }
-
-    private companion object {
-        /** The mode's bits that let the group and everybody write. */
-        const val WRITABLE_BY_OTHERS = 0b000_010_010
-    }
 }

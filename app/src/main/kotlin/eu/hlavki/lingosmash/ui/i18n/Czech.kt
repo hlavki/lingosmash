@@ -145,6 +145,7 @@ object Czech : Texts {
     override val asksGitHubDaily = "Jednou denně se zeptá GitHubu"
     override fun onlyVersion(version: String) = "Jen $version"
     override val setByOrganisation = "Nastavila vaše organizace"
+    override fun licenceRanOut(organisation: String, day: String) = "Licence LingoSmash Enterprise pro $organisation vypršela $day"
     override val translateWith = "Překládat bude"
     override val aServer = "Server"
     override val serverAddress = "Adresa"

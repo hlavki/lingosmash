@@ -315,6 +315,7 @@ private fun windowMenu(
     },
     language = language,
     modelDownloads = managed.modelDownloads,
+    ranOut = managed.licence?.takeIf { it.ranOut },
     glossary = glossarySettings(scope, engine, memory, translator, log),
 )
 

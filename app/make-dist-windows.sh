@@ -9,10 +9,10 @@
 #     runtime\                     a Java runtime of only the modules the jar needs (jdeps tells), linked from
 #                                  Eclipse Temurin's Windows jmods
 #     native\lib\                  llama.cpp's Windows libraries: CPU backends, Vulkan backend, LLVM OpenMP
-#     README.txt, LICENSE.txt
+#     README.txt, LICENSE.txt, LICENSE-enterprise.txt
 #
 # jpackage makes launchers only for the platform it runs on, so the work is split: this script, on Linux, puts
-# README.txt, LICENSE.txt and app-build\ (the jar, the runtime, llama.cpp's libraries, the version) into
+# README.txt, the licences and app-build\ (the jar, the runtime, llama.cpp's libraries, the version) into
 # dist/lingosmash-windows-x64; scripts/package-windows.ps1, on Windows, makes the application of app-build\ and
 # lingosmash-windows-x64.zip, as the build on GitHub does. No model: lingosmash downloads it on first use.
 #
@@ -90,6 +90,7 @@ cp "$WORK"/llama/* "$BUILD/content/native/lib/"
 cp "$HERE/native/lib/LICENSE" "$BUILD/content/native/lib/LICENSE"   # the release zip for Windows has none
 
 sed 's/$/\r/' "$HERE/../LICENSE" > "$DIST/LICENSE.txt" # Notepad and Explorer know .txt
+sed 's/$/\r/' "$HERE/../ee/LICENSE" > "$DIST/LICENSE-enterprise.txt"
 
 sed "s/\$/\r/; s/@JAVA_VERSION@/$RUNTIME/; s/@MODULES@/$MODULES/" > "$DIST/README.txt" <<'EOF'
 LingoSmash: desktop translation, without the friction (Windows x64): lingosmash on the command line,
@@ -122,10 +123,13 @@ Things to know
     It needs about 5 GB of free memory and 4 GB of disk for the model.
 
 LingoSmash is free software under the GNU Affero General Public License, version 3 or later: LICENSE.txt.
+What an organisation sets for its computers is LingoSmash Enterprise, under a licence of its own: LICENSE-enterprise.txt. It does nothing
+until an administrator sets something.
 Its source code: https://github.com/hlavki/lingosmash
 
 Contents
     LICENSE.txt                  LingoSmash's licence, the GNU AGPL v3
+    LICENSE-enterprise.txt       the licence of LingoSmash Enterprise
     lingosmash.exe,              the command line and the window: Kotlin and Compose Multiplatform, packaged
     lingosmash-ui.exe, app\      with jpackage
     runtime\                     Java (Eclipse Temurin @JAVA_VERSION@), only the modules @MODULES@,

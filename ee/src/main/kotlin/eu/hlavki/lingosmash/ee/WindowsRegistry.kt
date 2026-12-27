@@ -1,5 +1,7 @@
-package eu.hlavki.lingosmash
+package eu.hlavki.lingosmash.ee
 
+import eu.hlavki.lingosmash.Failure
+import eu.hlavki.lingosmash.PolicySource
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
 import java.lang.foreign.Linker
@@ -18,7 +20,7 @@ class WindowsRegistry(private val key: String = """Software\Policies\LingoSmash"
 
     override fun value(name: String): String? = advapi32 { arena, call ->
         // LSTATUS RegGetValueW(HKEY hkey, LPCWSTR lpSubKey, LPCWSTR lpValue, DWORD dwFlags, LPDWORD pdwType, PVOID pvData, LPDWORD pcbData)
-        val regGetValueW = call("RegGetValueW", HandWrittenCalls.REG_GET_VALUE_W)
+        val regGetValueW = call("RegGetValueW", PolicyCalls.REG_GET_VALUE_W)
         val type = arena.allocate(JAVA_INT)
         val size = arena.allocate(JAVA_INT)
         fun get(data: MemorySegment) = regGetValueW.invoke(
@@ -40,7 +42,7 @@ class WindowsRegistry(private val key: String = """Software\Policies\LingoSmash"
 
     override fun names(): List<String> = advapi32 { arena, call ->
         // LSTATUS RegOpenKeyExW(HKEY hKey, LPCWSTR lpSubKey, DWORD ulOptions, REGSAM samDesired, PHKEY phkResult)
-        val regOpenKeyExW = call("RegOpenKeyExW", HandWrittenCalls.REG_OPEN_KEY_EX_W)
+        val regOpenKeyExW = call("RegOpenKeyExW", PolicyCalls.REG_OPEN_KEY_EX_W)
         val opened = arena.allocate(ADDRESS)
         val status = regOpenKeyExW.invoke(LOCAL_MACHINE, arena.wide(key), 0, QUERY_VALUE, opened) as Int
         if (status == NO_SUCH_NAME) return@advapi32 emptyList()
@@ -49,7 +51,7 @@ class WindowsRegistry(private val key: String = """Software\Policies\LingoSmash"
         try {
             // LSTATUS RegEnumValueW(HKEY hKey, DWORD dwIndex, LPWSTR lpValueName, LPDWORD lpcchValueName,
             //                       LPDWORD lpReserved, LPDWORD lpType, LPBYTE lpData, LPDWORD lpcbData)
-            val regEnumValueW = call("RegEnumValueW", HandWrittenCalls.REG_ENUM_VALUE_W)
+            val regEnumValueW = call("RegEnumValueW", PolicyCalls.REG_ENUM_VALUE_W)
             val name = arena.allocate(LONGEST_NAME * 2L, 2)
             val length = arena.allocate(JAVA_INT)
             val none = MemorySegment.NULL
@@ -65,7 +67,7 @@ class WindowsRegistry(private val key: String = """Software\Policies\LingoSmash"
             }
         } finally {
             // LSTATUS RegCloseKey(HKEY hKey)
-            call("RegCloseKey", HandWrittenCalls.REG_CLOSE_KEY).invoke(handle)
+            call("RegCloseKey", PolicyCalls.REG_CLOSE_KEY).invoke(handle)
         }
     }
 

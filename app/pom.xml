@@ -16,6 +16,11 @@
             <name>AGPL-3.0-or-later</name>
             <url>https://www.gnu.org/licenses/agpl-3.0.html</url>
         </license>
+        <license>
+            <name>LingoSmash Enterprise licence</name>
+            <url>https://github.com/hlavki/lingosmash/blob/main/ee/LICENSE</url>
+            <comments>the code of ../ee only</comments>
+        </license>
     </licenses>
 
     <properties>
@@ -248,6 +253,29 @@
                 <version>${kotlin.version}</version>
                 <extensions>true</extensions>
                 <executions>
+                    <!-- the app's sources and those of ../ee (LingoSmash Enterprise, under a licence of its own), one
+                         build of both. Named here, the folders replace the default ones, the generated messages of
+                         ../proto among them. -->
+                    <execution>
+                        <id>default-compile</id>
+                        <configuration>
+                            <sourceDirs>
+                                <sourceDir>${project.basedir}/src/main/kotlin</sourceDir>
+                                <sourceDir>${project.basedir}/src/main/java</sourceDir>
+                                <sourceDir>${project.build.directory}/generated-sources/protobuf</sourceDir>
+                                <sourceDir>${project.basedir}/../ee/src/main/kotlin</sourceDir>
+                            </sourceDirs>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>default-test-compile</id>
+                        <configuration>
+                            <sourceDirs>
+                                <sourceDir>${project.basedir}/src/test/kotlin</sourceDir>
+                                <sourceDir>${project.basedir}/../ee/src/test/kotlin</sourceDir>
+                            </sourceDirs>
+                        </configuration>
+                    </execution>
                     <execution>
                         <id>default-kapt</id>
                         <phase>none</phase>

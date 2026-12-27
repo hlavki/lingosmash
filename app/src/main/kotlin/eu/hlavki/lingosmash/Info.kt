@@ -9,8 +9,11 @@ import java.util.Locale
 
 /** `lingosmash --info`: what the organisation has set for this computer, before anything else; nothing where nothing is. */
 fun printManagedSettings(out: PrintStream, managed: ManagedSettings) {
-    managed.summary?.let { out.println("Set by your organisation: $it") }
-    if (managed.unknown.isNotEmpty()) out.println("Set by your organisation and not known to this version: ${managed.unknown.joinToString()}")
+    val holder = managed.licence?.let {
+        " (${it.organisation}, ${if (it.ranOut) "the licence ran out on" else "licence until"} ${it.expires})"
+    }.orEmpty()
+    managed.summary?.let { out.println("Set by your organisation$holder: $it") }
+    if (managed.unknown.isNotEmpty()) out.println("Set by your organisation$holder and not known to this version: ${managed.unknown.joinToString()}")
 }
 
 /**
