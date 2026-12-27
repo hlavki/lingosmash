@@ -32,6 +32,14 @@ class LanguageNamesTest {
     }
 
     @Test
+    fun `Hy-MT3's Traditional Chinese has its name, not that of its code, which says Turkey`() {
+        val traditional = Languages.HYMT3.resolve("zh-Hant")
+        assertEquals("zh-TR", traditional.code)
+        assertEquals("čínština (tradičné)", Slovak.languageName(traditional))
+        assertEquals("Chinesisch (Traditionell)", German.languageName(traditional))
+    }
+
+    @Test
     fun `a list finds names without their accents and by their English, and sorts an accent by its letter`() {
         assertEquals(listOf("cs"), languagesFound(Languages.HYMT3, Slovak, "cestina").map { it.code })
         assertEquals(listOf("de"), languagesFound(Languages.HYMT3, Slovak, "German").map { it.code })
