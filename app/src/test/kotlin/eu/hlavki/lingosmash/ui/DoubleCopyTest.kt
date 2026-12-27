@@ -82,13 +82,22 @@ class DoubleCopyTest {
     @Test
     fun `a copy whose text was refused because of the next one is read again`() {
         val answers = mutableListOf(null, "Good morning")
-        assertEquals("Good morning", copiedText({ answers.removeFirst() }, overtaken = { true }))
+        assertEquals("Good morning", copiedText({ answers.removeFirst() }, newer = { NewerCopy.OF_THE_SAME }))
+    }
+
+    @Test
+    fun `two texts copied in quick succession are no pair, though the first read finds the second`() {
+        val detector = DoubleCopy()
+        val first = copiedText({ "the next line" }, newer = { NewerCopy.OF_ANOTHER_SELECTION })
+        assertFalse(detector.isSecond(first.orEmpty(), 1_000))
+        val second = copiedText({ "the next line" }, newer = { NewerCopy.NONE })
+        assertFalse(detector.isSecond(second.orEmpty(), 1_400))
     }
 
     @Test
     fun `a copy that is no text is read once`() {
         var reads = 0
-        assertNull(copiedText({ reads++; null }, overtaken = { false }))
+        assertNull(copiedText({ reads++; null }, newer = { NewerCopy.NONE }))
         assertEquals(1, reads)
     }
 }

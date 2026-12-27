@@ -201,52 +201,83 @@ private fun watchWithX11(onDoubleCopy: (String) -> Unit): Boolean {
         while (true) {
             val at = clipboard.nextCopy()
             // not text (an image, files) is "": no pair with the text before it
-            val text = copiedText(::clipboardTextNow, clipboard::hasNewerCopy).orEmpty()
+            val text = copiedText(::clipboardTextNow, clipboard::newerCopy).orEmpty()
             if (detector.isSecond(text, at)) onDoubleCopy(text)
         }
     }
     return true
 }
 
+/** What was copied after the copy that is being read. */
+internal enum class NewerCopy { NONE, OF_THE_SAME, OF_ANOTHER_SELECTION }
+
 /**
- * What [read] finds in the clipboard. Reading takes AWT up to half a second under X11, and the second press of
- * Ctrl+C+C can come before the first one's text is there; a program (Qt's do) then refuses the older request.
- * With a newer copy ([overtaken]), no text means that, and [read] is asked again.
+ * The text of a copy, from the clipboard ([read]); null for no text. Reading takes AWT up to half a second under
+ * X11, and the second press of Ctrl+C+C can come before the first one's text is there ([newer], asked after it). A
+ * program (Qt's do) may then refuse the older request, and [read] is asked again. When other text was selected in
+ * between, what was read may be that text already: it must not count for both copies, so this one has none.
  */
-internal fun copiedText(read: () -> String?, overtaken: () -> Boolean): String? = read() ?: if (overtaken()) read() else null
+internal fun copiedText(read: () -> String?, newer: () -> NewerCopy): String? {
+    val text = read()
+    return when (newer()) {
+        NewerCopy.NONE -> text
+        NewerCopy.OF_THE_SAME -> text ?: read()
+        NewerCopy.OF_ANOTHER_SELECTION -> null
+    }
+}
 
 /**
  * The clipboard of an X server, watched over a connection of its own: Xlib's calls, and the XFixes extension's
  * event for a new owner of the CLIPBOARD selection. A program takes the ownership with every Ctrl+C, also of the
- * text it owns already, and once for all formats of a copy: one event is one copy.
+ * text it owns already, and once for all formats of a copy: one event is one copy. The PRIMARY selection, which a
+ * program takes when text is selected, tells whether two copies can be of the same text.
  *
  * The connection is used by one thread at a time. When the X server goes away, Xlib ends the process, as it does
  * through AWT's connection: without its display there is no window to keep.
  */
-internal class X11Clipboard private constructor(private val display: MemorySegment, private val copied: Int) {
+internal class X11Clipboard private constructor(
+    private val display: MemorySegment, private val newOwner: Int, private val clipboard: Long,
+) {
     private val event = Arena.global().allocate(X_EVENT_SIZE, 8)
 
     /** When the last copy was made, as [nextCopy] tells it. */
     private var last = 0L
 
+    /** The new owners the server told of that [nextCopy] has not come to: which selection, and when. */
+    private val waiting = ArrayDeque<Pair<Long, Long>>()
+
     /** Waits for the next copy; when it was made, in milliseconds of the X server's clock (see [timeAfter]). */
     fun nextCopy(): Long {
-        do {
-            Xlib.nextEvent.invoke(display, event) as Int
-            // the server tells every client of exchanged mouse buttons too, asked or not
-        } while (event.get(ValueLayout.JAVA_INT, 0) != copied)
-        last = timeAfter(last, event.get(ValueLayout.JAVA_LONG, TIMESTAMP_OFFSET))
-        return last
+        while (true) {
+            while (waiting.isEmpty()) takeEvent()
+            val (selection, at) = waiting.removeFirst()
+            if (selection != clipboard) continue
+            last = timeAfter(last, at)
+            return last
+        }
     }
 
-    /** Whether there was another copy after the one [nextCopy] told of. */
-    fun hasNewerCopy(): Boolean = Xlib.pending.invoke(display) as Int > 0
+    /** What was copied after the copy [nextCopy] told of, as far as the server has told. */
+    fun newerCopy(): NewerCopy {
+        while (Xlib.pending.invoke(display) as Int > 0) takeEvent()
+        val copy = waiting.indexOfFirst { (selection, _) -> selection == clipboard }
+        return if (copy < 0) NewerCopy.NONE else if (copy == 0) NewerCopy.OF_THE_SAME else NewerCopy.OF_ANOTHER_SELECTION
+    }
+
+    /** Takes the server's next event, and waits for it when there is none. */
+    private fun takeEvent() {
+        Xlib.nextEvent.invoke(display, event) as Int
+        // the server tells every client of exchanged mouse buttons too, asked or not
+        if (event.get(ValueLayout.JAVA_INT, 0) != newOwner) return
+        waiting += event.get(ValueLayout.JAVA_LONG, SELECTION_OFFSET) to event.get(ValueLayout.JAVA_LONG, TIMESTAMP_OFFSET)
+    }
 
     companion object {
         /** `sizeof(XEvent)` on 64-bit: a union padded to 24 longs. */
         private const val X_EVENT_SIZE = 192L
 
-        /** `offsetof(XFixesSelectionNotifyEvent, timestamp)` on 64-bit. */
+        /** `offsetof(XFixesSelectionNotifyEvent, selection)` and `timestamp` on 64-bit. */
+        private const val SELECTION_OFFSET = 56L
         private const val TIMESTAMP_OFFSET = 64L
 
         /** `XFixesSetSelectionOwnerNotifyMask`; the event itself, XFixesSelectionNotify, is the extension's first. */
@@ -277,12 +308,13 @@ internal class X11Clipboard private constructor(private val display: MemorySegme
                 Xlib.closeDisplay.invoke(display) as Int
                 return null
             }
-            val clipboard = Xlib.internAtom.invoke(display, arena.allocateFrom("CLIPBOARD"), 0) as Long
+            fun selection(name: String) = Xlib.internAtom.invoke(display, arena.allocateFrom(name), 0) as Long
+            val clipboard = selection("CLIPBOARD")
             val root = Xlib.defaultRootWindow.invoke(display) as Long
-            Xlib.selectSelectionInput.invoke(display, root, clipboard, NEW_OWNER)
+            for (watched in listOf(clipboard, selection("PRIMARY"))) Xlib.selectSelectionInput.invoke(display, root, watched, NEW_OWNER)
             // Xlib keeps its requests until it waits for something: after this the server has them
             Xlib.sync.invoke(display, 0) as Int
-            return X11Clipboard(display, copied = firstEvent.get(ValueLayout.JAVA_INT, 0))
+            return X11Clipboard(display, newOwner = firstEvent.get(ValueLayout.JAVA_INT, 0), clipboard)
         }
     }
 }

@@ -598,12 +598,14 @@ them without a display.
   with each Ctrl+C, also for the text it has there already: one event for each press, seen with real key presses in a
   GTK 3 and a Qt program, with Java's clipboard and with `xclip`. Reading the text took AWT 60 to 570 ms there, so the second
   press can come before the first text is read; Qt then refuses the older request, and the text is read once more.
+  When other text was selected between the two (the X server tells of that too), they are no pair.
   A Wayland session without `wl-paste` is not watched through its X server (XWayland): whether that one hears of a
   copy made in a Wayland window was not tried. When the X server goes away, Xlib ends the window, with this
   connection or without it: AWT has one too. The build on GitHub checks Ctrl+C+C on
   Linux under X11 (Xvfb), Windows and macOS: the window's `--smoke-test` with the hidden `--smoke-test-double-copy` copies a text twice,
   300 ms apart, and must see it. Under Wayland it was tried by setting the clipboard twice with `wl-copy`. Under X11 (Xvfb) two
-  real key presses, 100 to 700 ms apart, in KWrite and a GTK 3 program brought the popup up 11 times of 11. Not tried: real key
+  real key presses, 100 to 500 ms apart, in KWrite and a GTK 3 program brought the popup up 9 times of 9, and
+  two with other text selected in between 0 of 8. Not tried: real key
   presses under Wayland, on Windows and macOS, and X11 with a clipboard manager. `--no-double-copy` turns it off.
 - **New versions.** In a distribution, the window asks once, when the translator is first ready, whether to
   look for new versions; with a yes it asks GitHub once a day (`releases/latest/download/update.json`, with
@@ -899,9 +901,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 610 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
+`./mvnw -pl app -am verify` (in the repository root) runs 611 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 476 in 59 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
+which need nothing, and 477 in 59 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line and the window's glossary against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
@@ -994,8 +996,10 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
 - The GPU path ran on one integrated Intel GPU; no discrete, AMD or NVIDIA GPU was tried, and nothing ran on
   another machine or CPU apart from GitHub's runners (CPU only). There is no speed check that would prefer the
   CPU where a GPU is slower; `--check` estimates speeds, it does not measure them.
-- The window: Ctrl+C+C under Wayland needs wl-clipboard; with real key presses it was tried under X11 only;
-  whether the window gets the focus when it comes up is the desktop's decision. Its native executable is experimental (see "Distribution"),
+- The window: Ctrl+C+C under Wayland needs wl-clipboard; with real key presses it was tried under X11 only.
+  Under X11 a program that by itself copies two different texts within a second, without selecting them, and refuses the
+  first to be read, can bring the popup up with the second.
+  Whether the window gets the focus when it comes up is the desktop's decision. Its native executable is experimental (see "Distribution"),
   and Linux only.
 - Translation quality was not assessed beyond the few texts above.
 - The window's texts in the seven languages besides English were not read by native speakers.
