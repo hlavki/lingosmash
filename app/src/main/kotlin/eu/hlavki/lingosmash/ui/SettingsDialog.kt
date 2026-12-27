@@ -66,8 +66,8 @@ import eu.hlavki.lingosmash.ui.i18n.WindowLanguage
 private val PAGE_HEIGHT = 364.dp
 
 /**
- * The settings, in two pages ([SettingsPage]): how translations are made, what Ctrl+C+C opens and whether new
- * versions are looked for; and where translations are made, by a model here, with how each would run on this
+ * The settings, in two pages ([SettingsPage]): how translations are made, what Ctrl+C+C opens, whether
+ * translated documents keep the original and whether new versions are looked for; and where translations are made, by a model here, with how each would run on this
  * computer, or by a server. A choice counts at once, a server once it has answered: there is nothing to save, only
  * Close.
  */
@@ -183,22 +183,9 @@ private fun GeneralPage(menu: WindowMenu, updates: UpdateNotice?, translator: Tr
                 Segments(menu.doubleCopyPopup, listOf(true to texts.aPopup, false to texts.thisWindow), menu::chooseDoubleCopyPopup)
             }
         }
+        add { SwitchSetting(texts.keepOriginal, texts.originalAbove, menu.bilingualDocuments, menu::toggleBilingualDocuments) }
         if (updates != null && updates.active) add {
-            // the row is the switch: a click anywhere on it turns it
-            Setting(
-                texts.lookDaily, texts.asksGitHubDaily,
-                Modifier.toggleable(updates.daily, role = Role.Switch) { updates.toggleDaily() },
-            ) {
-                Switch(
-                    checked = updates.daily,
-                    onCheckedChange = null,
-                    colors = SwitchDefaults.colors(
-                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                        uncheckedBorderColor = MaterialTheme.colorScheme.outline,
-                        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                )
-            }
+            SwitchSetting(texts.lookDaily, texts.asksGitHubDaily, updates.daily, updates::toggleDaily)
         }
     }
     settings.forEachIndexed { i, setting ->
@@ -412,6 +399,21 @@ private fun Setting(
     }
     control()
 }
+
+/** A setting that is on or off. The row is the switch: a click anywhere on it turns it. */
+@Composable
+private fun SwitchSetting(title: String, details: String, on: Boolean, toggle: () -> Unit) =
+    Setting(title, details, Modifier.toggleable(on, role = Role.Switch) { toggle() }) {
+        Switch(
+            checked = on,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+        )
+    }
 
 /** A choice of a few, all in view side by side: the one chosen is filled, as a segmented button shows it. */
 @Composable

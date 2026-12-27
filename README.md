@@ -34,7 +34,7 @@ it leaves your computer only if you point LingoSmash at a server of your own.
 - **A command line** for scripts and pipes: `lingosmash --to de "Dobrý deň"`, or a whole file on standard input.
 - **Documents**: a `.docx` or `.odt` dropped on the window, or `lingosmash --to de --document report.docx`, becomes the
   same document in German, with bold words, links and tables in place. Of a `.pdf` the text is translated, into a `.docx`.
-  With `--bilingual` each paragraph has its original above it.
+  With `--bilingual`, or the setting in the window, each paragraph has its original above it.
 - **Your own terms**: with `--glossary lease.tsv` on the command line, or the file chosen in the window's settings, *notice
   period* is translated with the words your file has for it, in a text and in a document.
 - **A model that fits your computer.** `lingosmash --check` looks at memory, disk and speed before anything is

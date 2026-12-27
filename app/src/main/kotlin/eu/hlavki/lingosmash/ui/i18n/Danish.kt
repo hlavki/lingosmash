@@ -130,6 +130,8 @@ object Danish : Texts {
     override val copyTwice = "Kopiér en tekst to gange for at oversætte den"
     override val aPopup = "Et pop op-vindue"
     override val thisWindow = "Dette vindue"
+    override val keepOriginal = "Behold originalen i oversatte dokumenter"
+    override val originalAbove = "Hvert afsnit, derefter dets oversættelse"
     override val lookDaily = "Søg efter nye versioner dagligt"
     override val asksGitHubDaily = "Spørger GitHub én gang om dagen"
     override val translateWith = "Oversæt med"

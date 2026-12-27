@@ -95,6 +95,11 @@ class WindowSettings(private val node: () -> Preferences = { Preferences.userRoo
         get() = read(true) { getBoolean(DOUBLE_COPY_POPUP, true) }
         set(value) = write { putBoolean(DOUBLE_COPY_POPUP, value) }
 
+    /** Whether the translation of a document keeps the original, each paragraph with its translation. */
+    var bilingualDocuments: Boolean
+        get() = read(false) { getBoolean(BILINGUAL_DOCUMENTS, false) }
+        set(value) = write { putBoolean(BILINGUAL_DOCUMENTS, value) }
+
     private fun <T> read(otherwise: T, get: Preferences.() -> T): T = try {
         node().get()
     } catch (_: Exception) {
@@ -122,6 +127,7 @@ class WindowSettings(private val node: () -> Preferences = { Preferences.userRoo
         const val SERVER_KEY = "serverKey"
         const val SERVER_IN_USE = "serverInUse"
         const val DOUBLE_COPY_POPUP = "doubleCopyPopup"
+        const val BILINGUAL_DOCUMENTS = "bilingualDocuments"
         const val TARGET_LANGUAGE = "targetLanguage"
         const val POPUP_SIZE = "popupSize"
         const val KEPT_FILES = "keptFiles"

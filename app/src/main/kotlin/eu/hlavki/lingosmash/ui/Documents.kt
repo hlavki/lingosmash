@@ -32,6 +32,8 @@ class Documents(
     private val model: () -> TranslatorModel?,
     /** Asks the user for files; none when they change their mind. */
     private val askForFiles: suspend () -> List<Path> = { emptyList() },
+    /** Whether the translation of a document given now keeps the original, each paragraph with its translation. */
+    private val bilingual: () -> Boolean = { false },
     private val openFile: (Path) -> Unit = {},
     private val openFolderOf: (Path) -> Unit = {},
     /** Told of each document that is translated or has failed; not of one that is stopped. */
@@ -51,10 +53,10 @@ class Documents(
         scope.launch { add(askForFiles()) }
     }
 
-    /** Translates [files] into the target language as it is now, after the documents that are here already. */
+    /** Translates [files] into the target language and in the way that are chosen now, after the documents that are here already. */
     fun add(files: List<Path>) {
         val from = model() ?: return
-        given += files.map { GivenDocument(it, from.source, from.target) }
+        given += files.map { GivenDocument(it, from.source, from.target, bilingual()) }
         work()
     }
 
@@ -93,7 +95,7 @@ class Documents(
         document.state = DocumentState.Translating(0, 0)
         val started = System.nanoTime()
         document.state = try {
-            val text = withContext(Dispatchers.IO) { open(document.file) }
+            val text = withContext(Dispatchers.IO) { open(document) }
             val source = document.source?.let { now.languages.find(it.code) } ?: now.source.takeIf { now.needsSource }
             document.into = languageFor(text, source, document.target, now)
             document.state = DocumentState.Translating(0, text.passageCount)
@@ -126,9 +128,10 @@ class Documents(
         }
     }
 
-    /** Reads [file], once it is sure that its translation can be written: that shows only at the end otherwise. */
-    private fun open(file: Path): TextDocument {
-        val document = TextDocument.open(file)
+    /** Reads the file of [given], once it is sure that its translation can be written: that shows only at the end otherwise. */
+    private fun open(given: GivenDocument): TextDocument {
+        val file = given.file
+        val document = TextDocument.open(file, given.bilingual)
         if (!Files.isWritable(file.toAbsolutePath().parent)) {
             throw Failure("the translation goes next to $file, and there is no permission to write in that folder")
         }
@@ -156,8 +159,8 @@ class Documents(
     }
 }
 
-/** A document given to the window, to go from [source] (null: the model finds out) into [target]. */
-class GivenDocument internal constructor(val file: Path, internal val source: Language?, internal val target: Language) {
+/** A document given to the window, to go from [source] (null: the model finds out) into [target], [bilingual] with the original in it. */
+class GivenDocument internal constructor(val file: Path, internal val source: Language?, internal val target: Language, internal val bilingual: Boolean = false) {
     val name: String = file.fileName.toString()
 
     /** The language it goes into: the second language, once it turned out to be in the target. */

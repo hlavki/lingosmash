@@ -6,11 +6,14 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import kotlinx.coroutines.CoroutineScope
@@ -280,6 +283,27 @@ class WindowMenuScreenTest {
     }
 
     @Test
+    fun `a click on its row in the settings keeps the original in translated documents, and another one does not`() = runComposeUiTest {
+        val chosen = mutableListOf<Boolean>()
+        val menu = WindowMenu(
+            scope, ServerSettings(scope), options = { emptyList() }, measure = { error("not measured") }, choose = {}, version = "1",
+            onBilingualDocuments = { chosen += it },
+        )
+        setContent {
+            TranslatorTheme {
+                MenuButton(menu)
+                SettingsDialog(menu, current = null)
+            }
+        }
+        openSettings()
+        val row = onNodeWithText("Keep the original in translated documents")
+        row.assertIsOff().performClick().assertIsOn()
+        assertTrue(menu.bilingualDocuments)
+        row.performClick().assertIsOff()
+        assertEquals(listOf(true, false), chosen)
+    }
+
+    @Test
     fun `the settings choose the interface language, which the dialog speaks at once, and Default goes back`() = runComposeUiTest {
         val language = WindowLanguage(system = InterfaceLanguage.ENGLISH)
         val menu = WindowMenu(
@@ -350,7 +374,8 @@ class WindowMenuScreenTest {
         onNodeWithText("German").assertExists()
 
         assertFalse(updates.daily)
-        onNodeWithText("Look for new versions daily").performClick()
+        // the last row of a page that is longer than the dialog
+        onNodeWithText("Look for new versions daily").performScrollTo().performClick()
         waitForIdle()
         assertTrue(updates.daily)
         assertEquals("true", store.values["checkForUpdates"])
@@ -513,6 +538,16 @@ class WindowSettingsTest {
         settings.doubleCopyPopup = false
         assertEquals("false", store.values["doubleCopyPopup"])
         assertFalse(settings.doubleCopyPopup)
+    }
+
+    @Test
+    fun `whether translated documents keep the original is remembered, and they do not until it is chosen`() {
+        val store = MemoryPreferences()
+        val settings = WindowSettings { store }
+        assertFalse(settings.bilingualDocuments)
+        settings.bilingualDocuments = true
+        assertEquals("true", store.values["bilingualDocuments"])
+        assertTrue(settings.bilingualDocuments)
     }
 
     @Test

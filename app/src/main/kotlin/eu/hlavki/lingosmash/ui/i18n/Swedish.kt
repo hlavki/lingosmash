@@ -132,6 +132,8 @@ object Swedish : Texts {
     override val copyTwice = "Kopiera en text två gånger för att översätta den"
     override val aPopup = "Ett popupfönster"
     override val thisWindow = "Det här fönstret"
+    override val keepOriginal = "Behåll originalet i översatta dokument"
+    override val originalAbove = "Varje stycke, sedan dess översättning"
     override val lookDaily = "Sök efter nya versioner dagligen"
     override val asksGitHubDaily = "Frågar GitHub en gång om dagen"
     override val translateWith = "Översätt med"

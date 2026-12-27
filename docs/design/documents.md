@@ -79,7 +79,7 @@ no headings, lists or tables.
 **What a PDF loses is never silent.** A running title is kept once instead of dropped, because a letter to three people
 has its greeting at the same place on three pages.
 
-## The original with its translation (built, but for the window)
+## The original with its translation (built)
 
 Issue #38. A translation is checked against its original, paragraph against paragraph, and a reader of one language
 wants to see what was there.

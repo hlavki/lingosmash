@@ -112,6 +112,13 @@ internal fun ApplicationScope.TranslatorApp(
         updates.askIfNeeded()
     }
 
+    val menu = remember {
+        windowMenu(
+            scope, serverSettings(scope, server, engine, memory, log), engine, settings, memory, language,
+            translator = { currentModel }, log,
+        )
+    }
+
     // Compose's tray shows its messages through this; one without that tray shows none
     val composeTray = rememberTrayState()
     val currentState by rememberUpdatedState(state)
@@ -120,7 +127,7 @@ internal fun ApplicationScope.TranslatorApp(
             engine, scope,
             // none between two models: until the next composition, `model` is still the one before
             model = { currentModel.takeIf { currentState === engine.state.value } },
-            askForFiles = ::askForDocuments, openFile = ::openFile, openFolderOf = ::showInFolder,
+            askForFiles = ::askForDocuments, bilingual = { menu.bilingualDocuments }, openFile = ::openFile, openFolderOf = ::showInFolder,
             ended = { document ->
                 messageAbout(document, windows.visible, texts())?.let { showByTray(it, nativeTray, composeTray, scope, log) }
             },
@@ -128,12 +135,6 @@ internal fun ApplicationScope.TranslatorApp(
         )
     }
 
-    val menu = remember {
-        windowMenu(
-            scope, serverSettings(scope, server, engine, memory, log), engine, settings, memory, language,
-            translator = { currentModel }, log,
-        )
-    }
     // the tray of the system's own asks for its words; told when they change
     LaunchedEffect(Unit) { snapshotFlow { language.current }.drop(1).collect { nativeTray?.relabel() } }
 
@@ -299,6 +300,11 @@ private fun windowMenu(
     onDoubleCopyPopup = { popup ->
         log("Ctrl+C+C opens ${if (popup) "the popup" else "the window"}")
         memory?.doubleCopyPopup = popup
+    },
+    bilingualDocuments = memory?.bilingualDocuments ?: false,
+    onBilingualDocuments = { keep ->
+        log("translated documents ${if (keep) "keep the original" else "are the translation alone"}")
+        memory?.bilingualDocuments = keep
     },
     language = language,
     glossary = glossarySettings(scope, engine, memory, translator, log),

@@ -112,6 +112,26 @@ class DocumentsTest {
     }
 
     @Test
+    fun `documents given from then on keep the original, also when tried again, and are named so`() {
+        var bilingual = false
+        val engine = FakeEngine().apply { documentFailure = "the model is not loaded" }
+        val model = model(engine)
+        val documents = Documents(engine, scope, model = { model }, bilingual = { bilingual })
+        val file = file("a", "One")
+        documents.add(listOf(file))
+        bilingual = true
+        documents.add(listOf(file))
+        bilingual = false
+        await("both") { documents.all.all { it.state is DocumentState.Failed } }
+        engine.documentFailure = null
+        documents.all.forEach(documents::retry)
+        await("both") { documents.all.all { it.state is DocumentState.Translated } }
+        val written = documents.all.map { (it.state as DocumentState.Translated).file }
+        assertEquals(listOf("report.sk.docx", "report.sk.bilingual.docx"), written.map { it.fileName.toString() })
+        assertEquals(listOf("[sk] One", "One[sk] One"), written.map(::textIn))
+    }
+
+    @Test
     fun `one that is stopped leaves no file, and the next one goes on`() {
         val engine = FakeEngine().apply { holdAt = 1 to CompletableDeferred() }
         val documents = documents(engine)
