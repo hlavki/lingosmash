@@ -720,11 +720,11 @@ jobs:
           $d/lingosmash --check-update > own.txt 2>&1 || true
           cat own.txt
           if grep -q 'your organisation' own.txt; then echo "the user's own preference counts"; exit 1; fi
-          # set_policy KEY TYPE VALUE...: a list with these alone
+          # set_policy KEY TYPE VALUE...: a list with these alone, made elsewhere: defaults write leaves no file there
           set_policy() {
-              sudo rm -f "$plist"
-              while [ $# -gt 0 ]; do sudo defaults write "$plist" "$1" "$2" "$3"; shift 3; done
-              sudo chmod 644 "$plist"
+              plutil -create xml1 policy.plist
+              while [ $# -gt 0 ]; do plutil -insert "$1" "$2" "$3" policy.plist; shift 3; done
+              sudo install -o root -g wheel -m 644 policy.plist "$plist"
               sudo killall cfprefsd || true
               sleep 2
           }
@@ -736,13 +736,13 @@ jobs:
               [ "$status" = "$expected" ] && grep -qF -e "$words" said.txt
           }
           sudo mkdir -p "/Library/Managed Preferences"
-          set_policy Server -string https://127.0.0.1:1 LocalModels -int 0 Updates -bool false
+          set_policy Server -string https://127.0.0.1:1 LocalModels -integer 0 Updates -bool false
           # nobody is at that address: what is set is said first
           says 1 'Set by your organisation: the server https://127.0.0.1:1, no model on this computer, no updates' $d/lingosmash --info
           says 2 '(no --model)' $d/lingosmash -m "$SMOKE_MODEL" --to de "Good morning"
           says 2 '(no --model)' $d/LingoSmash.app/Contents/MacOS/lingosmash-ui -m "$SMOKE_MODEL"
           says 1 'not updated from here' $d/lingosmash --check-update
-          set_policy Updates -array 0
+          set_policy Updates -json '[0]'
           says 1 'neither a string nor a whole number' $d/lingosmash --models
           # an older release than the latest, from GitHub
           set_policy Version -string 0.7.0
