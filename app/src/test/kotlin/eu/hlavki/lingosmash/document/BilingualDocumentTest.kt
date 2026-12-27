@@ -356,9 +356,12 @@ class BilingualDocumentTest {
         }
         val manifest = { entry: String -> """<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0">$entry</manifest:manifest>""" }
         val entry = """<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>"""
-        for (before in listOf("", entry)) {
-            odt("<text:p>One</text:p>", others = mapOf("META-INF/manifest.xml" to manifest(before).toByteArray()))
+        // settings that the manifest does not list are passed over, as those that are not there
+        val own = """<office:document-settings $office office:version="1.1"/>"""
+        for (before in listOf("", entry)) for (settings in listOf(emptyMap(), mapOf("settings.xml" to own.toByteArray()))) {
+            odt("<text:p>One</text:p>", others = settings + ("META-INF/manifest.xml" to manifest(before).toByteArray()))
             assertContains(DocumentFiles.read(translated, "settings.xml"), narrow)
+            assertEquals(settings.isNotEmpty(), "office:version=\"1.1\"" in DocumentFiles.read(translated, "settings.xml"), "its own stay")
             assertContains(DocumentFiles.read(translated, "META-INF/manifest.xml"), manifest(entry))
         }
         val alone = dir.resolve("alone.odt")

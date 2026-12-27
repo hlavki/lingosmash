@@ -14,6 +14,9 @@ internal object SettingsPart {
     private const val MANIFEST = "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"
     private const val OFFICE = "urn:oasis:names:tc:opendocument:xmlns:office:1.0"
 
+    /** The settings of an .odt. */
+    const val SETTINGS = "settings.xml"
+
     /** What is in a .docx, and what each part of it is. */
     const val TYPES = "[Content_Types].xml"
 
@@ -80,27 +83,34 @@ internal object SettingsPart {
         }.joinToString("/")
 
     /**
-     * The parts that give an .odt its settings, by name: the new one, and the file's [manifest] with an entry for it.
-     * [text] is a part of the same file, whose version of the format they take. Empty when there is no manifest, or it cannot be read.
+     * What an .odt with the [parts] lacks for its settings, by name: new ones, of the same version of the format, where it
+     * has none, and its [manifest] with an entry for them, where that does not list them. Empty when there is no manifest,
+     * or it cannot be read.
      */
-    fun ofOpenDocument(text: Document, manifest: String): Map<String, Document> {
-        val settings = Xml.parse("""<office:document-settings xmlns:office="$OFFICE"/>""".toByteArray())
-        text.documentElement.getAttributeNS(OFFICE, "version").ifEmpty { null }?.let { settings.documentElement.setAttributeNS(OFFICE, "office:version", it) }
+    fun ofOpenDocument(parts: Map<String, Document>, manifest: String): Map<String, Document> {
         if (manifest.isEmpty()) return emptyMap() // no list of parts to add it to: a part nobody lists is left out
         val listed = try {
             Xml.parse(manifest.toByteArray())
         } catch (_: SAXException) {
             return emptyMap() // the first OpenOffice.org wrote a DOCTYPE there: no reason to refuse the document
         }
+        val missing = mutableMapOf<String, Document>()
+        if (SETTINGS !in parts) {
+            val settings = Xml.parse("""<office:document-settings xmlns:office="$OFFICE"/>""".toByteArray())
+            val version = parts.values.first().documentElement.getAttributeNS(OFFICE, "version")
+            if (version.isNotEmpty()) settings.documentElement.setAttributeNS(OFFICE, "office:version", version)
+            missing[SETTINGS] = settings
+        }
         val files = listed.documentElement
-        if (files.elements.none { it.getAttributeNS(MANIFEST, "full-path") == "settings.xml" }) {
+        if (files.elements.none { it.getAttributeNS(MANIFEST, "full-path") == SETTINGS }) {
             val prefix = files.prefix ?: "manifest"
             files.appendChild(listed.createElementNS(MANIFEST, "$prefix:file-entry").apply {
-                setAttributeNS(MANIFEST, "$prefix:full-path", "settings.xml")
+                setAttributeNS(MANIFEST, "$prefix:full-path", SETTINGS)
                 setAttributeNS(MANIFEST, "$prefix:media-type", "text/xml")
             })
+            missing["META-INF/manifest.xml"] = listed
         }
-        return mapOf("settings.xml" to settings, "META-INF/manifest.xml" to listed)
+        return missing
     }
 
     /** [name], or with the first number that is not [taken]. */

@@ -219,8 +219,8 @@ class TextDocument private constructor(
                         val manifest = zip.getEntry("META-INF/manifest.xml")?.let { zip.read(it).toString(Charsets.UTF_8) }.orEmpty()
                         if ("encryption-data" in manifest) throw protected(file)
                         // the text, and the headers and footers, which are part of the page styles
-                        val parts = zip.parse(listOfNotNull("content.xml", "styles.xml", "settings.xml".takeIf { bilingual }), file)
-                        val settings = if (bilingual && "settings.xml" !in parts) SettingsPart.ofOpenDocument(parts.values.first(), manifest) else emptyMap()
+                        val parts = zip.parse(listOfNotNull("content.xml", "styles.xml", SettingsPart.SETTINGS.takeIf { bilingual }), file)
+                        val settings = if (bilingual) SettingsPart.ofOpenDocument(parts, manifest) else emptyMap()
                         return TextDocument(file, OpenDocumentFormat, parts + settings, bilingual = bilingual)
                     }
                     val types = zip.getEntry(SettingsPart.TYPES)?.let { Xml.parse(zip.read(it)) }

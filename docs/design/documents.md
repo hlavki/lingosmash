@@ -154,7 +154,8 @@ Decided when it was built:
   without one, also when the part is empty: of 26 files whose settings were taken away and made anew, words moved in 6,
   by 10 points at most.
 - **Which settings are a .docx's, its text decides**: those it has a relationship to, as for Word. Settings that only the
-  list of types has get the relationship, and those that only the relationship names, or that are not there at all, get the rest.
+  list of types has get the relationship, and those that only the relationship names, or that are not there at all, get the
+  rest. In an .odt settings that the manifest does not list get their entry.
 - **Two kinds of .odt go without**, rather than be refused or damaged: one whose manifest has a `DOCTYPE`, which is not
   read, and one without a manifest, where the new part would be listed nowhere.
 - **A paragraph has one direction**, the original's. A line of Slovak under one of Arabic has its full stop on the
