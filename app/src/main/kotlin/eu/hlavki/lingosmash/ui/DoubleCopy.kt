@@ -226,13 +226,17 @@ internal fun copiedText(read: () -> String?, overtaken: () -> Boolean): String? 
 internal class X11Clipboard private constructor(private val display: MemorySegment, private val copied: Int) {
     private val event = Arena.global().allocate(X_EVENT_SIZE, 8)
 
-    /** Waits for the next copy; when it was made, in milliseconds of the X server's clock (32 bits, they start again). */
+    /** When the last copy was made, as [nextCopy] tells it. */
+    private var last = 0L
+
+    /** Waits for the next copy; when it was made, in milliseconds of the X server's clock (see [timeAfter]). */
     fun nextCopy(): Long {
         do {
             Xlib.nextEvent.invoke(display, event) as Int
             // the server tells every client of exchanged mouse buttons too, asked or not
         } while (event.get(ValueLayout.JAVA_INT, 0) != copied)
-        return event.get(ValueLayout.JAVA_LONG, TIMESTAMP_OFFSET)
+        last = timeAfter(last, event.get(ValueLayout.JAVA_LONG, TIMESTAMP_OFFSET))
+        return last
     }
 
     /** Whether there was another copy after the one [nextCopy] told of. */
@@ -247,6 +251,12 @@ internal class X11Clipboard private constructor(private val display: MemorySegme
 
         /** `XFixesSetSelectionOwnerNotifyMask`; the event itself, XFixesSelectionNotify, is the extension's first. */
         private const val NEW_OWNER = 1L
+
+        /**
+         * The time [serverTime] of the X server as a number that goes on from the [previous] one: the server counts
+         * in 32 bits, which start again at 0 every 49.7 days.
+         */
+        internal fun timeAfter(previous: Long, serverTime: Long): Long = previous + ((serverTime - previous) and 0xFFFF_FFFFL)
 
         /** Watches the X server [name], by default `$DISPLAY`'s; null when it, its XFixes or the libraries are not there. */
         fun open(name: String? = null): X11Clipboard? = try {
