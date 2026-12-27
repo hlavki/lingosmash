@@ -246,6 +246,24 @@ class InstallerTest {
     }
 
     @Test
+    fun `where the organisation has no licence the new version does not install itself, and the old one says why`() {
+        val setup = Setup()
+        val unlicensed = ManagedSettings(server = "grpc://ours", licence = { throw Failure("the settings need a licence") })
+        Installer.waitForNew = 1
+        val code = try {
+            Installer.install(unlicensed, setup.staged, setup.launcher, gone(), log = {}, platform = LINUX) { command ->
+                setup.started.add(command)
+                FakeProcess(true)
+            }
+        } finally {
+            Installer.waitForNew = 120
+        }
+        assertEquals(1, code)
+        assertTrue(Files.exists(setup.root.resolve("lib/app/old.jar")))
+        assertEquals(listOf(setup.launcher.toString(), "--update-failed", "the settings need a licence"), setup.started.single())
+    }
+
+    @Test
     fun `a usual start clears what an interrupted update left`() {
         val setup = Setup()
         Files.createDirectories(setup.installation.aside.resolve("lib"))

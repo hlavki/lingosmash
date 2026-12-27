@@ -141,7 +141,7 @@ and starts itself again when they changed (`enterprise.md`).
   (`Updates.check`, `Installer.stage`, `Installer.install`), not in `ModelDownload`: the question before a download comes
   earlier than the download, and nobody should be asked about one that is then refused. `Locations` still says only where
   things are.
-- **An update that was begun is not installed either**, where updates are off or another version is set: a new version
+- **An update that was begun is not installed either**, where updates are off, another version is set or there is no licence: a new version
   started to install itself, by an old one that knows nothing of these settings, starts the old one again with the
   reason.
 - **A version found before `Version` was set is forgotten**: the window remembers the last one it found over a restart,
