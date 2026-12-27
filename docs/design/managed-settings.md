@@ -113,8 +113,8 @@ without `Server`. A program that went on as if nothing were set would do what th
 - **Ubuntu 24.04**: the packaged programs obeyed a `policy.json` of root's in `/etc/lingosmash`, translated with the
   LingoSmash server it named, and stopped once the file belonged to another user. With `Version` `0.7.0` the check found that
   release on GitHub, not the newer 0.8.0.
-- **macOS 15**: the bundle's identifier is `eu.hlavki.lingosmash`, as `make-dist-macos.sh` gives it to jpackage, and a value in the user's own preferences does not
-  count. A property list that root copies to `/Library/Managed Preferences` counts as forced (once `cfprefsd` is started
+- **macOS 15**: the bundle's identifier is `eu.hlavki.lingosmash`, as `make-dist-macos.sh` gives it to jpackage, and a
+  value in the user's own preferences does not count. A property list that root copies to `/Library/Managed Preferences` counts as forced (once `cfprefsd` is started
   again): a string, an integer and a boolean were obeyed, an array refused. `sudo defaults write` leaves no file there.
   A profile from an MDM was not tried.
 
@@ -122,8 +122,10 @@ without `Server`. A program that went on as if nothing were set would do what th
 
 - **Only `0` forbids.** `1` is the same as not set, so that an administrator can take a rule back without removing it;
   any other value stops the program. In `policy.json`, `false` and `true` are the same as the two numbers.
-- **Names count in small letters too**, as the registry has them on Windows; not on macOS, which finds a preference only
-  by its exact name. A name twice in `policy.json` stops the program.
+- **Names count in small letters too**, as the registry has them on Windows. A name twice, in `policy.json` or a profile,
+  stops the program. macOS itself finds a preference only by its exact name, so the program lists the keys
+  (`CFPreferencesCopyKeyList`), looks for the name in any case, and takes a value only when it is forced for the key as it
+  is spelled there.
 - **`Server` alone leaves `--model` to the user**, as `LINGOSMASH_SERVER` does; `LocalModels` is what forbids a model. A
   `--server` that gives way is said on standard error, a variable is not.
 - **On Linux what is not root's stops the program** instead of not counting. Only root can have made `/etc/lingosmash`, so a
@@ -142,8 +144,7 @@ without `Server`. A program that went on as if nothing were set would do what th
   and offers it only if it is the one that is set.
 - **When the version that is set is not newer, the check says which it is**, and not that this is the latest version.
 - **On Windows `RegOpenKeyExW` and `RegEnumValueW` as well**: `RegGetValueW` reads a value whose name is known, and
-  `--info` names those that are not. On macOS it cannot: CoreFoundation lists the names of the user's preferences, not of
-  the forced ones.
+  `--info` names those that are not.
 - **macOS reads a string, an integer and a boolean**: a profile's `<false/>` is `0`.
 
 - **A key typed for another server does not go to the organisation's.** The window remembers one address and one key; the

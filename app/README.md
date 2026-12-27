@@ -282,7 +282,7 @@ objects, so that picocli creates nothing by reflection but reads the fields of `
 `~/.jdks/graalvm-jdk-25`) compiles the jar ahead of time, and such an image can only do what it was told when
 it was built. That is in the jar, in
 `META-INF/native-image/eu.hlavki.lingosmash/lingosmash/reachability-metadata.json`: the signature of every
-foreign call (40 downcalls, 1 upcall, written like `struct(jint,padding(4),void*)`), `Options` for
+foreign call (42 downcalls, 1 upcall, written like `struct(jint,padding(4),void*)`), `Options` for
 reflection, and the resources. `NativeImageMetadataTest` derives the signatures from the bindings and fails
 when the file lists other ones, printing the lines it should have. `native-image` links with gcc and needs
 the libc headers and zlib, so on a host without them the script runs it in a container with GraalVM mounted.
@@ -780,11 +780,10 @@ installation. A version that was never released is said by the check, and stops 
   ```
 
 - **macOS**: the managed preferences of `eu.hlavki.lingosmash`, which a configuration profile sets. Only a value that is
-  forced counts, not one of `defaults write`. A string, an integer or a boolean (`false` is `0`). The names
-  are written exactly as above, and `--info` does not tell one it does not know: macOS lists only those of the user's own
-  preferences.
+  forced counts, not one of `defaults write`. A string, an integer or a boolean (`false` is `0`). Names
+  count in small letters too, as on the other systems.
 
-`lingosmash --info` says what is set, and on Windows and Linux names what this version does not know:
+`lingosmash --info` says what is set, and names what this version does not know:
 
 ```console
 $ lingosmash --info
@@ -808,8 +807,8 @@ was typed for another server is not sent to it. Settings that cannot be understo
 why: started from the desktop, nobody sees standard error.
 
 `ManagedSettings.kt` has the settings and what they refuse, `WindowsRegistry.kt`, `MacPreferences.kt` and
-`PolicyFile` read them; the reasons are in `../docs/design/managed-settings.md`. `ManagedSettingsTest` and
-`PolicyFileTest` read made-up settings, `ManagedCliTest` runs the command line with them and `ManagedWindowTest` the
+`PolicyFile` read them; the reasons are in `../docs/design/managed-settings.md`. `ManagedSettingsTest`,
+`PolicyFileTest` and `MacPreferencesTest` read made-up settings, `ManagedCliTest` runs the command line with them and `ManagedWindowTest` the
 window's engine and settings; the build on GitHub sets real ones on all three systems and runs the packaged program.
 
 ## Distribution
@@ -951,9 +950,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 609 tests: 132 in `../core` (languages, prompts, a glossary's terms in a text,
+`./mvnw -pl app -am verify` (in the repository root) runs 613 tests: 132 in `../core` (languages, prompts, a glossary's terms in a text,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 477 in 60 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
+which need nothing, and 481 in 61 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need

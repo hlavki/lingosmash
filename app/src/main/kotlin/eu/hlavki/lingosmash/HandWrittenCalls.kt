@@ -67,7 +67,13 @@ object HandWrittenCalls {
     /** `CFPropertyListRef CFPreferencesCopyAppValue(CFStringRef, CFStringRef)`, CoreFoundation */
     val CF_PREFERENCES_COPY: FunctionDescriptor = FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS)
 
-    /** `CFTypeID CFGetTypeID(CFTypeRef)` and `CFIndex CFStringGetLength(CFStringRef)`, CoreFoundation */
+    /** `CFArrayRef CFPreferencesCopyKeyList(CFStringRef, CFStringRef, CFStringRef)`, CoreFoundation */
+    val CF_PREFERENCES_KEYS: FunctionDescriptor = FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, ADDRESS)
+
+    /** `const void *CFArrayGetValueAtIndex(CFArrayRef, CFIndex)`, CoreFoundation */
+    val CF_ARRAY_GET: FunctionDescriptor = FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_LONG)
+
+    /** `CFTypeID CFGetTypeID(CFTypeRef)`, `CFIndex CFStringGetLength(CFStringRef)` and `CFIndex CFArrayGetCount(CFArrayRef)`, CoreFoundation */
     val CF_GET_LONG: FunctionDescriptor = FunctionDescriptor.of(JAVA_LONG, ADDRESS)
 
     /** `CFTypeID CFStringGetTypeID(void)`, and those of CFBoolean and CFNumber, CoreFoundation */
@@ -89,7 +95,7 @@ object HandWrittenCalls {
         SETENV, GET_COMMAND_LINE_W, COMMAND_LINE_TO_ARGV_W, LOCAL_FREE, SET_DLL_DIRECTORY_W, GET_CODE_PAGE, SET_CODE_PAGE,
         GET_CLIPBOARD_SEQUENCE_NUMBER, OBJC_LOOKUP, OBJC_SEND_FOR_OBJECT, OBJC_SEND_FOR_LONG,
         REG_GET_VALUE_W, REG_OPEN_KEY_EX_W, REG_ENUM_VALUE_W, REG_CLOSE_KEY,
-        CF_STRING_CREATE, CF_PREFERENCES_IS_FORCED, CF_PREFERENCES_COPY, CF_GET_LONG, CF_TYPE_ID, CF_STRING_GET, CF_BOOLEAN_GET,
+        CF_STRING_CREATE, CF_PREFERENCES_IS_FORCED, CF_PREFERENCES_COPY, CF_PREFERENCES_KEYS, CF_ARRAY_GET, CF_GET_LONG, CF_TYPE_ID, CF_STRING_GET, CF_BOOLEAN_GET,
         CF_NUMBER_GET, CF_RELEASE,
     )
 }
