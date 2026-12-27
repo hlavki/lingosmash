@@ -13,6 +13,7 @@ const da: Texts = {
     modes: 'Sådan kører det',
     features: 'Funktioner',
     server: 'Server',
+    companies: 'Til virksomheder',
     download: 'Hent',
     contact: 'Kontakt',
     coffee: 'Spendér en kaffe',
@@ -146,6 +147,62 @@ const da: Texts = {
     text: 'Skriv til mig på {email}, eller opret et issue på GitHub. LingoSmash er fri software under GNU AGPL.',
     email: 'Skriv en e-mail',
     issue: 'Opret et issue',
+  },
+  enterprise: {
+    meta: {
+      title: 'LingoSmash til virksomheder',
+      description: 'Oversættelse, der bliver på dit netværk: din egen server oversætter for alle computere, og du indstiller én gang, hvordan LingoSmash fungerer på dem.',
+    },
+    hero: {
+      title: 'Oversættelse, der bliver på dit netværk',
+      lead: 'Dine medarbejdere oversætter med LingoSmash, og din egen server gør arbejdet. Teksterne sendes til den server og ikke andre steder hen.',
+      write: 'Skriv til mig',
+      how: 'Sådan fungerer det',
+    },
+    how: {
+      title: 'Sådan fungerer det',
+      steps: [
+        '<strong>Kør en server.</strong> En computer med et grafikkort kører modellen i <code>llama-server</code> fra llama.cpp. Foran den står LingoSmash-serveren med API-nøgler, en grænse for antallet af forespørgsler, statuskontroller og målinger. Begge er fri software.',
+        '<strong>Installér programmet.</strong> Det er den samme download som til alle andre, til Windows, macOS og Linux. Ingen konto, intet login.',
+        '<strong>Indstil det én gang for alle computere.</strong> Med Group Policy eller Intune i Windows, en konfigurationsprofil i macOS, en fil i <code>/etc</code> på Linux: adressen på din server, og hvad programmet må.',
+      ],
+      note: 'Vinduet viser, hvad du har indstillet, og brugerne kan ikke ændre det.',
+    },
+    settings: {
+      title: 'Det kan du indstille',
+      items: [
+        {
+          title: 'Din server',
+          text: 'Alle computere oversætter med den.',
+        },
+        {
+          title: 'Ingen modeller på computerne',
+          text: 'Ingen model kører lokalt, og intet på 1,3–7,3 GB bliver hentet.',
+        },
+        {
+          title: 'Ingen hentning af modeller',
+          text: 'En model, der allerede er der, kører. Der hentes ingen nye.',
+        },
+        {
+          title: 'Opdateringer i dit eget tempo',
+          text: 'Slet ingen opdateringer, eller kun den version, du har prøvet.',
+        },
+      ],
+    },
+    price: {
+      title: 'Hvad er gratis, og hvad koster penge',
+      free: 'Programmet og serveren er fri software under GNU AGPL, for en virksomhed som for alle andre: du kan køre en server og selv forbinde hvert program til den, uden at det koster noget.',
+      paid: 'At indstille alle computere på én gang er LingoSmash Enterprise, den betalte del: et abonnement til din organisation. Licensen er én linje tekst på din server, og computerne behøver ingen. Kildekoden ligger i det samme repository, så alle kan læse den.',
+      note: 'Vil du prøve det, får du en licens på tredive dage.',
+    },
+    limits: {
+      title: 'Hvad det ikke gør',
+      text: 'I LingoSmash gælder kun det, du har indstillet. Det forhindrer ingen i at bruge et andet oversættelsesprogram, og det overvåger ikke, hvad folk oversætter.',
+    },
+    contact: {
+      title: 'Bed om en prøvelicens eller en pris',
+      text: 'Skriv til mig på {email}: hvor mange computere, hvilke systemer, og om du har en server med et grafikkort. Jeg svarer selv.',
+    },
   },
   footer: {
     runsOn: 'LingoSmash kører på {llama} (MIT). Modeller: Hy-MT3 (Apache-2.0), TranslateGemma (Gemma Terms of Use).',

@@ -27,8 +27,12 @@ export function language(code: Code): Language {
   return found;
 }
 
-/** The path of a language's page, under the site's base. */
-export function pathOf(code: Code): string {
+/** The pages every language has: the home page, and the others by the folder they are in. */
+export type Page = 'home' | 'enterprise';
+
+/** The path of a [page] in a language, under the site's base. */
+export function pathOf(code: Code, page: Page = 'home'): string {
   const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
-  return code === defaultCode ? base : `${base}${code}/`;
+  const home = code === defaultCode ? base : `${base}${code}/`;
+  return page === 'home' ? home : `${home}${page}/`;
 }

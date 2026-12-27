@@ -13,6 +13,7 @@ const sk: Texts = {
     modes: 'Ako funguje',
     features: 'Funkcie',
     server: 'Server',
+    companies: 'Pre firmy',
     download: 'Stiahnuť',
     contact: 'Kontakt',
     coffee: 'Pozvite ma na kávu',
@@ -146,6 +147,62 @@ const sk: Texts = {
     text: 'Napíšte mi na {email} alebo vytvorte hlásenie na GitHube. LingoSmash je slobodný softvér pod licenciou GNU AGPL.',
     email: 'Napísať e-mail',
     issue: 'Vytvoriť hlásenie',
+  },
+  enterprise: {
+    meta: {
+      title: 'LingoSmash pre firmy',
+      description: 'Preklad, ktorý zostáva vo vašej sieti: jeden váš server prekladá pre všetky počítače a vy raz nastavíte, ako na nich LingoSmash funguje.',
+    },
+    hero: {
+      title: 'Preklad, ktorý zostáva vo vašej sieti',
+      lead: 'Vaši ľudia prekladajú v LingoSmash, prácu robí jeden váš server. Texty idú na tento server a nikam inam.',
+      write: 'Napíšte mi',
+      how: 'Ako to funguje',
+    },
+    how: {
+      title: 'Ako to funguje',
+      steps: [
+        '<strong>Spustite server.</strong> Na počítači s grafickou kartou beží model v <code>llama-server</code> z llama.cpp. Pred ním stojí server LingoSmash s kľúčmi API, obmedzením počtu požiadaviek, kontrolami stavu a metrikami. Oba sú slobodný softvér.',
+        '<strong>Nainštalujte aplikáciu.</strong> Sťahuje sa tá istá ako pre všetkých, pre Windows, macOS a Linux. Žiadny účet, žiadne prihlasovanie.',
+        '<strong>Nastavte ju raz pre všetky počítače.</strong> Vo Windows cez Group Policy alebo Intune, v macOS konfiguračným profilom, v Linuxe súborom v <code>/etc</code>: adresu vášho servera a to, čo aplikácia smie.',
+      ],
+      note: 'Okno ukazuje, čo ste nastavili, a používatelia to nemôžu zmeniť.',
+    },
+    settings: {
+      title: 'Čo môžete nastaviť',
+      items: [
+        {
+          title: 'Váš server',
+          text: 'Prekladajú s ním všetky počítače.',
+        },
+        {
+          title: 'Žiadne modely v počítačoch',
+          text: 'Lokálne nebeží žiadny model a nesťahuje sa nič s veľkosťou 1,3 až 7,3 GB.',
+        },
+        {
+          title: 'Žiadne sťahovanie modelov',
+          text: 'Model, ktorý v počítači je, funguje. Ďalší sa nestiahne.',
+        },
+        {
+          title: 'Aktualizácie vaším tempom',
+          text: 'Žiadne aktualizácie alebo iba verzia, ktorú ste vyskúšali.',
+        },
+      ],
+    },
+    price: {
+      title: 'Čo je zadarmo a čo sa platí',
+      free: 'Aplikácia aj server sú slobodný softvér pod licenciou GNU AGPL, pre firmu rovnako ako pre kohokoľvek iného: môžete si spustiť server a ručne naň nasmerovať každú aplikáciu, bez poplatkov.',
+      paid: 'Nastavenie všetkých počítačov naraz je LingoSmash Enterprise, platená časť: predplatné pre vašu organizáciu. Licencia je jeden riadok textu na vašom serveri, počítače žiadnu nepotrebujú. Zdrojový kód je v tom istom repozitári a môže si ho prečítať každý.',
+      note: 'Na vyskúšanie je licencia na tridsať dní.',
+    },
+    limits: {
+      title: 'Čo nerobí',
+      text: 'V LingoSmash platí iba to, čo ste nastavili. Nikomu nebráni používať iný prekladač a nesleduje, čo ľudia prekladajú.',
+    },
+    contact: {
+      title: 'Vyžiadajte si skúšobnú licenciu alebo cenu',
+      text: 'Napíšte mi na {email}, koľko máte počítačov, aké systémy a či máte server s grafickou kartou. Odpovedám osobne.',
+    },
   },
   footer: {
     runsOn: 'LingoSmash používa {llama} (MIT). Modely: Hy-MT3 (Apache-2.0), TranslateGemma (Gemma Terms of Use).',

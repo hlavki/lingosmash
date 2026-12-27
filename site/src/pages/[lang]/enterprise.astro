@@ -1,0 +1,12 @@
+---
+// The page for companies in each language but English: /fr/enterprise/, /de/enterprise/, ...
+import Enterprise from '../../components/Enterprise.astro';
+import { defaultCode, languages, type Code } from '../../i18n/languages';
+
+export function getStaticPaths() {
+  return languages.filter((it) => it.code !== defaultCode).map((it) => ({ params: { lang: it.code } }));
+}
+
+const { lang } = Astro.params;
+---
+<Enterprise code={lang as Code} />

@@ -12,9 +12,15 @@ npm run build     # dist/
 
 - `src/layouts/Base.astro`: head, theme, header, footer. The theme follows the system (light or dark) through
   `data-theme`, which the brand's colour tokens use.
-- `src/components/Home.astro`: the page, in one language. `src/pages/index.astro` is English at the root,
+- `src/components/Home.astro`: the home page, in one language. `src/pages/index.astro` is English at the root,
   `src/pages/[lang]/index.astro` every other language at its own address: `/fr/`, `/de/`, `/sk/`, `/cs/`,
   `/sv/`, `/da/`, `/no/` (Bokmål).
+- `src/components/Enterprise.astro`: the page for companies, in one language, at `/enterprise/`
+  (`src/pages/enterprise.astro`) and `/fr/enterprise/` and so on (`src/pages/[lang]/enterprise.astro`). The footer and
+  the home page's server section link to it: the header has no room for one more entry in French and German. What it
+  says of the settings and the licence is in `../app/README.md` ("Settings an organisation sets") and
+  `../ee/README.md`; a change there changes it too.
+- `src/components/Diagrams.astro`, `Icon.astro`: the drawings both pages use. `src/links.ts`: the e-mail address.
 - `src/i18n/`: the texts. `en.ts` is the source and the shape of every language, `fr.ts` and the others translate
   it, `languages.ts` lists the languages (folder, BCP 47 tag, the language's own name). `index.ts` compares each
   translation with the English when the site is built: a text missing or added, or one whose placeholders
@@ -27,8 +33,10 @@ npm run build     # dist/
 
 The root page sends a first visit on to the first language of the browser's list (`navigator.languages`) that
 the site has; a language chosen in the header's switcher is remembered (`localStorage`) and wins, English too. A
-language's own address is never redirected, so a shared link shows what was shared, and a crawler, which asks
-for English, stays on the root. `hreflang` links tell search engines which page is which language.
+language's own address is never redirected, nor is `/enterprise/`, so a shared link shows what was shared, and a
+crawler, which asks for English, stays on the root. `hreflang` links tell search engines which page is which
+language; they and the switcher lead to the same page in the other language (`pathOf` in `languages.ts`, the `page`
+of `Base.astro`).
 
 The logo, symbol and colours are imported from `../branding` (see its README), their only copy; the
 wordmark is inlined so that it takes the theme's colour, ink on light and white on dark. The copy follows

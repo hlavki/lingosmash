@@ -13,6 +13,7 @@ const fr: Texts = {
     modes: 'Fonctionnement',
     features: 'Fonctions',
     server: 'Serveur',
+    companies: 'Pour les entreprises',
     download: 'Télécharger',
     contact: 'Contact',
     coffee: 'Offrez-moi un café',
@@ -146,6 +147,62 @@ const fr: Texts = {
     text: 'Écrivez-moi à {email}, ou ouvrez un ticket sur GitHub. LingoSmash est un logiciel libre sous licence GNU AGPL.',
     email: 'Écrire un e-mail',
     issue: 'Ouvrir un ticket',
+  },
+  enterprise: {
+    meta: {
+      title: 'LingoSmash pour les entreprises',
+      description: 'La traduction qui reste sur votre réseau : un seul serveur, le vôtre, traduit pour tous les ordinateurs, et vous réglez une seule fois le fonctionnement de LingoSmash sur chacun d’eux.',
+    },
+    hero: {
+      title: 'La traduction qui reste sur votre réseau',
+      lead: 'Vos équipes traduisent avec LingoSmash ; un seul serveur, le vôtre, fait le travail. Les textes vont sur ce serveur et nulle part ailleurs.',
+      write: 'Écrivez-moi',
+      how: 'Comment ça marche',
+    },
+    how: {
+      title: 'Comment ça marche',
+      steps: [
+        '<strong>Installez un serveur.</strong> Un ordinateur équipé d’une carte graphique exécute le modèle dans le <code>llama-server</code> de llama.cpp. Devant lui, le serveur LingoSmash gère les clés d’API, limite le nombre de requêtes et fournit des contrôles d’état et des métriques. Les deux sont des logiciels libres.',
+        '<strong>Installez l’application.</strong> Le même téléchargement que pour tout le monde, pour Windows, macOS et Linux. Pas de compte, aucune connexion à un service.',
+        '<strong>Réglez-la une fois pour tous les ordinateurs.</strong> Avec Group Policy ou Intune sous Windows, un profil de configuration sous macOS, un fichier dans <code>/etc</code> sous Linux : l’adresse de votre serveur et ce que l’application a le droit de faire.',
+      ],
+      note: 'La fenêtre affiche ce que vous avez réglé, et les utilisateurs ne peuvent pas le modifier.',
+    },
+    settings: {
+      title: 'Ce que vous pouvez régler',
+      items: [
+        {
+          title: 'Votre serveur',
+          text: 'Tous les ordinateurs traduisent avec lui.',
+        },
+        {
+          title: 'Aucun modèle sur les ordinateurs',
+          text: 'Rien ne s’exécute en local, et aucun fichier de 1,3 à 7,3 Go n’est téléchargé.',
+        },
+        {
+          title: 'Aucun téléchargement de modèle',
+          text: 'Un modèle déjà présent fonctionne ; aucun autre n’est téléchargé.',
+        },
+        {
+          title: 'Les mises à jour à votre rythme',
+          text: 'Aucune mise à jour, ou seulement la version que vous avez testée.',
+        },
+      ],
+    },
+    price: {
+      title: 'Ce qui est gratuit, ce qui est payant',
+      free: 'L’application et le serveur sont des logiciels libres sous licence GNU AGPL, pour une entreprise comme pour tout le monde : vous pouvez installer un serveur et y connecter chaque application à la main, sans rien payer.',
+      paid: 'Le réglage de tous les ordinateurs à la fois, c’est LingoSmash Enterprise, la partie payante : un abonnement pour votre organisation. Sa licence est une simple ligne de texte sur votre serveur ; les ordinateurs n’en ont pas besoin. Son code source se trouve dans le même dépôt, et chacun peut le lire.',
+      note: 'L’essai est une licence de trente jours.',
+    },
+    limits: {
+      title: 'Ce qu’il ne fait pas',
+      text: 'Dans LingoSmash, seul votre réglage s’applique. Il n’empêche personne d’utiliser un autre traducteur, et il ne surveille pas ce que les gens traduisent.',
+    },
+    contact: {
+      title: 'Demandez un essai ou un prix',
+      text: 'Écrivez-moi à {email} : combien d’ordinateurs, quels systèmes, et si vous avez un serveur avec une carte graphique. Je réponds moi-même.',
+    },
   },
   footer: {
     runsOn: 'LingoSmash repose sur {llama} (MIT). Modèles : Hy-MT3 (Apache-2.0), TranslateGemma (Gemma Terms of Use).',

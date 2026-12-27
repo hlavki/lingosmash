@@ -15,6 +15,7 @@ const en = {
     modes: 'How it runs',
     features: 'Features',
     server: 'Server',
+    companies: 'For companies',
     download: 'Download',
     contact: 'Contact',
     coffee: 'Buy me a coffee',
@@ -148,6 +149,62 @@ const en = {
     text: 'Write to me at {email}, or open an issue on GitHub. LingoSmash is free software under the GNU AGPL.',
     email: 'Write an email',
     issue: 'Open an issue',
+  },
+  enterprise: {
+    meta: {
+      title: 'LingoSmash for companies',
+      description: 'Translation that stays in your network: one server of yours translates for every computer, and you set once how LingoSmash works on all of them.',
+    },
+    hero: {
+      title: 'Translation that stays in your network',
+      lead: 'Your people translate with LingoSmash; one server of yours does the work. The texts go to that server and nowhere else.',
+      write: 'Write to me',
+      how: 'How it works',
+    },
+    how: {
+      title: 'How it works',
+      steps: [
+        '<strong>Run a server.</strong> A computer with a graphics card runs the model in llama.cpp’s <code>llama-server</code>, and the LingoSmash server stands in front of it with API keys, a rate limit, health checks and metrics. Both are free software.',
+        '<strong>Install the app.</strong> The same download as everyone’s, for Windows, macOS and Linux. No account, nothing to sign in to.',
+        '<strong>Set it once for every computer.</strong> With Group Policy or Intune on Windows, a configuration profile on macOS, a file in <code>/etc</code> on Linux: the address of your server, and what the app may do.',
+      ],
+      note: 'The window shows what you have set, and users cannot change it.',
+    },
+    settings: {
+      title: 'What you can set',
+      items: [
+        {
+          title: 'Your server',
+          text: 'Every computer translates with it.',
+        },
+        {
+          title: 'No models on the computers',
+          text: 'Nothing runs locally, and nothing of 1.3 to 7.3 GB is downloaded.',
+        },
+        {
+          title: 'No downloads of models',
+          text: 'A model that is there runs; none is fetched.',
+        },
+        {
+          title: 'Your own pace of updates',
+          text: 'No updates at all, or only the version you have tried.',
+        },
+      ],
+    },
+    price: {
+      title: 'Free, and what is paid',
+      free: 'The app and the server are free software under the GNU AGPL, for a company as for anyone: you can run a server and point every app at it by hand, at no cost.',
+      paid: 'Setting it for all computers at once is LingoSmash Enterprise, the paid part: a subscription for your organisation. Its licence is one line of text on your server; the computers need none. The source of it is in the same repository, open to read.',
+      note: 'A trial is a licence for thirty days.',
+    },
+    limits: {
+      title: 'What it does not do',
+      text: 'It makes your way the only one in LingoSmash. It does not stop anyone from using another translator, and it does not watch what people translate.',
+    },
+    contact: {
+      title: 'Ask for a trial, or a price',
+      text: 'Write to me at {email}: how many computers, which systems, and whether you have a server with a graphics card. I answer myself.',
+    },
   },
   footer: {
     runsOn: 'LingoSmash runs on {llama} (MIT). Models: Hy-MT3 (Apache-2.0), TranslateGemma (Gemma Terms of Use).',
