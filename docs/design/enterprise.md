@@ -1,0 +1,112 @@
+# LingoSmash Enterprise: the paid part, its folder and its licence
+
+Status: proposed, decided with the owner on 2026-12-27; not built. The settings an organisation sets
+(`managed-settings.md`, issue #35) were built first as a part of the app under the AGPL, in pull request #40, which the
+owner closed: they become the first thing this part holds.
+
+## What the owner decided
+
+- **What an organisation sets for its computers is paid**, and works with a licence only. Using it without one is
+  against its licence, and that is enough: the program does not try to be unbreakable.
+- **One repository.** The paid part is a folder of this one, `ee/`, readable by everyone.
+- **Settings without a valid licence stop the program**, in words that say what is missing. Ignoring them would let a
+  computer that an administrator closed run a model of its own, and nobody would be told.
+- **A licence that ran out keeps the settings in force**; `--info` and the window's settings say that it ran out, and
+  when. A late invoice does not stop every computer of a company on one morning.
+- **One download.** The distributions of a release contain `ee/`, asleep until an administrator sets something. A
+  build from the sources without it is the AGPL alone.
+
+## Why a folder with another licence
+
+Under the AGPL anyone may take a check out and pass the result on; "against the rules" holds only for code the AGPL
+does not cover. So the code that reads an organisation's settings and checks the licence is under a commercial licence
+of its own, `ee/LICENSE`: the source may be read and changed for a contribution, and running it needs a paid
+subscription. The owner can combine the two because every line of `core/`, `app/` and `proto/` is his (one author in
+`git shortlog`); a contribution from somebody else needs a contributor agreement before it is merged, which
+`CONTRIBUTING.md` must then say.
+
+What stays under the AGPL is the app's side: what a setting forbids, and where (`ManagedSettings`, its refusals in
+`Main`, `UiMain`, `SettingsDialog`, `Updates`, `Installer`), switched on only when something supplies settings. Whoever
+writes a supplier of their own breaks no licence. That is accepted: it is a few hundred lines, and what is sold is the
+subscription (the settings now, the server's parts later, and support), not those lines.
+
+## Where it lives
+
+As simple as it can be: a folder of sources that the app's build takes in, and no machinery around it.
+
+- `ee/`: `LICENSE`, `README.md`, `src/main/kotlin` and `src/test/kotlin`, package `eu.hlavki.lingosmash.ee`. It holds
+  `WindowsRegistry`, `MacPreferences`, `PolicyFile` (the three `PolicySource`s) with their hand-written FFM calls,
+  `Licence`, and `OrganisationPolicy`, which reads the settings where the computer keeps them, checks the licence and
+  gives the app a `ManagedSettings`. Their tests are there too.
+- `app/pom.xml` names `../ee/src/main/kotlin` and `../ee/src/test/kotlin` as further source folders. No module, no
+  profile, no second build in CI: there is one build, and it has the folder in it.
+- `app/`: `ManagedSettings` (what a setting forbids), the `PolicySource` interface and every refusal stay, under the
+  AGPL. One line of `app/` names `ee/`: where `ManagedSettings` are read at the start. Whoever wants the AGPL alone
+  deletes the folder and has that line give `ManagedSettings.NONE`; the README of `ee/` says so, and nobody maintains
+  that build.
+- The native-image metadata of the FFM calls stays where the app's is; `NativeImageMetadataTest` covers both.
+- `.github/workflows/app.yml` runs for `ee/**` as it does for `app/**`, also in the rule of its `changes` job.
+- The root `README.md`, `app/README.md` and `CLAUDE.md` say in one sentence which folder is not under the AGPL, and
+  that the licence is checked on the computer and nothing is asked of anybody.
+
+## The licence
+
+A text in the setting `Licence`, deployed as the other settings are:
+
+```
+BASE64URL(payload) "." BASE64URL(signature)
+```
+
+- The payload is JSON: `{"id": "…", "organisation": "Example s.r.o.", "expires": "2027-12-31"}`. Nothing else: no
+  count of computers, which could be kept only by asking a server or by trust, and the licence is trust already.
+- The same licence is what a LingoSmash server checks when its paid parts come: one licence for everything an
+  organisation buys. Later that server may hand the settings to the computers, which then need only its address and
+  the licence; what is read from the computer stays the base.
+- The signature is Ed25519 over the payload's bytes, checked as `Updates.verified` checks `update.json`, against
+  public keys pinned in `ee/`. The key pair is another than the update's, and its private half is never in the
+  repository, in a secret of it or in CI: licences are signed on the owner's computer.
+- `ee/issue-licence.sh ORGANISATION EXPIRES`: signs one with `openssl` and prints it; a trial is a licence of thirty
+  days. The script is in the repository, the key is not.
+- The day is compared with the computer's clock. A clock set back keeps a licence alive; that is against the licence,
+  not prevented.
+
+What the program does:
+
+| Settings | `Licence` | Result |
+|---|---|---|
+| none | any or none | nothing changes; the licence is not looked at |
+| some | none, damaged, or signed by nobody known | stops: "the settings of your organisation need a licence of LingoSmash Enterprise", with where to get one; `--help` and `--version` still answer |
+| some | valid | in force; `--info`: "Set by your organisation (Example s.r.o., licence until 2027-12-31): …" |
+| some | ran out | in force; `--info` and the settings say "the licence ran out on 2027-12-31" |
+
+Nothing of this is sent anywhere, and nothing is logged but the organisation's name and the day.
+
+## Weighed and refused
+
+- **The settings free, the server paid.** The designer's first advice: the settings as the door to a paid server. The
+  owner wants what an organisation sets to be paid from the start; the server's parts join the same licence later.
+- **A second, private repository.** Two histories, two CIs and a release that takes from both, for one person. A
+  readable folder protects as well where it matters: by its licence.
+- **All of it under the AGPL with a key check.** The check could be removed lawfully.
+- **A module of its own, found at run time, and a second build without it.** The first sketch: a Maven module, a
+  `ServiceLoader`, a profile and CI building both. Machinery for a build nobody asked for.
+- **A separate enterprise download.** A cleaner licence for the free download, twice the releases, and an
+  administrator who must replace the program before trying a key.
+- **Asking a server whether the licence holds.** It would send something from every computer; the program promises
+  that it does not.
+- **Counting computers.** See the payload.
+
+## Limits
+
+- The pull request #40 was public under the AGPL for a day, and GitHub keeps its commits. Whoever took that version
+  may use it under the AGPL.
+- `ee/LICENSE` is adapted from the licences of the kind GitLab and PostHog use for such a folder; a lawyer reads it
+  before the first licence is sold. Terms of sale, prices and invoices are outside the repository.
+- Before the first release with `ee/` in it, the dependencies that end up in a distribution are checked for a licence
+  of the GPL family, which a commercial part could not be joined with.
+
+## Questions for the owner
+
+1. The name: **LingoSmash Enterprise**, and the folder `ee/`?
+2. Where does the stopped program send an administrator: an address, or a page of the website?
+3. The trial: thirty days, issued by hand?
