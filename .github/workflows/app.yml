@@ -718,9 +718,11 @@ jobs:
           defaults read "$PWD/$d/LingoSmash.app/Contents/Info" CFBundleIdentifier | tee id.txt
           grep -qxF "$app" id.txt
           defaults write "$app" Updates -int 0
+          [ "$(defaults read "$app" Updates)" = 0 ]
           $d/lingosmash --check-update > own.txt 2>&1 || true
           cat own.txt
           if grep -q 'your organisation' own.txt; then echo "the user's own preference counts"; exit 1; fi
+          defaults delete "$app"
           # set_policy KEY TYPE VALUE...: a list with these alone, made elsewhere: defaults write leaves no file there
           set_policy() {
               plutil -create xml1 policy.plist
@@ -750,7 +752,6 @@ jobs:
           says 0 '0.7.0' $d/lingosmash --check-update
           sudo rm "$plist"
           sudo killall cfprefsd || true
-          defaults delete "$app"
           sleep 2
           $d/lingosmash --models
       - uses: actions/checkout@v7
