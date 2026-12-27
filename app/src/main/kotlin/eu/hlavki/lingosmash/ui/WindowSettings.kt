@@ -1,6 +1,7 @@
 package eu.hlavki.lingosmash.ui
 
 import eu.hlavki.lingosmash.KnownModel
+import java.nio.file.Path
 import java.util.prefs.BackingStoreException
 import java.util.prefs.Preferences
 
@@ -79,6 +80,11 @@ class WindowSettings(private val node: () -> Preferences = { Preferences.userRoo
         get() = read(null) { get(FORMALITY, null)?.let(eu.hlavki.lingosmash.Formality::byId) }
         set(value) = write { if (value == null) remove(FORMALITY) else put(FORMALITY, value.id) }
 
+    /** The file with the user's own terms, or null. Its path alone: the terms stay in it. */
+    var glossary: Path?
+        get() = read(null) { get(GLOSSARY, null)?.let(Path::of) }
+        set(value) = write { if (value == null) remove(GLOSSARY) else put(GLOSSARY, value.toString()) }
+
     /** The code of the interface language chosen in the settings, or null: Default, the system's. */
     var interfaceLanguage: String?
         get() = read(null) { get(INTERFACE_LANGUAGE, null) }
@@ -121,6 +127,7 @@ class WindowSettings(private val node: () -> Preferences = { Preferences.userRoo
         const val KEPT_FILES = "keptFiles"
         const val SECOND_LANGUAGE = "secondLanguage"
         const val FORMALITY = "formality"
+        const val GLOSSARY = "glossary"
         const val INTERFACE_LANGUAGE = "interfaceLanguage"
         const val CHECK_FOR_UPDATES = "checkForUpdates"
         const val LAST_UPDATE_CHECK = "lastUpdateCheck"

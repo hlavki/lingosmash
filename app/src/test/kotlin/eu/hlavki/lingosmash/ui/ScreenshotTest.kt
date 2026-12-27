@@ -335,6 +335,27 @@ class ScreenshotTest {
     }
 
     @Test
+    fun `the glossary in the settings and the status line, in use and not used`() {
+        val model =
+            TranslatorModel(FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0)
+        model.chooseTarget(Languages.HYMT3.resolve("sk"))
+        model.replace("The landlord called.")
+        val file = Path.of("/home/user/lease-of-the-flat-in-the-old-town-2026-signed.tsv")
+        val status = "Hy-MT3-7B-Q4_K_M.gguf  ·  CPU: Intel(R) Core(TM) Ultra X9 388H"
+        for (noTerms in listOf(null, NoTerms.MODEL)) {
+            val name = if (noTerms == null) "glossary" else "glossary-not-used"
+            draw(name) { TranslatorScreen(model, status, copy = {}, paste = { null }, glossary = file, noTerms = noTerms) }
+            val scope = CoroutineScope(Dispatchers.Unconfined)
+            val menu = WindowMenu(
+                scope, ServerSettings(scope), options = { emptyList() }, measure = { checkResult }, choose = {}, version = "0.1.0",
+                glossary = GlossarySettings(scope, file),
+            )
+            menu.showSettings()
+            draw("settings-$name") { SettingsDialog(menu, current = null, updates(), model, formality = noTerms == null, noTerms = noTerms) }
+        }
+    }
+
+    @Test
     fun `the translator, its settings, the check and the popup in German, whose words are the longest`() {
         val model = TranslatorModel(
             FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0,

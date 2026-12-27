@@ -143,6 +143,16 @@ interface Texts {
     val modelsChoice: String
     val formal: String
     val informal: String
+    val glossary: String
+    /** Under the setting's name while there is none: what its file has on a line. */
+    val glossaryExplained: String
+    val chooseFile: String
+    /** What the cross beside the glossary's file does: the file itself stays. */
+    fun stopUsing(name: String): String
+    /** In the status line. */
+    fun glossaryInUse(name: String): String
+    val glossaryNotForModel: String
+    val glossaryNotForServer: String
     fun textAlreadyIn(language: String): String
     val goesIntoThisLanguage: String
     val doubleCopyOpens: String

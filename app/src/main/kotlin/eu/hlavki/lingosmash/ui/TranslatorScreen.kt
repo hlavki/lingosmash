@@ -79,6 +79,7 @@ import eu.hlavki.lingosmash.Languages
 import eu.hlavki.lingosmash.ui.i18n.LocalTexts
 import eu.hlavki.lingosmash.ui.i18n.Texts
 import eu.hlavki.lingosmash.ui.i18n.languageTitle
+import java.nio.file.Path
 import java.text.Collator
 import java.text.Normalizer
 import java.util.Locale
@@ -214,7 +215,8 @@ private fun Centered(content: @Composable () -> Unit) = Column(
 /**
  * The translator: the text on the left, its translation on the right, the languages above them.
  * [status] is the line under the panes (model and device), [warning] what follows it when the server is out of
- * date, [note] when the model does not fit this computer well, [showNote] what a click on the note does; [copy] and
+ * date, [glossary] the file with the user's terms, which the line names, or says why it is not used ([noTerms]);
+ * [note] when the model does not fit this computer well, [showNote] what a click on the note does; [copy] and
  * [paste] reach the clipboard.
  */
 @Composable
@@ -231,6 +233,8 @@ fun TranslatorScreen(
     showUpdate: () -> Unit = {},
     /** The documents dropped on the window or chosen; null where it takes none. */
     documents: Documents? = null,
+    glossary: Path? = null,
+    noTerms: NoTerms? = null,
 ) = DropArea(documents) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
         // the guide's desktop application: the symbol and the name above the panes
@@ -268,6 +272,7 @@ fun TranslatorScreen(
         if (documents != null) DocumentRows(documents, Modifier.padding(top = 6.dp))
         Row(Modifier.padding(top = 10.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(status, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (glossary != null) GlossaryStatus(glossary, noTerms)
             if (warning != null) {
                 Text("  ·  ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(warning, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
@@ -292,6 +297,22 @@ fun TranslatorScreen(
             }
         }
     }
+}
+
+/** In the status line: the name of the [glossary] in use, or that it is not used, and why. */
+@Composable
+private fun GlossaryStatus(glossary: Path, noTerms: NoTerms?) {
+    val texts = LocalTexts.current
+    val colors = MaterialTheme.colorScheme
+    Text("  ·  ", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+    Text(
+        noTerms?.wordedIn(texts) ?: texts.glossaryInUse(glossary.fileName.toString()),
+        // a long name leaves room for what follows it in the line; the reason is always said whole
+        if (noTerms == null) Modifier.widthIn(max = 320.dp) else Modifier,
+        style = MaterialTheme.typography.labelMedium,
+        color = if (noTerms == null) colors.onSurfaceVariant else colors.error,
+        maxLines = 1, overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable

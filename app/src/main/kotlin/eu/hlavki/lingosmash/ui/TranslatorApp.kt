@@ -41,6 +41,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.nio.file.Path
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -300,6 +301,26 @@ private fun windowMenu(
         memory?.doubleCopyPopup = popup
     },
     language = language,
+    glossary = glossarySettings(scope, engine, memory, translator, log),
+)
+
+/** The user's own terms, joined to the engine and to what the window remembers. */
+internal fun glossarySettings(
+    scope: CoroutineScope,
+    engine: TranslationEngine,
+    memory: WindowSettings?,
+    translator: () -> TranslatorModel?,
+    log: (String) -> Unit,
+    askForFile: suspend () -> Path? = ::askForGlossary,
+) = GlossarySettings(
+    scope, file = engine.glossary, askForFile,
+    onChange = { file, terms ->
+        // how many terms, and neither them nor the file's name
+        log(if (file == null) "no glossary any more" else "glossary chosen in the settings, terms: $terms")
+        engine.glossary = file
+        memory?.glossary = file
+        translator()?.retranslate()
+    },
 )
 
 /** Shows [message] by the tray there is: the system's own ([native]), else Compose's. */
@@ -385,6 +406,8 @@ private fun WindowContent(
                 warning = LocalTexts.current.serverOutdated.takeIf { ready.serverOutdated },
                 copy = ::copyToClipboard,
                 paste = { clipboardText()?.let(WrappedLines::join) },
+                glossary = menu.glossary.file,
+                noTerms = ready.noTerms,
                 note = FitAdvice.statusNote(fit?.takeIf { it.model == ready.known }, LocalTexts.current),
                 showNote = menu::showCheck,
                 update = updates.status,
@@ -396,7 +419,7 @@ private fun WindowContent(
         // the dialogs the settings lead to come after them, and so lie over them
         SettingsDialog(
             menu, ready?.known, updates, serverModel = ready?.modelName?.takeUnless { menu.local },
-            translator = model, formality = ready?.profile?.takesHints == true,
+            translator = model, formality = ready?.profile?.takesHints == true, noTerms = ready?.noTerms,
         )
         CheckDialog(menu, ready?.known)
         AboutDialog(menu)

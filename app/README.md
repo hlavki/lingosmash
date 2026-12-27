@@ -430,7 +430,14 @@ declined.
 - **A glossary is for one subject.** A word of it meant otherwise gets the term as well: a large *deposit* of copper became
   *veľkú kauciu medi*, a bail. And a paragraph with terms is at times worded otherwise than without them.
 - **Not with TranslateGemma**, which was not trained to use terms, **nor on a LingoSmash server** (`grpc://`), whose requests have no
-  place for them: both are refused at the start. The window has no glossary yet.
+  place for them: the command line refuses both at the start, the window says that the glossary is not used.
+- **In the window** the file is chosen in the settings (`GlossarySettings.kt`), and its path is remembered. The status line names it.
+  It goes with what is typed, the popup's text and documents, but not with a text that goes into the second language: the file
+  is for the target. It is read again for every text and at the start of every document, so that a change in your editor counts
+  from the next translation on; a text that stands already is translated again when it changes, or when the file is chosen
+  again. A file that is no glossary is not taken; one that is gone or broken later fails the translation, which says why, rather than
+  leave the terms out unsaid. With TranslateGemma or a LingoSmash server the text is translated without it, and the status line and
+  the settings say so.
 - **The terms are your text**: nothing prints them, and `-v` says only how many there are and how many texts had one. They go
   where the text goes, so also to a llama-server you name.
 
@@ -476,7 +483,8 @@ them without a display.
   ("Update to LingoSmash X"). What can be chosen is in the settings, not in the menu.
 - **Settings.** A dialog of two pages (`SettingsDialog.kt`); a choice counts at once and is remembered (Java's
   preferences: `~/.java/.userPrefs` on Linux, the registry on Windows), and there is nothing to save. *General*
-  has one row per setting: the interface language (see Languages), the form of address (Hy-MT3 only), the
+  has one row per setting: the interface language (see Languages), the form of address (Hy-MT3 only), the glossary (its
+  file, see "Glossary"), the
   language for text that already is in the target, what Ctrl+C+C opens (a popup or the window), and whether to look for new versions daily (in a
   distribution). *Models* begins with where translations are made, on this computer or by a server (below), and
   lists the models with how each would run on this computer ("Runs well here, about 17
@@ -622,7 +630,7 @@ drawing; `TranslatorModelTest` drives it with a fake engine), `TranslatorScreen.
 documents given to the window, without drawing), `DocumentRows.kt` (their rows, and the drop), `DesktopFiles.kt` (the
 system's dialog, and what opens a file, a folder or a page),
 `WindowMenu.kt` (the menu, the check and about dialogs, and the advice they give), `SettingsDialog.kt` (the
-settings), `Scrolling.kt` (a dialog longer than its room), `ServerSettings.kt` (this computer or a server, as they choose it), `WindowSettings.kt` (what is remembered), `UiMain.kt` (the start: what ends before there is a window, and
+settings), `Scrolling.kt` (a dialog longer than its room), `ServerSettings.kt` (this computer or a server, as they choose it), `GlossarySettings.kt` (the file with the user's terms), `WindowSettings.kt` (what is remembered), `UiMain.kt` (the start: what ends before there is a window, and
 what the window is made of), `UiOptions.kt` (the command line), `TranslatorApp.kt` (tray, window and popup put
 together, and the requests they answer), `TranslatorWindows.kt` (which of the two windows shows, and the windows
 themselves), `SelfUpdate.kt` (the window's steps of an update), `SmokeTest.kt`, `Brand.kt`, `SingleInstance.kt`,
@@ -880,10 +888,10 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 583 tests: 133 in `../core` (languages, prompts, a glossary's terms in a text,
+`./mvnw -pl app -am verify` (in the repository root) runs 599 tests: 133 in `../core` (languages, prompts, a glossary's terms in a text,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 450 in 56 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
-struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line against core's fake llama-server,
+which need nothing, and 466 in 58 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
+struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line and the window's glossary against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
 the libraries and the three models. What is missing is skipped, not failed: before the split into `../core`,
@@ -965,7 +973,7 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   not open it. Text in charts, SmartArt and comments stays
   as it is, and the proofing language is not changed. The translations were not opened in Word. A PDF is not
   translated into a PDF, and a scan not at all (no text recognition).
-- A glossary: not in the window, not on a LingoSmash server, not with TranslateGemma. One file at a time, for one direction, and
+- A glossary: not on a LingoSmash server, not with TranslateGemma; the popup does not say when it is not used. One file at a time, for one direction, and
   no way to say "never translate" but a term that is its own translation. Tried from English into Slovak and German and from
   Slovak into English, with a few terms and not with hundreds.
 - Greedy decoding only, no sampling options; the token limit is the only guard against a model that loops.
