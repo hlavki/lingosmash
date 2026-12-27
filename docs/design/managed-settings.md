@@ -150,7 +150,8 @@ without `Server`. A program that went on as if nothing were set would do what th
 - **A key typed for another server does not go to the organisation's.** The window remembers one address and one key; the
   key goes with that address only.
 - **With `Server` alone the window starts with the server every time.** This computer can be chosen until it is closed.
-- **`Updates` is a row of the settings that says No**, instead of no row: who misses the switch finds the reason.
+- **`Updates` is a row of the settings that says No**, instead of no row: who misses the switch finds the reason. It and
+  the row of `Version` are there in every build, also in one that never looks for a new version: what is set is shown.
 - **Without downloads no model can be removed in the window**, and no space is offered to be freed: both say that a model
   is downloaded again when it is chosen, and it would not be.
 - **The window says why it does not start** (`StartFailure.kt`), when a setting cannot be understood: on Windows a program
