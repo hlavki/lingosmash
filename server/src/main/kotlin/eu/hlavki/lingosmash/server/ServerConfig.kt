@@ -16,6 +16,9 @@ interface ServerConfig {
 
     fun queue(): Queue
 
+    /** The licence of LingoSmash Enterprise that the clients check, given to them as it is; none: no word of one. */
+    fun licence(): Optional<String>
+
     interface LlamaServer {
         /**
          * The llama-servers that translate, comma-separated, e.g. http://localhost:8080: a request goes to the

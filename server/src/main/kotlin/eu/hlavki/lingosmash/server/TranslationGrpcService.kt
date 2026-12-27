@@ -40,6 +40,7 @@ import eu.hlavki.lingosmash.api.v1.Waiting as ApiWaiting
 class TranslationGrpcService(
     private val backend: LlamaServerBackend,
     private val registry: MeterRegistry,
+    private val config: ServerConfig,
     @param:ConfigProperty(name = "quarkus.application.version") private val version: String,
 ) : TranslationService {
     init {
@@ -198,6 +199,7 @@ class TranslationGrpcService(
             .setNeedsSourceLanguage(model.profile.needsSource)
             .setTakesFormality(model.profile.takesHints)
             .setDetectsSourceLanguage(model.profile.languageQuestion() != null)
+            .setLicence(config.licence().orElse(""))
             .build()
     }
 

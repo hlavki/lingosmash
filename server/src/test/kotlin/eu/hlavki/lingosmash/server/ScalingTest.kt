@@ -247,6 +247,8 @@ internal fun backendOf(urls: List<String>, parallel: Int = 0, maxWait: Int = 0) 
             override fun perMinute() = 0
         }
 
+        override fun licence() = Optional.empty<String>()
+
         override fun queue() = object : ServerConfig.Queue {
             override fun maxWaitSeconds() = maxWait
         }

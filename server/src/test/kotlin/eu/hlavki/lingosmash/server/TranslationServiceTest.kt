@@ -204,6 +204,7 @@ class TranslationServiceTest {
         assertEquals(true, info.takesFormality)
         assertEquals(true, info.detectsSourceLanguage)
         assertTrue(info.version.isNotEmpty())
+        assertEquals("", info.licence, "it was given none")
     }
 
     /** A document's text from [pieces]: words, or words and their format; words of null are a thing between them. */
