@@ -177,4 +177,7 @@ message GetServerInfoResponse {
   bool takes_formality = 5;
   // Whether the model can tell which language a text is in (TranslateRequest.detect_source_language).
   bool detects_source_language = 6;
+  // The licence of LingoSmash Enterprise the server was given, for the clients whose organisation has set how they
+  // translate: signed text anybody may read, which the client checks and the server does not. Empty: none.
+  string licence = 7;
 }

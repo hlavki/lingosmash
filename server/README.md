@@ -103,6 +103,7 @@ pulled without logging in.
 | `lingosmash.auth.api-keys` | `LINGOSMASH_AUTH_API_KEYS` | none: no check |
 | `lingosmash.rate-limit.per-minute` | `LINGOSMASH_RATE_LIMIT_PER_MINUTE` | 60; 0 turns it off |
 | `lingosmash.queue.max-wait-seconds` | `LINGOSMASH_QUEUE_MAX_WAIT_SECONDS` | 30; 0: every request waits, however long (see "The line") |
+| `lingosmash.licence` | `LINGOSMASH_LICENCE` | none (see below) |
 | `quarkus.http.port` | `QUARKUS_HTTP_PORT` | 8070 |
 
 - **Authentication** (`ApiKeyInterceptor`): with keys set, every call needs `authorization: Bearer <key>`
@@ -112,6 +113,11 @@ pulled without logging in.
   memory, RESOURCE_EXHAUSTED beyond it, with the seconds until the next one in the trailer
   `lingosmash-retry-after`. A burst of the limit passes, then one request per share of the
   minute.
+- **A licence** (`lingosmash.licence`) is what an organisation needs that sets for its computers how LingoSmash translates
+  there ([LingoSmash Enterprise](../ee/README.md)). It is one line of text, installed and renewed in this one place. The
+  server gives it to every client that asks what it is (`GetServerInfo`, the field `licence`) and does not check it: the
+  client does. Anybody may read it, and it is worth something only with its signature. A new one counts after a restart
+  of the server; computers see it at their next start.
 - **TLS** is not done here: put the server behind a proxy that does it, or keep it in one's own network.
 
 ## How it translates
