@@ -46,10 +46,13 @@ class GlossaryFileTest {
     }
 
     @Test
-    fun `a file far too big for a glossary is not read`() {
+    fun `a file far too big for a glossary is not read to its end`() {
         val film = dir.resolve("film.mkv")
         RandomAccessFile(film.toFile(), "rw").use { it.setLength(5_000_000_000) }
-        assertContains(assertFailsWith<Failure> { GlossaryFile.read(film) }.message!!, "is no glossary: it has more than 10 MB")
+        // the second says that it has no bytes, and never ends; it is not on Windows
+        for (file in listOf(film, Path.of("/dev/zero")).filter(Files::exists)) {
+            assertContains(assertFailsWith<Failure> { GlossaryFile.read(file) }.message!!, "is no glossary: it has more than 10 MB")
+        }
     }
 
     @Test

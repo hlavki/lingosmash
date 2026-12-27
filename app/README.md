@@ -413,7 +413,7 @@ declined.
 
 - **The file** (`GlossaryFile.kt`): two columns with a tab between them, in UTF-8, as a spreadsheet saves "text with tabs". An
   empty line and one starting with `#` are skipped. A line without a tab, without a translation, with a third column, or with
-  a term that is there already is refused at the start, by its number, and a file of more than 10 MB is not read. The file is
+  a term that is there already is refused at the start, by its number, and so is a file of more than 10 MB. The file is
   for one direction, and the program cannot tell which.
 - **Only the terms that are in a paragraph go to the model with it** (`Glossary` in `../core`). A paragraph with none has the
   prompt, and the translation, it has without a glossary.
