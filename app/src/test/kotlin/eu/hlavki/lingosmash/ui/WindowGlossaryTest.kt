@@ -83,16 +83,17 @@ class WindowGlossaryTest {
             val model = model(engine)
             model.edit("The landlord called.")
             await("the pane's translation") { model.canSwap }
-            assertContains(prompts().single(), "landlord translates to prenajímateľ")
-            assertFalse("výpovedná" in prompts().single(), "a term that is not in the text")
+            // before it, the first words without the terms: they tell whether the text is in the target already
+            assertEquals(listOf(false, true), prompts().map { "landlord translates to prenajímateľ" in it })
+            assertFalse("výpovedná" in prompts().last(), "a term that is not in the text")
 
             val windows = TranslatorWindows(startHidden = true, { model }, PopupFrame(), scope) {}
             windows.translateInPopup("The notice period is over.")
-            await("the popup's translation") { prompts().size == 2 && model.canSwap }
+            await("the popup's translation") { prompts().size == 4 && model.canSwap }
             assertContains(prompts().last(), "notice period translates to výpovedná lehota")
 
             model.replace("Good morning")
-            await("a text without a term") { prompts().size == 3 && model.canSwap }
+            await("a text without a term") { prompts().size == 5 && model.canSwap }
             assertFalse("translates to" in prompts().last())
         }
     }
@@ -106,9 +107,10 @@ class WindowGlossaryTest {
             val documents = Documents(engine, scope, model = { model })
             documents.add(listOf(document("The landlord called about the flat.", "The notice period is over.", "Good morning")))
             await("the document") { documents.all.single().state is DocumentState.Translated }
-            // first the start of the longest text, which tells whether the document is in the target already
+            // first the start of the longest text, without its terms and with them: it tells whether the document is
+            // in the target already
             val terms = prompts().map { prompt -> listOf("prenajímateľ", "výpovedná lehota").filter { it in prompt } }
-            assertEquals(listOf(listOf("prenajímateľ"), listOf("prenajímateľ"), listOf("výpovedná lehota"), emptyList()), terms)
+            assertEquals(listOf(emptyList(), listOf("prenajímateľ"), listOf("prenajímateľ"), listOf("výpovedná lehota"), emptyList()), terms)
         }
     }
 
@@ -124,10 +126,8 @@ class WindowGlossaryTest {
             documents.add(listOf(document(text)))
             await("the document") { documents.all.single().state is DocumentState.Translated }
             assertEquals("en", documents.all.single().into.code)
-            val (intoSlovak, intoEnglish) = prompts().partition { "into Slovak" in it }
-            assertTrue(intoSlovak.all { "translates to" in it })
-            assertEquals(2, intoEnglish.size, "the start of its text, and the document")
-            assertTrue(intoEnglish.none { "translates to" in it })
+            assertEquals(2, prompts().count { "into English" in it }, "the start of its text, and the document")
+            assertTrue(prompts().none { "translates to" in it })
         }
     }
 
@@ -216,11 +216,11 @@ class WindowGlossaryTest {
             await("the translation") { model.canSwap }
             val settings = glossarySettings(scope, engine, WindowSettings { store }, { model }, logged::add) { lease }
             settings.choose()
-            await("the translation with the terms") { prompts().size == 2 && model.canSwap }
+            await("the translation with the terms") { prompts().size == 3 && model.canSwap }
             assertEquals("$lease", store.values["glossary"])
             settings.remove()
-            await("the translation without them") { prompts().size == 3 && model.canSwap }
-            assertEquals(listOf(false, true, false), prompts().map { "translates to" in it })
+            await("the translation without them") { prompts().size == 4 && model.canSwap }
+            assertEquals(listOf(false, false, true, false), prompts().map { "translates to" in it })
             assertEquals(null, store.values["glossary"])
         }
         assertEquals(listOf("glossary chosen in the settings, terms: 2", "no glossary any more"), logged.toList())

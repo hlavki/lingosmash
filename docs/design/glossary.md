@@ -107,6 +107,15 @@ until the glossary is taken away would be worse than one that says what it does.
 **The second language gets no terms.** A text that already is in the target goes into the second language, and the file is for
 the target: a Slovak word for *leasing* has no business in an English translation. The command line has no second language.
 
+**Whether a text is in the target is asked without the terms.** It shows when the model gives the text back as it is. Told that
+*landlord* is *majiteľ bytu*, Hy-MT3 gave "Náš landlord nám včera zvýšil nájomné" back with the term in it, which is no copy, and
+the text stayed Slovak. Eight Slovak sentences with a term's own word in them: seven came back so with the 1.8B model. So a text
+that has a term is first asked for without its terms, up to the first words that tell, and then goes where it goes without
+a glossary: of the eight, four into English with the 1.8B model and three with the 7B; in the others the model changes the first
+words without any glossary too ("repozitár"). It takes the prompt and a few words once more, only for a text that has a term
+and whose language is detected: 0.3 s with the 1.8B model on the GPU (B390). Taking a replaced term for the word it replaced was not tried: the terms come declined, and in more words
+or fewer.
+
 **The popup does not name it.** It has no status line, and says nothing of an out-of-date server either.
 
 ## Where it lives
