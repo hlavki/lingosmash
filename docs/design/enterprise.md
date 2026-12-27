@@ -1,6 +1,7 @@
 # LingoSmash Enterprise: the paid part, its folder and its licence
 
-Status: built as decided with the owner on 2026-12-27, but for what is his: no key is pinned, so no licence is valid yet;
+Status: built with the licence as a setting on every computer; being rebuilt with the licence on the server, as
+the owner decided on 2026-12-27. Open, and his: no key is pinned, so no licence is valid yet;
 no lawyer has read `ee/LICENSE`; there is no `CONTRIBUTING.md`. The settings an organisation sets
 (`managed-settings.md`, issue #35) were built first as a part of the app under the AGPL, in pull request #40, which the
 owner closed: they become the first thing this part holds.
@@ -10,6 +11,7 @@ owner closed: they become the first thing this part holds.
 - **What an organisation sets for its computers is paid**, and works with a licence only. Using it without one is
   against its licence, and that is enough: the program does not try to be unbreakable.
 - **One repository.** The paid part is a folder of this one, `ee/`, readable by everyone.
+- **The licence is on the organisation's server only**; a computer asks the server and shows what it learned.
 - **Settings without a valid licence stop the program**, in words that say what is missing. Ignoring them would let a
   computer that an administrator closed run a model of its own, and nobody would be told.
 - **A licence that ran out keeps the settings in force**; `--info` and the window's settings say that it ran out, and
@@ -52,37 +54,50 @@ As simple as it can be: a folder of sources that the app's build takes in, and n
 
 ## The licence
 
-A text in the setting `Licence`, deployed as the other settings are:
+**The licence is on the organisation's server, and nowhere else** (the owner, 2026-12-27, after the first shape was
+built with a setting `Licence` on every computer). An administrator installs and renews it in one place; a computer
+holds no licence and shows what the server told it.
+
+It is a text:
 
 ```
 BASE64URL(payload) "." BASE64URL(signature)
 ```
 
 - The payload is JSON: `{"id": "…", "organisation": "Example s.r.o.", "expires": "2027-12-31"}`. Nothing else: no
-  count of computers, which could be kept only by asking a server or by trust, and the licence is trust already.
-- The same licence is what a LingoSmash server checks when its paid parts come: one licence for everything an
-  organisation buys. Later that server may hand the settings to the computers, which then need only its address and
-  the licence; what is read from the computer stays the base.
+  count of computers, which could be kept only by asking somebody or by trust, and the licence is trust already.
 - The signature is Ed25519 over the payload's bytes, checked as `Updates.verified` checks `update.json`, against
   public keys pinned in `ee/`. The key pair is another than the update's, and its private half is never in the
-  repository, in a secret of it or in CI: licences are signed on the owner's computer.
-- `ee/issue-licence.sh ORGANISATION EXPIRES`: signs one with `openssl` and prints it; a trial is a licence of thirty
-  days. The script is in the repository, the key is not.
-- The day is compared with the computer's clock. A clock set back keeps a licence alive; that is against the licence,
-  not prevented.
+  repository, in a secret of it or in CI: licences are signed on the owner's computer, with `ee/issue-licence.sh`.
+- **The server** takes it from its configuration, `lingosmash.licence` (`LINGOSMASH_LICENCE`), and gives it to whoever
+  asks what the server is: a new field `licence` of `GetServerInfoResponse` in `proto/`. The server does not check it;
+  it is a text anybody may read, worth something only with its signature. Its paid parts, when they come, check the
+  same licence.
+- **The computer**, where an organisation has set something, asks the server of the setting `Server` and checks what
+  it gets, in `ee/`, against the pinned keys and the computer's clock. Nothing is sent that was not sent before: the
+  question is the one the app asks every LingoSmash server it translates with.
 
-What the program does:
+So what an organisation sets needs a LingoSmash server: `Server` must be there and name one (`grpc://`, `grpcs://`). A
+llama-server carries no licence, and settings without a server (updates off and nothing else) have nobody to ask.
 
-| Settings | `Licence` | Result |
+| The organisation's settings | The server | Result |
 |---|---|---|
-| none | any or none | nothing changes; the licence is not looked at |
-| some | none, damaged, or signed by nobody known | stops: "the settings of your organisation need a licence of LingoSmash Enterprise", with where to get one; `--help` and `--version` still answer |
-| some | valid | in force; `--info`: "Set by your organisation (Example s.r.o., licence until 2027-12-31): …" |
-| some | ran out | in force; `--info` and the settings say "the licence ran out on 2027-12-31" |
+| none | any | nothing changes; nobody is asked for a licence |
+| some, without `Server`, or with one that is no LingoSmash server | | stops: "the settings of your organisation need a LingoSmash server with a licence of LingoSmash Enterprise", with where to get one; `--help` and `--version` still answer |
+| some | answers without a licence, or with one that is damaged or signed by nobody known | stops, in the same words |
+| some | answers with a valid licence | in force; `--info` and the window's settings: "Set by your organisation (Example s.r.o., licence until 2027-12-31)" |
+| some | answers with one that ran out | in force; `--info` and the settings say "the licence ran out on 2027-12-31" |
+| some | does not answer | in force; `--info` and the settings say that the licence could not be checked. The window asks again when it next reaches the server |
 
-Nothing of this is sent anywhere, and nothing is logged but the organisation's name and the day.
+Nothing is logged but the organisation's name and the day. A licence is not kept on the computer between starts.
+
+What this does not prevent, and the licence forbids: one organisation's licence put on another's server (it names the
+first), and settings that point at a server that never answers, to have updates switched off for nothing.
 
 ## Weighed and refused
+
+- **The licence as a setting on every computer.** Built first: a text `Licence` beside `Server`. Refused by the owner
+  for one place to install and renew it. What it had over this: settings without a LingoSmash server could be licensed.
 
 - **The settings free, the server paid.** The designer's first advice: the settings as the door to a paid server. The
   owner wants what an organisation sets to be paid from the start; the server's parts join the same licence later.
