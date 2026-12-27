@@ -26,7 +26,7 @@ The READMEs are the documentation, and they are kept true: the root `README.md` 
   of a llama-server. Kotlin's standard library and org.json, nothing else.
 - `server/`: the LingoSmash server, a skeleton: Quarkus and gRPC in front of a llama-server.
 - `proto/`: the gRPC contract between clients and the server; the app compiles it as a client.
-- `ee/`: LingoSmash Enterprise, the paid part: what an organisation sets for its computers and the licence for it,
+- `ee/`: LingoSmash Enterprise, the paid part: what an organisation sets for its computers and the licence its server has for it,
   `eu.hlavki.lingosmash.ee`, a source folder of the app's build. One line of the app names it. Never a private key
   here, in a secret or in a test (`docs/design/enterprise.md`).
 - `site/`: the website, Astro, on GitHub Pages. English is the source of its texts (`site/src/i18n/en.ts`), as

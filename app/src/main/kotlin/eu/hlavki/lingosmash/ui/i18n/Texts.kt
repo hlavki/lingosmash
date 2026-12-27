@@ -175,6 +175,11 @@ interface Texts {
     val setByOrganisation: String
     /** Over the settings where the organisation's licence is over on [day]: what it has set stays in force. */
     fun licenceRanOut(organisation: String, day: String): String
+    /** There as well, while the licence is good through [day]. */
+    fun licensedTo(organisation: String, day: String): String
+    val licenceUnchecked: String
+    /** The last words of a window that cannot start itself again. */
+    val settingsChanged: String
     val translateWith: String
     val aServer: String
     val serverAddress: String

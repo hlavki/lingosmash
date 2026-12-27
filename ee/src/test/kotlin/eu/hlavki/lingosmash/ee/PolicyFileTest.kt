@@ -28,7 +28,7 @@ class PolicyFileTest {
         return file
     }
 
-    private fun read(file: Path, administrator: Int = user) = ManagedSettings.read(PolicyFile(file, administrator)) { LICENSED }
+    private fun read(file: Path, administrator: Int = user) = ManagedSettings.read(PolicyFile(file, administrator)) { { null } }
 
     @Test
     fun `it is read with its strings, numbers and booleans`() {

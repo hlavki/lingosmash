@@ -51,6 +51,7 @@ class UiOptions {
     @Option(names = ["--old-app"], hidden = true)
     var oldApp: Path? = null
 
+    /** Also without the others: a window that starts itself again, once the one before has ended. */
     @Option(names = ["--wait-for-pid"], hidden = true)
     var waitForPid: Long? = null
 

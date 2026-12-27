@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Issues a licence of LingoSmash Enterprise: the text for the setting Licence, on standard output.
+# Issues a licence of LingoSmash Enterprise: the text for the organisation's LingoSmash server (LINGOSMASH_LICENCE), on
+# standard output.
 #
 #   issue-licence.sh --new-key FILE                       makes the key pair, once: the private key into FILE (mode
 #                                                         0600, as openssl makes it), the public one on standard output, to pin in

@@ -34,14 +34,15 @@ fun main(args: Array<String>) {
     val managed = managedSettings(options)
     runUpdateStep(options, managed)?.let { exitProcess(it) }
     val server = serverOf(options, managed)
+    // a window that started this one in its place is still ending
+    options.waitForPid?.let(::waitForEnd)
 
     // A window that is already running takes the request, and this start is done; else this start becomes the
     // window (a smoke test is a window of its own and does neither).
     val instance = if (options.isSmokeTest) null else SingleInstance()
     if (instance != null && handedOver(instance, options)) return
 
-    runWindow(options, managed, server, instance)
-    exitProcess(0)
+    exitProcess(runWindow(options, managed, server, instance))
 }
 
 /** What a native image (the experimental native window) does not set as the JVM does. */
@@ -83,7 +84,7 @@ private fun managedSettings(options: UiOptions): ManagedSettings = try {
     ManagedSettings.ofThisComputer()
 } catch (e: Failure) {
     System.err.println("lingosmash-ui: ${e.message}")
-    if (!options.isSmokeTest && options.smokeTestUpdate == null && options.installUpdate == null) showStartFailure(e.message.orEmpty())
+    if (!options.isSmokeTest && options.smokeTestUpdate == null && options.installUpdate == null) showLastWindow(e.message.orEmpty())
     exitProcess(e.exitCode)
 }
 
@@ -152,8 +153,9 @@ private fun requestOf(word: String): Request = when (word) {
  * This start is the window: starts what the window is made of (the requests it answers, the engine with its
  * model, the tray) and draws it until it is quit. A smoke test takes the model it is given and the defaults,
  * and neither the socket of a running window ([instance] is null) nor, unless it asks, the clipboard and the tray.
+ * Returns the exit code.
  */
-private fun runWindow(options: UiOptions, managed: ManagedSettings, givenServer: ServerAddress?, instance: SingleInstance?) {
+private fun runWindow(options: UiOptions, managed: ManagedSettings, givenServer: ServerAddress?, instance: SingleInstance?): Int {
     NativeLog.verbose = options.verbose
     fun log(message: String) {
         if (options.verbose) System.err.println("lingosmash-ui: $message")
@@ -178,6 +180,13 @@ private fun runWindow(options: UiOptions, managed: ManagedSettings, givenServer:
         ModelStore.removeReplaced(Locations.modelsDir()).forEach { log("removed $it, an earlier version, no longer used") }
     }
     managed.summary?.let { log("set by the organisation: $it") }
+    val licence = try {
+        managed.askForLicence(LlamaServer.keyOf() ?: memory?.keyOf(managed.server))
+    } catch (e: Failure) {
+        System.err.println("lingosmash-ui: ${e.message}")
+        if (!options.isSmokeTest) showLastWindow(e.message.orEmpty())
+        return e.exitCode
+    }
     val server = startServer(givenServer, options, managed, memory)
     val startChoice = startChoice(options, server, memory, ::log)
     val engine = TranslationEngine(
@@ -211,7 +220,9 @@ private fun runWindow(options: UiOptions, managed: ManagedSettings, givenServer:
         smokeTest(engine, file, ::log, checks)
     }
 
-    application {
+    // what the window says once it is gone, and whether that is a failure
+    var last: Pair<String, Boolean>? = null
+    application(exitProcessOnExit = false) {
         TranslatorApp(
             options = options,
             managed = managed,
@@ -222,6 +233,7 @@ private fun runWindow(options: UiOptions, managed: ManagedSettings, givenServer:
             selfUpdate = selfUpdate,
             language = language,
             server = server,
+            licence = licence,
             // The models folder is looked at once, at the start, for models it could do without: only when the
             // window uses one of the catalog's own models, not a llama-server's or a file of the user's, and when what
             // is removed can be downloaded again.
@@ -230,9 +242,17 @@ private fun runWindow(options: UiOptions, managed: ManagedSettings, givenServer:
             trayActions = trayActions,
             popupFrame = popupFrame,
             scale = scale,
+            end = { message, isFailure ->
+                last = message to isFailure
+                requests.trySend(Request.Quit)
+            },
             log = ::log,
         )
     }
+    val (message, isFailure) = last ?: return 0
+    System.err.println("lingosmash-ui: $message")
+    if (!options.isSmokeTest) showLastWindow(message, isFailure)
+    return if (isFailure) 1 else 0
 }
 
 /**

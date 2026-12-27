@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import eu.hlavki.lingosmash.Formality
 import eu.hlavki.lingosmash.KnownModel
+import eu.hlavki.lingosmash.LicensedTo
 import eu.hlavki.lingosmash.ui.i18n.InterfaceLanguage
 import eu.hlavki.lingosmash.ui.i18n.LocalTexts
 import eu.hlavki.lingosmash.ui.i18n.WindowLanguage
@@ -95,14 +96,11 @@ fun SettingsDialog(
         title = { Text(texts.settings) },
         text = {
             Column {
-                menu.ranOut?.let {
-                    Text(
-                        texts.licenceRanOut(it.organisation, "${it.expires}"), Modifier.padding(bottom = 8.dp),
-                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error,
-                    )
-                }
+                val organisation = menu.organisation?.takeIf { it.hasSettings }
+                organisation?.let { LicenceLine(it.licence) }
                 PageTabs(page, menu::showPage)
-                ScrollingPage(page) {
+                // the dialog keeps its height, the line over the pages or not
+                ScrollingPage(page, if (organisation == null) PAGE_HEIGHT else PAGE_HEIGHT - 24.dp) {
                     when (page) {
                         SettingsPage.GENERAL -> GeneralPage(menu, updates, translator, formality, noTerms)
                         SettingsPage.MODELS -> ModelsPage(menu, current, serverModel)
@@ -113,13 +111,29 @@ fun SettingsDialog(
     )
 }
 
+/** Whom what the organisation has set is licensed to and until when, that it ran out, or (null) that nobody could say. */
+@Composable
+private fun LicenceLine(licence: LicensedTo?) {
+    val texts = LocalTexts.current
+    val text = when {
+        licence == null -> texts.licenceUnchecked
+        licence.ranOut() -> texts.licenceRanOut(licence.organisation, "${licence.expires}")
+        else -> texts.licensedTo(licence.organisation, "${licence.expires}")
+    }
+    val isInOrder = licence != null && !licence.ranOut()
+    Text(
+        text, Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.labelMedium,
+        color = if (isInOrder) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+    )
+}
+
 /**
- * A page of the settings, [PAGE_HEIGHT] high, from its top whenever another [page] is shown. One that is longer
+ * A page of the settings, [height] high, from its top whenever another [page] is shown. One that is longer
  * says so ([Scrolling]).
  */
 @Composable
-private fun ScrollingPage(page: SettingsPage, content: @Composable () -> Unit) =
-    Scrolling(remember(page) { ScrollState(0) }, Modifier.height(PAGE_HEIGHT), content = content)
+private fun ScrollingPage(page: SettingsPage, height: Dp, content: @Composable () -> Unit) =
+    Scrolling(remember(page) { ScrollState(0) }, Modifier.height(height), content = content)
 
 /** The pages' names in a row, the one shown underlined in the interaction colour, over a line across the dialog. */
 @Composable

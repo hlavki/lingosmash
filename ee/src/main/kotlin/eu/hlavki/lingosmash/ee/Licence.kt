@@ -11,7 +11,7 @@ import java.util.Base64
 /**
  * A licence of LingoSmash Enterprise, as `issue-licence.sh` prints it: `BASE64URL(payload).BASE64URL(signature)`, the
  * payload JSON with an id, the organisation and the last day, the signature Ed25519 over the payload's bytes. It is
- * checked here, with the public keys below, and nobody is asked.
+ * checked here, with the public keys below: the server that has it gives it to every client, and does not check it.
  */
 object Licence {
     /**
@@ -20,14 +20,13 @@ object Licence {
      */
     val KEYS: List<String> = emptyList()
 
-    /** Whom [text] was issued to, with a signature of one of [keys], as it is on the day [today]; null when it is no licence. */
-    fun check(text: String, keys: List<String> = KEYS, today: LocalDate = LocalDate.now()): LicensedTo? = try {
+    /** Whom [text] was issued to and until when, with a signature of one of [keys]; null when it is no licence. */
+    fun check(text: String, keys: List<String> = KEYS): LicensedTo? = try {
         val parts = text.trim().split('.')
         val (payload, signature) = parts.map(Base64.getUrlDecoder()::decode)
         if (parts.size == 2 && Updates.verified(payload, Base64.getEncoder().encodeToString(signature), keys)) {
             val json = JSONObject(String(payload, Charsets.UTF_8))
-            val expires = LocalDate.parse(json.getString("expires"))
-            LicensedTo(json.getString("organisation"), expires, ranOut = today > expires)
+            LicensedTo(json.getString("organisation"), LocalDate.parse(json.getString("expires")))
         } else {
             null
         }

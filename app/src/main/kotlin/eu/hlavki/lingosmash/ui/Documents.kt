@@ -44,6 +44,9 @@ class Documents(
     private val given = mutableStateListOf<GivenDocument>()
     val all: List<GivenDocument> get() = given
 
+    /** Whether one is being translated, or waits for it. */
+    val isBusy: Boolean get() = given.any { it.state is DocumentState.Translating || it.state == DocumentState.Waiting }
+
     private var worker: Job? = null
 
     /** The document being translated, and its work. */

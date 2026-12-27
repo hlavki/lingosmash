@@ -21,6 +21,9 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -125,6 +128,22 @@ internal class SelfUpdate(
     }
 
     /**
+     * Starts this copy again with [arguments], once this process has ended, and ends the window; false where there is
+     * no launcher to start (a build of the sources), or it does not start.
+     */
+    fun startAgain(arguments: List<String>): Boolean {
+        val command = listOf("${app ?: return false}", "--wait-for-pid", "${ProcessHandle.current().pid()}") + arguments
+        try {
+            Installer.startDetached(command)
+        } catch (e: IOException) {
+            log("cannot start again: ${describe(e)}")
+            return false
+        }
+        quit()
+        return true
+    }
+
+    /**
      * At the window's start. After an update (hop 3: this is the new version, installed) it tells the installer
      * that it came up, and then removes the old version and the download. At a usual start: what an interrupted
      * update left.
@@ -142,6 +161,15 @@ internal class SelfUpdate(
         } else if (updatable && installation != null) {
             Installer.sweep(installation, Locations.updatesDir(), log)
         }
+    }
+}
+
+/** Waits for the process [pid], the window this start takes the place of, to end; not for ever. */
+internal fun waitForEnd(pid: Long, patience: Duration = 60.seconds) {
+    try {
+        ProcessHandle.of(pid).ifPresent { it.onExit().get(patience.inWholeMilliseconds, TimeUnit.MILLISECONDS) }
+    } catch (_: TimeoutException) {
+        // it still runs, and takes the request of this start as of any other
     }
 }
 

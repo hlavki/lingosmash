@@ -1,8 +1,7 @@
 # LingoSmash Enterprise: the paid part, its folder and its licence
 
-Status: built with the licence as a setting on every computer; being rebuilt with the licence on the server, as
-the owner decided on 2026-12-27. Open, and his: no key is pinned, so no licence is valid yet;
-no lawyer has read `ee/LICENSE`; there is no `CONTRIBUTING.md`. The settings an organisation sets
+Status: built, with the licence on the organisation's server as the owner decided on 2026-12-27. Open, and his: no key
+is pinned, so no licence is valid yet; no lawyer has read `ee/LICENSE`; there is no `CONTRIBUTING.md`. The settings an organisation sets
 (`managed-settings.md`, issue #35) were built first as a part of the app under the AGPL, in pull request #40, which the
 owner closed: they become the first thing this part holds.
 
@@ -39,8 +38,8 @@ As simple as it can be: a folder of sources that the app's build takes in, and n
 
 - `ee/`: `LICENSE`, `README.md`, `src/main/kotlin` and `src/test/kotlin`, package `eu.hlavki.lingosmash.ee`. It holds
   `WindowsRegistry`, `MacPreferences`, `PolicyFile` (the three `PolicySource`s) with their hand-written FFM calls,
-  `Licence`, and `OrganisationPolicy`, which reads the settings where the computer keeps them, checks the licence and
-  gives the app a `ManagedSettings`. Their tests are there too.
+  `Licence`, and `OrganisationPolicy`, which reads the settings where the computer keeps them, asks the server for the licence
+  and gives the app a `ManagedSettings`. Their tests are there too.
 - `app/pom.xml` names `../ee/src/main/kotlin` and `../ee/src/test/kotlin` as further source folders. No module, no
   profile, no second build in CI: there is one build, and it has the folder in it.
 - `app/`: `ManagedSettings` (what a setting forbids), the `PolicySource` interface and every refusal stay, under the
@@ -50,7 +49,7 @@ As simple as it can be: a folder of sources that the app's build takes in, and n
 - The native-image metadata of the FFM calls stays where the app's is; `NativeImageMetadataTest` covers both.
 - `.github/workflows/app.yml` runs for `ee/**` as it does for `app/**`, also in the rule of its `changes` job.
 - The root `README.md`, `app/README.md` and `CLAUDE.md` say in one sentence which folder is not under the AGPL, and
-  that the licence is checked on the computer and nothing is asked of anybody.
+  that the licence is checked on the computer and nobody but the organisation's server is asked.
 
 ## The licence
 
@@ -98,7 +97,6 @@ first), and settings that point at a server that never answers, to have updates 
 
 - **The licence as a setting on every computer.** Built first: a text `Licence` beside `Server`. Refused by the owner
   for one place to install and renew it. What it had over this: settings without a LingoSmash server could be licensed.
-
 - **The settings free, the server paid.** The designer's first advice: the settings as the door to a paid server. The
   owner wants what an organisation sets to be paid from the start; the server's parts join the same licence later.
 - **A second, private repository.** Two histories, two CIs and a release that takes from both, for one person. A
@@ -108,29 +106,41 @@ first), and settings that point at a server that never answers, to have updates 
   `ServiceLoader`, a profile and CI building both. Machinery for a build nobody asked for.
 - **A separate enterprise download.** A cleaner licence for the free download, twice the releases, and an
   administrator who must replace the program before trying a key.
-- **Asking a server whether the licence holds.** It would send something from every computer; the program promises
-  that it does not.
+- **Asking a server of the owner's whether the licence holds.** It would send something from every computer to somebody the
+  user did not choose; the program promises that it does not.
 - **Counting computers.** See the payload.
 
 ## Decided when it was built
 
-- **What counts as settings** is what is in force: a value that changes something, or a name this version does not know, which was
-  meant to. `Updates` `1` is the same as not set, so it needs no licence, and `Licence` by itself is none.
-- **A setting that cannot be understood is said first**, and the licence after it: both stop the program.
-- **`ManagedSettings.read` takes the licence as a question**, asked only when something is in force. So the app's side knows that
-  settings have a holder, and nothing of how a licence is checked.
+- **What counts as settings** is what is in force: a value that changes something, or a name this version does not know, which
+  was meant to. `Updates` `1` is the same as not set. `Licence` is a name like any other now.
+- **To read the settings asks nobody; the licence is a question of its own** (`ManagedSettings.askForLicence`), which both programs
+  ask at the start, before they do anything, and with the user's API key. That `Server` is missing or names no LingoSmash
+  server is known without asking. So the app's side knows that settings have a holder, and nothing of how it is checked.
+- **A connection of its own, for 5 s at most.** The question comes before a translation connects, and also where a model
+  here translates. A server that takes longer counts as one that does not answer; `--info` then waits those seconds.
+- **"Does not answer" is every answer without the server's words on itself**: nobody there, a wrong or missing API key, too many
+  requests, a server whose llama-server is away. The user cannot mend those, and must not be stopped by them.
+- **What was answered is not asked again.** A window asks only while it does not know, when its engine reaches the server and
+  once an hour. A renewed licence, or one taken away, counts at the next start: a server started without its variable by mistake must
+  not end every window of a company within the hour.
+- **The message says why as well**, and the address, https://lingosmash.app.
+- **The day is the last one**: a licence until 2027-12-31 runs out on the first of January, by the computer's clock, also in a
+  window that has run since before.
+- **The window's settings have a line over their pages**: whom the licence is for, that it ran out, or that it could not be checked.
+- **A window follows what is set** (`OrganisationWatch`): it reads the settings again once an hour, when a later start asks for
+  the window and when its icon is clicked. When they are not the ones it started with, it starts itself again, over the
+  launcher an update uses, with `--wait-for-pid` so that the new one finds the old one gone. A build without a launcher
+  says so and ends. A document under way is finished first. The text in the window is lost, as with an update.
 - **The one line of the app** is `ManagedSettings.ofThisComputer()`, which both programs call; `OrganisationPolicyTest` counts it.
-- **The message says why as well**: the setting is not there, or it is damaged or signed by nobody known. Then the
-  address, https://lingosmash.app.
-- **The day is the last one**: a licence until 2027-12-31 runs out on the first of January, by the computer's clock.
-- **The window says it over the settings, on every page**, and nowhere else: whoever only translates can do nothing about it.
 - **The signature is checked with `Updates.verified`**, the one place of the app that does it.
 - **`ee/issue-licence.sh --new-key`** makes the pair and prints the public key. It refuses to write into the repository or over a
   key. The tests run the script with a key of their own.
 - **A distribution carries `ee/LICENSE`** as `LICENSE-enterprise.txt`, and its `README.txt` says what it covers.
-- **CI** has no key. It proves on the three systems that settings without a licence stop the programs; what a licence puts in
-  force is tried there only when the owner stores one in the secret `LINGOSMASH_CI_LICENCE`, else the step says that
-  it was left out.
+- **CI** has no key. It proves that settings without a server stop the programs on the three systems, that a server without a
+  licence or with a bad one does on Linux, where a LingoSmash server runs, and that they obey where the server does not answer. A good
+  licence is tried there only when the owner stores one in the secret `LINGOSMASH_CI_LICENCE`, else the step says that it was
+  left out.
 
 ## Limits
 

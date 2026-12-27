@@ -18,7 +18,7 @@ class MacPreferencesTest {
         override fun text(key: String) = forced[key] ?: own[key]
     }
 
-    private fun read(fake: Fake) = ManagedSettings.read(MacPreferences(fake)) { LICENSED }
+    private fun read(fake: Fake) = ManagedSettings.read(MacPreferences(fake)) { { null } }
 
     @Test
     fun `a forced name counts in every case, and one the program does not know is told`() {

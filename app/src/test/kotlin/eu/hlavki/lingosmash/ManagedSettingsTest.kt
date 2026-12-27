@@ -21,11 +21,11 @@ internal class FakePolicy(vararg settings: Pair<String, String>) : PolicySource 
 }
 
 /** A licence the tests need not check. */
-internal val TEST_LICENCE = LicensedTo("Example s.r.o.", LocalDate.of(2027, 12, 31), ranOut = false)
+internal val TEST_LICENCE = LicensedTo("Example s.r.o.", LocalDate.of(2027, 12, 31))
 
 /** The settings of an organisation: read, not understood, and put before what the user gives. */
 class ManagedSettingsTest {
-    private fun read(vararg settings: Pair<String, String>) = ManagedSettings.read(FakePolicy(*settings)) { TEST_LICENCE }
+    private fun read(vararg settings: Pair<String, String>) = ManagedSettings.read(FakePolicy(*settings)) { { TEST_LICENCE } }
 
     private fun refusal(vararg settings: Pair<String, String>): String {
         val failure = assertFailsWith<Failure> { read(*settings) }
@@ -45,14 +45,19 @@ class ManagedSettingsTest {
     }
 
     @Test
-    fun `a licence is asked for only where something is set, and none is a failure`() {
+    fun `a licence is a question only where something is set, and a server nobody can ask a failure`() {
         fun unlicensed(vararg settings: Pair<String, String>) = ManagedSettings.read(FakePolicy(*settings)) { throw Failure("no licence") }
-        assertNull(unlicensed().licence)
-        assertNull(unlicensed("Updates" to "1", "LocalModels" to "1").summary, "1 is the same as not set")
+        assertFalse(unlicensed().isSet)
+        assertNull(unlicensed().askForLicence(null))
+        assertFalse(unlicensed("Updates" to "1", "LocalModels" to "1").isSet, "1 is the same as not set")
         for (set in listOf("Server" to "https://ours", "ModelDownloads" to "0", "Updates" to "0", "Version" to "0.9.0", "Sever" to "x")) {
             assertEquals("no licence", assertFailsWith<Failure>(set.first) { unlicensed(set) }.message)
         }
-        assertEquals("Example s.r.o.", read("Updates" to "0").licence?.organisation)
+        val asked = mutableListOf<String?>()
+        val managed = ManagedSettings.read(FakePolicy("Server" to "grpc://ours", "Updates" to "0")) { server -> { key -> asked += "$server $key"; TEST_LICENCE } }
+        assertEquals(emptyList(), asked, "to read the settings is to ask nobody")
+        assertEquals("Example s.r.o.", managed.askForLicence("secret")?.organisation)
+        assertEquals(listOf<String?>("grpc://ours secret"), asked)
     }
 
     @Test
@@ -89,10 +94,23 @@ class ManagedSettingsTest {
         val managed = read("Server" to "https://ours")
         assertEquals("https://ours", managed.serverUrl(null, null, emptyMap()))
         assertEquals("https://ours", managed.serverUrl("http://other:1", null, emptyMap()))
-        assertEquals("https://ours", managed.serverUrl(null, null, mapOf("LINGOSMASH_SERVER" to "http://other:1", "LINGOSMASH_MODEL" to "x.gguf")))
+        assertEquals("https://ours", managed.serverUrl(null, null, mapOf("LINGOSMASH_SERVER" to "http://other:1")))
         assertTrue(managed.replaces("http://other:1"))
         assertFalse(managed.replaces("https://ours"))
         assertNull(managed.serverUrl(null, "hymt3-7b", emptyMap()), "models here are not forbidden")
+    }
+
+    @Test
+    fun `settings are the same when they set the same, whatever the licence`() {
+        val first = read("Server" to "grpc://ours", "Updates" to "0")
+        assertTrue(first.isSameAs(ManagedSettings.read(FakePolicy("updates" to "0", "Server" to "grpc://ours", "Updates" to "0")) { { null } }))
+        for (other in listOf(read(), read("Server" to "grpc://ours"), read("Server" to "grpc://ours", "Updates" to "0", "Sever" to "x"))) assertFalse(first.isSameAs(other))
+    }
+
+    @Test
+    fun `a licence is good through its last day`() {
+        assertFalse(TEST_LICENCE.ranOut(LocalDate.of(2027, 12, 31)))
+        assertTrue(TEST_LICENCE.ranOut(LocalDate.of(2028, 1, 1)))
     }
 
     @Test

@@ -26,6 +26,8 @@ import androidx.compose.ui.window.TrayState
 import androidx.compose.ui.window.isTraySupported
 import androidx.compose.ui.window.rememberTrayState
 import eu.hlavki.lingosmash.KnownModel
+import eu.hlavki.lingosmash.LicensedTo
+import eu.hlavki.lingosmash.LlamaServer
 import eu.hlavki.lingosmash.Locations
 import eu.hlavki.lingosmash.ManagedSettings
 import eu.hlavki.lingosmash.ModelChoice
@@ -66,6 +68,7 @@ internal sealed interface Request {
  * [memory] is [settings] where the window remembers what is chosen, and null in a smoke test, which starts from
  * the defaults and leaves nothing behind. [managed] is what the organisation has set, which the settings show and do
  * not change. [server] is the one the engine started with, null for this computer.
+ * [licence] is what that server said of the organisation's licence; [end] quits with a last message.
  * [inUse] is the known model the window starts with, when the models
  * folder is to be looked at for what it could do without. [nativeTray] is the tray of the system's own; where
  * there is none, Compose's takes its place. All of it speaks [language], and follows when it changes.
@@ -81,11 +84,13 @@ internal fun ApplicationScope.TranslatorApp(
     selfUpdate: SelfUpdate,
     language: WindowLanguage,
     server: ServerAddress?,
+    licence: LicensedTo?,
     inUse: KnownModel?,
     nativeTray: NativeTray?,
     trayActions: TrayActions,
     popupFrame: PopupFrame,
     scale: Float,
+    end: (message: String, isFailure: Boolean) -> Unit,
     log: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -115,12 +120,8 @@ internal fun ApplicationScope.TranslatorApp(
         updates.askIfNeeded()
     }
 
-    val menu = remember {
-        windowMenu(
-            scope, serverSettings(scope, managed, server, engine, memory, log), managed, engine, settings, memory, language,
-            translator = { currentModel }, log,
-        )
-    }
+    // made below, with the organisation's watch it shows, which asks the documents: they ask the menu only for a document
+    lateinit var menu: WindowMenu
 
     // Compose's tray shows its messages through this; one without that tray shows none
     val composeTray = rememberTrayState()
@@ -138,6 +139,24 @@ internal fun ApplicationScope.TranslatorApp(
         )
     }
 
+    val serverSettings = remember { serverSettings(scope, managed, server, engine, memory, log) }
+    val organisation = remember {
+        OrganisationWatch(
+            managed, licence, key = { LlamaServer.keyOf() ?: serverSettings.key.trim().ifEmpty { null } },
+            isBusy = documents::isBusy, startAgain = selfUpdate::startAgain, end = end, texts = texts, log = log,
+        )
+    }
+    // a smoke test ends before anything could change
+    LaunchedEffect(Unit) { if (!options.isSmokeTest) organisation.watch(isHidden = { !windows.visible }) }
+    // a server that answers the engine now may also say what its licence is
+    LaunchedEffect(state) { if (state is EngineState.Ready) organisation.askAgain() }
+
+    menu = remember {
+        windowMenu(
+            scope, serverSettings, managed, engine, settings, memory, language, organisation,
+            translator = { currentModel }, log,
+        )
+    }
     // the tray of the system's own asks for its words; told when they change
     LaunchedEffect(Unit) { snapshotFlow { language.current }.drop(1).collect { nativeTray?.relabel() } }
 
@@ -154,8 +173,9 @@ internal fun ApplicationScope.TranslatorApp(
     LaunchedEffect(Unit) {
         for (request in requests) {
             when (request) {
-                Request.Show -> windows.show()
-                Request.Clipboard -> windows.translateClipboard()
+                // from a later start or the tray: what the organisation sets may have changed since the window started
+                Request.Show -> if (!organisation.hasChanged()) windows.show()
+                Request.Clipboard -> if (!organisation.hasChanged(listOf("--clipboard"))) windows.translateClipboard()
                 Request.CheckForUpdates -> {
                     // what the check found is said in the window
                     windows.show()
@@ -284,6 +304,7 @@ private fun windowMenu(
     settings: WindowSettings,
     memory: WindowSettings?,
     language: WindowLanguage,
+    organisation: OrganisationWatch,
     translator: () -> TranslatorModel?,
     log: (String) -> Unit,
 ) = WindowMenu(
@@ -315,7 +336,7 @@ private fun windowMenu(
     },
     language = language,
     modelDownloads = managed.modelDownloads,
-    ranOut = managed.licence?.takeIf { it.ranOut },
+    organisation = organisation,
     glossary = glossarySettings(scope, engine, memory, translator, log),
 )
 

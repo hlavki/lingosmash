@@ -7,11 +7,16 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Locale
 
-/** `lingosmash --info`: what the organisation has set for this computer, before anything else; nothing where nothing is. */
-fun printManagedSettings(out: PrintStream, managed: ManagedSettings) {
-    val holder = managed.licence?.let {
-        " (${it.organisation}, ${if (it.ranOut) "the licence ran out on" else "licence until"} ${it.expires})"
-    }.orEmpty()
+/**
+ * `lingosmash --info`: what the organisation has set for this computer, before anything else, and the [licence] its server
+ * told of, null when it did not answer; nothing where nothing is set.
+ */
+fun printManagedSettings(out: PrintStream, managed: ManagedSettings, licence: LicensedTo?) {
+    val holder = when {
+        licence == null -> " (the licence could not be checked)"
+        licence.ranOut() -> " (${licence.organisation}, the licence ran out on ${licence.expires})"
+        else -> " (${licence.organisation}, licence until ${licence.expires})"
+    }
     managed.summary?.let { out.println("Set by your organisation$holder: $it") }
     if (managed.unknown.isNotEmpty()) out.println("Set by your organisation$holder and not known to this version: ${managed.unknown.joinToString()}")
 }
