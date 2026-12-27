@@ -18,6 +18,7 @@ import eu.hlavki.lingosmash.ReleaseAsset
 import eu.hlavki.lingosmash.UpdateCheck
 import eu.hlavki.lingosmash.Verdict
 import eu.hlavki.lingosmash.Version
+import eu.hlavki.lingosmash.ui.i18n.English
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -196,5 +197,25 @@ class ManagedWindowTest {
         )
         updates.checkNow()
         assertEquals("This is LingoSmash 0.9.1. Your organisation has set version 0.9.0, which is not newer.", updates.outcome)
+    }
+
+    /** What a build that never looks for a new version has, as this one: it is no distribution. */
+    private fun noticeOf(managed: ManagedSettings) =
+        SelfUpdate(UiOptions(), managed, log = {}, quit = {}).also { assertFalse(it.active) }.notice(scope, memory) { English }
+
+    @Test
+    fun `the version that is set is shown also by a build that does not look for new ones`() = runComposeUiTest {
+        show(SettingsPage.GENERAL, updates = noticeOf(ManagedSettings(version = Version.parse("0.9.0"))))
+        onNodeWithText("Only 0.9.0").assertExists()
+        onNodeWithText("Set by your organisation").assertExists()
+    }
+
+    @Test
+    fun `updates that are off are shown also by a build that does not look for new versions, and nothing where nothing is set`() = runComposeUiTest {
+        val off = noticeOf(ManagedSettings(updates = false))
+        assertFalse(noticeOf(ManagedSettings.NONE).off)
+        show(SettingsPage.GENERAL, updates = off)
+        onNodeWithText("Set by your organisation").assertExists()
+        onNodeWithText("No").assertExists()
     }
 }

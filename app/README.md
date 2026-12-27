@@ -846,7 +846,7 @@ uses the computer can read these settings, so a server's API key is not among th
 
 **In the window** the settings show what is set as text, with *Set by your organisation* under it: the server's address,
 beside which only the key can be typed; no choice of this computer and no models where none may run; no new versions to
-look for, or the one version. Where models are not downloaded, one that is not here cannot be chosen, and none is offered for removal, since
+look for, or the one version, also in a build that never looks. Where models are not downloaded, one that is not here cannot be chosen, and none is offered for removal, since
 it could not come back. A server that is set is the one the window starts with, whatever was chosen last, and a key that
 was typed for another server is not sent to it. Settings that cannot be understood end the start with a window that says
 why: started from the desktop, nobody sees standard error.
@@ -995,9 +995,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 688 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
+`./mvnw -pl app -am verify` (in the repository root) runs 690 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 554 in 65 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
+which need nothing, and 556 in 65 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eleven languages, the command line and the window's glossary against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need

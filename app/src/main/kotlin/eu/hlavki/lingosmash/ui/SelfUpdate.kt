@@ -99,7 +99,7 @@ internal class SelfUpdate(
             updatedTo = if (options.updateDone != null) current else null,
             failedBefore = options.updateFailed,
             texts = texts,
-            off = updatable && !managed.updates,
+            off = !managed.updates,
             only = managed.version,
         )
     }
