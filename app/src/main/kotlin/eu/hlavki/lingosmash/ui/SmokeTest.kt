@@ -32,6 +32,9 @@ internal fun smokeTest(engine: TranslationEngine, file: Path, log: (String) -> U
         if (checks.isNotEmpty() && checkFailure == null) log("smoke test: ${checks.size} further check(s) passed")
         Files.writeString(file, result + "\n")
         log("smoke test: $result")
+        // As on Quit: the popup may still be translating, and the exit unloads llama.cpp under its threads.
+        engine.close()
+        engine.awaitClosed(5)
         exitProcess(if (result.startsWith("ok: ")) 0 else 1)
     }
 
