@@ -37,7 +37,9 @@ internal object SettingsPart {
 
         val known = relationships.documentElement.elements
         val overrides = types.documentElement.elements.filter { it.localName == "Override" }
-        val related = known.firstOrNull { it.getAttribute("Type").endsWith("/settings") }
+        // one to a place outside the file is to no part of it
+        val (outside, inside) = known.filter { it.getAttribute("Type").endsWith("/settings") }.partition { it.getAttribute("TargetMode") == "External" }
+        val related = inside.firstOrNull()
         val name = if (related != null) nameOf(related.getAttribute("Target"), folder) else {
             // not those of another folder: a document's building blocks have settings of their own
             overrides.filter { it.getAttribute("ContentType") == WORD_SETTINGS }.map { it.getAttribute("PartName").removePrefix("/") }
@@ -48,6 +50,7 @@ internal object SettingsPart {
         // the names of the standard's strict form where the text has them
         val word = main.documentElement.namespaceURI
         if (related == null) {
+            outside.forEach(relationships.documentElement::removeChild)
             val office = if ("purl.oclc.org" in word) "http://purl.oclc.org/ooxml/officeDocument" else "http://schemas.openxmlformats.org/officeDocument/2006"
             relationships.documentElement.add(
                 "Relationship", "Id" to free("settings") { id -> known.any { it.getAttribute("Id") == id } },
