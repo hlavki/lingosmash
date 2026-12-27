@@ -266,10 +266,69 @@ class BilingualDocumentTest {
         assertContains(DocumentFiles.read(taken, "word/_rels/document.xml.rels"), link + relation.format("1", "1"))
         assertEquals("not XML", DocumentFiles.read(taken, "word/settings.xml"))
 
-        // two would be one too many
-        val named = """<Relationship Id="a" Target="elsewhere.xml" Type="x/settings"/>"""
-        assertFalse("word/settings.xml" in names(translate("word/_rels/document.xml.rels" to relationships(named))))
+        // the text names some that are not there, or that the types do not list: these get it, and two would be one too many
+        val settings = """<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:zoom/></w:settings>""".toByteArray()
+        for (target in listOf("own/settings.xml", "/word/own/settings.xml", "../word/./own/settings.xml")) {
+            val named = """<Relationship Id="a" Target="$target" Type="x/settings"/>"""
+            for (there in listOf(arrayOf("word/own/settings.xml" to settings), emptyArray())) {
+                val out = translate("word/_rels/document.xml.rels" to relationships(named), *there)
+                assertEquals(listOf("word/own/settings.xml"), names(out).filter { "settings" in it })
+                assertContains(DocumentFiles.read(out, "word/own/settings.xml"), narrow)
+                assertContains(DocumentFiles.read(out, "[Content_Types].xml"), type.format("").replace("/word/", "/word/own/"))
+                assertEquals(named, DocumentFiles.inside(DocumentFiles.read(out, "word/_rels/document.xml.rels"), "Relationships"))
+            }
+        }
         assertEquals(names(dir.resolve("report.docx")), names(translate("word/_rels/document.xml.rels" to relationships(link), bilingual = false)))
+    }
+
+    @Test
+    fun `settings that the text has no relationship to get one, as Word would pass over them`() {
+        val relation = """Target="settings.xml" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings""""
+        // without a list of relationships, and with one that lacks them
+        val other = """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="settings" Target="styles.xml" Type="x/styles"/></Relationships>"""
+        for (others in listOf(emptyMap(), mapOf("word/_rels/document.xml.rels" to other.toByteArray()))) {
+            val document = TextDocument.open(DocumentFiles.docx(dir, "<w:p>${run("One")}</w:p>", mapOf("settings" to "<w:zoom/>"), others), bilingual = true)
+            val out = dir.resolve("out.docx").also(Files::deleteIfExists).also { translate(document, it) }
+            assertContains(DocumentFiles.read(out, "word/settings.xml"), "<w:zoom/><w:compat><w:doNotExpandShiftReturn/></w:compat>")
+            assertContains(DocumentFiles.read(out, "word/_rels/document.xml.rels"), relation)
+            assertEquals(1, names(out).count { "settings" in it })
+            assertEquals(2, DocumentFiles.read(out, "[Content_Types].xml").split("/word/settings.xml").size, "listed once")
+        }
+        // those of its building blocks are not the document's
+        val document = TextDocument.open(DocumentFiles.docx(dir, "<w:p>${run("One")}</w:p>", mapOf("glossary/settings" to "<w:zoom/>")), bilingual = true)
+        val out = dir.resolve("out.docx").also(Files::deleteIfExists).also { translate(document, it) }
+        assertContains(DocumentFiles.read(out, "word/settings.xml"), "<w:doNotExpandShiftReturn/>")
+        assertFalse("<w:doNotExpandShiftReturn/>" in DocumentFiles.read(out, "word/glossary/settings.xml"))
+    }
+
+    @Test
+    fun `a docx whose types name only a footer has the setting where its main text says`() {
+        val types = """<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>""" +
+                """<Override PartName="/word/footer.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>"""
+        val main = """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="a" Target="word/document.xml" Type="x/officeDocument"/></Relationships>"""
+        val others = mapOf("[Content_Types].xml" to types.toByteArray(), "_rels/.rels" to main.toByteArray())
+        val document = TextDocument.open(DocumentFiles.docx(dir, "<w:p>${run("One")}</w:p>", mapOf("footer" to "<w:p>${run("Two")}</w:p>"), others), bilingual = true)
+        val out = dir.resolve("out.docx").also { translate(document, it) }
+        assertContains(DocumentFiles.read(out, "word/footer.xml"), "«Two»")
+        assertContains(DocumentFiles.read(out, "word/settings.xml"), "<w:doNotExpandShiftReturn/>")
+        assertContains(DocumentFiles.read(out, "word/_rels/document.xml.rels"), """Target="settings.xml"""")
+    }
+
+    private fun translate(document: TextDocument, target: Path) {
+        Answers().translate(document)
+        document.write(target)
+    }
+
+    @Test
+    fun `an odt has no marks of tracked changes left, and the original is the text with them accepted`() {
+        val body = odt(
+            """<text:tracked-changes><text:changed-region text:id="c1"><text:deletion><text:p>not </text:p></text:deletion></text:changed-region>""" +
+                    """<text:changed-region text:id="c2"><text:insertion/></text:changed-region></text:tracked-changes>""" +
+                    """<text:p>Smoking is <text:change text:change-id="c1"/>allowed<text:change-start text:change-id="c2"/> outside<text:change-end text:change-id="c2"/>.</text:p>""",
+            "Smoking is allowed outside." to "Fajčiť sa smie vonku.",
+        )
+        assertEquals("<text:p>Smoking is allowed outside.<text:line-break/>Fajčiť sa smie vonku.</text:p>", body)
+        assertFalse("change" in DocumentFiles.read(translated, "content.xml"))
     }
 
     @Test

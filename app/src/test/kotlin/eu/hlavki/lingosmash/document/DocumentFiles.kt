@@ -17,11 +17,11 @@ object DocumentFiles {
 
     /** A .docx whose body is [body]; [parts] are further parts by name (`footnotes`), each with its content. */
     fun docx(dir: Path, body: String, parts: Map<String, String> = emptyMap(), others: Map<String, ByteArray> = emptyMap()): Path {
-        val types = parts.keys.joinToString("") { """<Override PartName="/word/$it.xml" ContentType="$TYPE.${it.trimEnd { c -> c.isDigit() }}+xml"/>""" }
+        val types = parts.keys.joinToString("") { """<Override PartName="/word/$it.xml" ContentType="$TYPE.${it.substringAfterLast('/').trimEnd { c -> c.isDigit() }}+xml"/>""" }
         val entries = mapOf(
             "[Content_Types].xml" to """<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="$TYPE.document.main+xml"/>$types</Types>""".toByteArray(),
             "word/document.xml" to """<w:document $W><w:body>$body</w:body></w:document>""".toByteArray(),
-        ) + parts.map { (name, xml) -> "word/$name.xml" to (if (name == "settings") "settings" else "part").let { """<w:$it $W>$xml</w:$it>""" }.toByteArray() } + others
+        ) + parts.map { (name, xml) -> "word/$name.xml" to (if (name.endsWith("settings")) "settings" else "part").let { """<w:$it $W>$xml</w:$it>""" }.toByteArray() } + others
         return zip(dir.resolve("report.docx"), entries)
     }
 

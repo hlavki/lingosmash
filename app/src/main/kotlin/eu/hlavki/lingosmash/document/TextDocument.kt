@@ -180,7 +180,7 @@ class TextDocument private constructor(
         }
     }
 
-    /** Writes the parts that the file did not have ([MissingSettings]): their names are not among [names]. */
+    /** Writes the parts that the file did not have ([SettingsPart]): their names are not among [names]. */
     private fun ZipOutputStream.addPartsBeside(names: Set<String>) {
         for ((name, part) in parts) if (name !in names) {
             putNextEntry(ZipEntry(name))
@@ -197,9 +197,6 @@ class TextDocument private constructor(
 
         private val WORD_MAIN = Regex(""".*\.main\+xml""")
 
-        /** Changed only where a translation follows its original ([DocumentFormat.leaveBrokenLinesNarrow]). */
-        private val WORD_SETTINGS = Regex(""".*wordprocessingml\.settings\+xml""")
-
         /**
          * Reads [file], which has at least one text; a [Failure] says why it is no document this program can translate.
          * [bilingual]: its translation keeps the original, each paragraph with its translation on a new line.
@@ -213,7 +210,7 @@ class TextDocument private constructor(
                 if (PdfLines.isPdf(file)) {
                     val made = WordFile.of(PdfParagraphs.of(PdfLines.read(file)))
                     val text = Xml.parse(made.getValue(WordFile.TEXT))
-                    val settings = if (bilingual) MissingSettings.ofWord(WordFile.TEXT, text, made.keys) { Xml.parse(made.getValue(it)) } else emptyMap()
+                    val settings = if (bilingual) SettingsPart.ofWord(WordFile.TEXT, text, made.keys) { Xml.parse(made.getValue(it)) } else emptyMap()
                     return TextDocument(file, WordFormat, mapOf(WordFile.TEXT to text) + settings, made, bilingual)
                 }
                 ZipFile(file.toFile()).use { zip ->
@@ -223,21 +220,19 @@ class TextDocument private constructor(
                         if ("encryption-data" in manifest) throw protected(file)
                         // the text, and the headers and footers, which are part of the page styles
                         val parts = zip.parse(listOfNotNull("content.xml", "styles.xml", "settings.xml".takeIf { bilingual }), file)
-                        val settings = if (bilingual && "settings.xml" !in parts) MissingSettings.ofOpenDocument(parts.values.first(), manifest) else emptyMap()
+                        val settings = if (bilingual && "settings.xml" !in parts) SettingsPart.ofOpenDocument(parts.values.first(), manifest) else emptyMap()
                         return TextDocument(file, OpenDocumentFormat, parts + settings, bilingual = bilingual)
                     }
-                    val types = zip.getEntry(MissingSettings.TYPES)?.let { Xml.parse(zip.read(it)) }
+                    val types = zip.getEntry(SettingsPart.TYPES)?.let { Xml.parse(zip.read(it)) }
                     fun named(type: Regex) = types?.documentElement?.elements.orEmpty()
                         .filter { it.localName == "Override" && type.matches(it.getAttribute("ContentType")) }
                         .map { it.getAttribute("PartName").removePrefix("/") }
                     val texts = named(WORD_PARTS)
                     if (texts.isEmpty()) throw notADocument(file)
-                    val names = if (bilingual) texts + named(WORD_SETTINGS) else texts
-                    val parts = zip.parse(names, file)
-                    val main = named(WORD_MAIN).firstOrNull(parts::containsKey)
-                    val settings = if (bilingual && names == texts && main != null) {
-                        MissingSettings.ofWord(main, parts.getValue(main), zip.names) { Xml.parse(zip.read(zip.getEntry(it))) }
-                    } else emptyMap()
+                    val parts = zip.parse(texts, file)
+                    fun part(name: String) = parts[name] ?: Xml.parse(zip.read(zip.getEntry(name)))
+                    val main = if (bilingual) named(WORD_MAIN).firstOrNull(parts::containsKey) ?: SettingsPart.mainText(zip.names, ::part) else null
+                    val settings = if (main != null) SettingsPart.ofWord(main, part(main), zip.names, ::part) else emptyMap()
                     return TextDocument(file, WordFormat, parts + settings, bilingual = bilingual)
                 }
             } catch (_: ZipException) {
