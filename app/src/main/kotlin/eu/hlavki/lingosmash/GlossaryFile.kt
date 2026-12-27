@@ -1,12 +1,13 @@
 package eu.hlavki.lingosmash
 
 import java.io.IOException
+import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.file.Files
 import java.nio.file.Path
 
 /** The most bytes a glossary may have: a hundred thousand terms fit, and a film chosen by mistake is not read whole. */
-private const val MAX_BYTES = 10_000_000L
+private const val MAX_BYTES = 10_000_000
 
 /**
  * The file of `--glossary`, or of the window's settings: a term, a tab and its translation on every line, as a
@@ -18,9 +19,11 @@ object GlossaryFile {
     fun read(file: Path): Glossary {
         if (Files.notExists(file)) throw Failure("no such file: $file")
         val text = try {
-            if (Files.size(file) > MAX_BYTES) throw Failure("$file is no glossary: it has more than ${MAX_BYTES / 1_000_000} MB")
+            // no more than that is read, whatever size the file says it has: a device has none
+            val bytes = Files.newInputStream(file).use { it.readNBytes(MAX_BYTES + 1) }
+            if (bytes.size > MAX_BYTES) throw Failure("$file is no glossary: it has more than ${MAX_BYTES / 1_000_000} MB")
             // refuses what is not UTF-8; without the byte order mark that Windows programs put at the start
-            Files.readString(file).removePrefix("\uFEFF")
+            Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString().removePrefix("\uFEFF")
         } catch (_: CharacterCodingException) {
             throw Failure("$file is not UTF-8 text: save it as text with tabs, in UTF-8")
         } catch (e: IOException) {

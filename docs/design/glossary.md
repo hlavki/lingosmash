@@ -86,7 +86,7 @@ the terms too. It does not see the first answer.
 
 **One file, in the settings** (*General*, under the form of address), chosen in the system's dialog and taken away with the cross
 beside its name. The dialog shows every file: programs save two columns as `.tsv`, `.txt` or `.csv`. So a film can be chosen by
-mistake, and a file of more than 10 MB is refused unread. The preferences keep the path, never a term.
+mistake, and more than 10 MB are not read. The preferences keep the path, never a term.
 
 **A file is read when it is chosen**, and one that is no glossary is refused there, in `GlossaryFile`'s words, by the number of
 its line. The one in use stays, as with a server that does not answer.
