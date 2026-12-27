@@ -5,7 +5,8 @@ import Base from '../layouts/Base.astro';
 import Icon from './Icon.astro';
 import Diagrams from './Diagrams.astro';
 import { textsOf, fill } from '../i18n';
-import type { Code } from '../i18n/languages';
+import { pathOf, type Code } from '../i18n/languages';
+import { email } from '../links';
 // the screenshots of the repository's README, their only copy (ScreenshotTest draws them)
 import windowLight from '../../../docs/screenshots/window-light.png';
 import windowDark from '../../../docs/screenshots/window-dark.png';
@@ -21,7 +22,6 @@ const t = textsOf(code);
 
 const repo = 'https://github.com/hlavki/lingosmash';
 const releases = `${repo}/releases`;
-const email = 'miso@hlavki.eu';
 const coffee = 'https://buymeacoffee.com/hlavki';
 const serverImage = 'ghcr.io/hlavki/lingosmash-server';
 const download = (file: string) => `${releases}/latest/download/${file}`;
@@ -147,6 +147,7 @@ lingosmash-ui --server grpc://your-server:8070</code></pre>
           <p class="note" set:html={fill(t.server.api.note, { readme: `<a href="${repo}/blob/main/server/README.md">server/README.md</a>` })} />
         </li>
       </ol>
+      <p class="actions centred"><a class="button secondary" href={pathOf(code, 'enterprise')}>{t.nav.companies}</a></p>
     </div>
   </section>
 

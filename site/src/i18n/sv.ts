@@ -13,6 +13,7 @@ const sv: Texts = {
     modes: 'Så fungerar det',
     features: 'Funktioner',
     server: 'Server',
+    companies: 'För företag',
     download: 'Ladda ner',
     contact: 'Kontakt',
     coffee: 'Bjud på kaffe',
@@ -146,6 +147,62 @@ const sv: Texts = {
     text: 'Skriv till mig på {email}, eller öppna ett ärende på GitHub. LingoSmash är fri programvara under GNU AGPL.',
     email: 'Skicka ett mejl',
     issue: 'Öppna ett ärende',
+  },
+  enterprise: {
+    meta: {
+      title: 'LingoSmash för företag',
+      description: 'Översättning som stannar i ditt nätverk: en egen server översätter åt alla datorer, och du ställer in en gång hur LingoSmash fungerar på dem.',
+    },
+    hero: {
+      title: 'Översättning som stannar i ditt nätverk',
+      lead: 'Dina medarbetare översätter med LingoSmash, och en egen server gör jobbet. Texterna skickas till den servern och ingen annanstans.',
+      write: 'Skriv till mig',
+      how: 'Så går det till',
+    },
+    how: {
+      title: 'Så går det till',
+      steps: [
+        '<strong>Kör en server.</strong> En dator med grafikkort kör modellen i <code>llama-server</code> från llama.cpp. Framför den står LingoSmash-servern med API-nycklar, en gräns för antalet anrop, hälsokontroller och mätvärden. Båda är fri programvara.',
+        '<strong>Installera appen.</strong> Samma nedladdning som för alla andra, för Windows, macOS och Linux. Inget konto, ingen inloggning.',
+        '<strong>Ställ in den en gång för alla datorer.</strong> Med Group Policy eller Intune i Windows, en konfigurationsprofil i macOS, en fil i <code>/etc</code> på Linux: adressen till din server och vad appen får göra.',
+      ],
+      note: 'Fönstret visar vad du har ställt in, och användarna kan inte ändra det.',
+    },
+    settings: {
+      title: 'Det här kan du ställa in',
+      items: [
+        {
+          title: 'Din server',
+          text: 'Alla datorer översätter med den.',
+        },
+        {
+          title: 'Inga modeller på datorerna',
+          text: 'Ingen modell körs lokalt, och inget på 1,3–7,3 GB laddas ner.',
+        },
+        {
+          title: 'Inga nedladdningar av modeller',
+          text: 'En modell som redan finns körs, men ingen ny laddas ner.',
+        },
+        {
+          title: 'Uppdateringar i din egen takt',
+          text: 'Inga uppdateringar alls, eller bara den version du har provat.',
+        },
+      ],
+    },
+    price: {
+      title: 'Vad som är gratis och vad som kostar',
+      free: 'Appen och servern är fri programvara under GNU AGPL, för företag precis som för alla andra: du kan köra en server och ansluta varje app till den för hand, utan kostnad.',
+      paid: 'Att ställa in alla datorer på en gång är LingoSmash Enterprise, den del som kostar: en prenumeration för din organisation. Licensen är en rad text på din server, och datorerna behöver ingen. Källkoden finns i samma kodförråd, öppen att läsa.',
+      note: 'För att prova får du en licens på trettio dagar.',
+    },
+    limits: {
+      title: 'Vad det inte gör',
+      text: 'I LingoSmash gäller bara det du har ställt in. Det hindrar ingen från att använda en annan översättare, och det övervakar inte vad folk översätter.',
+    },
+    contact: {
+      title: 'Be om en provlicens eller ett pris',
+      text: 'Skriv till mig på {email}: hur många datorer, vilka system och om du har en server med grafikkort. Jag svarar själv.',
+    },
   },
   footer: {
     runsOn: 'LingoSmash bygger på {llama} (MIT). Modeller: Hy-MT3 (Apache-2.0), TranslateGemma (Gemma Terms of Use).',

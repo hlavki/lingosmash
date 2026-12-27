@@ -13,6 +13,7 @@ const de: Texts = {
     modes: 'So läuft es',
     features: 'Funktionen',
     server: 'Server',
+    companies: 'Für Unternehmen',
     download: 'Download',
     contact: 'Kontakt',
     coffee: 'Kaffee spendieren',
@@ -146,6 +147,62 @@ const de: Texts = {
     text: 'Schreib mir an {email} oder eröffne ein Issue auf GitHub. LingoSmash ist freie Software unter der GNU AGPL.',
     email: 'E-Mail schreiben',
     issue: 'Issue eröffnen',
+  },
+  enterprise: {
+    meta: {
+      title: 'LingoSmash für Unternehmen',
+      description: 'Übersetzen, ohne dass Texte dein Netzwerk verlassen: Ein eigener Server übersetzt für alle Computer, und du legst einmal fest, wie LingoSmash auf ihnen arbeitet.',
+    },
+    hero: {
+      title: 'Übersetzungen, die in deinem Netzwerk bleiben',
+      lead: 'Deine Leute übersetzen mit LingoSmash, die Arbeit macht ein Server, der dir gehört. Die Texte gehen an diesen Server und sonst nirgendwohin.',
+      write: 'Schreib mir',
+      how: 'So funktioniert es',
+    },
+    how: {
+      title: 'So funktioniert es',
+      steps: [
+        '<strong>Richte einen Server ein.</strong> Auf einem Computer mit Grafikkarte läuft das Modell im <code>llama-server</code> von llama.cpp. Davor steht der LingoSmash-Server mit API-Schlüsseln, einer Begrenzung der Anfragen, Health-Checks und Metriken. Beides ist freie Software.',
+        '<strong>Installiere die App.</strong> Derselbe Download wie für alle, für Windows, macOS und Linux. Kein Konto, keine Anmeldung.',
+        '<strong>Stell sie einmal für alle Computer ein.</strong> Unter Windows mit Group Policy oder Intune, unter macOS mit einem Konfigurationsprofil, unter Linux mit einer Datei in <code>/etc</code>: die Adresse deines Servers und was die App darf.',
+      ],
+      note: 'Das Fenster zeigt, was du festgelegt hast. Die Benutzer können es nicht ändern.',
+    },
+    settings: {
+      title: 'Was du festlegen kannst',
+      items: [
+        {
+          title: 'Dein Server',
+          text: 'Alle Computer übersetzen mit ihm.',
+        },
+        {
+          title: 'Keine Modelle auf den Computern',
+          text: 'Lokal läuft kein Modell, und es werden keine 1,3 bis 7,3 GB heruntergeladen.',
+        },
+        {
+          title: 'Keine Modell-Downloads',
+          text: 'Ein vorhandenes Modell läuft, ein neues wird nicht heruntergeladen.',
+        },
+        {
+          title: 'Updates in deinem Tempo',
+          text: 'Gar keine Updates oder nur die Version, die du ausprobiert hast.',
+        },
+      ],
+    },
+    price: {
+      title: 'Was kostenlos ist und was kostet',
+      free: 'Die App und der Server sind freie Software unter der GNU AGPL, für Unternehmen wie für alle anderen: Du kannst einen Server betreiben und jede App von Hand mit ihm verbinden, ohne etwas zu bezahlen.',
+      paid: 'Alle Computer auf einmal einzustellen, das ist LingoSmash Enterprise, der kostenpflichtige Teil: ein Abonnement für deine Organisation. Die Lizenz ist eine Zeile Text auf deinem Server, die Computer brauchen keine. Der Quellcode liegt offen lesbar im selben Repository.',
+      note: 'Zum Testen gibt es eine Lizenz für dreißig Tage.',
+    },
+    limits: {
+      title: 'Was es nicht tut',
+      text: 'In LingoSmash gilt nur noch, was du festgelegt hast. Es hindert niemanden daran, einen anderen Übersetzer zu benutzen, und es überwacht nicht, was die Leute übersetzen.',
+    },
+    contact: {
+      title: 'Frag nach einer Testlizenz oder einem Preis',
+      text: 'Schreib mir an {email}: wie viele Computer, welche Systeme und ob du einen Server mit Grafikkarte hast. Ich antworte persönlich.',
+    },
   },
   footer: {
     runsOn: 'LingoSmash läuft mit {llama} (MIT). Modelle: Hy-MT3 (Apache-2.0), TranslateGemma (Gemma Terms of Use).',

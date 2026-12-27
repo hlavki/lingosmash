@@ -9,19 +9,22 @@ import Logo from '../../../branding/logo.svg';
 import symbol from '../../../branding/symbol.svg';
 import Icon from '../components/Icon.astro';
 import { fill, textsOf } from '../i18n';
-import { defaultCode, language, languages, pathOf, type Code } from '../i18n/languages';
+import { defaultCode, language, languages, pathOf, type Code, type Page } from '../i18n/languages';
+import { email } from '../links';
 
 interface Props {
   /** The page's language. */
   code: Code;
+  /** Which page it is, for the links to it in the other languages. */
+  page?: Page;
   title: string;
   description: string;
   /** The picture of a link preview (Product Hunt, chats, social networks): an image imported in the page. */
   image?: { src: string; width: number; height: number };
 }
-const { code, title, description, image } = Astro.props;
+const { code, page = 'home', title, description, image } = Astro.props;
 const t = textsOf(code);
-const canonical = new URL(pathOf(code), Astro.site);
+const canonical = new URL(pathOf(code, page), Astro.site);
 const imageUrl = image ? new URL(image.src, Astro.site).toString() : undefined;
 const home = pathOf(code);
 const repo = 'https://github.com/hlavki/lingosmash';
@@ -38,8 +41,8 @@ const paths = Object.fromEntries(languages.map((it) => [it.code, pathOf(it.code)
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    {languages.map((it) => <link rel="alternate" hreflang={it.lang} href={new URL(pathOf(it.code), Astro.site)} />)}
-    <link rel="alternate" hreflang="x-default" href={new URL(pathOf(defaultCode), Astro.site)} />
+    {languages.map((it) => <link rel="alternate" hreflang={it.lang} href={new URL(pathOf(it.code, page), Astro.site)} />)}
+    <link rel="alternate" hreflang="x-default" href={new URL(pathOf(defaultCode, page), Astro.site)} />
     <meta name="google-site-verification" content="Qps2hsi8j_HLeOXVEWyYbBpukQxfp8cX7s3lDgfG7pE" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="LingoSmash" />
@@ -63,7 +66,7 @@ const paths = Object.fromEntries(languages.map((it) => [it.code, pathOf(it.code)
         dark.addEventListener('change', apply);
       })();
     </script>
-    {code === defaultCode && (
+    {code === defaultCode && page === 'home' && (
       <script is:inline define:vars={{ wanted, paths, fallback: defaultCode }}>
         // The root page: the first visit goes on to the page in the first language the browser asks for that the
         // site has; a language once chosen in the switcher wins, English too. A page's own address, /de/, is never
@@ -100,7 +103,7 @@ const paths = Object.fromEntries(languages.map((it) => [it.code, pathOf(it.code)
             <ul>
               {languages.map((it) => (
                 <li>
-                  <a href={pathOf(it.code)} hreflang={it.lang} lang={it.lang} data-language={it.code}
+                  <a href={pathOf(it.code, page)} hreflang={it.lang} lang={it.lang} data-language={it.code}
                     aria-current={it.code === code ? 'page' : undefined}>{it.name}</a>
                 </li>
               ))}
@@ -115,7 +118,7 @@ const paths = Object.fromEntries(languages.map((it) => [it.code, pathOf(it.code)
     <footer class="bottom">
       <div class="wrap">
         <p set:html={fill(t.footer.runsOn, { llama: '<a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a>' })} />
-        <p><Fragment set:html={fill(t.footer.licence, { agpl: `<a href="${repo}/blob/main/LICENSE">GNU AGPL v3</a>` })} /> · <a href={repo}>github.com/hlavki/lingosmash</a> · <a href="mailto:miso@hlavki.eu">miso@hlavki.eu</a> · <a href={coffee}>{t.nav.coffee}</a></p>
+        <p><Fragment set:html={fill(t.footer.licence, { agpl: `<a href="${repo}/blob/main/LICENSE">GNU AGPL v3</a>` })} /> · <a href={pathOf(code, 'enterprise')}>{t.nav.companies}</a> · <a href={repo}>github.com/hlavki/lingosmash</a> · <a href={`mailto:${email}`}>{email}</a> · <a href={coffee}>{t.nav.coffee}</a></p>
       </div>
     </footer>
     <script is:inline>

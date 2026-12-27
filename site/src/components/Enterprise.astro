@@ -1,0 +1,87 @@
+---
+// The page for companies, in one of the site's languages: its texts come from ../i18n. What it says of the settings and
+// the licence is in ../../../ee/README.md and ../../../app/README.md ("Settings an organisation sets").
+import Base from '../layouts/Base.astro';
+import Icon from './Icon.astro';
+import Diagrams from './Diagrams.astro';
+import { textsOf, fill } from '../i18n';
+import type { Code } from '../i18n/languages';
+import { email } from '../links';
+import windowLight from '../../../docs/screenshots/window-light.png';
+
+interface Props {
+  code: Code;
+}
+const { code } = Astro.props;
+const texts = textsOf(code);
+const t = texts.enterprise;
+
+const icons = ['server', 'chip', 'download', 'refresh'] as const;
+const settings = t.settings.items.map((item, i) => ({ ...item, icon: icons[i] }));
+---
+<Base code={code} page="enterprise" title={t.meta.title} description={t.meta.description} image={windowLight}>
+  <section class="hero">
+    <div class="wrap">
+      <h1>{t.hero.title}</h1>
+      <p class="lead">{t.hero.lead}</p>
+      <p class="actions">
+        <a class="button primary" href={`mailto:${email}`}>{t.hero.write}</a>
+        <a class="button secondary" href="#how">{t.hero.how}</a>
+      </p>
+    </div>
+  </section>
+
+  <section id="how" class="band">
+    <div class="wrap copy-grid">
+      <div>
+        <h2>{t.how.title}</h2>
+        <ol class="steps">
+          {t.how.steps.map((step) => <li set:html={step} />)}
+        </ol>
+        <p class="note">{t.how.note}</p>
+      </div>
+      <Diagrams kind="server" texts={texts.diagrams} />
+    </div>
+  </section>
+
+  <section id="settings">
+    <div class="wrap">
+      <h2>{t.settings.title}</h2>
+      <div class="features pairs">
+        {settings.map((setting) => (
+          <article class="feature">
+            <span class="feature-icon"><Icon name={setting.icon} /></span>
+            <h3>{setting.title}</h3>
+            <p>{setting.text}</p>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section id="price" class="band">
+    <div class="wrap prose">
+      <h2>{t.price.title}</h2>
+      <p>{t.price.free}</p>
+      <p>{t.price.paid}</p>
+      <p class="note">{t.price.note}</p>
+    </div>
+  </section>
+
+  <section id="limits">
+    <div class="wrap prose">
+      <h2>{t.limits.title}</h2>
+      <p>{t.limits.text}</p>
+    </div>
+  </section>
+
+  <section id="contact" class="wrap">
+    <div class="support">
+      <div>
+        <h2>{t.contact.title}</h2>
+        <p set:html={fill(t.contact.text, { email: `<a href="mailto:${email}">${email}</a>` })} />
+      </div>
+      <a class="button primary" href={`mailto:${email}`}>{texts.contact.email}</a>
+    </div>
+  </section>
+</Base>
