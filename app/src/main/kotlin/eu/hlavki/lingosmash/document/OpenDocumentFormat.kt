@@ -83,6 +83,7 @@ object OpenDocumentFormat : DocumentFormat {
         put(paragraph, inlines)
     }
 
+    /** No tracked change is in [paragraph] any more: [acceptChanges] took them all out when the file was opened. */
     override fun append(paragraph: Element, translation: List<Inline>) {
         val line = lineAfterOriginal(translation, ::again)
         if (line.isNotEmpty()) put(paragraph, listOf(Words("\n", formatOf(emptyList()))) + line)
