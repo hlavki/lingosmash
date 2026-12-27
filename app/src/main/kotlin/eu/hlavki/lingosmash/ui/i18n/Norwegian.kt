@@ -54,6 +54,7 @@ object Norwegian : Texts {
     override fun notWhollyTranslated(paragraphs: Int) = "$paragraphs avsnitt er ikke fullstendig oversatt"
     override val open = "Åpne"
     override val showInFolder = "Vis i mappe"
+    override val notTranslated = "Kunne ikke oversettes. Vinduet viser hvorfor."
     override val tryAgain = "Prøv igjen"
     override fun takeOffList(name: String) = "Fjern $name fra listen"
 

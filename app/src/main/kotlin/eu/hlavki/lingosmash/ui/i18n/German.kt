@@ -56,6 +56,7 @@ object German : Texts {
         "$paragraphs ${if (paragraphs == 1) "Absatz ist" else "Absätze sind"} nicht vollständig übersetzt"
     override val open = "Öffnen"
     override val showInFolder = "Im Ordner anzeigen"
+    override val notTranslated = "Konnte nicht übersetzt werden. Das Fenster zeigt den Grund."
     override val tryAgain = "Erneut versuchen"
     override fun takeOffList(name: String) = "$name aus der Liste entfernen"
 

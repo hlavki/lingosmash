@@ -78,6 +78,8 @@ interface Texts {
     fun notWhollyTranslated(paragraphs: Int): String
     val open: String
     val showInFolder: String
+    /** Of a document, in the desktop's message about it. */
+    val notTranslated: String
     val tryAgain: String
     fun takeOffList(name: String): String
 

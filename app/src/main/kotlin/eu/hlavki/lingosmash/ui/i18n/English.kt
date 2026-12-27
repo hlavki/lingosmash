@@ -50,6 +50,7 @@ object English : Texts {
         "$paragraphs ${if (paragraphs == 1) "paragraph is" else "paragraphs are"} not fully translated"
     override val open = "Open"
     override val showInFolder = "Show in folder"
+    override val notTranslated = "Could not be translated. The window says why."
     override val tryAgain = "Try again"
     override fun takeOffList(name: String) = "Take $name off the list"
 

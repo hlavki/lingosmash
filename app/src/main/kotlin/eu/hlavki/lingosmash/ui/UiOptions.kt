@@ -40,7 +40,7 @@ class UiOptions {
     @Option(names = ["--smoke-test-double-copy"], hidden = true)
     var smokeTestDoubleCopy = false
 
-    /** For the builds: the smoke test also starts the system's own tray and clicks its icon. */
+    /** For the builds: the smoke test also starts the system's own tray, has it show a message and clicks its icon. */
     @Option(names = ["--smoke-test-tray"], hidden = true)
     var smokeTestTray = false
 

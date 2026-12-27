@@ -63,6 +63,7 @@ object French : Texts {
         "$paragraphs ${if (paragraphs <= 1) "paragraphe n’est pas entièrement traduit" else "paragraphes ne sont pas entièrement traduits"}"
     override val open = "Ouvrir"
     override val showInFolder = "Afficher dans le dossier"
+    override val notTranslated = "La traduction a échoué. La fenêtre indique pourquoi."
     override val tryAgain = "Réessayer"
     override fun takeOffList(name: String) = "Retirer $name de la liste"
 
