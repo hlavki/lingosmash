@@ -61,6 +61,7 @@ download, llama-server, a paragraph too long; the message says which and what to
 | `-t`, `--to LANG` | Target language: a code (`sk`, `de`, `pt-BR`) or an English name (`Slovak`). Default: the language of the locale when the model supports it, otherwise `en` |
 | `-f`, `--from LANG` | Source language. TranslateGemma needs it. Hy-MT3 detects the source itself; given one, it reads the text by it (see "How translations are made") |
 | `-d`, `--document FILE` | Translate a document, `.docx`, `.odt` or `.pdf`, into a new file next to it, named after the language (`report.sk.docx`); a `.pdf` becomes a `.docx` with its text; see "Documents" |
+| `--bilingual` | Keep the original in the translation of `--document`: each paragraph, then its translation on a new line, in `report.sk.bilingual.docx`; see "Documents" |
 | `-o`, `--output FILE` | Where the translation of `--document` goes. An existing file is not replaced |
 | `--glossary FILE` | Use the terms of FILE in the translation, of a text or a document: a term, a tab and its translation on every line. Hy-MT3 only, here or on a llama-server; see "Glossary" |
 | `-m`, `--model MODEL` | `hymt3-7b` (the default), `hymt3-1.8b`, `translategemma-4b` or `translategemma-12b`, downloaded on first use (see "Models"); or a GGUF file. Default: `$LINGOSMASH_MODEL`, else `hymt3-7b` |
@@ -366,6 +367,14 @@ for it. The reasons and what is still open are in `../docs/design/documents.md`,
 - **On a LingoSmash server** (`--server grpc://...`) the texts go with their formats as numbers, up to 20,000 characters in
   a request (`TranslateDocument` in `../proto`), and the server translates several at the same time. The document itself
   stays here. A server that is busy, or stops and starts again, is asked once more for the texts that have no answer yet.
+- **The original with its translation** (`--bilingual`, `report.sk.bilingual.docx`): each paragraph keeps what it has, and
+  the translation follows in the same paragraph after a line break (`DocumentFormat.append`). What the file can have only
+  once stays with the original alone: a picture, a footnote's number, a bookmark, a comment. A field that shows something
+  (a page number, a reference) is a field in both lines; one that counts (`SEQ`, the number of a figure) or belongs to a
+  form or another program is plain text in the second, or the next figure would be 3 instead of 2. Tabs are repeated, so
+  an entry of a table of contents is whole in both lines. Tracked changes are accepted in the original as well. A
+  paragraph with nothing to translate, and one whose translation is the text itself (a name), stays single. The document's settings are changed in one point, only here: a line that ends in a line break is not
+  spread over a justified paragraph's width. LibreOffice follows that in both formats; Word was not there to try it.
 - **Refused at the start**: a file with a password, the old `.doc`, a translation that exists already. The translation is written when it is whole. A `DOCTYPE` is refused too, because it could name other files.
 - **Time**: a page of 21 texts, 4 of them with formatting inside, took 50 to 60 s on the integrated GPU, the model's start
   included. With Hy-MT3 1.8B it took 17 s through a llama-server and 11.5 s through a LingoSmash server with four slots in front of
@@ -901,9 +910,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 611 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
+`./mvnw -pl app -am verify` (in the repository root) runs 629 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 477 in 59 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
+which need nothing, and 495 in 60 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line and the window's glossary against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
@@ -986,13 +995,14 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
 - Documents: one under way does not survive the program's end, and a click on the tray's message of a finished one does
   not open it. Text in charts, SmartArt and comments stays
   as it is, and the proofing language is not changed. The translations were not opened in Word. A PDF is not
-  translated into a PDF, and a scan not at all (no text recognition).
+  translated into a PDF, and a scan not at all (no text recognition). With the original kept, a formula in an `.odt` is
+  in the original's line alone, and a paragraph has one direction: Arabic beside Slovak has its full stops on the wrong side.
 - A glossary: not on a LingoSmash server, not with TranslateGemma; the popup does not say when it is not used. One file at a time, for one direction, and
   no way to say "never translate" but a term that is its own translation. Tried from English into Slovak and German and from
   Slovak into English, with a few terms and not with hundreds.
 - Greedy decoding only, no sampling options; the token limit is the only guard against a model that loops.
 - A paragraph that is too long is refused, not split. Of Markdown only code blocks and quotes are known to the
-  program; the rest is the model's to keep. No rich text from the clipboard, no parallel paragraphs.
+  program; the rest is the model's to keep. No rich text from the clipboard, and a typed text is not shown paragraph against paragraph.
 - The GPU path ran on one integrated Intel GPU; no discrete, AMD or NVIDIA GPU was tried, and nothing ran on
   another machine or CPU apart from GitHub's runners (CPU only). There is no speed check that would prefer the
   CPU where a GPU is slower; `--check` estimates speeds, it does not measure them.

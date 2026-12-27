@@ -47,6 +47,34 @@ interface DocumentFormat {
 
     /** Puts [inlines] into [paragraph] in place of what it has; its own properties stay. */
     fun write(paragraph: Element, inlines: List<Inline>)
+
+    /**
+     * Puts [translation] into [paragraph] on a new line after what it has, the original, which is not written again.
+     * A thing that can be in a file only once (a picture, a footnote, a bookmark) is with the original alone.
+     */
+    fun append(paragraph: Element, translation: List<Inline>)
+
+    /**
+     * Has the file's settings, when [part] holds them, leave a line that ends in a line break as wide as its words: in
+     * a justified paragraph, the last line of an original with its translation after it would be spread over the page.
+     */
+    fun leaveBrokenLinesNarrow(part: Document)
+}
+
+/**
+ * [translation] as the line after its original: each inline as [again] says it can be there a second time (null: it
+ * cannot), without white space at either end. Empty when no words are left.
+ */
+internal fun lineAfterOriginal(translation: List<Inline>, again: (Inline) -> Inline?): List<Inline> {
+    val line = translation.mapNotNull(again)
+    fun Inline.isBlank() = this is Words && text.isBlank()
+    val trimmed = line.dropWhile(Inline::isBlank).dropLastWhile(Inline::isBlank)
+    if (trimmed.none { it is Words }) return emptyList()
+    return trimmed.mapIndexed { i, inline ->
+        if (inline !is Words) return@mapIndexed inline
+        val start = if (i == 0) inline.text.trimStart() else inline.text
+        Words(if (i == trimmed.lastIndex) start.trimEnd() else start, inline.format)
+    }
 }
 
 /**

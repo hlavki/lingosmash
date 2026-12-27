@@ -100,6 +100,15 @@ class PdfDocumentTest {
     }
 
     @Test
+    fun `the docx of a PDF can keep the original too, each paragraph with its translation`() {
+        val document = TextDocument.open(pdf { write(70f, 80f, "The report", plain) }, bilingual = true)
+        assertTrue(DocumentFiles.Answers(mapOf("The report" to "Správa")).translate(document).textOnly)
+        val translated = document.nameFor("sk").also(document::write)
+        assertEquals("report.sk.bilingual.docx", translated.fileName.toString())
+        assertContains(DocumentFiles.read(translated, WordFile.TEXT), """<w:t xml:space="preserve">The report</w:t></w:r><w:r><w:br/><w:t xml:space="preserve">Správa</w:t></w:r></w:p>""")
+    }
+
+    @Test
     fun `a line written in one piece is told apart from one that was ended`() {
         val body = textOf(pdf {
             write(70f, 100f, "The windows on the north side let the wind in and have to be replaced before the", plain)

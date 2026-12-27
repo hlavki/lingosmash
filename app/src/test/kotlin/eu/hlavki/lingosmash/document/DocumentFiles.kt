@@ -21,7 +21,7 @@ object DocumentFiles {
         val entries = mapOf(
             "[Content_Types].xml" to """<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="$TYPE.document.main+xml"/>$types</Types>""".toByteArray(),
             "word/document.xml" to """<w:document $W><w:body>$body</w:body></w:document>""".toByteArray(),
-        ) + parts.map { (name, xml) -> "word/$name.xml" to """<w:part $W>$xml</w:part>""".toByteArray() } + others
+        ) + parts.map { (name, xml) -> "word/$name.xml" to (if (name == "settings") "settings" else "part").let { """<w:$it $W>$xml</w:$it>""" }.toByteArray() } + others
         return zip(dir.resolve("report.docx"), entries)
     }
 

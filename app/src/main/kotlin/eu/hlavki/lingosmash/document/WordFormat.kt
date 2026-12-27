@@ -20,7 +20,121 @@ object WordFormat : DocumentFormat {
 
     override fun write(paragraph: Element, inlines: List<Inline>) {
         for (child in paragraph.childList) if (!(child is Element && child.localName == "pPr")) paragraph.removeChild(child)
+        put(InlineWriter(paragraph, ::copyOf), paragraph, inlines)
+    }
+
+    override fun append(paragraph: Element, translation: List<Inline>) {
+        val line = lineAfterOriginal(translation) { again(paragraph, it) }
+        val first = line.firstNotNullOfOrNull { it as? Words } ?: return
+        acceptChangesIn(paragraph)
+        // a page break that ends the paragraph stays its end: the translation is not on another page than its original
+        val breaks = read(paragraph).takeLastWhile { it is Tab && it.isBreak || it is Words && it.text.isBlank() || it is Kept && it.place != Place.BETWEEN_WORDS }
+            .filterIsInstance<Tab>().flatMap { it.nodes }
         val writer = InlineWriter(paragraph, ::copyOf)
+        // the line break is as high as the words after it, and in no link
+        writer.add(paragraph.word("br"), first.format.around.filter { it.localName == "r" })
+        put(writer, paragraph, line)
+        breaks.forEach(writer::add)
+    }
+
+    override fun leaveBrokenLinesNarrow(part: Document) {
+        val settings = part.documentElement.takeIf { it.localName == "settings" && it.isWord } ?: return
+        val compat = settings.child("compat") ?: settings.word("compat").also { new ->
+            settings.insertBefore(new, settings.elements.firstOrNull { it.localName in AFTER_COMPAT || !it.isWord })
+        }
+        if (compat.child("doNotExpandShiftReturn") != null) return
+        compat.insertBefore(compat.word("doNotExpandShiftReturn"), compat.elements.firstOrNull { it.localName !in BEFORE_SHIFT_RETURN })
+    }
+
+    /** Word wants its settings in the order of the standard (ECMA-376, CT_Settings): those after `compat`. */
+    private val AFTER_COMPAT = setOf(
+        "docVars", "rsids", "attachedSchema", "themeFontLang", "clrSchemeMapping", "doNotIncludeSubdocsInStats", "doNotAutoCompressPictures",
+        "forceUpgrade", "captions", "readModeInkLockDown", "smartTagType", "schemaLibrary", "shapeDefaults", "doNotEmbedSmartTags",
+        "decimalSymbol", "listSeparator",
+    )
+
+    /** Those in `compat` before `doNotExpandShiftReturn` (CT_Compat). */
+    private val BEFORE_SHIFT_RETURN = setOf(
+        "useSingleBorderforContiguousCells", "wpJustification", "noTabHangInd", "noLeading", "spaceForUL", "noColumnBalance",
+        "balanceSingleByteDoubleByteWidth", "noExtraLineSpacing", "doNotLeaveBackslashAlone", "ulTrailSpace",
+    )
+
+    /** What stands for [inline] in the line after the original, or null for what the original alone has. */
+    private fun again(paragraph: Element, inline: Inline): Inline? {
+        fun copies(nodes: List<Placed>) = nodes.map { Placed(it.node.cloneNode(true), it.around) }
+        return when (inline) {
+            is Words -> inline
+            is Tab -> if (inline.isBreak) Words("\n", formatOf(inline.nodes.first().around)) else Tab(copies(inline.nodes))
+            is Kept -> when {
+                inline.place != Place.BETWEEN_WORDS -> null // also an entry for the index, which would be there twice
+                isRepeatable(inline.nodes) -> Kept(copies(inline.nodes), inline.place, inline.shown)
+                inline.shown.isBlank() -> null
+                else -> Words(inline.shown, formatOf(runAround(inline.nodes) ?: listOf(paragraph.word("r"))))
+            }
+        }
+    }
+
+    /** The elements around the first words in [nodes], the innermost their run; those between a field and its run are left out. */
+    private fun runAround(nodes: List<Placed>): List<Element>? = nodes.firstNotNullOfOrNull { placed ->
+        val element = placed.node as Element
+        if (element.localName == "t") placed.around
+        else element.descendants.firstOrNull { it.localName == "t" && it.isWord }?.let { placed.around + it.parentNode as Element }
+    }
+
+    /**
+     * Whether [nodes] can be in the file twice: a character, a tab, a formula in the line, or a whole field that only
+     * shows something. A field that counts would count twice, and names and numbers of other things are unique.
+     */
+    private fun isRepeatable(nodes: List<Placed>): Boolean {
+        val elements = nodes.map { it.node as Element }
+        val isWhole = when (elements.first().localName) {
+            "sym", "ptab", "fldSimple", "oMath" -> true
+            "fldChar" -> nodes.first().fieldMark == "begin" && nodes.count { it.fieldMark == "begin" } == nodes.count { it.fieldMark == "end" }
+            else -> false
+        }
+        return isWhole && elements.all(::isPlain) && !COUNTING_FIELD.containsMatchIn(elements.joinToString("", transform = ::instructionsOf))
+    }
+
+    private fun isPlain(element: Element): Boolean = when {
+        element.localName == "rPr" -> true
+        element.isWord && element.localName !in PLAIN -> false
+        !element.isWord && element.namespaceURI?.endsWith("/math") != true -> false
+        else -> element.elements.all(::isPlain)
+    }
+
+    private val PLAIN = setOf(
+        "r", "t", "tab", "br", "cr", "sym", "ptab", "noBreakHyphen", "softHyphen", "lastRenderedPageBreak", "proofErr", "fldChar", "instrText", "fldSimple",
+    )
+
+    /** The codes of the fields in [element], each at the start of a line. */
+    private fun instructionsOf(element: Element): String = when (element.localName) {
+        "fldChar" -> "\n"
+        "instrText" -> element.textContent
+        "fldSimple" -> "\n${element.wordAttribute("instr")}\n" + element.elements.joinToString("", transform = ::instructionsOf)
+        else -> element.elements.joinToString("", transform = ::instructionsOf)
+    }
+
+    /** Fields that do something each time they are there: count on, set or ask for a value, make a table, belong to another program. */
+    private val COUNTING_FIELD = Regex(
+        """^\s*(?:SEQ|LISTNUM|AUTONUM\w*|SET|ASK|FILLIN|NEXT|NEXTIF|SKIPIF|TOC|TOA|INDEX|ADDIN)\b""",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE),
+    )
+
+    /** Makes the tracked changes in [parent] its text, as [read] reads them: the original says what was translated. */
+    private fun acceptChangesIn(parent: Element) {
+        for (element in parent.elements.filter { it.isWord }) when (element.localName) {
+            "del", "moveFrom", "moveFromRangeStart", "moveFromRangeEnd", "moveToRangeStart", "moveToRangeEnd" -> parent.removeChild(element)
+            "ins", "moveTo" -> {
+                acceptChangesIn(element)
+                element.childList.forEach { parent.insertBefore(it, element) }
+                parent.removeChild(element)
+            }
+
+            "hyperlink", "fldSimple", "smartTag", "customXml", "dir", "bdo", "sdt", "sdtContent" -> acceptChangesIn(element)
+        }
+    }
+
+    private fun put(writer: InlineWriter, paragraph: Element, inlines: List<Inline>) {
         for (inline in inlines) when (inline) {
             is Tab -> inline.nodes.forEach(writer::add)
             is Kept -> inline.nodes.forEach(writer::add)
@@ -33,6 +147,11 @@ object WordFormat : DocumentFormat {
             }
         }
     }
+
+    /** Whether it begins a page or a column. */
+    private val Tab.isBreak: Boolean get() = nodes.first().node.localName == "br"
+
+    private val Element.descendants: Sequence<Element> get() = elements.asSequence().flatMap { sequenceOf(it) + it.descendants }
 
     /** What runs have, one by one, with the run and what is around it. */
     private fun leaves(parent: Element, around: List<Element>): List<Placed> = parent.childList.flatMap { node ->

@@ -1,6 +1,7 @@
 # Translating documents: design
 
-Status: built, for the command line, the window and a LingoSmash server: .docx and .odt, and the text of a .pdf.
+Status: built, for the command line, the window and a LingoSmash server: .docx and .odt, and the text of a .pdf, also
+with the original kept beside its translation.
 
 The owner's words: "translate docx and odt as first, then maybe pdf [...] make it simple but powerful".
 
@@ -78,7 +79,7 @@ no headings, lists or tables.
 **What a PDF loses is never silent.** A running title is kept once instead of dropped, because a letter to three people
 has its greeting at the same place on three pages.
 
-## The original with its translation (proposed, not built)
+## The original with its translation (built, but for the window)
 
 Issue #38. A translation is checked against its original, paragraph against paragraph, and a reader of one language
 wants to see what was there.
@@ -124,12 +125,36 @@ Refused, with the reason:
 What it costs the reader: a heading has two lines, and a table of contents made from headings shows both; a document
 of ten pages has about twenty.
 
+Decided when it was built:
+
+- **What a file can have once is with the original alone**: pictures, the numbers of footnotes, bookmarks, comments. A
+  second reference to a footnote would be a second footnote.
+- **A field is a field in both lines when it only shows something** (a page number, a reference, a name in a form letter).
+  One that counts, asks, or belongs to a form or another program is its words in the translation: a second `SEQ` would
+  make every later figure's number wrong. Those words do not follow when the document is edited and the figures move.
+- **A formula in a line of a `.docx` is in both lines**, because the sentence needs it. In an `.odt` it is an object as a
+  picture is, and stays with the original.
+- **Tracked changes are accepted in the original too**, or it would show a word that the translation does not have, and
+  refusing a change later would leave the translation behind. The document itself still has them.
+- **The whole line is repeated, tabs included**: heading, tab, page number. The second line has the same tab stops.
+- **A page break is there once.** One that ends the paragraph is moved behind the translation, else the translation
+  would be on the next page; one in the middle is a line break in the second line.
+- **An answer that is the text itself stays single**: a name in a table's cell twice tells nobody anything.
+- **One setting of the file is changed**, because a word processor spreads a line that ends in a line break over the
+  whole width of a justified paragraph: `doNotExpandShiftReturn` in Word's settings,
+  `DoNotJustifyLinesWithManualBreak` in LibreOffice's. It counts for line breaks the document had as well. Only a
+  document with the original kept gets it; the settings of a translation alone are copied. LibreOffice follows it in both formats;
+  it could not be tried in Word.
+- **A paragraph has one direction**, the original's. A line of Slovak under one of Arabic has its full stop on the
+  wrong side, and the other way round; the letters are in order.
+- **`--bilingual` without `--document` is refused**: standard output carries the translation alone.
+
 ## Where it lives
 
 - `core/`: `FormattedText` (the tags) and `Translator.translateFormatted` (how a model is asked). It knows no file.
 - `proto/`: `TranslateDocument`. `server/`: `LlamaServerBackend.translateDocument`, a text a paragraph's turn in the line.
 - `app/`, package `document`: `TextDocument` (the archive), `Xml` (its XML), `WordFormat` and `OpenDocumentFormat` (a paragraph's
-  XML), `Passage` (what is translated as one text). For a PDF `PdfLines` (letters to lines, the only file that knows PDFBox),
+  XML; `append` puts a translation after its original), `Passage` (what is translated as one text). For a PDF `PdfLines` (letters to lines, the only file that knows PDFBox),
   `PdfParagraphs` (lines to paragraphs) and `WordFile` (paragraphs to a .docx).
 - `app/`, package `ui`: `Documents` (the list and its order), `DocumentRows` (what is drawn), and
   `TranslationEngine.translate(document)`, where a document gives way.
@@ -154,4 +179,4 @@ of ten pages has about twenty.
 - The proofing language of the text is not changed: Word may underline the translation until it is told.
 - A form control filled with text becomes that text.
 - It was tried with documents of LibreOffice and with 723 test files of Apache POI and the ODF Toolkit, which include
-  files Word made. The translations were not opened in Word itself.
+  files Word made; with the original kept, with 750 of them. The translations were not opened in Word itself.

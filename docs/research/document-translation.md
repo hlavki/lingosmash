@@ -75,6 +75,18 @@ Toolkit's. 700 were read and written; the others were refused: broken on purpose
   16 differed in tracked changes or in the width of spaces beside formatted words, which take the format of the
   paragraph.
 
+The same with the original kept (`--bilingual`), on 27 December 2026 with 750 files: the 126 .docx again, and the 624 .odt the ODF
+Toolkit's repository has now, copies left out. The "translation" was the text in «». 624 were written, with 116,504
+texts; the 126 others were refused, all of them without `--bilingual` too: 101 have no text, the rest is broken or
+protected. No written file has a picture, a footnote, a bookmark, a comment or a form's field more often than its original.
+
+- **As LibreOffice reads them**: it converted 622. The two others, of Apache POI, hang it as they are. One more only
+  opened after it was written again, so 621 were compared: in 605 every word of the original was there, in its order.
+  Of the 16 others 8 show their own name or the time, 5 had deleted text of tracked changes, and 3 have «» of their
+  own, which the comparison cut out.
+- **A justified paragraph**: LibreOffice spread the original's last line over the page's width, in both formats, until the
+  file's setting for it was changed (`../design/documents.md`). Word could not be tried.
+
 ## PDF
 
 - **Reading**: PDFBox's text of a page printed from LibreOffice had every paragraph, list and row of a table in

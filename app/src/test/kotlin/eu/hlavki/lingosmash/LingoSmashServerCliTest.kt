@@ -126,4 +126,19 @@ class LingoSmashServerCliTest {
         }
         assertEquals(0, fake.requests.size + fake.documentRequests.size)
     }
+
+    @Test
+    fun `--bilingual is the program's own, a LingoSmash server gets the texts alone`(@TempDir dir: Path) {
+        val file = DocumentFiles.docx(dir, """<w:p><w:r><w:t xml:space="preserve">Good morning, my </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>friend</w:t></w:r></w:p>""").toString()
+        assertEquals(0, lingosmash("--server", fake.url, "--to", "sk", "--document", file).status)
+        val run = lingosmash("--server", fake.url, "--to", "sk", "--bilingual", "--document", file)
+        assertEquals(0, run.status, run.err)
+        val (alone, bilingual) = fake.documentRequests.toList()
+        assertEquals(alone, bilingual)
+        val friend = """<w:r><w:rPr><w:b/></w:rPr><w:t%s>friend</w:t></w:r>"""
+        assertContains(
+            DocumentFiles.read(dir.resolve("report.sk.bilingual.docx"), "word/document.xml"),
+            """my </w:t></w:r>${friend.format("")}<w:r><w:br/><w:t xml:space="preserve">[Slovak] </w:t><w:t xml:space="preserve">Good morning, my</w:t><w:t xml:space="preserve"> </w:t></w:r>${friend.format(""" xml:space="preserve"""")}</w:p>""",
+        )
+    }
 }
