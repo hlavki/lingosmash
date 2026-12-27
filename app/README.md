@@ -436,7 +436,9 @@ declined.
   is for the target. It is read again for every text and at the start of every document, so that a change in your editor counts
   from the next translation on; a text that stands already is translated again when it changes, or when the file is chosen
   again. A file that is no glossary is not taken; one that is gone or broken later fails the translation, which says why, rather than
-  leave the terms out unsaid. With TranslateGemma or a LingoSmash server the text is translated without it, and the status line and
+  leave the terms out unsaid. Whether a text is in the target already shows when the model copies it, and with its terms it
+  would not: so the first words of a text with a term are asked for without them first, which took 0.3 s more with Hy-MT3 1.8B
+  on the GPU here. With TranslateGemma or a LingoSmash server the text is translated without it, and the status line and
   the settings say so.
 - **The terms are your text**: nothing prints them, and `-v` says only how many there are and how many texts had one. They go
   where the text goes, so also to a llama-server you name.
@@ -888,7 +890,7 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 599 tests: 133 in `../core` (languages, prompts, a glossary's terms in a text,
+`./mvnw -pl app -am verify` (in the repository root) runs 600 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
 which need nothing, and 466 in 58 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line and the window's glossary against core's fake llama-server,

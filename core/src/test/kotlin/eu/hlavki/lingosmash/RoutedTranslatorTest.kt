@@ -4,12 +4,14 @@ import java.io.ByteArrayOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** A text where [SecondLanguage] sends it, over one generator: what is written, and how many times it is asked. */
 class RoutedTranslatorTest {
     /**
      * "Translates" by naming the language its prompt asks for before the text, a word at a time; asked for
-     * [already], the text's own language, it gives the text back word for word, as the models do.
+     * [already], the text's own language, it gives the text back word for word, as the models do, but for the terms
+     * it is told.
      */
     private class Echo(private val source: String, private val already: String) : Generator {
         override val contextSize = 4096
@@ -27,7 +29,9 @@ class RoutedTranslatorTest {
             prompts += String(prompt, 0, prompt.size)
             val into = Regex("into ([A-Za-z]+)").find(prompts.last())!!.groupValues[1]
             asked += into
-            val words = (if (into == already) source else "[$into] $source").split(" ")
+            val terms = Regex("(.+) translates to (.+)").findAll(prompts.last()).map { it.groupValues }
+            val text = terms.fold(source) { text, (_, term, translation) -> text.replace(term, translation) }
+            val words = (if (into == already) text else "[$into] $text").split(" ")
             try {
                 words.forEachIndexed { i, word -> onText(if (i == 0) word else " $word") }
             } catch (e: RuntimeException) {
@@ -43,20 +47,41 @@ class RoutedTranslatorTest {
     private val german = Languages.HYMT3.resolve("de")
     private val text = "Schôdza bola presunutá na budúci utorok, pretože sa rekonštruuje konferenčná miestnosť."
 
+    private val glossary = Glossary(listOf(Term("Schôdza", "Porada")))
+
     @Test
-    fun `the user's terms are for the target, and the second language gets none`() {
-        val glossary = Glossary(listOf(Term("miestnosť", "sála")))
+    fun `a text in the target goes into the second language also when it has a term, and gets no terms there`() {
         val echo = Echo(text, already = "Slovak")
-        RoutedTranslator(echo, Profile.HYMT3_7B, null, slovak, english, glossary = glossary).translateParagraphs(text, ByteArrayOutputStream())
+        val (written, routed) = translate(echo, source = null, second = english, glossary = glossary)
+        assertEquals("[English] $text\n", written)
+        assertEquals(english, routed.language)
         assertEquals(listOf("Slovak", "English"), echo.asked)
-        assertEquals(listOf(true, false), echo.prompts.map { "miestnosť translates to sála" in it })
+        assertEquals(1, echo.ended, "the copy was ended at its first words")
+        assertTrue(echo.prompts.none { "translates to" in it })
+    }
+
+    @Test
+    fun `a text with a term is asked for without the terms until its first words tell, and then translated with them`() {
+        for (text in listOf(text, "Schôdza")) {
+            val echo = Echo(text, already = "German")
+            val (written, routed) = translate(echo, source = null, second = english, text = text, glossary = glossary)
+            assertEquals("[Slovak] ${text.replace("Schôdza", "Porada")}\n", written)
+            assertEquals(slovak, routed.language)
+            assertEquals(listOf(false, true), echo.prompts.map { "Schôdza translates to Porada" in it })
+        }
+        // nothing to tell: its source is given, or no term is in it
+        val echo = Echo(text, already = "German")
+        translate(echo, source = german, second = english, glossary = glossary)
+        translate(echo, source = null, second = english, glossary = Glossary(listOf(Term("Nájomca", "Podnájomník"))))
+        assertEquals(listOf(true, false), echo.prompts.map { "translates to" in it })
     }
 
     private fun translate(
         echo: Echo, source: Language?, second: Language?, text: String = this.text, profile: Profile = Profile.HYMT3_7B,
+        glossary: Glossary? = null,
     ): Pair<String, RoutedTranslator.Routed> {
         val out = ByteArrayOutputStream()
-        val routed = RoutedTranslator(echo, profile, source, slovak, second).translateParagraphs(text, out)
+        val routed = RoutedTranslator(echo, profile, source, slovak, second, glossary = glossary).translateParagraphs(text, out)
         return out.toString(Charsets.UTF_8) to routed
     }
 
