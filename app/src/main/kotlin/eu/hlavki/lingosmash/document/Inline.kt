@@ -50,7 +50,8 @@ interface DocumentFormat {
 
     /**
      * Puts [translation] into [paragraph] on a new line after what it has, the original, which is not written again.
-     * A thing that can be in a file only once (a picture, a footnote, a bookmark) is with the original alone.
+     * A thing that can be in a file only once (a picture, a footnote, a bookmark) is with the original alone. Nothing
+     * follows an original whose [translation] is empty, but its tracked changes are accepted as well.
      */
     fun append(paragraph: Element, translation: List<Inline>)
 
