@@ -25,6 +25,9 @@ public class LanguageNames {
     private static final Map<String, String> LANGUAGES = Map.of(
             "fr", "fr", "de", "de", "sk", "sk", "cs", "cs", "sv", "sv", "da", "da", "no", "nb");
 
+    /** Codes of the models' own that say something else in BCP 47: Hy-MT3's Traditional Chinese is "Chinese in Turkey" there. */
+    private static final Map<String, String> MEANT = Map.of("zh-TR", "zh-Hant");
+
     public static void main(String[] args) throws IOException {
         Path tables = Path.of("core/src/main/resources/eu/hlavki/lingosmash");
         Path out = Path.of("app/src/main/resources/eu/hlavki/lingosmash/ui/i18n");
@@ -40,7 +43,7 @@ public class LanguageNames {
             Locale in = Locale.forLanguageTag(entry.getValue());
             var lines = new StringBuilder();
             for (String code : codes) {
-                Locale language = Locale.forLanguageTag(code);
+                Locale language = Locale.forLanguageTag(MEANT.getOrDefault(code, code));
                 String name = language.getDisplayName(in);
                 if (name.isBlank() || name.equalsIgnoreCase(code) || name.equals(language.getLanguage())) {
                     throw new IllegalStateException("no name for " + code + " in " + in);
