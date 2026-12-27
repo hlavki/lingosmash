@@ -287,13 +287,14 @@ jobs:
           out="$(lingosmash-linux-x86_64/lingosmash -m "$SMOKE_MODEL" --stats --to de "Dobrý deň, ako sa máte?")"
           echo "translation: $out"
           grep -q -i 'tag\|morgen' <<< "$out"
-      # The window on a virtual display, drawn by Skia in software: it loads the model and translates.
+      # The window on a virtual display, drawn by Skia in software: it loads the model and translates. Ctrl+C+C under
+      # X11: the test copies a text twice.
       - name: Window
         timeout-minutes: 10
         run: |
           sudo apt-get install -y --no-install-recommends xvfb
           SKIKO_RENDER_API=SOFTWARE xvfb-run -a lingosmash-linux-x86_64/lingosmash-ui \
-              --smoke-test "$PWD/window.txt" -m "$SMOKE_MODEL" -v || { cat window.txt; exit 1; }
+              --smoke-test "$PWD/window.txt" --smoke-test-double-copy -m "$SMOKE_MODEL" -v || { cat window.txt; exit 1; }
           cat window.txt
       # --server: the same model in a llama-server of the same llama.cpp release must give the same text as
       # the model here (both on the CPU, with the same threads)

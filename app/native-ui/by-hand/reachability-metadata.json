@@ -1,6 +1,7 @@
 {
   "reflection": [
-    {"type": "eu.hlavki.lingosmash.ui.UiOptions", "allDeclaredFields": true}
+    {"type": "eu.hlavki.lingosmash.ui.UiOptions", "allDeclaredFields": true},
+    {"type": "java.lang.String", "serializable": true, "fields": [{"name": "serialVersionUID"}]}
   ],
   "resources": [
     {"glob": "eu/hlavki/lingosmash/ui/i18n/language-names-*.tsv"},

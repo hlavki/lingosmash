@@ -151,7 +151,7 @@ and the space they take; lingosmash --remove-model MODEL removes one.
 
 The window: ./lingosmash-ui. The text on the left, its translation on the right, translated while you type.
 Closing it leaves an icon in the system tray, and the model stays loaded; copying the same text twice
-(Ctrl+C+C, on Wayland with wl-clipboard installed) shows its translation in a small popup. ./lingosmash-ui --help
+(Ctrl+C+C; on Wayland that needs wl-clipboard) shows its translation in a small popup. ./lingosmash-ui --help
 lists its options.
 
 Both run from any directory and through a symlink: they find the rest of this directory by themselves.

@@ -9,6 +9,7 @@ import java.lang.foreign.Arena
 import java.lang.foreign.Linker
 import java.lang.foreign.MemorySegment
 import java.lang.foreign.SymbolLookup
+import java.lang.foreign.ValueLayout
 import kotlin.concurrent.thread
 
 /**
@@ -39,15 +40,36 @@ class DoubleCopy(private val shortest: Long = 60, private val longest: Long = 90
 
 /**
  * Calls [onDoubleCopy] with the text whenever it is copied twice (see [DoubleCopy]): Ctrl+C+C, on macOS
- * Cmd+C+C. Returns false when the clipboard cannot be watched here: on Linux without a Wayland session or
- * without wl-paste.
+ * Cmd+C+C. Returns false when the clipboard cannot be watched here (on Linux see [linuxClipboardWatch]).
  */
 fun watchForDoubleCopy(onDoubleCopy: (String) -> Unit): Boolean {
     val os = System.getProperty("os.name")
     return when {
         os.startsWith("Windows") -> watchChangeNumber(WindowsClipboard::sequenceNumber, onDoubleCopy)
         os.startsWith("Mac") -> watchChangeNumber(MacPasteboard::changeCount, onDoubleCopy)
-        else -> watchWithWlPaste(onDoubleCopy)
+        else -> when (linuxClipboardWatch(System.getenv(), hasWlPaste = onPath("wl-paste"))) {
+            LinuxClipboardWatch.WL_PASTE -> watchWithWlPaste(onDoubleCopy)
+            LinuxClipboardWatch.X11 -> watchWithX11(onDoubleCopy)
+            null -> false
+        }
+    }
+}
+
+/** What tells of a copy on Linux: wl-clipboard's `wl-paste` under Wayland, the X server under X11. */
+internal enum class LinuxClipboardWatch { WL_PASTE, X11 }
+
+/**
+ * What watches the clipboard in the session [env] describes; null for nothing. A Wayland session without
+ * wl-paste is not watched through its X server (XWayland): whether that one hears of a copy made in a Wayland
+ * window is the compositor's decision, and Ctrl+C+C that works in some windows only is worse than none.
+ */
+internal fun linuxClipboardWatch(env: Map<String, String>, hasWlPaste: Boolean): LinuxClipboardWatch? {
+    fun isSet(name: String) = !env[name].isNullOrEmpty()
+    return when {
+        isSet("WAYLAND_DISPLAY") -> LinuxClipboardWatch.WL_PASTE.takeIf { hasWlPaste }
+        env["XDG_SESSION_TYPE"] == "wayland" -> null
+        isSet("DISPLAY") -> LinuxClipboardWatch.X11
+        else -> null
     }
 }
 
@@ -133,11 +155,9 @@ private object MacPasteboard {
 
 /**
  * Linux: the clipboard is watched by `wl-paste --watch` from wl-clipboard, which runs a command for every change
- * with the content on its standard input; the command here passes it on, ended by a NUL byte. Returns false
- * when that is not possible: no Wayland session, or no wl-paste.
+ * with the content on its standard input; the command here passes it on, ended by a NUL byte.
  */
 private fun watchWithWlPaste(onDoubleCopy: (String) -> Unit): Boolean {
-    if (System.getenv("WAYLAND_DISPLAY").isNullOrEmpty() || !onPath("wl-paste")) return false
     val watch = listOf("wl-paste", "--type", "text", "--watch", "sh", "-c", "cat; printf '\\0'")
     // setpriv makes the kernel end the watcher when the thread that started it ends, however that happens
     val command = if (onPath("setpriv")) listOf("setpriv", "--pdeathsig", "TERM") + watch else watch
@@ -171,6 +191,109 @@ private fun watchWithWlPaste(onDoubleCopy: (String) -> Unit): Boolean {
         }
     }
     return true
+}
+
+/** Linux under X11: a thread waits for the X server to tell of a copy, and reads the text then. False without XFixes. */
+private fun watchWithX11(onDoubleCopy: (String) -> Unit): Boolean {
+    val clipboard = X11Clipboard.open() ?: return false
+    thread(isDaemon = true, name = "clipboard-watch") {
+        val detector = DoubleCopy()
+        while (true) {
+            val at = clipboard.nextCopy()
+            // not text (an image, files) is "": no pair with the text before it
+            val text = copiedText(::clipboardTextNow, clipboard::hasNewerCopy).orEmpty()
+            if (detector.isSecond(text, at)) onDoubleCopy(text)
+        }
+    }
+    return true
+}
+
+/**
+ * What [read] finds in the clipboard. Reading takes AWT up to half a second under X11, and the second press of
+ * Ctrl+C+C can come before the first one's text is there; a program (Qt's do) then refuses the older request.
+ * With a newer copy ([overtaken]), no text means that, and [read] is asked again.
+ */
+internal fun copiedText(read: () -> String?, overtaken: () -> Boolean): String? = read() ?: if (overtaken()) read() else null
+
+/**
+ * The clipboard of an X server, watched over a connection of its own: Xlib's calls, and the XFixes extension's
+ * event for a new owner of the CLIPBOARD selection. A program takes the ownership with every Ctrl+C, also of the
+ * text it owns already, and once for all formats of a copy: one event is one copy.
+ *
+ * The connection is used by one thread at a time. When the X server goes away, Xlib ends the process, as it does
+ * through AWT's connection: without its display there is no window to keep.
+ */
+internal class X11Clipboard private constructor(private val display: MemorySegment, private val copied: Int) {
+    private val event = Arena.global().allocate(X_EVENT_SIZE, 8)
+
+    /** Waits for the next copy; when it was made, in milliseconds of the X server's clock (32 bits, they start again). */
+    fun nextCopy(): Long {
+        do {
+            Xlib.nextEvent.invoke(display, event) as Int
+            // the server tells every client of exchanged mouse buttons too, asked or not
+        } while (event.get(ValueLayout.JAVA_INT, 0) != copied)
+        return event.get(ValueLayout.JAVA_LONG, TIMESTAMP_OFFSET)
+    }
+
+    /** Whether there was another copy after the one [nextCopy] told of. */
+    fun hasNewerCopy(): Boolean = Xlib.pending.invoke(display) as Int > 0
+
+    companion object {
+        /** `sizeof(XEvent)` on 64-bit: a union padded to 24 longs. */
+        private const val X_EVENT_SIZE = 192L
+
+        /** `offsetof(XFixesSelectionNotifyEvent, timestamp)` on 64-bit. */
+        private const val TIMESTAMP_OFFSET = 64L
+
+        /** `XFixesSetSelectionOwnerNotifyMask`; the event itself, XFixesSelectionNotify, is the extension's first. */
+        private const val NEW_OWNER = 1L
+
+        /** Watches the X server [name], by default `$DISPLAY`'s; null when it, its XFixes or the libraries are not there. */
+        fun open(name: String? = null): X11Clipboard? = try {
+            Arena.ofConfined().use { arena ->
+                // Must come before every other call of Xlib in the process. AWT makes it too, later than this.
+                Xlib.initThreads.invoke() as Int
+                val display = Xlib.openDisplay.invoke(name?.let(arena::allocateFrom) ?: MemorySegment.NULL) as MemorySegment
+                if (display == MemorySegment.NULL) null else watch(display, arena)
+            }
+        } catch (_: Throwable) {
+            null // a library or a function is not there
+        }
+
+        private fun watch(display: MemorySegment, arena: Arena): X11Clipboard? {
+            val firstEvent = arena.allocate(ValueLayout.JAVA_INT)
+            val firstError = arena.allocate(ValueLayout.JAVA_INT)
+            if (Xlib.queryXFixes.invoke(display, firstEvent, firstError) as Int == 0) {
+                Xlib.closeDisplay.invoke(display) as Int
+                return null
+            }
+            val clipboard = Xlib.internAtom.invoke(display, arena.allocateFrom("CLIPBOARD"), 0) as Long
+            val root = Xlib.defaultRootWindow.invoke(display) as Long
+            Xlib.selectSelectionInput.invoke(display, root, clipboard, NEW_OWNER)
+            // Xlib keeps its requests until it waits for something: after this the server has them
+            Xlib.sync.invoke(display, 0) as Int
+            return X11Clipboard(display, copied = firstEvent.get(ValueLayout.JAVA_INT, 0))
+        }
+    }
+}
+
+/** The functions of the system's libX11 and libXfixes that [X11Clipboard] calls. */
+private object Xlib {
+    private val linker = Linker.nativeLinker()
+    private val x11 = SymbolLookup.libraryLookup("libX11.so.6", Arena.global())
+    private val xfixes = SymbolLookup.libraryLookup("libXfixes.so.3", Arena.global())
+
+    val initThreads = linker.downcallHandle(x11.findOrThrow("XInitThreads"), HandWrittenCalls.X_INIT_THREADS)
+    val openDisplay = linker.downcallHandle(x11.findOrThrow("XOpenDisplay"), HandWrittenCalls.X_OPEN_DISPLAY)
+    val closeDisplay = linker.downcallHandle(x11.findOrThrow("XCloseDisplay"), HandWrittenCalls.X_CLOSE_DISPLAY)
+    val defaultRootWindow = linker.downcallHandle(x11.findOrThrow("XDefaultRootWindow"), HandWrittenCalls.X_DEFAULT_ROOT_WINDOW)
+    val internAtom = linker.downcallHandle(x11.findOrThrow("XInternAtom"), HandWrittenCalls.X_INTERN_ATOM)
+    val sync = linker.downcallHandle(x11.findOrThrow("XSync"), HandWrittenCalls.X_SYNC)
+    val pending = linker.downcallHandle(x11.findOrThrow("XPending"), HandWrittenCalls.X_PENDING)
+    val nextEvent = linker.downcallHandle(x11.findOrThrow("XNextEvent"), HandWrittenCalls.X_NEXT_EVENT)
+    val queryXFixes = linker.downcallHandle(xfixes.findOrThrow("XFixesQueryExtension"), HandWrittenCalls.X_FIXES_QUERY_EXTENSION)
+    val selectSelectionInput =
+        linker.downcallHandle(xfixes.findOrThrow("XFixesSelectSelectionInput"), HandWrittenCalls.X_FIXES_SELECT_SELECTION_INPUT)
 }
 
 private fun onPath(program: String): Boolean =

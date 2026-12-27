@@ -587,15 +587,24 @@ them without a display.
   windows, so there it comes up in the upper middle of the screen. Windows 11 rounds its corners
   (`DwmSetWindowAttribute`). The settings' "Ctrl+C+C opens" switches to the whole window instead, and the
   choice is remembered. On Plasma here two `wl-copy` of a Slovak sentence brought the popup up, 701 x 430 pixels
-  at a scale of 1.6, with the translation 0.2 s later; the build on GitHub checks on Windows and macOS that
+  at a scale of 1.6, with the translation 0.2 s later; the build on GitHub checks on Linux (X11), Windows and macOS that
   two copies bring it up (`--smoke-test-double-copy`). A program cannot watch the keyboard of other windows under Wayland, and needs not to elsewhere:
-  `DoubleCopy.kt` watches the clipboard. On Linux with `wl-paste --watch` from wl-clipboard (on Wayland); on
+  `DoubleCopy.kt` watches the clipboard. On Linux under Wayland with `wl-paste --watch` from wl-clipboard; under X11
+  over a connection of its own to the X server, which tells of every new owner of the clipboard (the XFixes
+  extension; the system's `libX11.so.6` and `libXfixes.so.3` by FFM); on
   Windows and macOS through the number the system gives every change of the clipboard
   (`GetClipboardSequenceNumber` of user32, `changeCount` of `NSPasteboard` through the Objective-C runtime,
-  both by FFM), looked at 25 times a second, the text read when it changed. The build on GitHub checks it on
-  Windows and macOS: the window's `--smoke-test` with the hidden `--smoke-test-double-copy` copies a text twice,
-  300 ms apart, and must see it. On Linux it was tried by setting the clipboard twice with `wl-copy`. Not tried
-  anywhere: real key presses in other applications. `--no-double-copy` turns it off.
+  both by FFM), looked at 25 times a second, the text read when it changed. A program takes the clipboard anew
+  with each Ctrl+C, also for the text it has there already: one event for each press, seen with real key presses in a
+  GTK 3 and a Qt program, with Java's clipboard and with `xclip`. Reading the text took AWT 60 to 570 ms there, so the second
+  press can come before the first text is read; Qt then refuses the older request, and the text is read once more.
+  A Wayland session without `wl-paste` is not watched through its X server (XWayland): whether that one hears of a
+  copy made in a Wayland window was not tried. When the X server goes away, Xlib ends the window, with this
+  connection or without it: AWT has one too. The build on GitHub checks Ctrl+C+C on
+  Linux under X11 (Xvfb), Windows and macOS: the window's `--smoke-test` with the hidden `--smoke-test-double-copy` copies a text twice,
+  300 ms apart, and must see it. Under Wayland it was tried by setting the clipboard twice with `wl-copy`. Under X11 (Xvfb) two
+  real key presses, 100 to 700 ms apart, in KWrite and a GTK 3 program brought the popup up 11 times of 11. Not tried: real key
+  presses under Wayland, on Windows and macOS, and X11 with a clipboard manager. `--no-double-copy` turns it off.
 - **New versions.** In a distribution, the window asks once, when the translator is first ready, whether to
   look for new versions; with a yes it asks GitHub once a day (`releases/latest/download/update.json`, with
   nothing in the request but `lingosmash/VERSION` as its user agent) and says "LingoSmash 0.3.0 is
@@ -890,13 +899,14 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 600 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
+`./mvnw -pl app -am verify` (in the repository root) runs 609 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 466 in 58 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
+which need nothing, and 475 in 59 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line and the window's glossary against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
-the libraries and the three models. What is missing is skipped, not failed: before the split into `../core`,
+the libraries and the three models. `X11ClipboardTest` starts an X server of its own and needs
+`Xvfb`. What is missing is skipped, not failed: before the split into `../core`,
 without libraries Maven reported `Tests run: 162, Failures: 0, Errors: 0, Skipped: 30`, without models
 `Skipped: 24`.
 `ModelDownloadTest` runs the model download against a web server on localhost that answers ranges, ignores
@@ -966,7 +976,7 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
 ## Not done
 
 - Linux x86_64, Windows x64 and macOS arm64 (Windows and macOS only on GitHub's runners, Windows also under Wine). The
-  libraries and the model sit next to the program, not inside it. Ctrl+C+C on Linux needs Wayland.
+  libraries and the model sit next to the program, not inside it.
 - The native executables are built by scripts, not by Maven (no `native-maven-plugin` profile), only with
   Oracle GraalVM 25 (in a container here, directly on GitHub), and are tried only by the smoke tests of the
   build on GitHub. It was not run on a CPU without
@@ -984,7 +994,7 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
 - The GPU path ran on one integrated Intel GPU; no discrete, AMD or NVIDIA GPU was tried, and nothing ran on
   another machine or CPU apart from GitHub's runners (CPU only). There is no speed check that would prefer the
   CPU where a GPU is slower; `--check` estimates speeds, it does not measure them.
-- The window: Ctrl+C+C on Linux needs a Wayland session with wl-clipboard; it was not tried with real key presses;
+- The window: Ctrl+C+C under Wayland needs wl-clipboard; with real key presses it was tried under X11 only;
   whether the window gets the focus when it comes up is the desktop's decision. Its native executable is experimental (see "Distribution"),
   and Linux only.
 - Translation quality was not assessed beyond the few texts above.
