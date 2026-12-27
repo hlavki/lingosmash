@@ -194,7 +194,8 @@ private fun GeneralPage(menu: WindowMenu, updates: UpdateNotice?, translator: Tr
                 )
             }
         }
-        if (updates != null && (updates.off || (updates.active && updates.only != null))) add {
+        // what the organisation has set is shown in every build, also in one that never looks
+        if (updates != null && (updates.off || updates.only != null)) add {
             Setting(texts.lookDaily, texts.setByOrganisation) {
                 Text(updates.only?.let { texts.onlyVersion("$it") } ?: texts.no, style = MaterialTheme.typography.bodyLarge)
             }
