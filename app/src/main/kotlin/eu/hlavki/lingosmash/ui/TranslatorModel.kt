@@ -326,8 +326,7 @@ private sealed interface Ending {
         val seconds: Double, val tokensPerSecond: Double, val complete: Boolean, val alreadyIn: Language?, val into: Language,
     ) : Ending {
         override fun wordedIn(texts: Texts): String {
-            val speed = "${texts.seconds(seconds)}, ${texts.tokensPerSecond(tokensPerSecond, digits = 1)}" +
-                    if (complete) "" else " (${texts.cutShort})"
+            val speed = texts.timeAndSpeed(texts.seconds(seconds), texts.tokensPerSecond(tokensPerSecond, digits = 1), complete)
             val redirected = alreadyIn?.let { texts.alreadyIn(texts.languageName(it), texts.languageName(into)) }
             return listOfNotNull(redirected, speed).joinToString(" · ")
         }

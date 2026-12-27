@@ -3,12 +3,14 @@ package eu.hlavki.lingosmash.ui.i18n
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import org.jetbrains.skia.FontMgr
+import org.jetbrains.skia.FontStyle
 import java.util.Locale
 
 /**
- * The languages the window speaks: the website's (`site/src/i18n/languages.ts`), in its order, each with the name
- * it calls itself, as the setting lists them, and [code], the website's folder for it and what the window
- * remembers.
+ * The languages the window speaks: the website's (`site/src/i18n/languages.ts`), in its order, then those only the
+ * window has; each with the name it calls itself, as the setting lists them, and [code], what the window remembers
+ * and, for the website's, its folder there. Chinese has its script in the code: "zh" alone would say neither.
  */
 enum class InterfaceLanguage(val code: String, val ownName: String, val texts: Texts) {
     ENGLISH("en", "English", English),
@@ -18,7 +20,20 @@ enum class InterfaceLanguage(val code: String, val ownName: String, val texts: T
     CZECH("cs", "Čeština", Czech),
     SWEDISH("sv", "Svenska", Swedish),
     DANISH("da", "Dansk", Danish),
-    NORWEGIAN("no", "Norsk", Norwegian);
+    NORWEGIAN("no", "Norsk", Norwegian),
+    CHINESE_SIMPLIFIED("zh-Hans", "简体中文", ChineseSimplified),
+    JAPANESE("ja", "日本語", Japanese),
+    KOREAN("ko", "한국어", Korean);
+
+    /**
+     * Whether a font of this computer has the letters the language is written in. The window brings no font, and
+     * Skia draws a box for a letter that no font has. Asked are the letters of the name and of one sentence that lie
+     * beyond the Latin, Greek and Cyrillic a desktop always has; for the other languages Skia is not asked at all.
+     */
+    fun hasFont(): Boolean = (ownName + texts.typeOrPaste).codePoints().filter { it >= FIRST_EAST_ASIAN }.allMatch { letter ->
+        FontMgr.default.matchFamilyStyleCharacter(null, FontStyle.NORMAL, arrayOf(code), letter)?.use { true } ?: false
+    }
+
 
     companion object {
         /** The language of [code], or null for one the window does not speak. */
@@ -26,12 +41,21 @@ enum class InterfaceLanguage(val code: String, val ownName: String, val texts: T
 
         /**
          * The language for the system's [locale]: Norwegian for Bokmål, Nynorsk and plain "no", as the website
-         * takes them; English for every language the window does not speak.
+         * takes them; English for every language the window does not speak. Traditional Chinese is one of those:
+         * its readers get English, not the other script.
          */
         fun of(locale: Locale): InterfaceLanguage = when (locale.language) {
             "nb", "nn" -> NORWEGIAN
+            "zh" -> if (isTraditional(locale)) ENGLISH else CHINESE_SIMPLIFIED
             else -> byCode(locale.language) ?: ENGLISH
         }
+
+        /** Whether a Chinese [locale] is written in the traditional script: as it says, else as its region writes. */
+        private fun isTraditional(locale: Locale): Boolean =
+            if (locale.script.isEmpty()) locale.country in setOf("TW", "HK", "MO") else locale.script == "Hant"
+
+        /** Where Unicode's East Asian scripts begin (the CJK radicals; Hangul's syllables come later). */
+        private const val FIRST_EAST_ASIAN = 0x2E80
     }
 }
 
@@ -43,13 +67,21 @@ enum class InterfaceLanguage(val code: String, val ownName: String, val texts: T
 class WindowLanguage(
     /** The language chosen last; null is Default, the system's. */
     chosen: InterfaceLanguage? = null,
-    /** The system's language, which Default follows: the language its user reads, not the one its numbers are in. */
-    val system: InterfaceLanguage = InterfaceLanguage.of(Locale.getDefault(Locale.Category.DISPLAY)),
+    /** The system's language: the language its user reads, not the one its numbers are in. */
+    system: InterfaceLanguage = InterfaceLanguage.of(Locale.getDefault(Locale.Category.DISPLAY)),
     /** Told when the user chooses another, to remember it; null is Default. */
     private val onChosen: (InterfaceLanguage?) -> Unit = {},
+    /** Whether this computer can draw a language: one it cannot is neither offered nor spoken. */
+    private val hasFont: (InterfaceLanguage) -> Boolean = { true },
 ) {
-    /** The language chosen in the settings; null is Default. */
-    var chosen by mutableStateOf(chosen)
+    /** What Default follows: the system's language, or English where this computer has no font for it. */
+    val system: InterfaceLanguage = if (hasFont(system)) system else InterfaceLanguage.ENGLISH
+
+    /** The languages the settings offer. Looked for once: a font installed meanwhile counts from the next start. */
+    val offered: List<InterfaceLanguage> by lazy { InterfaceLanguage.entries.filter(hasFont) }
+
+    /** The language chosen in the settings; null is Default, also for one chosen before whose font is gone. */
+    var chosen by mutableStateOf(chosen?.takeIf(hasFont))
         private set
 
     /** The language the window speaks now. */

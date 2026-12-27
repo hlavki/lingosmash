@@ -13,6 +13,8 @@ import eu.hlavki.lingosmash.Updates
 import eu.hlavki.lingosmash.Version
 import eu.hlavki.lingosmash.ui.i18n.English
 import eu.hlavki.lingosmash.ui.i18n.LocalTexts
+import eu.hlavki.lingosmash.ui.i18n.sentence
+import eu.hlavki.lingosmash.ui.i18n.sentences
 import eu.hlavki.lingosmash.ui.i18n.Texts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -285,21 +287,21 @@ class UpdateNotice(
     }
 
     private fun wording(outcome: Outcome, texts: Texts): String = when (outcome) {
-        is Outcome.FailedBefore -> "${texts.updateFailed(outcome.why)}. ${texts.stillThisVersion("$current")}"
-        is Outcome.Available -> listOfNotNull(
+        is Outcome.FailedBefore -> texts.sentences(texts.sentence(texts.updateFailed(outcome.why)), texts.stillThisVersion("$current"))
+        is Outcome.Available -> texts.sentences(
             texts.available("${outcome.version}", "$current"),
             when {
                 outcome.noBuild -> texts.noBuildHere
                 obstacle != null -> texts.cannotUpdateItself(obstacle)
                 else -> null
             },
-        ).joinToString(" ")
+        )
 
         Outcome.UpToDate -> texts.latestVersion("$current")
         is Outcome.CheckFailed -> texts.checkFailed(outcome.message)
         Outcome.NoVersion -> texts.noVersionToCompare
         is Outcome.FailedUpdate ->
-            listOfNotNull("${wording(outcome.problem, texts)}.", outcome.available?.let { texts.alsoOnItsPage("$it") }).joinToString(" ")
+            texts.sentences(texts.sentence(wording(outcome.problem, texts)), outcome.available?.let { texts.alsoOnItsPage("$it") })
     }
 
     private companion object {

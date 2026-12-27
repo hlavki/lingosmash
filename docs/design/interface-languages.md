@@ -3,7 +3,8 @@
 Status: built, all four steps of the plan (section 6), decided by the owner on 2026-12-20 (section 7). The
 window's steps came in pull request #5, the website's in #6, both merged on 2026-12-20. Where the build
 differs from this note (the tray's menu on Windows, made at each opening; the language list's root collation
-and accent-free search), the sections say so or `app/README.md` does.
+and accent-free search), the sections say so or `app/README.md` does. On 2026-12-27 the owner asked for three languages the website does not
+have, Simplified Chinese, Japanese and Korean: section 8. The sections before it speak of the eight.
 
 ## What the user sees
 
@@ -150,3 +151,16 @@ Refused:
   this build is Maven's.
 - **Letting the loaded model translate the interface**: texts nobody has read, different with every model,
   and none before a model is there.
+
+## 8. Simplified Chinese, Japanese and Korean
+
+In the window only, after the website's eight in the list. What they needed beyond a file each:
+
+- **The code is `zh-Hans`**, in the preferences and in the table's name, not `zh`: Traditional Chinese can come
+  beside it as `zh-Hant`. `InterfaceLanguage.of` goes by the script, else by the region (Taiwan, Hong Kong and
+  Macao write Traditional), and gives those readers English rather than the other script unasked.
+- **Sentences are not joined with a space** in Chinese and Japanese, and end in a full stop of their own:
+  `Texts.fullStop`, with `sentence` and `sentences` for the texts that are put together, and `timeAndSpeed`.
+- **No font is bundled.** A language no font of the system can draw is not offered and not taken from the system
+  (`InterfaceLanguage.hasFont`). Refused: listing it all the same, which leads into a window of boxes whose
+  settings cannot be read; and bundling a font, tens of megabytes for every user, which would be the owner's decision.

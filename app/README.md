@@ -523,12 +523,14 @@ them without a display.
   Linux in a folder only the user can open (`~/.java/.userPrefs`, mode 0700), on Windows in the user's registry,
   on macOS in the user's preferences. A key that must not be stored goes into `$LINGOSMASH_SERVER_KEY`, with
   `--server`. The command line does not read the window's settings.
-- **Languages.** The window, its dialogs, the popup and the tray's menu speak the website's eight languages:
-  English, French, German, Slovak, Czech, Swedish, Danish and Norwegian (Bokmål). *Default*, the first entry of
+- **Languages.** The window, its dialogs, the popup and the tray's menu speak eleven languages: the
+  website's eight, English, French, German, Slovak, Czech, Swedish, Danish and Norwegian (Bokmål), and Simplified
+  Chinese, Japanese and Korean, which the website does not have. *Default*, the first entry of
   *Interface language* in the settings, is the system's language (on Linux from `LC_ALL`, `LC_MESSAGES` or
   `LANG`), English where the window does not speak it; another choice counts at once, also in the dialog it is
-  made in and in the tray's menu, and is remembered. Numbers take the language's decimal comma, and French its
-  octets (`5,1 Go`), as the website writes them. The texts are Kotlin (`i18n/`): each language implements
+  made in and in the tray's menu, and is remembered. Numbers take the language's decimal mark, and French its
+  octets (`5,1 Go`), as the website writes them; Chinese and Japanese end a sentence with
+  their own full stop and no space. The texts are Kotlin (`i18n/`): each language implements
   `Texts`, so that a text missing in one does not compile, and words its sentences whole, with its own plurals
   (`1 znak`, `3 znaky`, `5 znakov`). What the window passes on from the code it shares with the command line
   stays English: a failure's message, the device a model runs on, the labels of
@@ -538,7 +540,16 @@ them without a display.
   the JDK has them, written into tables (`language-names-*.tsv`) by `scripts/LanguageNames.java`: a distribution's
   runtime is linked without the JDK's locale data and would name German "German" in Slovak. A list finds a
   language by the name shown or its English one, with or without accents ("cestina"), and sorts by Unicode's
-  root collation, which keeps "Čeština" by "Cebuánčina" with or without that data.
+  root collation, which keeps "Čeština" by "Cebuánčina" with or without that data; Chinese names stand in Unicode's
+  order, not by pinyin.
+- **Chinese, Japanese and Korean.** Chinese is taken from the system by its script: `zh-CN`, `zh-SG` and `zh-Hans-*`
+  are Simplified; `zh-TW`, `zh-HK`, `zh-MO` and `zh-Hant-*` get English until the window speaks Traditional Chinese,
+  not the other script unasked. The three need a font of the system's: the window brings none (it would be tens of
+  megabytes), and Skia draws a box for a letter that no font has, in a translation as well. Windows and macOS come
+  with such fonts; on Linux they are a package, such as Noto Sans CJK. The window asks Skia for a few letters of each
+  language (`InterfaceLanguage.hasFont`): one it finds no font for is not in the list, and a system in that language
+  gets English, because nobody could read the way back out of a window full of boxes. A font installed counts from
+  the next start.
 - **Fit note.** After a known model is loaded, the engine measures the computer once (half a second, on its
   own thread) and judges the model as `--check` does. When it is slow here, too slow or too big for the
   memory, the status line under the panes says so, with a link to the check; a model that runs well gets no
@@ -662,7 +673,7 @@ themselves), `SelfUpdate.kt` (the window's steps of an update), `SmokeTest.kt`, 
 `DoubleCopy.kt`, `DesktopScale.kt`. The words of the window, its dialogs, the popup and the tray's menu are in
 `i18n/`: `Texts.kt` (every text, as a member each language implements, and how a language writes numbers),
 `English.kt`, their source, a file for each other language (`French.kt`, `German.kt`, `Slovak.kt`, `Czech.kt`,
-`Swedish.kt`, `Danish.kt`, `Norwegian.kt`), `InterfaceLanguage.kt` (the eight, and `WindowLanguage`, the
+`Swedish.kt`, `Danish.kt`, `Norwegian.kt`, `ChineseSimplified.kt`, `Japanese.kt`, `Korean.kt`), `InterfaceLanguage.kt` (the eleven, and `WindowLanguage`, the
 one the window speaks) and `LanguageNames.kt`, which reads the tables of the languages' names. The state classes
 keep what happened and word it when it is read.
 
@@ -913,10 +924,10 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 643 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
+`./mvnw -pl app -am verify` (in the repository root) runs 654 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 509 in 60 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
-struct layouts, the window's behaviour, menu and screens, its texts in its eight languages, the command line and the window's glossary against core's fake llama-server,
+which need nothing, and 520 in 60 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
+struct layouts, the window's behaviour, menu and screens, its texts in its eleven languages, the command line and the window's glossary against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
 the libraries and the three models. `X11ClipboardTest` starts an X server of its own and needs
@@ -1015,7 +1026,9 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   Whether the window gets the focus when it comes up is the desktop's decision. Its native executable is experimental (see "Distribution"),
   and Linux only.
 - Translation quality was not assessed beyond the few texts above.
-- The window's texts in the seven languages besides English were not read by native speakers.
+- The window's texts in the ten languages besides English were not read by native speakers.
+- Traditional Chinese for the window, and the website in Chinese, Japanese or Korean. Those three were drawn with one font
+  (Noto Sans CJK on Linux); which font Windows and macOS take for them was not looked at.
 - The native command line does not work with a LingoSmash server: the call is given up (grpc-java or protobuf in the native
   image). The native window was not tried with one, nor with documents.
 - A server's API key is stored in clear text, not in the system's keyring.

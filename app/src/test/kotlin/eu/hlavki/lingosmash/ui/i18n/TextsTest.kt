@@ -3,9 +3,11 @@ package eu.hlavki.lingosmash.ui.i18n
 import eu.hlavki.lingosmash.Language
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
+import java.nio.charset.Charset
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -54,6 +56,79 @@ class TextsTest {
             val same = fixed.filter { it.wordedIn(language).first == it.wordedIn(InterfaceLanguage.ENGLISH).first }.map { it.name }
             assertTrue(same.size <= 3, "${language.name} has the English of ${same.joinToString()}")
         }
+    }
+
+    /** The texts of Chinese, Japanese and Korean with the values put into them taken out again, by the member's name. */
+    private fun eastAsian(language: InterfaceLanguage): Map<String, String> = texts
+        // a language's name comes from its table, a time and a speed from their own members, and a size reads the same
+        .filter { it.name !in setOf("languageName", "timeAndSpeed", "gigabytes", "gibibytes", "megabytesPerSecond") }
+        .associate { member -> member.name to member.wordedIn(language).first.replace(Regex("«\\d+»"), "X") }
+
+    private val letters = mapOf(
+        InterfaceLanguage.CHINESE_SIMPLIFIED to Regex("\\p{IsHan}"),
+        InterfaceLanguage.JAPANESE to Regex("[\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}]"),
+        InterfaceLanguage.KOREAN to Regex("\\p{IsHangul}"),
+    )
+
+    @Test
+    fun `every Chinese, Japanese and Korean text is in the language's letters, and in no other's`() {
+        // The old national character sets tell the scripts apart: GB 2312 has no traditional characters, Shift JIS
+        // no simplified ones, and EUC-KR no letters but Korean's and the hanja nobody writes in an interface.
+        val sets = mapOf(
+            InterfaceLanguage.CHINESE_SIMPLIFIED to "GB2312", InterfaceLanguage.JAPANESE to "Shift_JIS", InterfaceLanguage.KOREAN to "EUC-KR",
+        )
+        for ((language, own) in letters) {
+            val set = Charset.forName(sets.getValue(language)).newEncoder()
+            for ((name, text) in eastAsian(language)) {
+                // N / M needs no word
+                if (name !in setOf("doneOf", "downloaded")) assertTrue(own.containsMatchIn(text), "${language.name}: $name is not translated: $text")
+                val foreign = text.filter { it.isLetter() && !set.canEncode(it) }
+                assertEquals("", foreign, "${language.name}: $name has letters of another script: $text")
+                if (language != InterfaceLanguage.JAPANESE) {
+                    assertFalse(Regex("[\\p{IsHiragana}\\p{IsKatakana}]").containsMatchIn(text), "${language.name}: $name has kana: $text")
+                }
+                if (language == InterfaceLanguage.KOREAN) assertFalse(Regex("\\p{IsHan}").containsMatchIn(text), "$name has hanja: $text")
+            }
+        }
+    }
+
+    @Test
+    fun `Chinese and Japanese have their full-width punctuation, Korean the Latin one`() {
+        val east = "[\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}ー]"
+        val narrow = Regex("$east\\s*[,;:!?()]|[,;:!?()]\\s*$east|$east\\.(?![a-z])|\\s[，。：？（）、]|[，。：？（）、]\\s")
+        val wide = Regex("[，。：？（）、]")
+        for ((language, _) in letters) {
+            val wrong = if (language == InterfaceLanguage.KOREAN) wide else narrow
+            for ((name, text) in eastAsian(language)) {
+                assertFalse(wrong.containsMatchIn(text), "${language.name}: $name has another language's punctuation: $text")
+            }
+        }
+    }
+
+    @Test
+    fun `sentences stand together as the language writes them`() {
+        assertEquals("One. Two.", English.sentences(English.sentence("One"), null, "Two."))
+        assertEquals("更新失败：X。当前仍是 LingoSmash 1。", ChineseSimplified.run { sentences(sentence(updateFailed("X")), stillThisVersion("1")) })
+        assertEquals("更新は見つかりませんでした。", Japanese.sentence(Japanese.noUpdateFound))
+        assertEquals("업데이트 실패: X. 현재 버전은 여전히 LingoSmash 1입니다.", Korean.run { sentences(sentence(updateFailed("X")), stillThisVersion("1")) })
+    }
+
+    @Test
+    fun `Chinese, Japanese and Korean count and measure with their own units`() {
+        val measured = listOf(ChineseSimplified, Japanese, Korean).map {
+            listOf(it.characters(1), it.timeAndSpeed(it.seconds(1.26), it.tokensPerSecond(19.84, digits = 1), complete = true), it.gigabytes(5_145_531_232))
+        }
+        assertEquals(
+            listOf(
+                listOf("1 个字符", "1.3 秒，19.8 token/秒", "5.1 GB"),
+                listOf("1文字", "1.3秒、19.8トークン/秒", "5.1 GB"),
+                listOf("1자", "1.3초, 19.8토큰/초", "5.1 GB"),
+            ),
+            measured,
+        )
+        assertEquals("1.3 秒，2 token/秒（达到 token 上限，译文被截断）", ChineseSimplified.timeAndSpeed("1.3 秒", "2 token/秒", complete = false))
+        assertEquals("1.3 s, 2 tokens/s (cut short at the token limit)", English.timeAndSpeed("1.3 s", "2 tokens/s", complete = false))
+        assertEquals("在此运行流畅，约 17 token/秒", ChineseSimplified.runsWellHere(17.2))
     }
 
     @Test

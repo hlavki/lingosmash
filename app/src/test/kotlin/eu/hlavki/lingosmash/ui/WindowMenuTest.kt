@@ -304,6 +304,32 @@ class WindowMenuScreenTest {
     }
 
     @Test
+    fun `the settings offer Chinese, Japanese and Korean by their own names, and none this computer has no font for`() = runComposeUiTest {
+        val language = WindowLanguage(system = InterfaceLanguage.ENGLISH, hasFont = { it != InterfaceLanguage.KOREAN })
+        val menu = WindowMenu(
+            scope, ServerSettings(scope), options = { emptyList() }, measure = { error("not measured") }, choose = {}, version = "1",
+            language = language,
+        )
+        setContent {
+            TranslatorTheme {
+                CompositionLocalProvider(LocalTexts provides language.texts) {
+                    MenuButton(menu)
+                    SettingsDialog(menu, current = null)
+                }
+            }
+        }
+        openSettings()
+        onNodeWithText("Default").performClick()
+        waitForIdle()
+        onNodeWithText("简体中文").assertExists()
+        onNodeWithText("한국어").assertDoesNotExist()
+        onNodeWithText("日本語").performClick()
+        waitForIdle()
+        assertEquals(InterfaceLanguage.JAPANESE, language.chosen)
+        onNodeWithText("表示言語").assertExists()
+    }
+
+    @Test
     fun `the settings choose the interface language, which the dialog speaks at once, and Default goes back`() = runComposeUiTest {
         val language = WindowLanguage(system = InterfaceLanguage.ENGLISH)
         val menu = WindowMenu(
