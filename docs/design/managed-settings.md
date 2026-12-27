@@ -123,9 +123,11 @@ without `Server`. A program that went on as if nothing were set would do what th
 - **Only `0` forbids.** `1` is the same as not set, so that an administrator can take a rule back without removing it;
   any other value stops the program. In `policy.json`, `false` and `true` are the same as the two numbers.
 - **Names count in small letters too**, as the registry has them on Windows. A name twice, in `policy.json` or a profile,
-  stops the program. macOS itself finds a preference only by its exact name, so the program lists the keys
-  (`CFPreferencesCopyKeyList`), looks for the name in any case, and takes a value only when it is forced for the key as it
-  is spelled there.
+  stops the program. macOS itself finds a preference only by its exact name, so the program lists the keys,
+  looks for the name in any case, and takes a value only when it is forced for the key as it is spelled there. The list
+  is `NSUserDefaults`', which has the forced preferences of the bundle the program runs from;
+  `CFPreferencesCopyKeyList` named only the user's own, for any user and host. A copy that runs from no bundle, a build
+  of the sources, obeys the names as they are documented.
 - **`Server` alone leaves `--model` to the user**, as `LINGOSMASH_SERVER` does; `LocalModels` is what forbids a model. A
   `--server` that gives way is said on standard error, a variable is not.
 - **On Linux what is not root's stops the program** instead of not counting. Only root can have made `/etc/lingosmash`, so a
