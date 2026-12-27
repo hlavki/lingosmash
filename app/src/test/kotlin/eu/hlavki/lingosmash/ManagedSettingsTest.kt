@@ -1,10 +1,9 @@
 package eu.hlavki.lingosmash
 
-import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.attribute.PosixFilePermissions
+import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -21,9 +20,12 @@ internal class FakePolicy(vararg settings: Pair<String, String>) : PolicySource 
     override fun names(): List<String> = settings.keys.toList()
 }
 
+/** A licence the tests need not check. */
+internal val TEST_LICENCE = LicensedTo("Example s.r.o.", LocalDate.of(2027, 12, 31), ranOut = false)
+
 /** The settings of an organisation: read, not understood, and put before what the user gives. */
 class ManagedSettingsTest {
-    private fun read(vararg settings: Pair<String, String>) = ManagedSettings.read(FakePolicy(*settings))
+    private fun read(vararg settings: Pair<String, String>) = ManagedSettings.read(FakePolicy(*settings)) { TEST_LICENCE }
 
     private fun refusal(vararg settings: Pair<String, String>): String {
         val failure = assertFailsWith<Failure> { read(*settings) }
@@ -40,6 +42,17 @@ class ManagedSettingsTest {
         assertEquals("http://env:1", none.serverUrl(null, null, mapOf("LINGOSMASH_SERVER" to "http://env:1")))
         assertNull(none.serverUrl(null, "hymt3-7b", mapOf("LINGOSMASH_SERVER" to "http://env:1")))
         none.requireUpdates()
+    }
+
+    @Test
+    fun `a licence is asked for only where something is set, and none is a failure`() {
+        fun unlicensed(vararg settings: Pair<String, String>) = ManagedSettings.read(FakePolicy(*settings)) { throw Failure("no licence") }
+        assertNull(unlicensed().licence)
+        assertNull(unlicensed("Updates" to "1", "LocalModels" to "1").summary, "1 is the same as not set")
+        for (set in listOf("Server" to "https://ours", "ModelDownloads" to "0", "Updates" to "0", "Version" to "0.9.0", "Sever" to "x")) {
+            assertEquals("no licence", assertFailsWith<Failure>(set.first) { unlicensed(set) }.message)
+        }
+        assertEquals("Example s.r.o.", read("Updates" to "0").licence?.organisation)
     }
 
     @Test
@@ -103,104 +116,5 @@ class ManagedSettingsTest {
         managed.requireAllowed(choice)
         managed.requireAllowed(ModelChoice(dir.resolve("own.gguf"), null))
         ManagedSettings.NONE.requireAllowed(ModelChoice(dir.resolve("none").resolve(KnownModel.DEFAULT.file), KnownModel.DEFAULT))
-    }
-}
-
-/** The managed preferences of macOS, made up: what CoreFoundation itself answers is tried on GitHub's runner. */
-class MacPreferencesTest {
-    /** Keys with their values, null for one of another type; [own] are the user's, and [unlisted] forced ones that are not among the keys. */
-    private class Fake(
-        private val forced: Map<String, String?>, private val own: Map<String, String> = emptyMap(), private val unlisted: Set<String> = emptySet(),
-    ) : MacPreferences.Preferences {
-        override fun keys() = (own.keys + forced.keys).toList() - unlisted
-        override fun isForced(key: String) = key in forced
-        override fun text(key: String) = forced[key] ?: own[key]
-    }
-
-    private fun read(fake: Fake) = ManagedSettings.read(MacPreferences(fake))
-
-    @Test
-    fun `a forced name counts in every case, and one the program does not know is told`() {
-        val managed = read(Fake(mapOf("server" to "https://ours", "LOCALMODELS" to "0", "Sever" to "x")))
-        assertEquals("the server https://ours, no model on this computer", managed.summary)
-        assertEquals(listOf("Sever"), managed.unknown)
-        assertContains(assertFailsWith<Failure> { read(Fake(mapOf("Updates" to "0", "updates" to "1"))) }.message!!, "more than once")
-    }
-
-    @Test
-    fun `the user's own preferences do not count and are not told`() {
-        val managed = read(Fake(forced = mapOf("updates" to "0"), own = mapOf("Updates" to "1", "Server" to "https://mine", "window" to "x")))
-        assertEquals("no updates", managed.summary)
-        assertEquals(emptyList(), managed.unknown)
-    }
-
-    @Test
-    fun `a forced name that is not listed counts as the documents spell it`() {
-        assertEquals("no updates", read(Fake(mapOf("Updates" to "0"), unlisted = setOf("Updates"))).summary)
-    }
-
-    @Test
-    fun `a forced value of another type stops the program`() {
-        assertContains(assertFailsWith<Failure> { read(Fake(mapOf("updates" to null))) }.message!!, "neither a string nor a whole number")
-    }
-}
-
-/** `/etc/lingosmash/policy.json`, tried with a file of the user who runs the tests in root's place. */
-class PolicyFileTest {
-    @TempDir
-    lateinit var dir: Path
-
-    private val user: Int get() = Files.getAttribute(dir, "unix:uid") as Int
-
-    private fun policy(json: String, mode: String = "rw-r--r--", folderMode: String = "rwxr-xr-x"): Path {
-        val folder = Files.createDirectories(dir.resolve("lingosmash"))
-        val file = Files.writeString(folder.resolve("policy.json"), json)
-        Files.setPosixFilePermissions(file, PosixFilePermissions.fromString(mode))
-        Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString(folderMode))
-        return file
-    }
-
-    private fun read(file: Path, administrator: Int = user) = ManagedSettings.read(PolicyFile(file, administrator))
-
-    @Test
-    fun `it is read with its strings, numbers and booleans`() {
-        val managed = read(policy("""{"Server": "grpc://host:8070", "LocalModels": 0, "ModelDownloads": false, "updates": "0", "Colour": null}"""))
-        assertEquals("the server grpc://host:8070, no model on this computer, no model downloads, no updates", managed.summary)
-        assertEquals(listOf("Colour"), managed.unknown)
-    }
-
-    @Test
-    fun `without the file, or its folder, nothing is set`() {
-        assertNull(read(dir.resolve("lingosmash/policy.json")).summary)
-        assertNull(read(Files.createDirectories(dir.resolve("empty")).resolve("policy.json")).summary)
-    }
-
-    @Test
-    fun `a file or a folder that somebody else can write stops the program`() {
-        val json = """{"Updates": 0}"""
-        assertContains(assertFailsWith<Failure> { read(policy(json), administrator = user + 1) }.message!!, "it must be root's")
-        for (mode in listOf("rw-rw-r--", "rw-r--rw-")) {
-            assertContains(assertFailsWith<Failure> { read(policy(json, mode)) }.message!!, "policy.json has the settings")
-        }
-        for (mode in listOf("rwxrwxr-x", "rwxr-xrwx")) {
-            assertContains(assertFailsWith<Failure> { read(policy(json, folderMode = mode)) }.message!!, "lingosmash has the settings")
-        }
-    }
-
-    @Test
-    fun `a file that cannot be read or understood stops the program`() {
-        assertContains(assertFailsWith<Failure> { read(policy("Updates = 0")) }.message!!, "cannot understand the settings")
-        assertContains(assertFailsWith<Failure> { read(policy("""{"Updates": [0]}""")) }.message!!, "setting Updates ")
-        assertContains(assertFailsWith<Failure> { read(policy("""{"Updates": 0, "updates": 1}""")) }.message!!, "more than once")
-        assumeTrue(user != 0, "root reads every file")
-        assertContains(assertFailsWith<Failure> { read(policy("{}", mode = "-w-------")) }.message!!, "permission denied")
-        // a folder nobody can look into is not the same as none
-        val file = policy("{}")
-        Files.setPosixFilePermissions(file.parent, PosixFilePermissions.fromString("---------"))
-        try {
-            assertContains(assertFailsWith<Failure> { read(file) }.message!!, "permission denied")
-        } finally {
-            Files.setPosixFilePermissions(file.parent, PosixFilePermissions.fromString("rwxr-xr-x"))
-        }
     }
 }

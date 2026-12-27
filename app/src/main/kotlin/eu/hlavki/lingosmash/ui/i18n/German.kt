@@ -138,6 +138,7 @@ object German : Texts {
     override val asksGitHubDaily = "Fragt GitHub einmal am Tag"
     override fun onlyVersion(version: String) = "Nur $version"
     override val setByOrganisation = "Von deiner Organisation festgelegt"
+    override fun licenceRanOut(organisation: String, day: String) = "Die LingoSmash-Enterprise-Lizenz von $organisation ist am $day abgelaufen"
     override val translateWith = "Wer soll übersetzen?"
     override val aServer = "Ein Server"
     override val serverAddress = "Adresse"

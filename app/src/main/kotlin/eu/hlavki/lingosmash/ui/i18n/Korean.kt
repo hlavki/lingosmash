@@ -141,6 +141,7 @@ object Korean : Texts {
     override val asksGitHubDaily = "하루에 한 번 GitHub에서 확인합니다"
     override fun onlyVersion(version: String) = "${version}만"
     override val setByOrganisation = "조직에서 설정함"
+    override fun licenceRanOut(organisation: String, day: String) = "${organisation}의 LingoSmash Enterprise 라이선스가 ${day}에 만료되었습니다"
     override val translateWith = "번역 방법"
     override val aServer = "서버"
     override val serverAddress = "주소"

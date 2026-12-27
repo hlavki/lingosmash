@@ -43,8 +43,8 @@ computer has set one.
   for smaller machines, TranslateGemma 4B as an alternative.
 - **Your own server, when the computer is too small**: run llama.cpp's `llama-server` on a bigger one and
   start LingoSmash with `--server http://that-machine:8080`. The same model gives the same translations there.
-- **For organisations**: an administrator can set the server for a computer, and that no model runs or is downloaded
-  there, in the Windows registry, managed preferences on macOS or a file on Linux
+- **For organisations**, with a paid licence: an administrator can set the server for a computer, and that no model runs
+  or is downloaded there, in the Windows registry, managed preferences on macOS or a file on Linux
   ([how](app/README.md#settings-an-organisation-sets)).
 - **No account, no installer.** Unpack and run; the model is downloaded on first use and checked.
 - **Linux, Windows and macOS**: x86-64 for Linux and Windows, Apple silicon for macOS.
@@ -140,6 +140,7 @@ flowchart TB
 | [`core/`](core/README.md) | The library the app and the server share: the models' prompts and languages, the translator, the llama-server client |
 | [`server/`](server/README.md) | The server, a skeleton: translations over gRPC with the model of a llama-server, for clients in one's own network |
 | [`proto/`](proto/lingosmash/v1/translator.proto) | The gRPC contract between clients and the server; the app compiles it as a client |
+| [`ee/`](ee/README.md) | LingoSmash Enterprise: what an organisation sets for its computers, and its licence; built into the app, not under the AGPL |
 | [`site/`](site/README.md) | The website, built with Astro and published on GitHub Pages |
 | [`branding/`](branding/README.md) | The brand kit: logo, symbol, app icon, colours and the guide; the app and the website take their artwork from here |
 | `.github/` | The workflows, one per part, each running only when its files change |
@@ -212,6 +213,10 @@ Questions, ideas, a bug: write to miso@hlavki.eu, or open an issue.
 LingoSmash is free software, licensed under the [GNU Affero General Public License, version 3](LICENSE) or
 later. You may use, study, change and share it; if you distribute it, or offer a changed version to others as
 a service, you share your changes under the same licence.
+
+One folder is not: [`ee/`](ee/README.md), LingoSmash Enterprise, has [a commercial licence of its own](ee/LICENSE). Its code
+is in every download and does nothing until an administrator sets something for a computer, which needs a paid licence.
+That licence is checked on the computer; nobody is asked, and nothing is sent.
 
 ## Thanks
 

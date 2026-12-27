@@ -1,5 +1,9 @@
-package eu.hlavki.lingosmash
+package eu.hlavki.lingosmash.ee
 
+import eu.hlavki.lingosmash.Failure
+import eu.hlavki.lingosmash.HandWrittenCalls
+import eu.hlavki.lingosmash.PolicySource
+import eu.hlavki.lingosmash.spellingOf
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
 import java.lang.foreign.Linker
@@ -59,12 +63,12 @@ private class CoreFoundation(private val application: String) : MacPreferences.P
 
     /** Boolean CFPreferencesAppValueIsForced(CFStringRef key, CFStringRef applicationID) */
     override fun isForced(key: String): Boolean = call { app ->
-        function("CFPreferencesAppValueIsForced", HandWrittenCalls.CF_PREFERENCES_IS_FORCED).invoke(string(key), app) as Boolean
+        function("CFPreferencesAppValueIsForced", PolicyCalls.CF_PREFERENCES_IS_FORCED).invoke(string(key), app) as Boolean
     }
 
     /** CFPropertyListRef CFPreferencesCopyAppValue(CFStringRef key, CFStringRef applicationID) */
     override fun text(key: String): String? = call { app ->
-        val value = owned(function("CFPreferencesCopyAppValue", HandWrittenCalls.CF_PREFERENCES_COPY).invoke(string(key), app) as MemorySegment)
+        val value = owned(function("CFPreferencesCopyAppValue", PolicyCalls.CF_PREFERENCES_COPY).invoke(string(key), app) as MemorySegment)
         if (value == MemorySegment.NULL) null else textOf(value)
     }
 
@@ -91,13 +95,13 @@ private class CoreFoundation(private val application: String) : MacPreferences.P
         /** [reference], a new one of the caller's, released with the arena: `void CFRelease(CFTypeRef cf)`. */
         fun owned(reference: MemorySegment): MemorySegment {
             if (reference == MemorySegment.NULL) return reference
-            val release = function("CFRelease", HandWrittenCalls.CF_RELEASE)
+            val release = function("CFRelease", PolicyCalls.CF_RELEASE)
             return reference.reinterpret(arena) { release.invoke(it) }
         }
 
         /** CFStringRef CFStringCreateWithCString(CFAllocatorRef alloc, const char *cStr, CFStringEncoding encoding) */
         fun string(text: String): MemorySegment = owned(
-            function("CFStringCreateWithCString", HandWrittenCalls.CF_STRING_CREATE).invoke(MemorySegment.NULL, arena.allocateFrom(text), UTF_8) as MemorySegment,
+            function("CFStringCreateWithCString", PolicyCalls.CF_STRING_CREATE).invoke(MemorySegment.NULL, arena.allocateFrom(text), UTF_8) as MemorySegment,
         )
 
         fun userDefaultsKeys(): List<String> {
@@ -111,42 +115,42 @@ private class CoreFoundation(private val application: String) : MacPreferences.P
             fun MemorySegment.send(message: String) = send.invoke(this, selector.invoke(arena.allocateFrom(message)) as MemorySegment) as MemorySegment
 
             // void *objc_autoreleasePoolPush(void), void objc_autoreleasePoolPop(void *pool): what the messages return is the pool's
-            val pool = objc("objc_autoreleasePoolPush", HandWrittenCalls.OBJC_POOL_PUSH).invoke() as MemorySegment
+            val pool = objc("objc_autoreleasePoolPush", PolicyCalls.OBJC_POOL_PUSH).invoke() as MemorySegment
             try {
                 val defaults = objc("objc_getClass", HandWrittenCalls.OBJC_LOOKUP).invoke(arena.allocateFrom("NSUserDefaults")) as MemorySegment
                 // an NSArray is a CFArray, and an NSString a CFString
                 val keys = defaults.send("standardUserDefaults").send("dictionaryRepresentation").send("allKeys")
                 // CFIndex CFArrayGetCount(CFArrayRef theArray), const void *CFArrayGetValueAtIndex(CFArrayRef theArray, CFIndex idx)
-                val count = function("CFArrayGetCount", HandWrittenCalls.CF_GET_LONG).invoke(keys) as Long
-                val valueAt = function("CFArrayGetValueAtIndex", HandWrittenCalls.CF_ARRAY_GET)
+                val count = function("CFArrayGetCount", PolicyCalls.CF_GET_LONG).invoke(keys) as Long
+                val valueAt = function("CFArrayGetValueAtIndex", PolicyCalls.CF_ARRAY_GET)
                 return (0 until count).mapNotNull { textOf(valueAt.invoke(keys, it) as MemorySegment) }
             } finally {
-                objc("objc_autoreleasePoolPop", HandWrittenCalls.OBJC_POOL_POP).invoke(pool)
+                objc("objc_autoreleasePoolPop", PolicyCalls.OBJC_POOL_POP).invoke(pool)
             }
         }
 
         /** A CFString, CFBoolean or CFNumber as text; null for anything else. */
         fun textOf(value: MemorySegment): String? {
             // CFTypeID CFGetTypeID(CFTypeRef cf), CFTypeID CFStringGetTypeID(void) and so on
-            val type = function("CFGetTypeID", HandWrittenCalls.CF_GET_LONG).invoke(value) as Long
-            fun isA(kind: String) = type == function("${kind}GetTypeID", HandWrittenCalls.CF_TYPE_ID).invoke() as Long
+            val type = function("CFGetTypeID", PolicyCalls.CF_GET_LONG).invoke(value) as Long
+            fun isA(kind: String) = type == function("${kind}GetTypeID", PolicyCalls.CF_TYPE_ID).invoke() as Long
             return when {
                 isA("CFString") -> {
                     // CFIndex CFStringGetLength(CFStringRef theString), in UTF-16 units: at most 3 bytes of UTF-8 each
-                    val length = function("CFStringGetLength", HandWrittenCalls.CF_GET_LONG).invoke(value) as Long
+                    val length = function("CFStringGetLength", PolicyCalls.CF_GET_LONG).invoke(value) as Long
                     val buffer = arena.allocate(length * 3 + 1)
                     // Boolean CFStringGetCString(CFStringRef theString, char *buffer, CFIndex bufferSize, CFStringEncoding encoding)
-                    val copied = function("CFStringGetCString", HandWrittenCalls.CF_STRING_GET)
+                    val copied = function("CFStringGetCString", PolicyCalls.CF_STRING_GET)
                         .invoke(value, buffer, buffer.byteSize(), UTF_8) as Boolean
                     if (copied) buffer.getString(0) else null
                 }
 
                 // Boolean CFBooleanGetValue(CFBooleanRef boolean)
-                isA("CFBoolean") -> if (function("CFBooleanGetValue", HandWrittenCalls.CF_BOOLEAN_GET).invoke(value) as Boolean) "1" else "0"
+                isA("CFBoolean") -> if (function("CFBooleanGetValue", PolicyCalls.CF_BOOLEAN_GET).invoke(value) as Boolean) "1" else "0"
                 isA("CFNumber") -> {
                     val number = arena.allocate(JAVA_LONG)
                     // Boolean CFNumberGetValue(CFNumberRef number, CFNumberType theType, void *valuePtr): false when it was rounded
-                    val exact = function("CFNumberGetValue", HandWrittenCalls.CF_NUMBER_GET).invoke(value, SINT64, number) as Boolean
+                    val exact = function("CFNumberGetValue", PolicyCalls.CF_NUMBER_GET).invoke(value, SINT64, number) as Boolean
                     if (exact) number.get(JAVA_LONG, 0).toString() else null
                 }
 

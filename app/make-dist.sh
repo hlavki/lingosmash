@@ -10,7 +10,7 @@
 #                                  Temurin's jmods (scripts/jmods.sh)
 #     lib/native/lib/              llama.cpp's libraries (./get-llama.sh) and libgomp.so.1 of Ubuntu 22.04
 #                                  (a pinned package from Launchpad)
-#     README.txt, LICENSE
+#     README.txt, LICENSE, LICENSE-enterprise.txt
 #
 # and next to it the same as lingosmash-linux-x86_64.tar.gz. No model: lingosmash downloads it on first use.
 #
@@ -166,10 +166,13 @@ Needs
     5 GB of free memory and 4 GB of disk for the model; no Java; for a GPU, libvulkan.so.1 and a driver
 
 LingoSmash is free software under the GNU Affero General Public License, version 3 or later: LICENSE.
+What an organisation sets for its computers is LingoSmash Enterprise, under a licence of its own: LICENSE-enterprise.txt. It does nothing
+until an administrator sets something.
 Its source code: https://github.com/hlavki/lingosmash
 
 Contents
     LICENSE                      LingoSmash's licence, the GNU AGPL v3
+    LICENSE-enterprise.txt       the licence of LingoSmash Enterprise
 @CONTENTS@
     @LIBS@/                  llama.cpp v1.2.0 (build b13368) with its CPU and Vulkan backends,
                                  MIT licence: @LIBS@/LICENSE
@@ -181,6 +184,7 @@ EOF
 README="${README//@CONTENTS@/$CONTENTS}"
 printf '%s\n' "${README//@LIBS@/$LIBS}" > "$DIST/README.txt"
 cp "$HERE/../LICENSE" "$DIST/LICENSE"
+cp "$HERE/../ee/LICENSE" "$DIST/LICENSE-enterprise.txt"
 
 tar -C "$(dirname "$DIST")" -czf "$ARCHIVE" "$(basename "$DIST")"
 

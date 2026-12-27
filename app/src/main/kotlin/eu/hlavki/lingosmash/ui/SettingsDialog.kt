@@ -95,6 +95,12 @@ fun SettingsDialog(
         title = { Text(texts.settings) },
         text = {
             Column {
+                menu.ranOut?.let {
+                    Text(
+                        texts.licenceRanOut(it.organisation, "${it.expires}"), Modifier.padding(bottom = 8.dp),
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 PageTabs(page, menu::showPage)
                 ScrollingPage(page) {
                     when (page) {

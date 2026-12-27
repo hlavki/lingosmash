@@ -15,6 +15,8 @@ everything. The root `README.md`, "What is in this repository", has the picture;
 ```
 branding ──> app, site          artwork, colours and the guide for texts: one place, taken from there
 core     ──> app, server        how a model is asked: prompts, languages, the translator, the llama-server client
+ee       ──> app                LingoSmash Enterprise, a source folder of the app's build: takes from it, and one line of
+                                it (`ManagedSettings.ofThisComputer`) names it; not under the AGPL
 proto    ──> server, app        the gRPC contract; the server's API types and the app's client are generated from it
 ```
 

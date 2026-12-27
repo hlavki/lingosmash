@@ -45,6 +45,7 @@ import kotlinx.coroutines.launch
 import eu.hlavki.lingosmash.Failure
 import eu.hlavki.lingosmash.Fit
 import eu.hlavki.lingosmash.KnownModel
+import eu.hlavki.lingosmash.LicensedTo
 import eu.hlavki.lingosmash.Formality
 import eu.hlavki.lingosmash.Verdict
 import eu.hlavki.lingosmash.ui.i18n.English
@@ -99,6 +100,8 @@ class WindowMenu(
     val language: WindowLanguage = WindowLanguage(system = InterfaceLanguage.ENGLISH),
     /** Whether models may be downloaded; where the organisation has set that they are not, one that is not here cannot be chosen. */
     val modelDownloads: Boolean = true,
+    /** The licence of what the organisation has set, when it ran out: the settings say so. */
+    val ranOut: LicensedTo? = null,
     /** The file with the user's own terms. */
     val glossary: GlossarySettings = GlossarySettings(scope),
 ) {

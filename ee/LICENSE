@@ -1,0 +1,36 @@
+DRAFT. No lawyer has read this text yet. It is to be read by one before the first licence is sold.
+
+The LingoSmash Enterprise licence
+
+Copyright (c) 2026 Michal Hlavac
+
+This licence covers the folder "ee/" of the LingoSmash repository, every file in it, and the same code in compiled form
+wherever it is part of a program (together "the Software"). The rest of the repository is not covered by it: that is under
+the GNU Affero General Public License, version 3 or later, as the file LICENSE in the repository's root says. A part made
+by somebody else keeps the licence its author gave it.
+
+1. Use in production. You may use the Software in production only while you, or the organisation you act for, hold a
+   valid and paid subscription to LingoSmash Enterprise from the copyright holder, and keep to its terms. A program that
+   contains the Software may be used without a subscription as long as the Software does nothing in it but find that no
+   settings of an organisation are there.
+
+2. Reading, developing and testing. Without a subscription you may read and copy the Software, and change it, to develop
+   and test it, and to offer your changes to the copyright holder for this repository. Such copies and changes must not be
+   used in production without a subscription.
+
+3. Your changes. You agree that the copyright holder may use, change, license and sell changes to the Software that you
+   offer for this repository, or that you publish, without owing you anything. Nothing here gives you a right to the
+   Software beyond what this licence says; every such right stays with the copyright holder.
+
+4. Passing it on. You may pass on, unchanged and free of charge, the repository and the programs that the copyright holder
+   released from it, with this licence. Beyond that you may not distribute, publish, sublicense, rent or sell the
+   Software, or a copy or change of it, unless you have a subscription whose terms allow it.
+
+5. The licence check. You may not remove, change or get around what checks a licence key in the Software, for use in
+   production or in anything you pass on, and you may not remove or hide the notices of this licence.
+
+6. End. These rights end when you break this licence. They come back if you put it right within 30 days of learning of it.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. AS FAR AS THE LAW ALLOWS, THE COPYRIGHT HOLDER IS NOT
+LIABLE FOR ANY CLAIM, DAMAGE OR OTHER LIABILITY, IN CONTRACT, TORT OR OTHERWISE, THAT COMES FROM THE SOFTWARE OR ITS USE.

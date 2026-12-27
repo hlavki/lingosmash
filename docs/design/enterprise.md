@@ -1,6 +1,7 @@
 # LingoSmash Enterprise: the paid part, its folder and its licence
 
-Status: proposed, decided with the owner on 2026-12-27; not built. The settings an organisation sets
+Status: built as decided with the owner on 2026-12-27, but for what is his: no key is pinned, so no licence is valid yet;
+no lawyer has read `ee/LICENSE`; there is no `CONTRIBUTING.md`. The settings an organisation sets
 (`managed-settings.md`, issue #35) were built first as a part of the app under the AGPL, in pull request #40, which the
 owner closed: they become the first thing this part holds.
 
@@ -95,6 +96,26 @@ Nothing of this is sent anywhere, and nothing is logged but the organisation's n
 - **Asking a server whether the licence holds.** It would send something from every computer; the program promises
   that it does not.
 - **Counting computers.** See the payload.
+
+## Decided when it was built
+
+- **What counts as settings** is what is in force: a value that changes something, or a name this version does not know, which was
+  meant to. `Updates` `1` is the same as not set, so it needs no licence, and `Licence` by itself is none.
+- **A setting that cannot be understood is said first**, and the licence after it: both stop the program.
+- **`ManagedSettings.read` takes the licence as a question**, asked only when something is in force. So the app's side knows that
+  settings have a holder, and nothing of how a licence is checked.
+- **The one line of the app** is `ManagedSettings.ofThisComputer()`, which both programs call; `OrganisationPolicyTest` counts it.
+- **The message says why as well**: the setting is not there, or it is damaged or signed by nobody known. Then the
+  address, https://lingosmash.app.
+- **The day is the last one**: a licence until 2027-12-31 runs out on the first of January, by the computer's clock.
+- **The window says it over the settings, on every page**, and nowhere else: whoever only translates can do nothing about it.
+- **The signature is checked with `Updates.verified`**, the one place of the app that does it.
+- **`ee/issue-licence.sh --new-key`** makes the pair and prints the public key. It refuses to write into the repository or over a
+  key. The tests run the script with a key of their own.
+- **A distribution carries `ee/LICENSE`** as `LICENSE-enterprise.txt`, and its `README.txt` says what it covers.
+- **CI** has no key. It proves on the three systems that settings without a licence stop the programs; what a licence puts in
+  force is tried there only when the owner stores one in the secret `LINGOSMASH_CI_LICENCE`, else the step says that
+  it was left out.
 
 ## Limits
 

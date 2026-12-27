@@ -80,7 +80,7 @@ private fun parseOptions(args: Array<String>): UiOptions? {
  * reason: started from the desktop, nobody would see standard error. A test and a step of an update show none.
  */
 private fun managedSettings(options: UiOptions): ManagedSettings = try {
-    ManagedSettings.read()
+    ManagedSettings.ofThisComputer()
 } catch (e: Failure) {
     System.err.println("lingosmash-ui: ${e.message}")
     if (!options.isSmokeTest && options.smokeTestUpdate == null && options.installUpdate == null) showStartFailure(e.message.orEmpty())

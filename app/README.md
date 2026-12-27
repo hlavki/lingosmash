@@ -21,7 +21,7 @@ Core Ultra X9 388H under openSUSE Tumbleweed.
 - Generated bindings are enough: jextract output for 49 functions, 3 structs that cross the boundary by value
   and 1 callback, checked in. Written by hand: libc's `setenv`, and on Windows the kernel32 and shell32 calls
   for the command line (`WindowsCommandLine.kt`) and the DLL search order (`NativeLibs.kt`), advapi32's for the
-  registry (`WindowsRegistry.kt`) and on macOS CoreFoundation's for managed preferences (`MacPreferences.kt`).
+  registry and on macOS CoreFoundation's for managed preferences (`WindowsRegistry.kt` and `MacPreferences.kt` in `../ee`).
 - The results are those of llama.cpp's own tools: for 30 recorded prompts (10 texts × 3 models) the token ids
   equal those of `llama-tokenize` and the translations equal the output of `llama-completion` byte for byte.
 - What runs is one 12.8 MB jar (project classes, kotlin-stdlib, picocli and org.json, for a LingoSmash
@@ -794,12 +794,17 @@ An administrator can set, for a whole computer, how LingoSmash translates there.
 once, at their start, and it goes before their options, their environment variables and the window's settings. A window
 that is running takes a change at its next start.
 
+This is LingoSmash Enterprise, the paid part, whose code is in [`../ee`](../ee/README.md) and not under the AGPL. **The
+settings need a licence**, the text in the setting `Licence`; without a valid one they stop the program. No key that signs
+licences is pinned yet, so that is what they do today.
+
 | Name | Value | What it does |
 |---|---|---|
 | `Server` | an address, as `--server` takes it: `https://host`, `grpcs://host`, `grpc://host:8070` | The program translates with this server. It takes the place of `--server` and `LINGOSMASH_SERVER`; the command line warns when `--server` names another |
 | `LocalModels` | `0` | No model runs on this computer and none is downloaded: `--model` and `LINGOSMASH_MODEL` are refused (exit code 2). Needs `Server` |
 | `ModelDownloads` | `0` | Models are not downloaded. One that is there runs; one that is not is refused, with the folder it was looked for in |
 | `Updates` | `0` | The program does not look for a new version, does not ask whether it should, and does not install one |
+| `Licence` | the text you got | The licence of LingoSmash Enterprise. By itself it sets nothing. It is checked on the computer, and nobody is asked |
 | `Version` | a version, `0.9.0` | The only version the program looks for and installs, in place of the latest. Not together with `Updates` `0` |
 
 `1` is the same as not set. With `Server` alone, `--model` still runs a model on this computer.
@@ -815,13 +820,14 @@ installation. A version that was never released is said by the check, and stops 
   ```bat
   reg add HKLM\Software\Policies\LingoSmash /v Server /t REG_SZ /d https://translate.example.org
   reg add HKLM\Software\Policies\LingoSmash /v LocalModels /t REG_DWORD /d 0
+  reg add HKLM\Software\Policies\LingoSmash /v Licence /t REG_SZ /d eyJpZCI6...
   ```
 
 - **Linux**: `/etc/lingosmash/policy.json`, a file and a folder that belong to root and that nobody else may write
   (`chown root`, `chmod go-w`); every user must be able to read them.
 
   ```json
-  {"Server": "https://translate.example.org", "LocalModels": 0, "Updates": 0}
+  {"Licence": "eyJpZCI6...", "Server": "https://translate.example.org", "LocalModels": 0, "Updates": 0}
   ```
 
 - **macOS**: the managed preferences of `eu.hlavki.lingosmash`, which a configuration profile sets. Only a value that is
@@ -832,7 +838,15 @@ installation. A version that was never released is said by the check, and stops 
 
 ```console
 $ lingosmash --info
-Set by your organisation: the server https://translate.example.org, no model on this computer, no updates
+Set by your organisation (Example s.r.o., licence until 2027-12-31): the server https://translate.example.org, no model on this computer, no updates
+```
+
+A licence is good through its last day by the computer's clock. **One that ran out keeps the settings in force**: `--info` and the
+window's settings say when it did. Settings with no licence, a damaged one or one signed by nobody known stop the program:
+
+```console
+$ lingosmash --to sk "Good morning"
+lingosmash: the settings of your organisation need a licence of LingoSmash Enterprise: Licence is not among them (see https://lingosmash.app)
 ```
 
 A setting that cannot be understood, a `policy.json` that others can write, or settings that cannot be read stop the
@@ -846,15 +860,18 @@ uses the computer can read these settings, so a server's API key is not among th
 
 **In the window** the settings show what is set as text, with *Set by your organisation* under it: the server's address,
 beside which only the key can be typed; no choice of this computer and no models where none may run; no new versions to
-look for, or the one version, also in a build that never looks. Where models are not downloaded, one that is not here cannot be chosen, and none is offered for removal, since
-it could not come back. A server that is set is the one the window starts with, whatever was chosen last, and a key that
+look for, or the one version, also in a build that never looks. Where models are not downloaded, one that is not here
+cannot be chosen, and none is offered for removal, since it could not come back. A server that is set is the one the window starts with, whatever was chosen last, and a key that
 was typed for another server is not sent to it. Settings that cannot be understood end the start with a window that says
 why: started from the desktop, nobody sees standard error.
 
-`ManagedSettings.kt` has the settings and what they refuse, `WindowsRegistry.kt`, `MacPreferences.kt` and
-`PolicyFile` read them; the reasons are in `../docs/design/managed-settings.md`. `ManagedSettingsTest`,
-`PolicyFileTest` and `MacPreferencesTest` read made-up settings, `ManagedCliTest` runs the command line with them and `ManagedWindowTest` the
-window's engine and settings; the build on GitHub sets real ones on all three systems and runs the packaged program.
+`ManagedSettings.kt` has the settings and what they refuse. In `../ee`, `WindowsRegistry.kt`, `MacPreferences.kt` and
+`PolicyFile.kt` read them, `Licence.kt` checks the licence and `OrganisationPolicy.kt` puts the two together; the reasons are
+in `../docs/design/managed-settings.md` and `../docs/design/enterprise.md`. `ManagedSettingsTest`, `PolicyFileTest` and
+`MacPreferencesTest` read made-up settings, `OrganisationPolicyTest` with licences signed by a key of the test's own,
+`ManagedCliTest` runs the command line with them and `ManagedWindowTest` the window's engine and settings. The build on
+GitHub sets real ones without a licence on all three systems, which must stop the packaged programs; with one only where the
+repository has a licence in its secret `LINGOSMASH_CI_LICENCE`.
 
 ## Distribution
 
@@ -995,9 +1012,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 690 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
+`./mvnw -pl app -am verify` (in the repository root) runs 702 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 556 in 65 classes here. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
+which need nothing, and 568 in 68 classes here, those of `../ee` among them. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eleven languages, the command line and the window's glossary against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
@@ -1104,6 +1121,7 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   image). The native window was not tried with one, nor with documents.
 - A server's API key is stored in clear text, not in the system's keyring.
 - Settings an organisation sets were tried on macOS with a property list in `/Library/Managed Preferences`, not with a
-  profile of an MDM. There is no address of an organisation's own for updates (a mirror, where GitHub cannot be reached). There is no ADMX template for Group Policy's editor and no configuration profile, and the models'
+  profile of an MDM. There is no address of an organisation's own for updates (a mirror, where GitHub cannot be reached).
+  There is no ADMX template for Group Policy's editor and no configuration profile, and the models'
   folder cannot be set.
 - The scripts that made `oracle.json` and `layouts.tsv` belong to the research, not to this project.

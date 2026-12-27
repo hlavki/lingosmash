@@ -9,7 +9,7 @@
 #                                  modules it needs (Eclipse Temurin's jmods), Contents/Frameworks llama.cpp
 #                                  with its Metal backend
 #     lingosmash                   a script that runs the command line in the bundle
-#     README.txt, LICENSE, LICENSE-llama.cpp.txt
+#     README.txt, LICENSE, LICENSE-enterprise.txt, LICENSE-llama.cpp.txt
 #
 # and next to it lingosmash-macos-arm64.tar.gz. No model: lingosmash downloads it on first use.
 #
@@ -97,6 +97,7 @@ exec "$(dirname "$self")/LingoSmash.app/Contents/MacOS/lingosmash" "$@"
 EOF
 chmod 755 "$DIST/lingosmash"
 cp "$HERE/../LICENSE" "$DIST/LICENSE"
+cp "$HERE/../ee/LICENSE" "$DIST/LICENSE-enterprise.txt"
 cp "$HERE/native/lib/LICENSE" "$DIST/LICENSE-llama.cpp.txt"
 
 cat > "$DIST/README.txt" <<'EOF'
@@ -130,10 +131,13 @@ Opening it the first time
         xattr -dr com.apple.quarantine LingoSmash.app
 
 LingoSmash is free software under the GNU Affero General Public License, version 3 or later: LICENSE.
+What an organisation sets for its computers is LingoSmash Enterprise, under a licence of its own: LICENSE-enterprise.txt. It does nothing
+until an administrator sets something.
 Its source code: https://github.com/hlavki/lingosmash
 
 Contents
     LICENSE                      LingoSmash's licence, the GNU AGPL v3
+    LICENSE-enterprise.txt       the licence of LingoSmash Enterprise
     LingoSmash.app               the window and the command line: Kotlin and Compose Multiplatform, packaged
                                  with jpackage together with a Java runtime (Eclipse Temurin) of only the
                                  modules they need; GPLv2 with the Classpath Exception: Contents/runtime/legal

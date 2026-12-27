@@ -173,6 +173,8 @@ interface Texts {
     fun onlyVersion(version: String): String
     /** Under a setting an administrator has set for this computer: it is shown and cannot be changed. */
     val setByOrganisation: String
+    /** Over the settings where the organisation's licence is over on [day]: what it has set stays in force. */
+    fun licenceRanOut(organisation: String, day: String): String
     val translateWith: String
     val aServer: String
     val serverAddress: String
