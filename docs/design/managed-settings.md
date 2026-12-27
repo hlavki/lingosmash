@@ -103,12 +103,6 @@ without `Server`. A program that went on as if nothing were set would do what th
 - **The settings for a user as well** (`HKEY_CURRENT_USER\Software\Policies`): a second place and an order between the
   two, for nothing an organisation has asked for.
 
-## Not known yet, to find out while building
-
-- **macOS**: whether a plist written as root to `/Library/Managed Preferences` on GitHub's runner counts as forced, so
-  that the smoke test can try it; if not, macOS is tried by hand, on a managed Mac nobody here has. The app bundle's
-  identifier is `eu.hlavki.lingosmash` already: `make-dist-macos.sh` gives it to jpackage.
-
 ## What GitHub's runners showed
 
 - **Windows Server 2025** (`Get-Acl`, 2026-12-27): `HKLM\Software\Policies` belongs to `SYSTEM`; `SYSTEM` and
@@ -119,9 +113,10 @@ without `Server`. A program that went on as if nothing were set would do what th
 - **Ubuntu 24.04**: the packaged programs obeyed a `policy.json` of root's in `/etc/lingosmash`, translated with the
   LingoSmash server it named, and stopped once the file belonged to another user. With `Version` `0.7.0` the check found that
   release on GitHub, not the newer 0.8.0.
-- **macOS 15**: the bundle's identifier is `eu.hlavki.lingosmash`, and a value in the user's own preferences does not
-  count. Whether a property list in `/Library/Managed Preferences` does was not seen yet: `sudo defaults write` left no
-  file there, and the next run got no runner.
+- **macOS 15**: the bundle's identifier is `eu.hlavki.lingosmash`, as `make-dist-macos.sh` gives it to jpackage, and a value in the user's own preferences does not
+  count. A property list that root copies to `/Library/Managed Preferences` counts as forced (once `cfprefsd` is started
+  again): a string, an integer and a boolean were obeyed, an array refused. `sudo defaults write` leaves no file there.
+  A profile from an MDM was not tried.
 
 ## Decided when it was built
 
