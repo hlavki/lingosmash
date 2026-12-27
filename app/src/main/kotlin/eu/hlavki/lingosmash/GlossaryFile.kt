@@ -5,6 +5,9 @@ import java.nio.charset.CharacterCodingException
 import java.nio.file.Files
 import java.nio.file.Path
 
+/** The most bytes a glossary may have: a hundred thousand terms fit, and a film chosen by mistake is not read whole. */
+private const val MAX_BYTES = 10_000_000L
+
 /**
  * The file of `--glossary`: a term, a tab and its translation on every line, as a spreadsheet saves two columns. An
  * empty line and one that starts with `#` are skipped. What is wrong is told by the number of its line, without a
@@ -15,6 +18,7 @@ object GlossaryFile {
     fun read(file: Path): Glossary {
         if (Files.notExists(file)) throw Failure("no such file: $file")
         val text = try {
+            if (Files.size(file) > MAX_BYTES) throw Failure("$file is no glossary: it has more than ${MAX_BYTES / 1_000_000} MB")
             // refuses what is not UTF-8; without the byte order mark that Windows programs put at the start
             Files.readString(file).removePrefix("\uFEFF")
         } catch (_: CharacterCodingException) {
