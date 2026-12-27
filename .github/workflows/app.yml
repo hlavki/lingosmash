@@ -3,8 +3,9 @@
 # a Java runtime jlink'ed from Eclipse Temurin's jmods. Each distribution is then tried on its platform:
 # --info, --check, the first-run model download (the small model, 1.3 GB, cached between runs), a translation,
 # the same through a llama-server and through a LingoSmash server of the same commit in front of it (Linux), and
-# the window's --smoke-test; and with the settings an organisation sets for a computer: without a licence they
-# must stop the programs; with one only when the secret LINGOSMASH_CI_LICENCE has one, else the log says it was left out.
+# the window's --smoke-test; and with the settings an organisation sets for a computer: with no server, with
+# one that does not answer and, on Linux, with a LingoSmash server that has no licence, a bad one, or the one of the
+# secret LINGOSMASH_CI_LICENCE (without it the log says that this was left out).
 # app-release.yml calls this workflow with a version and publishes what it built.
 #
 # GraalVM native executables (the command line on Linux and Windows, the window on Linux) are built only when
@@ -353,8 +354,8 @@ jobs:
               --smoke-test "$PWD/window-server.txt" --server grpc://127.0.0.1:8070 -v || { cat window-server.txt; exit 1; }
           cat window-server.txt
       # What an organisation sets for a computer, at its real place: /etc/lingosmash/policy.json, which only root
-      # writes. Without a licence it stops the packaged command line and window. With one they translate with the
-      # server set there (the one of the step before) and refuse a model, a download and the look for a new version.
+      # writes. Its licence is on its LingoSmash server: the one of the step before has none, and stops the packaged
+      # command line and window. A second one in front of the same llama-server has a bad licence, then a good one.
       - name: Settings an organisation sets
         timeout-minutes: 10
         env:
@@ -362,12 +363,7 @@ jobs:
         run: |
           policy=/etc/lingosmash/policy.json
           d=lingosmash-linux-x86_64
-          # set_policy JSON [LICENCE]: these settings, with that licence; the licence is not shown
-          set_policy() {
-              echo "$1"
-              jq --arg licence "${2:-}" 'if $licence == "" then . else . + {Licence: $licence} end' <<< "$1" | sudo tee "$policy" > /dev/null
-              sudo chmod 644 "$policy"
-          }
+          set_policy() { echo "$1" | sudo tee "$policy"; sudo chmod 644 "$policy"; }
           # says STATUS WORDS COMMAND...: the command ends with that exit code and says that
           says() {
               local expected="$1" words="$2" status=0; shift 2
@@ -375,50 +371,71 @@ jobs:
               cat said.txt
               [ "$status" = "$expected" ] && grep -qE -e "$words" said.txt
           }
+          # licensed_server LICENCE: a LingoSmash server with that licence on port 8071; the licence is not shown
+          licensed_server() {
+              if [ -n "${second:-}" ]; then kill "$second"; wait "$second" || true; fi
+              QUARKUS_HTTP_PORT=8071 LINGOSMASH_LICENCE="$1" LINGOSMASH_LLAMA_SERVER_URL=http://127.0.0.1:8090 \
+                  java -jar server-jar/quarkus-run.jar > lingosmash-server-2.log 2>&1 &
+              second=$!
+              for i in $(seq 120); do curl -fs http://127.0.0.1:8071/q/health/ready > /dev/null && break; sleep 1; done
+          }
           sudo mkdir -p -m 755 /etc/lingosmash
-          unlicensed='need a licence of LingoSmash Enterprise'
-          set_policy '{"Server": "grpc://127.0.0.1:8070", "LocalModels": 0}'
-          says 1 "$unlicensed: Licence is not among them" $d/lingosmash --info
-          says 1 "$unlicensed" $d/lingosmash --to de "Good morning"
-          says 1 "$unlicensed" $d/lingosmash-ui --smoke-test "$PWD/window-unlicensed.txt"
+          needed='need a LingoSmash server with a licence of LingoSmash Enterprise'
+
+          echo '--- settings without a LingoSmash server stop the programs'
+          set_policy '{"Updates": 0}'
+          says 1 "$needed: Server is not set" $d/lingosmash --models
+          says 1 "$needed" $d/lingosmash-ui --smoke-test "$PWD/window-managed.txt"
           says 0 '^lingosmash ' $d/lingosmash --version
           says 0 'Usage: lingosmash' $d/lingosmash --help
-          set_policy '{"Updates": 0}' bm8.bm8
-          says 1 "$unlicensed: Licence is damaged" $d/lingosmash --models
-          # a licence sets nothing by itself, and is not looked at
-          set_policy '{}' bm8.bm8
-          says 0 'models folder:' $d/lingosmash --models
-          sudo chown "$(id -u)" "$policy"
-          says 1 "it must be root's" $d/lingosmash --models
-          sudo rm "$policy"
-          if [ -z "$LICENCE" ]; then
-              echo "::notice::No licence in the secret LINGOSMASH_CI_LICENCE: what settings with a licence do was not tried"
-              sudo rmdir /etc/lingosmash
-              exit 0
-          fi
-          set_policy '{"Server": "grpc://127.0.0.1:8070", "LocalModels": 0, "Updates": 0, "Sever": 1}' "$LICENCE"
-          says 0 '^Set by your organisation \(.*\): the server grpc://127.0.0.1:8070, no model on this computer, no updates$' $d/lingosmash --info
-          grep -qE '^Set by your organisation \(.*\) and not known to this version: Sever$' said.txt
-          grep -q "$SMOKE_MODEL_FILE" said.txt
-          says 0 '[Tt]ag|[Mm]orgen' env LINGOSMASH_SERVER=http://127.0.0.1:1 $d/lingosmash --to de "Dobrý deň, ako sa máte?"
+          set_policy '{"Server": "http://127.0.0.1:8090", "LocalModels": 0}'
+          says 1 "$needed: Server names none" $d/lingosmash --to de "Good morning"
+
+          echo '--- a server without a licence, or with a bad one, does too'
+          set_policy '{"Server": "grpc://127.0.0.1:8070", "LocalModels": 0}'
+          says 1 "$needed: .* has no licence" $d/lingosmash --to de "Good morning"
+          says 1 "$needed" $d/lingosmash-ui --smoke-test "$PWD/window-managed.txt"
+          licensed_server bm8.bm8
+          set_policy '{"Server": "grpc://127.0.0.1:8071", "LocalModels": 0}'
+          says 1 "$needed: the licence of .* is damaged" $d/lingosmash --info
+
+          echo '--- where the server does not answer they are in force'
+          set_policy '{"Server": "grpc://127.0.0.1:1", "LocalModels": 0, "Updates": 0, "Sever": 1}'
+          says 1 '^Set by your organisation \(the licence could not be checked\): the server grpc://127.0.0.1:1, no model on this computer, no updates$' $d/lingosmash --info
+          grep -qE '^Set by your organisation .* and not known to this version: Sever$' said.txt
           says 2 '\(no --model\)' $d/lingosmash -m "$SMOKE_MODEL" --to de "Good morning"
           says 2 '\(no LINGOSMASH_MODEL\)' env LINGOSMASH_MODEL="$SMOKE_MODEL" $d/lingosmash --to de "Good morning"
           says 2 '\(no --model\)' $d/lingosmash-ui -m "$SMOKE_MODEL"
           says 1 'not updated from here' $d/lingosmash --check-update
-          SKIKO_RENDER_API=SOFTWARE xvfb-run -a $d/lingosmash-ui \
-              --smoke-test "$PWD/window-managed.txt" --server http://127.0.0.1:1 -v || { cat window-managed.txt; exit 1; }
-          cat window-managed.txt
-          set_policy '{"ModelDownloads": 0}' "$LICENCE"
-          says 1 'models are not downloaded' env LINGOSMASH_MODELS="$PWD/none" $d/lingosmash -m "$SMOKE_MODEL" --to de "Good morning"
+          set_policy '{"Server": "grpc://127.0.0.1:1", "ModelDownloads": 0}'
+          says 1 'models are not downloaded' env LINGOSMASH_MODELS="$PWD/none" LINGOSMASH_MODEL="$SMOKE_MODEL" $d/lingosmash --to de "Good morning"
           [ ! -e none ]
           # an older release than the latest, from GitHub; one that was never made; and a contradiction
-          set_policy '{"Version": "0.7.0"}' "$LICENCE"
+          set_policy '{"Server": "grpc://127.0.0.1:1", "Version": "0.7.0"}'
           says 0 '0\.7\.0' $d/lingosmash --check-update
-          set_policy '{"Version": "99.9.9"}' "$LICENCE"
+          set_policy '{"Server": "grpc://127.0.0.1:1", "Version": "99.9.9"}'
           says 1 'LingoSmash 99\.9\.9, which your organisation has set, has no update\.json' $d/lingosmash --check-update
-          set_policy '{"Version": "0.7.0", "Updates": 0}' "$LICENCE"
+          set_policy '{"Server": "grpc://127.0.0.1:1", "Version": "0.7.0", "Updates": 0}'
           says 1 'the setting Version ' $d/lingosmash --check-update
+
+          echo '--- a server with a good licence'
+          if [ -z "$LICENCE" ]; then
+              echo "::notice::No licence in the secret LINGOSMASH_CI_LICENCE: what settings with a good licence do was not tried"
+          else
+              licensed_server "$LICENCE"
+              set_policy '{"Server": "grpc://127.0.0.1:8071", "LocalModels": 0, "Updates": 0}'
+              says 0 '^Set by your organisation \(.*(licence until|the licence ran out on) .*\): the server grpc://127.0.0.1:8071, no model on this computer, no updates$' $d/lingosmash --info
+              grep -q "$SMOKE_MODEL_FILE" said.txt
+              says 0 '[Tt]ag|[Mm]orgen' env LINGOSMASH_SERVER=http://127.0.0.1:1 $d/lingosmash --to de "Dobrý deň, ako sa máte?"
+              SKIKO_RENDER_API=SOFTWARE xvfb-run -a $d/lingosmash-ui \
+                  --smoke-test "$PWD/window-managed.txt" --server http://127.0.0.1:1 -v || { cat window-managed.txt; exit 1; }
+              cat window-managed.txt
+          fi
+
+          sudo chown "$(id -u)" "$policy"
+          says 1 "it must be root's" $d/lingosmash --models
           sudo rm -r /etc/lingosmash
+          kill "$second"
       # the update, end to end: this build, offered as 99.0.0 by a web server on localhost with a signed
       # update.json, installs itself over an unpacked copy of itself and runs (app/scripts/update-smoke.sh)
       - name: Update
@@ -490,12 +507,11 @@ jobs:
         shell: pwsh
         run: Expand-Archive lingosmash-windows-x64.zip -DestinationPath .
       # What an organisation sets for a computer, at its real place in the registry, with the runner's administrator:
-      # without a licence it stops the packaged programs, with one they obey. Before everything else: with a server set,
-      # llama.cpp is not loaded. It also prints who may write the key.
+      # without a LingoSmash server the packaged programs stop, and where it does not answer they obey. (With a server that
+      # answers, with and without a licence, linux-smoke tries them.) Before everything else: llama.cpp is not loaded
+      # for any of it. It also prints who may write the key.
       - name: Settings an organisation sets
         shell: pwsh
-        env:
-          LICENCE: ${{ secrets.LINGOSMASH_CI_LICENCE }}
         run: |
           $key = 'HKLM\Software\Policies\LingoSmash'
           $exe = '.\lingosmash-windows-x64\lingosmash.exe'
@@ -514,41 +530,34 @@ jobs:
               reg add $key /v $name /t $type /d $value /f | Out-Null
               if ($LASTEXITCODE -ne 0) { throw "reg add $name failed" }
           }
-          $unlicensed = 'need a licence of LingoSmash Enterprise'
+          $needed = 'need a LingoSmash server with a licence of LingoSmash Enterprise'
           try {
-              Set-Policy Server REG_SZ 'https://127.0.0.1:1'
-              Set-Policy LocalModels REG_DWORD 0
               Set-Policy Updates REG_SZ 0
               foreach ($path in 'HKLM:\Software\Policies', 'HKLM:\Software\Policies\LingoSmash') {
                   "$path, owner $((Get-Acl $path).Owner)"
                   (Get-Acl $path).Access | Format-Table IdentityReference, RegistryRights, AccessControlType, IsInherited -AutoSize |
                       Out-String -Width 200
               }
-              Test-Run 1 "${unlicensed}: Licence is not among them" @('--info')
-              Test-Run 1 $unlicensed @('--to', 'de', 'Good morning')
-              Test-Window 1 @('--smoke-test', 'window-unlicensed.txt')
+              Test-Run 1 "${needed}: Server is not set" @('--models')
+              Test-Window 1 @('--smoke-test', 'window-managed.txt')
               Test-Run 0 '^lingosmash ' @('--version')
-              Set-Policy Licence REG_SZ 'bm8.bm8'
-              Test-Run 1 "${unlicensed}: Licence is damaged" @('--models')
+              Set-Policy Server REG_SZ 'https://127.0.0.1:1'
+              Test-Run 1 "${needed}: Server names none" @('--info')
+              # nobody is at that address: what is set is in force
+              Set-Policy Server REG_SZ 'grpc://127.0.0.1:1'
+              Set-Policy LocalModels REG_DWORD 0
+              Set-Policy Sever REG_BINARY '00'
+              Test-Run 1 'Set by your organisation \(the licence could not be checked\): the server grpc://127.0.0.1:1, no model on this computer, no updates' @('--info')
+              Test-Run 1 'and not known to this version: Sever' @('--info')
+              Test-Run 2 '\(no --model\)' @('-m', $env:SMOKE_MODEL, '--to', 'de', 'Good morning')
+              Test-Run 1 'not updated from here' @('--check-update')
+              Test-Window 2 @('-m', $env:SMOKE_MODEL)
               Set-Policy Updates REG_BINARY '00'
               Test-Run 1 'neither a string nor a DWORD' @('--models')
-              if (-not $env:LICENCE) {
-                  '::notice::No licence in the secret LINGOSMASH_CI_LICENCE: what settings with a licence do was not tried'
-              } else {
-                  Set-Policy Licence REG_SZ $env:LICENCE
-                  Set-Policy Updates REG_SZ 0
-                  Set-Policy Sever REG_BINARY '00'
-                  # nobody is at that address: what is set is said first
-                  Test-Run 1 'Set by your organisation \(.*\): the server https://127.0.0.1:1, no model on this computer, no updates' @('--info')
-                  Test-Run 1 'Set by your organisation \(.*\) and not known to this version: Sever' @('--info')
-                  Test-Run 2 '\(no --model\)' @('-m', $env:SMOKE_MODEL, '--to', 'de', 'Good morning')
-                  Test-Run 1 'not updated from here' @('--check-update')
-                  Test-Window 2 @('-m', $env:SMOKE_MODEL)
-                  # an older release than the latest, from GitHub
-                  reg delete $key /v Updates /f | Out-Null
-                  Set-Policy Version REG_SZ '0.7.0'
-                  Test-Run 0 '0\.7\.0' @('--check-update')
-              }
+              # an older release than the latest, from GitHub
+              reg delete $key /v Updates /f | Out-Null
+              Set-Policy Version REG_SZ '0.7.0'
+              Test-Run 0 '0\.7\.0' @('--check-update')
           } finally {
               reg delete $key /f
           }
@@ -753,11 +762,10 @@ jobs:
               --smoke-test "$PWD/window.txt" --smoke-test-double-copy -m "$SMOKE_MODEL" -v || { cat window.txt; exit 1; }
           cat window.txt
       # What an organisation sets for a computer: managed preferences, a property list that root writes where an MDM's
-      # profile would put it. A value of the user's own preferences must not count.
+      # profile would put it. A value of the user's own preferences must not count. As in windows-smoke, without a server
+      # and with one that does not answer.
       - name: Settings an organisation sets
         timeout-minutes: 10
-        env:
-          LICENCE: ${{ secrets.LINGOSMASH_CI_LICENCE }}
         run: |
           d=lingosmash-macos-arm64
           app=eu.hlavki.lingosmash
@@ -786,35 +794,28 @@ jobs:
               [ "$status" = "$expected" ] && grep -qE -e "$words" said.txt
           }
           sudo mkdir -p "/Library/Managed Preferences"
-          unlicensed='need a licence of LingoSmash Enterprise'
-          set_policy Server -string https://127.0.0.1:1 LocalModels -integer 0 Updates -bool false
-          says 1 "$unlicensed: Licence is not among them" $d/lingosmash --info
-          says 1 "$unlicensed" $d/LingoSmash.app/Contents/MacOS/lingosmash-ui --smoke-test "$PWD/window-unlicensed.txt"
+          needed='need a LingoSmash server with a licence of LingoSmash Enterprise'
+          set_policy Updates -bool false
+          says 1 "$needed: Server is not set" $d/lingosmash --models
+          says 1 "$needed" $d/LingoSmash.app/Contents/MacOS/lingosmash-ui --smoke-test "$PWD/window-managed.txt"
           says 0 '^lingosmash ' $d/lingosmash --version
-          # a name in another case counts
-          set_policy updates -integer 0 licence -string bm8.bm8
-          says 1 "$unlicensed: Licence is damaged" $d/lingosmash --models
+          # nobody is at that address: what is set is in force
+          set_policy Server -string grpc://127.0.0.1:1 LocalModels -integer 0 Updates -bool false
+          says 1 '^Set by your organisation \(the licence could not be checked\): the server grpc://127.0.0.1:1, no model on this computer, no updates$' $d/lingosmash --info
+          says 2 '\(no --model\)' $d/lingosmash -m "$SMOKE_MODEL" --to de "Good morning"
+          says 2 '\(no --model\)' $d/LingoSmash.app/Contents/MacOS/lingosmash-ui -m "$SMOKE_MODEL"
+          says 1 'not updated from here' $d/lingosmash --check-update
+          # names in another case count, and one the program does not know is told; the user's own is neither
+          set_policy server -string grpc://127.0.0.1:1 localmodels -integer 0 Sever -string x
+          defaults write "$app" Mine -string x
+          says 1 '^Set by your organisation .*: the server grpc://127.0.0.1:1, no model on this computer$' $d/lingosmash --info
+          grep -qE '^Set by your organisation .* and not known to this version: Sever$' said.txt
+          defaults delete "$app" Mine
           set_policy Updates -json '[0]'
           says 1 'neither a string nor a whole number' $d/lingosmash --models
-          if [ -z "$LICENCE" ]; then
-              echo "::notice::No licence in the secret LINGOSMASH_CI_LICENCE: what settings with a licence do was not tried"
-          else
-              set_policy Server -string https://127.0.0.1:1 LocalModels -integer 0 Updates -bool false Licence -string "$LICENCE"
-              # nobody is at that address: what is set is said first
-              says 1 '^Set by your organisation \(.*\): the server https://127.0.0.1:1, no model on this computer, no updates$' $d/lingosmash --info
-              says 2 '\(no --model\)' $d/lingosmash -m "$SMOKE_MODEL" --to de "Good morning"
-              says 2 '\(no --model\)' $d/LingoSmash.app/Contents/MacOS/lingosmash-ui -m "$SMOKE_MODEL"
-              says 1 'not updated from here' $d/lingosmash --check-update
-              # one the program does not know is told; the user's own is not
-              set_policy server -string https://127.0.0.1:1 localmodels -integer 0 Sever -string x licence -string "$LICENCE"
-              defaults write "$app" Mine -string x
-              says 1 '^Set by your organisation \(.*\): the server https://127.0.0.1:1, no model on this computer$' $d/lingosmash --info
-              grep -qE '^Set by your organisation \(.*\) and not known to this version: Sever$' said.txt
-              defaults delete "$app" Mine
-              # an older release than the latest, from GitHub
-              set_policy Version -string 0.7.0 Licence -string "$LICENCE"
-              says 0 '0\.7\.0' $d/lingosmash --check-update
-          fi
+          # an older release than the latest, from GitHub
+          set_policy Server -string grpc://127.0.0.1:1 Version -string 0.7.0
+          says 0 '0\.7\.0' $d/lingosmash --check-update
           sudo rm "$plist"
           sudo killall cfprefsd || true
           sleep 2
