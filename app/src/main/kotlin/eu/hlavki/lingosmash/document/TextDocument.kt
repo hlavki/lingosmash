@@ -40,7 +40,10 @@ class TextDocument private constructor(
         format.paragraphs(part).mapNotNull { element ->
             val pieces = splitAtTabs(format.read(element))
             val passages = pieces.map { if (it.singleOrNull() is Tab) null else Passage.of(it) }
-            if (passages.all { it == null }) null else Paragraph(element, pieces, passages)
+            if (passages.any { it != null }) return@mapNotNull Paragraph(element, pieces, passages)
+            // nothing to translate, a number or an address: with the original kept, its tracked changes are accepted like the others'
+            if (bilingual) format.append(element, emptyList())
+            null
         }
     }
 

@@ -333,6 +333,14 @@ class BilingualDocumentTest {
     }
 
     @Test
+    fun `tracked changes are accepted too in a paragraph that has nothing to translate`() {
+        val number = """<w:p><w:del w:id="1"><w:r><w:delText>20</w:delText></w:r></w:del><w:ins w:id="2">${run("25")}</w:ins></w:p>"""
+        val body = docx("<w:p>${run("One")}</w:p>$number", "One" to "Jeden")
+        assertContains(body, "<w:p>${run("25")}</w:p>")
+        assertFalse("w:del" in body || "w:ins" in body)
+    }
+
+    @Test
     fun `tracked changes are accepted too where the original stays single`() {
         val name = """<w:p><w:del w:id="1"><w:r><w:delText>Lingo</w:delText></w:r></w:del><w:ins w:id="2">${run("LingoSmash")}</w:ins></w:p>"""
         assertEquals("<w:p>${run("LingoSmash")}</w:p>", docx(name, "LingoSmash" to "LingoSmash"))
