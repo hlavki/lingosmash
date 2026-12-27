@@ -807,7 +807,8 @@ licences is pinned yet, so that is what they do today.
 | `Licence` | the text you got | The licence of LingoSmash Enterprise. By itself it sets nothing. It is checked on the computer, and nobody is asked |
 | `Version` | a version, `0.9.0` | The only version the program looks for and installs, in place of the latest. Not together with `Updates` `0` |
 
-`1` is the same as not set. With `Server` alone, `--model` still runs a model on this computer.
+`1` is the same as not set. With `Server` alone, `--model` still runs a model on this computer; `LINGOSMASH_MODEL` by
+itself does not, as it does not where `LINGOSMASH_SERVER` is set.
 
 With `Version` an organisation keeps its own pace. The window looks for that version once a day, without asking whether it
 should, and offers it when it is newer than the one that runs; installing it stays the user's click. A release that is
