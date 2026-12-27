@@ -17,6 +17,9 @@ interface Texts {
     /** Between a number's whole part and its fraction: a point in English. */
     val decimalSeparator: Char
 
+    /** What ends a sentence: a full-width stop in Chinese and Japanese, which has the space after it within itself. */
+    val fullStop: Char get() = '.'
+
     /**
      * The name of a language to translate from or into, as it stands in a sentence: "nemčina" in Slovak. English
      * takes the model's own name.
@@ -58,6 +61,8 @@ interface Texts {
     /** The note of a translation that went into [second] because the text already was in [target]. */
     fun alreadyIn(target: String, second: String): String
     val cutShort: String
+    /** Under a translation: the [time] it took and its [speed], and [cutShort] where it is not [complete]. */
+    fun timeAndSpeed(time: String, speed: String, complete: Boolean): String = "$time, $speed" + if (complete) "" else " ($cutShort)"
     fun unexpectedError(message: String): String
     /** A note one can click for more: the status line's. */
     fun details(note: String): String
@@ -242,6 +247,13 @@ private const val GIB = 1024.0 * 1024 * 1024
  */
 fun Texts.decimal(value: Double, digits: Int = 1): String =
     "%.${digits}f".format(Locale.ROOT, value).replace('.', decimalSeparator)
+
+/** [text], which has no full stop of its own, as a sentence. */
+fun Texts.sentence(text: String): String = "$text$fullStop"
+
+/** The [sentences] one after another, without those that are null: a space between them only where the language has one. */
+fun Texts.sentences(vararg sentences: String?): String =
+    sentences.filterNotNull().joinToString(if (fullStop == '.') " " else "")
 
 /**
  * The name of [language] as it stands alone, in a list or on a button: its first letter a capital, as the languages

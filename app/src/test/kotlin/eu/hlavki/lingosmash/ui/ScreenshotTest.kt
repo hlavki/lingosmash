@@ -31,6 +31,7 @@ import eu.hlavki.lingosmash.SystemCheck
 import eu.hlavki.lingosmash.Languages
 import eu.hlavki.lingosmash.document.TextDocument
 import eu.hlavki.lingosmash.ui.i18n.German
+import eu.hlavki.lingosmash.ui.i18n.InterfaceLanguage
 import eu.hlavki.lingosmash.ui.i18n.LocalTexts
 import java.nio.file.Files
 import java.nio.file.Path
@@ -356,10 +357,19 @@ class ScreenshotTest {
     }
 
     @Test
-    fun `the translator, its settings, the check and the popup in German, whose words are the longest`() {
+    fun `the translator, its settings, the check and the popup in German, whose words are the longest`() =
+        drawScreensIn(InterfaceLanguage.GERMAN)
+
+    /** Where no font has the letters, as on GitHub's runners, the pictures show boxes in their place. */
+    @Test
+    fun `the same screens in Chinese, Japanese and Korean`() {
+        for (language in listOf(InterfaceLanguage.CHINESE_SIMPLIFIED, InterfaceLanguage.JAPANESE, InterfaceLanguage.KOREAN)) drawScreensIn(language)
+    }
+
+    private fun drawScreensIn(language: InterfaceLanguage) {
         val model = TranslatorModel(
             FakeEngine(), Languages.HYMT3, needsSource = false, CoroutineScope(Dispatchers.Unconfined), typingPause = 0,
-            texts = { German },
+            texts = { language.texts },
         )
         model.chooseTarget(Languages.HYMT3.resolve("sk"))
         model.replace("The meeting has been moved to next Tuesday.")
@@ -367,26 +377,26 @@ class ScreenshotTest {
         val updates = updates()
 
         @Composable
-        fun InGerman(content: @Composable () -> Unit) = CompositionLocalProvider(LocalTexts provides German, content = content)
-        draw("de-menu") {
-            InGerman { WithMenu(menu().also { it.openMenu() }, updates = updates) { TranslatorScreen(model, status, copy = {}, paste = { null }) } }
+        fun InLanguage(content: @Composable () -> Unit) = CompositionLocalProvider(LocalTexts provides language.texts, content = content)
+        draw("${language.code}-menu") {
+            InLanguage { WithMenu(menu().also { it.openMenu() }, updates = updates) { TranslatorScreen(model, status, copy = {}, paste = { null }) } }
         }
-        draw("de-settings") {
-            InGerman {
+        draw("${language.code}-settings") {
+            InLanguage {
                 WithMenu(menu().also { it.showSettings() }, updates = updates, translator = model) {
                     TranslatorScreen(model, status, copy = {}, paste = { null })
                 }
             }
         }
-        draw("de-settings-models") {
-            InGerman {
+        draw("${language.code}-settings-models") {
+            InLanguage {
                 WithMenu(menu().also { it.showSettings(SettingsPage.MODELS) }, updates = updates, translator = model) {
                     TranslatorScreen(model, status, copy = {}, paste = { null })
                 }
             }
         }
-        draw("de-check") { InGerman { WithMenu(menu().also { it.showCheck() }) { TranslatorScreen(model, status, copy = {}, paste = { null }) } } }
-        drawSized("de-popup", 440, 270) { InGerman { TranslationPopup(model, copy = {}, openWindow = {}, close = {}) } }
+        draw("${language.code}-check") { InLanguage { WithMenu(menu().also { it.showCheck() }) { TranslatorScreen(model, status, copy = {}, paste = { null }) } } }
+        drawSized("${language.code}-popup", 440, 270) { InLanguage { TranslationPopup(model, copy = {}, openWindow = {}, close = {}) } }
     }
 
     @Test

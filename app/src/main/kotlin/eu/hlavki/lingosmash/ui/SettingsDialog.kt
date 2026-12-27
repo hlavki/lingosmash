@@ -347,7 +347,8 @@ private fun ModelRow(menu: WindowMenu, option: ModelOption, current: KnownModel?
 }
 
 /**
- * The interface language: Default, which follows the system, then the window's languages, each in its own name.
+ * The interface language: Default, which follows the system, then the languages this computer can draw, each
+ * in its own name.
  * A choice counts at once, also for the dialog it is made in.
  */
 @Composable
@@ -359,7 +360,7 @@ private fun InterfaceLanguagePicker(language: WindowLanguage) {
         Text("  ▾")
     }
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-        for (choice in listOf(null) + InterfaceLanguage.entries) {
+        for (choice in listOf(null) + language.offered) {
             DropdownMenuItem(
                 text = {
                     Text(

@@ -52,6 +52,8 @@ import eu.hlavki.lingosmash.ui.i18n.InterfaceLanguage
 import eu.hlavki.lingosmash.ui.i18n.LocalTexts
 import eu.hlavki.lingosmash.ui.i18n.Texts
 import eu.hlavki.lingosmash.ui.i18n.WindowLanguage
+import eu.hlavki.lingosmash.ui.i18n.sentence
+import eu.hlavki.lingosmash.ui.i18n.sentences
 
 /**
  * A known model as the menu offers it: how it would run here, whether it is downloaded already, and the bytes it
@@ -312,17 +314,17 @@ object FitAdvice {
         val small = verdicts.first { it.model == KnownModel.HYMT3_1_8B }
         if (!local) {
             val here = listOf(big, small).firstOrNull { it.fit == Fit.GOOD }
-            return listOfNotNull(texts.serverRunsModel, here?.let { texts.alsoRunsWellHere(it.model.title) }).joinToString(" ")
+            return texts.sentences(texts.serverRunsModel, here?.let { texts.alsoRunsWellHere(it.model.title) })
         }
         return when {
             big.fit == Fit.GOOD -> texts.bestRunsWell(big.model.title, chooseIt = current != big.model)
-            small.fit == Fit.GOOD -> listOfNotNull(
+            small.fit == Fit.GOOD -> texts.sentences(
                 texts.runsWell(small.model.title, chooseIt = current != small.model),
                 if (big.fit == Fit.SLOW) texts.betterButSlow(big.model.title) else null,
-            ).joinToString(" ")
+            )
 
-            big.fit.usable || small.fit.usable -> "${texts.modelsRunSlowly} ${texts.elsewhere}"
-            else -> "${texts.computerTooSmall} ${texts.elsewhere}"
+            big.fit.usable || small.fit.usable -> texts.sentences(texts.modelsRunSlowly, texts.elsewhere)
+            else -> texts.sentences(texts.computerTooSmall, texts.elsewhere)
         }
     }
 }
@@ -497,7 +499,7 @@ fun AboutDialog(menu: WindowMenu) {
         text = {
             SelectionContainer {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("${texts.descriptor}.", style = MaterialTheme.typography.bodyLarge)
+                    Text(texts.sentence(texts.descriptor), style = MaterialTheme.typography.bodyLarge)
                     Text(texts.licence)
                     Text(texts.sourceCode("https://github.com/hlavki/lingosmash"))
                     Spacer(Modifier.height(2.dp))

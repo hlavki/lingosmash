@@ -17,7 +17,10 @@ import kotlinx.coroutines.Dispatchers
 import eu.hlavki.lingosmash.Machine
 import eu.hlavki.lingosmash.SystemCheck
 import eu.hlavki.lingosmash.ui.i18n.English
+import eu.hlavki.lingosmash.ui.i18n.ChineseSimplified
 import eu.hlavki.lingosmash.ui.i18n.German
+import eu.hlavki.lingosmash.ui.i18n.Japanese
+import eu.hlavki.lingosmash.ui.i18n.Korean
 import eu.hlavki.lingosmash.ui.i18n.LocalTexts
 import eu.hlavki.lingosmash.ui.i18n.Texts
 import java.nio.file.Path
@@ -62,6 +65,16 @@ class CheckDialogTest {
             onNodeWithText("Prozessor").getUnclippedBoundsInRoot().height,
             onNodeWithText("Arbeitsspeicher").getUnclippedBoundsInRoot().height,
         )
+    }
+
+    @Test
+    fun `a label keeps to one line in Chinese, Japanese and Korean, which may break anywhere`() {
+        for (texts in listOf(ChineseSimplified, Japanese, Korean)) runComposeUiTest {
+            show(machine(), texts)
+            val heights = listOf(texts.processor, texts.memory, texts.graphics, texts.disk)
+                .map { onNodeWithText(it).getUnclippedBoundsInRoot().height }
+            assertEquals(1, heights.toSet().size, "$texts: $heights")
+        }
     }
 
     @Test

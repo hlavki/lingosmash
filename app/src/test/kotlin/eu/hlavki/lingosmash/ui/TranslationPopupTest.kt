@@ -2,6 +2,7 @@ package eu.hlavki.lingosmash.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -17,6 +18,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import eu.hlavki.lingosmash.Language
 import eu.hlavki.lingosmash.Languages
+import eu.hlavki.lingosmash.ui.i18n.InterfaceLanguage
+import eu.hlavki.lingosmash.ui.i18n.LocalTexts
+import eu.hlavki.lingosmash.ui.i18n.languageTitle
 import java.awt.Dimension
 import java.awt.Point
 import java.awt.Rectangle
@@ -73,6 +77,34 @@ class TranslationPopupTest {
         val close = onNodeWithContentDescription("Close").getBoundsInRoot()
         assertTrue(swap.right <= target.left + 8.dp && target.right <= close.left + 1.dp && close.right <= 360.dp, "$swap, $target, $close")
         assertTrue(target.right - target.left > 40.dp, "the target's name is cut: $target")
+    }
+
+    @Test
+    fun `at its smallest it shows the target, the arrows, the buttons and the close button in every language`() {
+        for (language in InterfaceLanguage.entries) runComposeUiTest {
+            val texts = language.texts
+            val slovak = Languages.HYMT3.resolve("sk")
+            val model = TranslatorModel(
+                FakeEngine(named = Languages.HYMT3.resolve("zh-Hant")), Languages.HYMT3, needsSource = false,
+                CoroutineScope(Dispatchers.Unconfined), typingPause = 0, texts = { texts },
+            ).also { it.chooseTarget(slovak) }
+            model.replace("早安")
+            setContent {
+                TranslatorTheme {
+                    CompositionLocalProvider(LocalTexts provides texts) {
+                        Box(Modifier.size(360.dp, 180.dp)) { TranslationPopup(model, copy = {}, openWindow = {}, close = {}) }
+                    }
+                }
+            }
+            val target = onNodeWithText(texts.languageTitle(slovak)).getBoundsInRoot()
+            val swap = onNodeWithContentDescription(texts.swapLanguages).getBoundsInRoot()
+            val close = onNodeWithContentDescription(texts.close).getBoundsInRoot()
+            assertTrue(swap.right <= target.left + 8.dp && target.right <= close.left + 1.dp && close.right <= 360.dp, "$language: $swap, $target, $close")
+            assertTrue(target.right - target.left > 40.dp, "$language: the target's name is cut: $target")
+            val copy = onNodeWithText(texts.copy).getBoundsInRoot()
+            val open = onNodeWithText(texts.openInWindow).getBoundsInRoot()
+            assertTrue(copy.right <= open.left && open.right <= 360.dp && open.bottom <= 180.dp, "$language: $copy, $open")
+        }
     }
 
     @Test

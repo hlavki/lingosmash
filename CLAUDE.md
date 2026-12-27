@@ -25,7 +25,8 @@ The READMEs are the documentation, and they are kept true: the root `README.md` 
 - `server/`: the LingoSmash server, a skeleton: Quarkus and gRPC in front of a llama-server.
 - `proto/`: the gRPC contract between clients and the server; the app compiles it as a client.
 - `site/`: the website, Astro, on GitHub Pages. English is the source of its texts (`site/src/i18n/en.ts`), as
-  it is of the window's (`app/.../ui/i18n/English.kt`), which speaks the same eight languages.
+  it is of the window's (`app/.../ui/i18n/English.kt`), which speaks these eight languages and three
+  more (Simplified Chinese, Japanese, Korean).
 - `branding/`: logo, colours and the guide for texts users read; the app and the website take their artwork
   from here.
 - `.github/workflows/`: one workflow per part, each running only when its files change (`app.yml`,

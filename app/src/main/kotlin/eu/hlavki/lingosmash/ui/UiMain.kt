@@ -207,7 +207,7 @@ private fun runWindow(options: UiOptions, givenServer: ServerAddress?, instance:
 
 /**
  * The language the window speaks: the one chosen last in the settings ([memory]; a smoke test has none), else the
- * system's. A later choice is remembered.
+ * system's; one this computer has no font for is not spoken. A later choice is remembered.
  */
 private fun windowLanguage(memory: WindowSettings?, log: (String) -> Unit): WindowLanguage {
     val language = WindowLanguage(
@@ -216,6 +216,7 @@ private fun windowLanguage(memory: WindowSettings?, log: (String) -> Unit): Wind
             log("interface language chosen: ${chosen?.code ?: "the system's"}")
             memory?.interfaceLanguage = chosen?.code
         },
+        hasFont = InterfaceLanguage::hasFont,
     )
     log("interface language: ${language.current.code}${if (language.chosen == null) ", the system's" else ""}")
     return language

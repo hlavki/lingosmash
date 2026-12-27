@@ -8,8 +8,11 @@ import kotlin.test.assertNull
 /** Which language the window speaks: the system's, or the one chosen in the settings. */
 class InterfaceLanguageTest {
     @Test
-    fun `they are the website's languages, in its order`() {
-        assertEquals(listOf("en", "fr", "de", "sk", "cs", "sv", "da", "no"), InterfaceLanguage.entries.map { it.code })
+    fun `they are the website's languages, in its order, then the window's own`() {
+        assertEquals(
+            listOf("en", "fr", "de", "sk", "cs", "sv", "da", "no") + listOf("zh-Hans", "ja", "ko"),
+            InterfaceLanguage.entries.map { it.code },
+        )
     }
 
     @Test
@@ -22,6 +25,33 @@ class InterfaceLanguageTest {
         }
         assertEquals(InterfaceLanguage.ENGLISH, InterfaceLanguage.of(Locale.forLanguageTag("pt-BR")))
         assertEquals(InterfaceLanguage.ENGLISH, InterfaceLanguage.of(Locale.ROOT))
+    }
+
+    @Test
+    fun `Simplified Chinese is spoken where it is read, and Traditional Chinese is not taken for it`() {
+        for (tag in listOf("zh-CN", "zh-SG", "zh", "zh-Hans", "zh-Hans-CN", "zh-Hans-HK")) {
+            assertEquals(InterfaceLanguage.CHINESE_SIMPLIFIED, InterfaceLanguage.of(Locale.forLanguageTag(tag)), tag)
+        }
+        for (tag in listOf("zh-TW", "zh-HK", "zh-MO", "zh-Hant", "zh-Hant-TW", "zh-Hant-CN")) {
+            assertEquals(InterfaceLanguage.ENGLISH, InterfaceLanguage.of(Locale.forLanguageTag(tag)), tag)
+        }
+        assertEquals(InterfaceLanguage.JAPANESE, InterfaceLanguage.of(Locale.forLanguageTag("ja-JP")))
+        assertEquals(InterfaceLanguage.KOREAN, InterfaceLanguage.of(Locale.forLanguageTag("ko-KR")))
+    }
+
+    @Test
+    fun `a language no font here can draw is not offered, not the system's and not kept from before`() {
+        val noJapanese = { language: InterfaceLanguage -> language != InterfaceLanguage.JAPANESE }
+        val language = WindowLanguage(chosen = InterfaceLanguage.JAPANESE, system = InterfaceLanguage.JAPANESE, hasFont = noJapanese)
+        assertEquals(InterfaceLanguage.entries - InterfaceLanguage.JAPANESE, language.offered)
+        assertNull(language.chosen)
+        assertEquals(English, language.texts)
+        assertEquals(InterfaceLanguage.ENGLISH, language.system)
+        // with the font, all of it
+        val drawn = WindowLanguage(chosen = InterfaceLanguage.JAPANESE, system = InterfaceLanguage.KOREAN)
+        assertEquals(InterfaceLanguage.entries.toList(), drawn.offered)
+        assertEquals(Japanese, drawn.texts)
+        assertEquals(InterfaceLanguage.KOREAN, drawn.system)
     }
 
     @Test
