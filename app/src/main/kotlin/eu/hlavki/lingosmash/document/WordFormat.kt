@@ -148,7 +148,7 @@ object WordFormat : DocumentFormat {
         }
     }
 
-    /** Whether it begins a page or a column. */
+    /** Whether it begins a page or a column. The line break of Shift+Enter is no [Tab]: it is read as a line end in [Words]. */
     private val Tab.isBreak: Boolean get() = nodes.first().node.localName == "br"
 
     private val Element.descendants: Sequence<Element> get() = elements.asSequence().flatMap { sequenceOf(it) + it.descendants }

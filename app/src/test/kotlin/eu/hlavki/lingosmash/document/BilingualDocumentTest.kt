@@ -195,6 +195,17 @@ class BilingualDocumentTest {
     }
 
     @Test
+    fun `a line break that ends the original stays its end, also before a page break`() {
+        val pageBreak = """<w:br w:type="page"/>"""
+        for (kind in listOf("<w:br/>", """<w:br w:type="textWrapping"/>""", "<w:cr/>")) for (after in listOf("", pageBreak)) {
+            assertEquals(
+                "<w:p><w:r><w:t>End</w:t>$kind</w:r><w:r><w:br/><w:t $preserve>Koniec</w:t>$after</w:r></w:p>",
+                docx("<w:p><w:r><w:t>End</w:t>$kind$after</w:r></w:p>", "End" to "Koniec"),
+            )
+        }
+    }
+
+    @Test
     fun `the original has the text with its tracked changes accepted, which is the one translated`() {
         val body = docx(
             """<w:p>${run("The price is ")}<w:del w:id="1"><w:r><w:delText>20</w:delText></w:r></w:del><w:ins w:id="2">${run("25")}</w:ins>""" +
@@ -284,14 +295,16 @@ class BilingualDocumentTest {
     @Test
     fun `settings that the text has no relationship to get one, as Word would pass over them`() {
         val relation = """Target="settings.xml" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings""""
-        // without a list of relationships, and with one that lacks them
+        // without a list of relationships, and with one that lacks them or has some of another place
         val other = """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="settings" Target="styles.xml" Type="x/styles"/></Relationships>"""
-        for (others in listOf(emptyMap(), mapOf("word/_rels/document.xml.rels" to other.toByteArray()))) {
+        val outside = other.replace("styles.xml", "https://example.com/settings.xml").replace("\"x/styles\"", "\"x/settings\" TargetMode=\"External\"")
+        for (others in listOf(emptyMap<String, ByteArray>()) + listOf(other, outside).map { mapOf("word/_rels/document.xml.rels" to it.toByteArray()) }) {
             val document = TextDocument.open(DocumentFiles.docx(dir, "<w:p>${run("One")}</w:p>", mapOf("settings" to "<w:zoom/>"), others), bilingual = true)
             val out = dir.resolve("out.docx").also(Files::deleteIfExists).also { translate(document, it) }
             assertContains(DocumentFiles.read(out, "word/settings.xml"), "<w:zoom/><w:compat><w:doNotExpandShiftReturn/></w:compat>")
             assertContains(DocumentFiles.read(out, "word/_rels/document.xml.rels"), relation)
             assertEquals(1, names(out).count { "settings" in it })
+            assertFalse("example.com" in DocumentFiles.read(out, "word/_rels/document.xml.rels"), "one would be too many")
             assertEquals(2, DocumentFiles.read(out, "[Content_Types].xml").split("/word/settings.xml").size, "listed once")
         }
         // those of its building blocks are not the document's
