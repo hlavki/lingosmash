@@ -106,6 +106,7 @@ class PdfDocumentTest {
         val translated = document.nameFor("sk").also(document::write)
         assertEquals("report.sk.bilingual.docx", translated.fileName.toString())
         assertContains(DocumentFiles.read(translated, WordFile.TEXT), """<w:t xml:space="preserve">The report</w:t></w:r><w:r><w:br/><w:t xml:space="preserve">Správa</w:t></w:r></w:p>""")
+        assertContains(DocumentFiles.read(translated, "word/settings.xml"), "<w:doNotExpandShiftReturn/>")
     }
 
     @Test

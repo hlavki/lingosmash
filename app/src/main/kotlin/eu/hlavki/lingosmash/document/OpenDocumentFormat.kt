@@ -4,6 +4,7 @@ import org.w3c.dom.Document
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import org.w3c.dom.Text
+import javax.xml.XMLConstants
 
 /**
  * OpenDocument text, .odt: a paragraph (`text:p`, `text:h`) has its text directly, with spans (`text:span`) and
@@ -87,20 +88,48 @@ object OpenDocumentFormat : DocumentFormat {
         if (line.isNotEmpty()) put(paragraph, listOf(Words("\n", formatOf(emptyList()))) + line)
     }
 
-    /** LibreOffice's own setting; a file without its settings opens with lines as another program draws them. */
+    /** LibreOffice's own setting. It is made where another program, such as Word, has left it or the set it is in out. */
     override fun leaveBrokenLinesNarrow(part: Document) {
-        fun named(tag: String, name: String): Element? {
-            val found = part.getElementsByTagNameNS(CONFIG, tag)
-            return (0 until found.length).map { found.item(it) as Element }.firstOrNull { it.getAttributeNS(CONFIG, "name") == name }
+        val root = part.documentElement.takeIf { it.isOffice("document-settings") } ?: return
+        val settings = root.child("settings")
+            ?: part.createElementNS(OFFICE, if (root.prefix == null) "settings" else "${root.prefix}:settings").also(root::appendChild)
+        fun Element.named(tag: String, name: String) =
+            elements.firstOrNull { it.namespaceURI == CONFIG && it.localName == tag && it.getAttributeNS(CONFIG, "name") == name }
+
+        fun Element.add(tag: String, name: String) = part.createElementNS(CONFIG, "config:$tag").also {
+            it.setAttributeNS(CONFIG, "config:name", name)
+            appendChild(it)
         }
-        val settings = named("config-item-set", "ooo:configuration-settings") ?: return
-        val narrow = named("config-item", NARROW_LINES) ?: part.createElementNS(CONFIG, "${settings.prefix}:config-item").also {
-            it.setAttributeNS(CONFIG, "${settings.prefix}:name", NARROW_LINES)
-            it.setAttributeNS(CONFIG, "${settings.prefix}:type", "boolean")
-            settings.appendChild(it)
+
+        fun Element.set(name: String, value: String) = (named("config-item", name) ?: add("config-item", name)).run {
+            setAttributeNS(CONFIG, "config:type", if (value == "true" || value == "false") "boolean" else "string")
+            textContent = value
         }
-        narrow.textContent = "true"
+
+        val set = settings.named("config-item-set", "ooo:configuration-settings") ?: settings.add("config-item-set", "ooo:configuration-settings").also { new ->
+            // the name has a prefix as an element has: LibreOffice passes over the set where nothing says what it stands for
+            new.setAttributeNS(XMLConstants.XMLNS_ATTRIBUTE_NS_URI, "xmlns:ooo", "http://openoffice.org/2004/office")
+            WITHOUT_SETTINGS.forEach { (name, value) -> new.set(name, value) }
+        }
+        set.set(NARROW_LINES, "true")
     }
+
+    /**
+     * What LibreOffice draws a file with that has no settings. In one that has some, those that are missing are what they
+     * were in old versions: with [NARROW_LINES] alone, 59 of 60 files were drawn another way, one with a page less. These are
+     * the ones that differ, as LibreOffice 26.8 saves them.
+     */
+    private val WITHOUT_SETTINGS = mapOf(
+        "PrinterIndependentLayout" to "high-resolution",
+    ) + listOf(
+        "AddExternalLeading", "AddParaLineSpacingToTableCells", "AddParaSpacingToTableCells", "AutoFirstLineIndentDisregardLineSpace",
+        "CollapseEmptyCellPara", "DropCapPunctuation", "EmptyDbFieldHidesPara", "IgnoreHiddenCharsForLineCalculation",
+        "PropLineSpacingShrinksFirstLine", "TabOverflow",
+    ).associateWith { "true" } + listOf(
+        "ClipAsCharacterAnchoredWriterFlyFrames", "DoNotResetParaAttrsForNumFont", "HyphenateURLs", "IgnoreFirstLineIndentInNumbering",
+        "ListLabelAlignmentIgnoresDirection", "SmallCapsPercentage66", "SubtractFlysAnchoredAtFlys", "UnxForceZeroExtLeading",
+        "UseFormerLineSpacing", "UseFormerObjectPositioning", "UseFormerTextWrapping", "UseOldNumbering",
+    ).associateWith { "false" }
 
     /** What stands for [inline] in the line after the original, or null for what the original alone has. */
     private fun again(inline: Inline): Inline? {

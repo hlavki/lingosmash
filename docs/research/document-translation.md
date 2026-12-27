@@ -85,7 +85,9 @@ protected. No written file has a picture, a footnote, a bookmark, a comment or a
   Of the 16 others 8 show their own name or the time, 5 had deleted text of tracked changes, and 3 have «» of their
   own, which the comparison cut out.
 - **A justified paragraph**: LibreOffice spread the original's last line over the page's width, in both formats, until the
-  file's setting for it was changed (`../design/documents.md`). Word could not be tried.
+  file's setting for it was changed (`../design/documents.md`). Word could not be tried. All 624 files have the setting, the
+  301 whose originals had no place for it too; LibreOffice opened the 68 of those it was given: 2 .docx, the 25 .odt
+  saved by Microsoft Office, and 41 others.
 
 ## PDF
 
