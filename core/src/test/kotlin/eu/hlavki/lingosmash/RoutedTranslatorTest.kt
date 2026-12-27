@@ -14,6 +14,9 @@ class RoutedTranslatorTest {
     private class Echo(private val source: String, private val already: String) : Generator {
         override val contextSize = 4096
 
+        /** The prompts, as text. */
+        val prompts = mutableListOf<String>()
+
         /** The language each generation was asked for, and how many of them the stream ended early. */
         val asked = mutableListOf<String>()
         var ended = 0
@@ -21,7 +24,8 @@ class RoutedTranslatorTest {
         override fun tokenize(text: String, addSpecial: Boolean, parseSpecial: Boolean): IntArray = text.codePoints().toArray()
 
         override fun generate(prompt: IntArray, maxNewTokens: Int, onText: (String) -> Unit): Generated {
-            val into = Regex("into ([A-Za-z]+)").find(String(prompt, 0, prompt.size))!!.groupValues[1]
+            prompts += String(prompt, 0, prompt.size)
+            val into = Regex("into ([A-Za-z]+)").find(prompts.last())!!.groupValues[1]
             asked += into
             val words = (if (into == already) source else "[$into] $source").split(" ")
             try {
@@ -38,6 +42,15 @@ class RoutedTranslatorTest {
     private val english = Languages.HYMT3.resolve("en")
     private val german = Languages.HYMT3.resolve("de")
     private val text = "Schôdza bola presunutá na budúci utorok, pretože sa rekonštruuje konferenčná miestnosť."
+
+    @Test
+    fun `the user's terms are for the target, and the second language gets none`() {
+        val glossary = Glossary(listOf(Term("miestnosť", "sála")))
+        val echo = Echo(text, already = "Slovak")
+        RoutedTranslator(echo, Profile.HYMT3_7B, null, slovak, english, glossary = glossary).translateParagraphs(text, ByteArrayOutputStream())
+        assertEquals(listOf("Slovak", "English"), echo.asked)
+        assertEquals(listOf(true, false), echo.prompts.map { "miestnosť translates to sála" in it })
+    }
 
     private fun translate(
         echo: Echo, source: Language?, second: Language?, text: String = this.text, profile: Profile = Profile.HYMT3_7B,

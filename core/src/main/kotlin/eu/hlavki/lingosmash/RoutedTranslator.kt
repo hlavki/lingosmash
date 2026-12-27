@@ -14,11 +14,13 @@ class RoutedTranslator(
     private val generator: Generator,
     private val profile: Profile,
     private val source: Language?,
-    target: Language,
+    private val target: Language,
     second: Language?,
     private val maxTokens: Int? = null,
     private val formality: Formality? = null,
     private val context: Boolean = false,
+    /** The user's terms, for the way into the target: a translation into the second language gets none of them. */
+    private val glossary: Glossary? = null,
 ) {
     private val route = SecondLanguage(source, target, second, profile.needsSource)
 
@@ -48,7 +50,9 @@ class RoutedTranslator(
         return Routed(second.translateParagraphs(text, out), route.afterCopy, route.textWasIn(route.afterCopy), second, again)
     }
 
-    private fun translator(into: Language) = Translator(generator, profile, source, into, maxTokens, formality, context)
+    private fun translator(into: Language) = Translator(
+        generator, profile, source, into, maxTokens, formality, context, glossary.takeIf { into.code == target.code },
+    )
 
     /**
      * Holds back what is written until the first words tell whether it copies [text], then lets it through to
