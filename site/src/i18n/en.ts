@@ -35,7 +35,7 @@ const en = {
       '<strong>Read the translation.</strong> A small popup shows it by your mouse, as it is written, in the language you chose last.',
       '<strong>Copy it, or keep going.</strong> One click copies it; <em>Open in window</em> takes it further; <kbd>Esc</kbd> or a click elsewhere closes it.',
     ],
-    note: 'No shortcut to set up, nothing to install in other apps. On Linux it needs a Wayland session and wl-clipboard.',
+    note: 'No shortcut to set up, nothing to install in other apps.',
     alt: 'The popup of Ctrl+C+C: a Slovak translation, with Copy and Open in window',
   },
   modes: {
@@ -125,7 +125,7 @@ const en = {
   download: {
     title: 'Download',
     lead: 'Unpack and run: no installer, no Java to install. The first translation downloads the model (5.1 GB; 1.3 to 7.3 GB for the others) once, after asking. From then on LingoSmash keeps itself up to date.',
-    linux: 'x86-64, glibc 2.34 or newer: Ubuntu 22.04, Debian 12, Fedora and others.',
+    linux: 'x86-64: Ubuntu 22.04, Debian 12, Fedora and others.',
     windows: 'x64. <code>lingosmash.exe</code> for the command line, <code>lingosmash-ui.exe</code> for the window.',
     macos: 'Apple silicon, the GPU through Metal. Open <code>LingoSmash.app</code>.',
     all: 'All versions and their checksums: {releases}.',

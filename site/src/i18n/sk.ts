@@ -33,7 +33,7 @@ const sk: Texts = {
       '<strong>Prečítajte si preklad.</strong> Preklad sa postupne zobrazuje v malom okienku pri kurzore myši. Je v jazyku, ktorý ste si vybrali naposledy.',
       '<strong>Skopírujte ho alebo pokračujte.</strong> Preklad skopírujete jedným kliknutím. Tlačidlom <em>Otvoriť v okne</em> ho zobrazíte v hlavnom okne. Okienko zavriete klávesom <kbd>Esc</kbd> alebo kliknutím mimo neho.',
     ],
-    note: 'Netreba nastavovať klávesovú skratku ani nič inštalovať do iných aplikácií. V systéme Linux potrebujete reláciu Wayland a wl-clipboard.',
+    note: 'Netreba nastavovať klávesovú skratku ani nič inštalovať do iných aplikácií.',
     alt: 'Okienko Ctrl+C+C: slovenský preklad s tlačidlami Copy a Open in window',
   },
   modes: {
@@ -123,7 +123,7 @@ const sk: Texts = {
   download: {
     title: 'Na stiahnutie',
     lead: 'Rozbaľte a spustite bez inštalátora. Javu nemusíte inštalovať. Pri prvom preklade sa vás LingoSmash opýta, či má stiahnuť model. Model sa sťahuje iba raz (5,1 GB, ostatné modely majú 1,3 až 7,3 GB). Potom sa už LingoSmash aktualizuje sám.',
-    linux: 'x86-64, glibc 2.34 alebo novšia: Ubuntu 22.04, Debian 12, Fedora a ďalšie.',
+    linux: 'x86-64: Ubuntu 22.04, Debian 12, Fedora a ďalšie.',
     windows: 'x64. <code>lingosmash.exe</code> pre príkazový riadok, <code>lingosmash-ui.exe</code> pre okno.',
     macos: 'Apple silicon, GPU cez Metal. Otvorte <code>LingoSmash.app</code>.',
     all: 'Všetky verzie a ich kontrolné súčty: {releases}.',

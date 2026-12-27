@@ -33,7 +33,7 @@ const sv: Texts = {
       '<strong>Läs översättningen.</strong> I ett litet popupfönster vid muspekaren ser du översättningen växa fram på det språk du valde senast.',
       '<strong>Kopiera den eller gå vidare.</strong> Du kopierar översättningen med ett klick. Välj <em>Öppna i fönstret</em> för att visa den i huvudfönstret. Stäng popupfönstret med <kbd>Esc</kbd> eller genom att klicka utanför det.',
     ],
-    note: 'Inget kortkommando att ställa in, inget att installera i andra appar. På Linux behövs en Wayland-session och wl-clipboard.',
+    note: 'Inget kortkommando att ställa in, inget att installera i andra appar.',
     alt: 'Popupfönstret för Ctrl+C+C: en slovakisk översättning, med knapparna Copy och Open in window',
   },
   modes: {
@@ -123,7 +123,7 @@ const sv: Texts = {
   download: {
     title: 'Ladda ner',
     lead: 'Packa upp och kör. Du behöver inget installationsprogram och behöver inte installera Java. Första gången du översätter frågar LingoSmash om du vill ladda ner modellen. Den laddas bara ner en gång (5,1 GB för standardmodellen, 1,3–7,3 GB för de andra). Därefter uppdaterar sig LingoSmash själv.',
-    linux: 'x86-64, glibc 2.34 eller nyare: Ubuntu 22.04, Debian 12, Fedora med flera.',
+    linux: 'x86-64: Ubuntu 22.04, Debian 12, Fedora med flera.',
     windows: 'x64. <code>lingosmash.exe</code> för kommandoraden, <code>lingosmash-ui.exe</code> för fönstret.',
     macos: 'Apple silicon, GPU:n via Metal. Öppna <code>LingoSmash.app</code>.',
     all: 'Alla versioner och deras kontrollsummor: {releases}.',
