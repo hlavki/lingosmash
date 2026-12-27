@@ -106,6 +106,20 @@ class ServerCliTest {
     }
 
     @Test
+    fun `--bilingual keeps the original in a file of its own, beside the translation alone`(@TempDir dir: Path) {
+        val file = DocumentFiles.docx(dir, "<w:p><w:r><w:t>Good morning</w:t></w:r></w:p>").toString()
+        assertEquals(0, cli("--document", file).first)
+        val (status, _, err) = cli("--bilingual", "--document", file)
+        assertEquals(0, status, err)
+        val translated = dir.resolve("report.sk.bilingual.docx")
+        assertContains(err, "the translation is in $translated")
+        val xml = DocumentFiles.read(translated, "word/document.xml")
+        assertContains(xml, """<w:t>Good morning</w:t></w:r><w:r><w:br/><w:t xml:space="preserve">Dobré ráno</w:t>""")
+        assertContains(cli("--bilingual", "--document", file).also { assertEquals(2, it.first) }.third, "exists already and is not replaced")
+        assertContains(cli("--bilingual").also { assertEquals(2, it.first) }.third, "--bilingual is for --document")
+    }
+
+    @Test
     fun `--document says what it cannot do before it asks a model`(@TempDir dir: Path) {
         val empty = DocumentFiles.docx(dir, "<w:p><w:r><w:t>42</w:t></w:r></w:p>").toString()
         assertContains(cli("--document", empty).also { assertEquals(1, it.first) }.third, "has no text to translate")

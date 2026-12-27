@@ -12,6 +12,8 @@ import org.w3c.dom.Text
 object OpenDocumentFormat : DocumentFormat {
     private const val TEXT = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
     private const val OFFICE = "urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+    private const val CONFIG = "urn:oasis:names:tc:opendocument:xmlns:config:1.0"
+    private const val NARROW_LINES = "DoNotJustifyLinesWithManualBreak"
 
     override val extension = "odt"
 
@@ -77,6 +79,59 @@ object OpenDocumentFormat : DocumentFormat {
 
     override fun write(paragraph: Element, inlines: List<Inline>) {
         paragraph.childList.forEach(paragraph::removeChild)
+        put(paragraph, inlines)
+    }
+
+    override fun append(paragraph: Element, translation: List<Inline>) {
+        val line = lineAfterOriginal(translation, ::again)
+        if (line.isNotEmpty()) put(paragraph, listOf(Words("\n", formatOf(emptyList()))) + line)
+    }
+
+    /** LibreOffice's own setting; a file without its settings opens with lines as another program draws them. */
+    override fun leaveBrokenLinesNarrow(part: Document) {
+        fun named(tag: String, name: String): Element? {
+            val found = part.getElementsByTagNameNS(CONFIG, tag)
+            return (0 until found.length).map { found.item(it) as Element }.firstOrNull { it.getAttributeNS(CONFIG, "name") == name }
+        }
+        val settings = named("config-item-set", "ooo:configuration-settings") ?: return
+        val narrow = named("config-item", NARROW_LINES) ?: part.createElementNS(CONFIG, "${settings.prefix}:config-item").also {
+            it.setAttributeNS(CONFIG, "${settings.prefix}:name", NARROW_LINES)
+            it.setAttributeNS(CONFIG, "${settings.prefix}:type", "boolean")
+            settings.appendChild(it)
+        }
+        narrow.textContent = "true"
+    }
+
+    /** What stands for [inline] in the line after the original, or null for what the original alone has. */
+    private fun again(inline: Inline): Inline? {
+        // a text with metadata has a name of its own in the file
+        fun repeated(around: List<Element>) = around.filterNot { it.isText("meta") || it.isText("meta-field") }
+        fun copies(nodes: List<Placed>) = nodes.map { Placed(it.node.cloneNode(true), repeated(it.around)) }
+        return when (inline) {
+            is Words -> Words(inline.text, formatOf(repeated(inline.format.around)))
+            is Tab -> Tab(copies(inline.nodes))
+            is Kept -> {
+                val name = inline.nodes.first().node.localName
+                when {
+                    inline.shown.isBlank() || name in ONLY_ONCE -> null
+                    name in COUNTING -> Words(inline.shown, formatOf(repeated(inline.nodes.first().around)))
+                    else -> Kept(copies(inline.nodes), inline.place, inline.shown)
+                }
+            }
+        }
+    }
+
+    /** The number of a heading, which belongs to the paragraph, and a script. */
+    private val ONLY_ONCE = setOf("number", "script")
+
+    /** Fields that do something each time they are there: count on, set a variable, go to the next record. */
+    private val COUNTING = setOf(
+        "sequence", "variable-set", "variable-input", "user-field-input", "page-variable-set", "database-next", "database-row-select",
+        "execute-macro",
+    )
+
+    /** Writes [inlines] at the end of [paragraph], which are its start or follow a line end. */
+    private fun put(paragraph: Element, inlines: List<Inline>) {
         val writer = InlineWriter(paragraph) { it.cloneNode(false) as Element }
         val document = paragraph.ownerDocument
         fun element(name: String) = document.createElementNS(TEXT, paragraph.nodeName.substringBefore(':', "text") + ":" + name)

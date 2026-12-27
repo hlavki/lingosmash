@@ -29,6 +29,8 @@ class TextDocument private constructor(
     private val file: Path, val format: DocumentFormat, private val parts: Map<String, Document>,
     /** The archive's files, by name, where [file] is none: a PDF, whose text has become a document of Word's. */
     private val made: Map<String, ByteArray>? = null,
+    /** Whether the translation has the original as well: each paragraph with its translation after it. */
+    private val bilingual: Boolean = false,
 ) {
     /** A paragraph and what it is made of: passages to translate, and what is between and around them. */
     private class Paragraph(val element: Element, val inlines: List<List<Inline>>, val passages: List<Passage?>)
@@ -62,11 +64,15 @@ class TextDocument private constructor(
         )
     }
 
-    /** The name of the translation into [language], next to the document: `report.sk.docx`; the [number]th is `report.sk-2.docx`. */
+    /**
+     * The name of the translation into [language], next to the document: `report.sk.docx`, or `report.sk.bilingual.docx`
+     * with the original in it; the [number]th is `report.sk-2.docx`.
+     */
     fun nameFor(language: String, number: Int = 1): Path {
         val name = file.fileName.toString()
         val extension = name.substringAfterLast('.', format.extension)
-        val numbered = if (number == 1) language else "$language-$number"
+        val kind = if (bilingual) "$language.bilingual" else language
+        val numbered = if (number == 1) kind else "$kind-$number"
         return file.resolveSibling("${name.removeSuffix(".$extension")}.$numbered.${if (made != null) format.extension else extension}")
     }
 
@@ -111,18 +117,25 @@ class TextDocument private constructor(
             if (texts.isEmpty()) continue
             val translations = translate(texts) { onProgress(++done) }.iterator()
             for (paragraph in part) {
+                var isTranslated = false
                 val translated = paragraph.inlines.zip(paragraph.passages).flatMap { (inlines, passage) ->
                     if (passage == null) return@flatMap inlines
                     val translation = translations.next() ?: return@flatMap inlines.also { tooLong++ }
                     if (!translation.formatKept) unformatted++
                     if (!translation.complete) cutShort++
+                    if (!translation.says(passage.text.plain)) isTranslated = true
                     passage.inlines(translation)
                 }
-                format.write(paragraph.element, translated)
+                // not translated, or an answer that is the text itself (a name): nothing to put beside the original
+                if (!bilingual) format.write(paragraph.element, translated) else if (isTranslated) format.append(paragraph.element, translated)
             }
         }
+        // the settings are among the parts only when the original is kept
+        parts.values.forEach(format::leaveBrokenLinesNarrow)
         return Outcome(unformatted, cutShort, tooLong, textOnly = made != null)
     }
+
+    private fun FormattedTranslation<Inline>.says(text: String) = pieces.joinToString("") { it.text.orEmpty() }.trim() == text.trim()
 
     /** Writes the document as it is now to [target], which must not exist; every other entry of the file is copied. */
     fun write(target: Path) {
@@ -171,16 +184,22 @@ class TextDocument private constructor(
 
         private val WORD_PARTS = Regex(""".*wordprocessingml\.(?:document\.main|template\.main|header|footer|footnotes|endnotes)\+xml|application/vnd\.ms-word\.(?:document|template)\.macroEnabled\.main\+xml""")
 
-        /** Reads [file], which has at least one text; a [Failure] says why it is no document this program can translate. */
-        fun open(file: Path): TextDocument =
-            read(file).also { if (it.passageCount == 0) throw Failure("$file has no text to translate") }
+        /** Changed only where a translation follows its original ([DocumentFormat.leaveBrokenLinesNarrow]). */
+        private val WORD_SETTINGS = Regex(""".*wordprocessingml\.settings\+xml""")
 
-        private fun read(file: Path): TextDocument {
+        /**
+         * Reads [file], which has at least one text; a [Failure] says why it is no document this program can translate.
+         * [bilingual]: its translation keeps the original, each paragraph with its translation on a new line.
+         */
+        fun open(file: Path, bilingual: Boolean = false): TextDocument =
+            read(file, bilingual).also { if (it.passageCount == 0) throw Failure("$file has no text to translate") }
+
+        private fun read(file: Path, bilingual: Boolean): TextDocument {
             if (!Files.isRegularFile(file)) throw Failure("no such file: $file")
             try {
                 if (PdfLines.isPdf(file)) {
                     val made = WordFile.of(PdfParagraphs.of(PdfLines.read(file)))
-                    return TextDocument(file, WordFormat, mapOf(WordFile.TEXT to Xml.parse(made.getValue(WordFile.TEXT))), made)
+                    return TextDocument(file, WordFormat, mapOf(WordFile.TEXT to Xml.parse(made.getValue(WordFile.TEXT))), made, bilingual)
                 }
                 ZipFile(file.toFile()).use { zip ->
                     val type = zip.getEntry("mimetype")?.let { zip.read(it).toString(Charsets.US_ASCII).trim() }
@@ -188,14 +207,16 @@ class TextDocument private constructor(
                         val manifest = zip.getEntry("META-INF/manifest.xml")?.let { zip.read(it).toString(Charsets.UTF_8) }.orEmpty()
                         if ("encryption-data" in manifest) throw protected(file)
                         // the text, and the headers and footers, which are part of the page styles
-                        return TextDocument(file, OpenDocumentFormat, zip.parse(listOf("content.xml", "styles.xml"), file))
+                        return TextDocument(file, OpenDocumentFormat, zip.parse(listOfNotNull("content.xml", "styles.xml", "settings.xml".takeIf { bilingual }), file), bilingual = bilingual)
                     }
                     val types = zip.getEntry("[Content_Types].xml")?.let { Xml.parse(zip.read(it)) }
-                    val names = types?.documentElement?.elements.orEmpty()
-                        .filter { it.localName == "Override" && WORD_PARTS.matches(it.getAttribute("ContentType")) }
+                    fun named(type: Regex) = types?.documentElement?.elements.orEmpty()
+                        .filter { it.localName == "Override" && type.matches(it.getAttribute("ContentType")) }
                         .map { it.getAttribute("PartName").removePrefix("/") }
-                    if (names.isEmpty()) throw notADocument(file)
-                    return TextDocument(file, WordFormat, zip.parse(names, file))
+                    val texts = named(WORD_PARTS)
+                    if (texts.isEmpty()) throw notADocument(file)
+                    val names = if (bilingual) texts + named(WORD_SETTINGS) else texts
+                    return TextDocument(file, WordFormat, zip.parse(names, file), bilingual = bilingual)
                 }
             } catch (_: ZipException) {
                 // a .docx with a password is no zip archive but, as a .doc, the container of the old formats

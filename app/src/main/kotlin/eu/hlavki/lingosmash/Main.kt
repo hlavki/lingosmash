@@ -111,6 +111,7 @@ private class ReaderGuard(private val out: OutputStream) : OutputStream() {
 }
 
 private fun translate(options: Options, stdin: InputStream, stdout: OutputStream, stderr: PrintStream) {
+    if (options.bilingual) throw usageError("--bilingual is for --document; a translated text goes to standard output alone")
     // Standard input is read as UTF-8 whatever the locale says.
     val text = options.text ?: try {
         // without the byte order mark Windows editors put at the start of UTF-8 files
@@ -225,7 +226,7 @@ private fun translateDocument(file: Path, options: Options, stderr: PrintStream)
     val url = LlamaServer.urlOf(options.server, options.model)
     options.output?.let(::requireNew)
     val glossary = glossaryOf(options, url)
-    val document = TextDocument.open(file)
+    val document = TextDocument.open(file, options.bilingual)
     val progress = ProgressLine(stderr)
     fun translateInto(target: Language, translate: (onProgress: (Int) -> Unit) -> TextDocument.Outcome) {
         val translated = options.output ?: document.nameFor(target.code).also(::requireNew)

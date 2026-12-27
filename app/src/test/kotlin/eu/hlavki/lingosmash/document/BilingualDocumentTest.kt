@@ -1,0 +1,254 @@
+package eu.hlavki.lingosmash.document
+
+import eu.hlavki.lingosmash.FormattedTranslation
+import eu.hlavki.lingosmash.ParagraphTooLong
+import eu.hlavki.lingosmash.document.DocumentFiles.Answers
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+
+/** The original with its translation, in both formats: what a paragraph had is still there as it was, and what comes after it. */
+class BilingualDocumentTest {
+    @TempDir
+    lateinit var dir: Path
+
+    private val preserve = """xml:space="preserve""""
+
+    private fun run(text: String, properties: String = "") =
+        "<w:r>" + (if (properties.isEmpty()) "" else "<w:rPr>$properties</w:rPr>") + "<w:t $preserve>$text</w:t></w:r>"
+
+    /** A run that begins with the line break before the translation. */
+    private fun next(text: String, properties: String = "") = run(text, properties).replace("<w:t ", "<w:br/><w:t ")
+
+    private fun field(code: String, shown: String, begin: String = """<w:fldChar w:fldCharType="begin"/>""") =
+        """<w:r>$begin</w:r><w:r><w:instrText>$code</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>${run(shown)}<w:r><w:fldChar w:fldCharType="end"/></w:r>"""
+
+    /** The body of a .docx with [body] and its translation, texts next to each other in a run as one; the answers are for the texts with tags. */
+    private fun docx(body: String, vararg answers: Pair<String, String>, parts: Map<String, String> = emptyMap()): String {
+        val document = TextDocument.open(DocumentFiles.docx(dir, body, parts), bilingual = true)
+        Answers(answers.toMap()).translate(document)
+        translated = dir.resolve("translated.docx").also(Files::deleteIfExists).also(document::write)
+        return DocumentFiles.inside(DocumentFiles.read(translated, "word/document.xml"), "w:body").replace("</w:t><w:t $preserve>", "")
+    }
+
+    private fun odt(body: String, vararg answers: Pair<String, String>, others: Map<String, ByteArray> = emptyMap()): String {
+        val document = TextDocument.open(DocumentFiles.odt(dir, body, others = others), bilingual = true)
+        Answers(answers.toMap()).translate(document)
+        translated = dir.resolve("translated.odt").also(Files::deleteIfExists).also(document::write)
+        return DocumentFiles.inside(DocumentFiles.read(translated, "content.xml"), "office:text")
+    }
+
+    private lateinit var translated: Path
+
+    @Test
+    fun `the translation has a name of its own, beside the one without the original`() {
+        val file = DocumentFiles.docx(dir, "<w:p>${run("Hello")}</w:p>")
+        val document = TextDocument.open(file, bilingual = true)
+        assertEquals("report.sk.bilingual.docx", document.nameFor("sk").fileName.toString())
+        assertEquals("report.sk.bilingual-2.docx", document.nameFor("sk", 2).fileName.toString())
+        assertEquals("report.sk.docx", TextDocument.open(file).nameFor("sk").fileName.toString())
+    }
+
+    @Test
+    fun `the original stays as Word wrote it, and the translation follows in its paragraph on a new line`() {
+        // cut in runs, with marks the program knows nothing of
+        val original = """<w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r w:rsidR="00A1"><w:t>Pay the</w:t></w:r><w:proofErr w:type="spellStart"/>""" +
+                """<w:r><w:t $preserve> </w:t></w:r>${run("full ", "<w:b/>")}${run("amount", "<w:b/>")}<w:r><w:lastRenderedPageBreak/><w:t $preserve> within 14 days.</w:t></w:r>"""
+        val body = docx("<w:p>$original</w:p>", "Pay the <1>full amount</1> within 14 days." to "Do 14 dní zaplaťte <1>celú sumu</1>.")
+        assertEquals("<w:p>$original${next("Do 14 dní zaplaťte ").replace("<w:r>", """<w:r w:rsidR="00A1">""")}${run("celú sumu", "<w:b/>")}${run(".").replace("<w:r>", """<w:r w:rsidR="00A1">""")}</w:p>", body)
+    }
+
+    @Test
+    fun `a paragraph that is not translated stays single`() {
+        val single = listOf("42", "https://example.com", "LingoSmash").map { "<w:p>${run(it)}</w:p>" } + "<w:p/>"
+        val body = docx(single.joinToString("") + "<w:p>${run("One")}</w:p>", "LingoSmash" to "LingoSmash", "One" to "Jeden")
+        assertEquals(single.joinToString("") + "<w:p>${run("One")}${next("Jeden")}</w:p>", body)
+
+        val document = TextDocument.open(DocumentFiles.docx(dir, "<w:p>${run("Too long")}</w:p>"), bilingual = true)
+        assertEquals(1, document.translate({ _, _, _ -> throw ParagraphTooLong("too long", 5000, 4096) }).tooLong)
+        val out = dir.resolve("long.docx").also(document::write)
+        assertEquals("<w:p>${run("Too long")}</w:p>", DocumentFiles.inside(DocumentFiles.read(out, "word/document.xml"), "w:body"))
+    }
+
+    @Test
+    fun `a link at the end is around its words in both lines, and the line break is in neither`() {
+        val link = { text: String -> """<w:hyperlink w:anchor="a">${run(text, "<w:u/>")}</w:hyperlink>""" }
+        assertEquals(
+            "<w:p>${run("See the ")}${link("terms")}${next("Pozrite ")}${link("podmienky")}</w:p>",
+            docx("<w:p>${run("See the ")}${link("terms")}</w:p>", "See the <1>terms</1>" to "Pozrite <1>podmienky</1>"),
+        )
+        assertEquals(
+            "<w:p>${link("Terms")}<w:r><w:rPr><w:u/></w:rPr><w:br/></w:r>${link("Podmienky")}</w:p>",
+            docx("<w:p>${link("Terms")}</w:p>", "Terms" to "Podmienky"),
+        )
+        assertEquals(
+            """<text:p>See the <text:a xlink:href="#a">terms</text:a><text:line-break/><text:a xlink:href="#a">Podmienky</text:a> si pozrite</text:p>""",
+            odt("""<text:p>See the <text:a xlink:href="#a">terms</text:a></text:p>""", "See the <1>terms</1>" to "<1>Podmienky</1> si pozrite"),
+        )
+    }
+
+    @Test
+    fun `a field that shows something is a field in both lines, one that counts is counted once`() {
+        val page = field(" PAGE ", "7")
+        assertEquals("<w:p>${run("Page ")}$page${next("Strana ")}$page</w:p>", docx("<w:p>${run("Page ")}$page</w:p>", "Page" to "Strana"))
+        val simple = """<w:fldSimple w:instr=" SEQ Figure ">${run("3")}</w:fldSimple>"""
+        for (counting in listOf(field(" SEQ Figure ", "3"), simple)) {
+            val body = docx("<w:p>${run("Figure ")}$counting${run(": a cat")}</w:p>", "Figure 3: a cat" to "Obrázok 3: mačka", "Figure <1/>: a cat" to "Obrázok <1/>: mačka", "Figure <1>3</1>: a cat" to "Obrázok <1>3</1>: mačka")
+            assertEquals("<w:p>${run("Figure ")}$counting${run(": a cat")}${next("Obrázok ")}${run("3")}${run(": mačka")}</w:p>", body)
+        }
+        // a form's field has a name, which is there once
+        val form = field(" FORMTEXT ", "Anna", """<w:fldChar w:fldCharType="begin"><w:ffData><w:name w:val="Text1"/></w:ffData></w:fldChar>""")
+        assertEquals("<w:p>${run("Dear ")}$form${next("Milá ")}${run("Anna")}</w:p>", docx("<w:p>${run("Dear ")}$form</w:p>", "Dear <1>Anna</1>" to "Milá <1>Anna</1>"))
+
+        val number = "<text:page-number>7</text:page-number>"
+        val figure = """<text:sequence text:formula="ooow:Figure+1" text:name="Figure">3</text:sequence>"""
+        assertEquals(
+            "<text:p>Page $number<text:line-break/>Strana $number</text:p><text:p>Figure $figure<text:line-break/>Obrázok 3</text:p>",
+            odt("<text:p>Page $number</text:p><text:p>Figure $figure</text:p>", "Page" to "Strana", "Figure" to "Obrázok"),
+        )
+    }
+
+    @Test
+    fun `a picture, a footnote and a bookmark are in the original alone`() {
+        val entry = """<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> XE "Water" </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"""
+        val things = """<w:bookmarkStart w:id="1" w:name="a"/>$entry<w:r><w:drawing/></w:r>"""
+        val note = """<w:r><w:footnoteReference w:id="2"/></w:r><w:bookmarkEnd w:id="1"/>"""
+        val body = docx(
+            "<w:p>$things${run("Water boils.")}$note</w:p>", "Water boils." to "Voda vrie.",
+            parts = mapOf("footnotes" to "<w:footnote><w:p><w:r><w:footnoteRef/></w:r>${run(" At sea level.")}</w:p></w:footnote>"),
+        )
+        assertEquals("<w:p>$things${run("Water boils.")}$note${next("Voda vrie.")}</w:p>", body)
+        assertContains(DocumentFiles.read(translated, "word/footnotes.xml"), "<w:p><w:r><w:footnoteRef/></w:r>${run(" At sea level.")}${next("«At sea level.»")}</w:p>")
+
+        val odtNote = { text: String -> "<text:note><text:note-citation>1</text:note-citation><text:note-body><text:p>$text</text:p></text:note-body></text:note>" }
+        assertEquals(
+            """<text:p><text:bookmark text:name="a"/><draw:frame draw:name="P"/>Water${odtNote("Clean.<text:line-break/>Čistá.")} boils.<text:line-break/>Voda vrie.</text:p>""",
+            odt("""<text:p><text:bookmark text:name="a"/><draw:frame draw:name="P"/>Water${odtNote("Clean.")} boils.</text:p>""", "Water<1/> boils." to "Voda<1/> vrie.", "Clean." to "Čistá."),
+        )
+    }
+
+    @Test
+    fun `a formula and a character of a symbol font are in both lines`() {
+        val formula = """<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:r><m:t>x</m:t></m:r></m:oMath>"""
+        assertEquals(
+            "<w:p>${run("Let ")}$formula${run(" be odd")}${next("Nech ")}$formula${run(" je nepárne")}</w:p>",
+            docx("<w:p>${run("Let ")}$formula${run(" be odd")}</w:p>", "Let <1/> be odd" to "Nech <1/> je nepárne"),
+        )
+        val symbol = """<w:r><w:sym w:char="F061" w:font="Symbol"/></w:r>"""
+        assertEquals(
+            "<w:p>${run("Angle ")}$symbol${run(" here")}${next("Uhol ")}$symbol${run(" tu")}</w:p>",
+            docx("<w:p>${run("Angle ")}$symbol${run(" here")}</w:p>", "Angle <1/> here" to "Uhol <1/> tu"),
+        )
+    }
+
+    @Test
+    fun `an entry of a table of contents is whole in both lines, and the contents begin once`() {
+        val begin = """<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> TOC </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>"""
+        val page = field(" PAGEREF _Toc1 ", "7")
+        val end = """<w:p><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"""
+        assertEquals(
+            "<w:p>$begin${run("Costs")}<w:r><w:tab/></w:r>$page${next("Náklady")}<w:r><w:tab/></w:r>$page</w:p>$end",
+            docx("<w:p>$begin${run("Costs")}<w:r><w:tab/></w:r>$page</w:p>$end", "Costs" to "Náklady"),
+        )
+        // any field over more than one paragraph: a second beginning would have no end
+        val reference = begin.replace(" TOC ", " REF a ")
+        assertEquals("<w:p>$reference${run("Costs")}${next("Náklady")}</w:p>$end", docx("<w:p>$reference${run("Costs")}</w:p>$end", "Costs" to "Náklady"))
+        assertEquals(
+            "<text:p>Costs<text:tab/>7<text:line-break/>Náklady<text:tab/>7</text:p>", odt("<text:p>Costs<text:tab/>7</text:p>", "Costs" to "Náklady"),
+        )
+    }
+
+    @Test
+    fun `a page break is there once, and one that ends the paragraph ends it after the translation`() {
+        val pageBreak = """<w:br w:type="page"/>"""
+        assertEquals(
+            "<w:p><w:r><w:t>End</w:t></w:r><w:r><w:br/><w:t $preserve>Koniec</w:t>$pageBreak</w:r></w:p>",
+            docx("<w:p><w:r><w:t>End</w:t>$pageBreak</w:r></w:p>", "End" to "Koniec"),
+        )
+        assertEquals(
+            "<w:p><w:r>$pageBreak<w:t>Start</w:t></w:r><w:r><w:br/><w:t $preserve>Začiatok</w:t></w:r></w:p>",
+            docx("<w:p><w:r>$pageBreak<w:t>Start</w:t></w:r></w:p>", "Start" to "Začiatok"),
+        )
+        assertEquals(
+            "<w:p><w:r>$pageBreak<w:t $preserve>  </w:t><w:t $preserve> Start</w:t></w:r><w:r><w:br/><w:t $preserve>Začiatok</w:t></w:r></w:p>".replace("</w:t><w:t $preserve>", ""),
+            docx("<w:p><w:r>$pageBreak<w:t $preserve>  </w:t><w:t $preserve> Start</w:t></w:r></w:p>", "Start" to "Začiatok"),
+        )
+        assertEquals(
+            "<w:p><w:r><w:t>One</w:t>$pageBreak<w:t>Two</w:t></w:r><w:r><w:br/><w:t $preserve>Jeden</w:t><w:br/><w:t $preserve>Dva</w:t></w:r></w:p>",
+            docx("<w:p><w:r><w:t>One</w:t>$pageBreak<w:t>Two</w:t></w:r></w:p>", "One" to "Jeden", "Two" to "Dva"),
+        )
+    }
+
+    @Test
+    fun `the original has the text with its tracked changes accepted, which is the one translated`() {
+        val body = docx(
+            """<w:p>${run("The price is ")}<w:del w:id="1"><w:r><w:delText>20</w:delText></w:r></w:del><w:ins w:id="2">${run("25")}</w:ins>""" +
+                    """<w:hyperlink w:anchor="a"><w:ins w:id="3">${run(" euros")}</w:ins></w:hyperlink></w:p>""",
+            "The price is 25<1> euros</1>" to "x", "The price is 25 <1>euros</1>" to "Cena je 25 <1>eur</1>",
+        )
+        val link = { text: String -> """<w:hyperlink w:anchor="a">${run(text)}</w:hyperlink>""" }
+        assertEquals("<w:p>${run("The price is ")}${run("25")}${link(" euros")}${next("Cena je 25 ")}${link("eur")}</w:p>", body)
+    }
+
+    @Test
+    fun `a text from the right stays as it was, and the paragraph keeps its direction`() {
+        val original = """<w:pPr><w:bidi/></w:pPr>${run("مرحبا بالعالم.", "<w:rtl/>")}"""
+        assertContains(docx("<w:p>$original</w:p>", "مرحبا بالعالم." to "Ahoj, svet."), "<w:p>$original<w:r>")
+    }
+
+    @Test
+    fun `the last line of a justified original is not spread over the page, by the setting each format has for it`() {
+        fun wordSettings(content: String): String {
+            docx("<w:p>${run("One")}</w:p>", parts = mapOf("settings" to content))
+            return DocumentFiles.read(translated, "word/settings.xml").replace(Regex("""<w:settings [^>]*>"""), "<w:settings>")
+        }
+        // where the standard has it: Word refuses a file with its settings in another order
+        val untouched = "<w:zoom/><w:compat><w:compatSetting/></w:compat>"
+        val both = wordSettings(untouched)
+        assertContains(both, "doNotExpandShiftReturn")
+        val word = dir.resolve("alone.docx")
+        TextDocument.open(dir.resolve("report.docx")).also { Answers().translate(it) }.write(word)
+        assertEquals(DocumentFiles.read(dir.resolve("report.docx"), "word/settings.xml"), DocumentFiles.read(word, "word/settings.xml"), "a translation alone leaves the settings as they are")
+        assertContains(wordSettings("<w:zoom/><w:rsids/>"), "<w:settings><w:zoom/><w:compat><w:doNotExpandShiftReturn/></w:compat><w:rsids/></w:settings>")
+        assertContains(wordSettings("<w:compat><w:ulTrailSpace/><w:compatSetting/></w:compat>"), "<w:compat><w:ulTrailSpace/><w:doNotExpandShiftReturn/><w:compatSetting/></w:compat>")
+
+        val names = """xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0""""
+        val item = { value: String -> """<config:config-item config:name="DoNotJustifyLinesWithManualBreak" config:type="boolean">$value</config:config-item>""" }
+        for (before in listOf(item("false"), "")) {
+            val settings = """<office:document-settings $names><config:config-item-set config:name="ooo:configuration-settings">$before</config:config-item-set></office:document-settings>"""
+            odt("<text:p>One</text:p>", others = mapOf("settings.xml" to settings.toByteArray()))
+            assertContains(DocumentFiles.read(translated, "settings.xml"), """configuration-settings">${item("true")}</""")
+            val alone = dir.resolve("alone.odt").also(Files::deleteIfExists)
+            TextDocument.open(dir.resolve("report.odt")).also { Answers().translate(it) }.write(alone)
+            assertEquals(settings, DocumentFiles.read(alone, "settings.xml"))
+        }
+    }
+
+    @Test
+    fun `the number of a heading is the paragraph's, not the translation's`() {
+        assertEquals(
+            "<text:h><text:number>1.</text:number>Costs<text:line-break/>Náklady</text:h>",
+            odt("<text:h><text:number>1.</text:number>Costs</text:h>", "Costs" to "Náklady"),
+        )
+    }
+
+    @Test
+    fun `metadata with a name of its own is in the original alone, its words in both`() {
+        assertEquals(
+            """<text:p>By <text:meta xml:id="m1">the author</text:meta><text:line-break/>Od autora</text:p>""",
+            odt("""<text:p>By <text:meta xml:id="m1">the author</text:meta></text:p>""", "<1>By</1> the author" to "<1>Od</1> autora"),
+        )
+    }
+
+    @Test
+    fun `a field stays one in the translation when the model loses the tags`() {
+        val name = field(" MERGEFIELD Name ", "Anna")
+        val document = TextDocument.open(DocumentFiles.docx(dir, "<w:p>${run("Dear ")}$name</w:p>"), bilingual = true)
+        document.translate({ text, _, _ -> FormattedTranslation(text.unformatted("Milá Anna"), formatKept = false, complete = true) })
+        val body = DocumentFiles.inside(DocumentFiles.read(dir.resolve("out.docx").also(document::write), "word/document.xml"), "w:body")
+        assertEquals("<w:p>${run("Dear ")}$name${next("Milá ")}$name</w:p>", body)
+    }
+}

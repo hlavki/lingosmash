@@ -50,6 +50,12 @@ class Options {
     )
     var document: Path? = null
 
+    @Option(
+        names = ["--bilingual"],
+        description = ["keep the original in the translation of --document, each paragraph with its translation after it (report.sk.bilingual.docx)"],
+    )
+    var bilingual = false
+
     @Option(names = ["-o", "--output"], paramLabel = "FILE", description = ["where the translation of --document is written; an existing file is not replaced"])
     var output: Path? = null
 
