@@ -1,8 +1,8 @@
 # LingoSmash Enterprise
 
 The paid part of LingoSmash. **This folder is not under the AGPL**: its own [`LICENSE`](LICENSE) lets you read and change it
-for a contribution, and asks for a paid subscription to use it in production. Everything else in the repository stays
-under the AGPL. Why it is a folder here, and what was weighed against it, is in
+for a contribution, and asks for a paid subscription to use it in production. MoresApp s.r.o. sells the subscription.
+Everything else in the repository stays under the AGPL. Why it is a folder here, and what was weighed against it, is in
 [`docs/design/enterprise.md`](../docs/design/enterprise.md).
 
 It holds what lets an organisation set how LingoSmash translates on its computers
