@@ -114,6 +114,7 @@ object Swedish : Texts {
     override val interfaceLanguage = "Gränssnittets språk"
     override val systemDefault = "Standard"
     override fun followsSystem(language: String) = "Standard är systemets språk: $language"
+    override fun noFontFor(languages: String) = "Inget typsnitt på den här datorn för $languages"
     override val formOfAddress = "Tilltal"
     override val formOfAddressExample = "Ni eller du, på tyska Sie eller du"
     override val modelsChoice = "Modellens val"

@@ -143,6 +143,12 @@ interface Texts {
     val systemDefault: String
     /** The setting's line under its name: Default is the system's language, [language] (in its own name). */
     fun followsSystem(language: String): String
+    /**
+     * Under [followsSystem], why the setting's list lacks [languages]: this computer has no font for them. They are
+     * named in the window's language, as their own letters could not be drawn; the names come as [languageName] has
+     * them, so a language that would inflect them puts them after a colon.
+     */
+    fun noFontFor(languages: String): String
     val formOfAddress: String
     val formOfAddressExample: String
     val modelsChoice: String

@@ -112,6 +112,7 @@ object Norwegian : Texts {
     override val interfaceLanguage = "Språk i grensesnittet"
     override val systemDefault = "Standard"
     override fun followsSystem(language: String) = "Standard er systemets språk: $language"
+    override fun noFontFor(languages: String) = "Ingen skrifttype på denne datamaskinen for $languages"
     override val formOfAddress = "Tiltale"
     override val formOfAddressExample = "De eller du, på tysk Sie eller du"
     override val modelsChoice = "Modellens valg"

@@ -114,6 +114,7 @@ object German : Texts {
     override val interfaceLanguage = "Sprache der Oberfläche"
     override val systemDefault = "Standard"
     override fun followsSystem(language: String) = "Standard ist die Sprache des Systems: $language"
+    override fun noFontFor(languages: String) = "Keine Schriftart auf diesem Computer für $languages"
     override val formOfAddress = "Anrede"
     override val formOfAddressExample = "Sie oder du, slowakisch vy oder ty"
     override val modelsChoice = "Wie das Modell will"

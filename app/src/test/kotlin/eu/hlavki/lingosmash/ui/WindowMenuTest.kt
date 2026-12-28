@@ -329,6 +329,41 @@ class WindowMenuScreenTest {
         onNodeWithText("表示言語").assertExists()
     }
 
+    /** The settings with the interface languages [hasFont] finds a font for. */
+    private fun ComposeUiTest.openSettingsWithFonts(hasFont: (InterfaceLanguage) -> Boolean): WindowLanguage {
+        val language = WindowLanguage(system = InterfaceLanguage.ENGLISH, hasFont = hasFont)
+        val menu = WindowMenu(
+            scope, ServerSettings(scope), options = { emptyList() }, measure = { error("not measured") }, choose = {}, version = "1",
+            language = language,
+        )
+        setContent {
+            TranslatorTheme {
+                CompositionLocalProvider(LocalTexts provides language.texts) {
+                    MenuButton(menu)
+                    SettingsDialog(menu, current = null)
+                }
+            }
+        }
+        openSettings()
+        return language
+    }
+
+    @Test
+    fun `the settings name the languages this computer has no font for, in the language the window speaks`() = runComposeUiTest {
+        val language = openSettingsWithFonts { it != InterfaceLanguage.JAPANESE && it != InterfaceLanguage.KOREAN }
+        onNodeWithText("Default follows the system: English\nNo font on this computer for Japanese, Korean").assertExists()
+        language.choose(InterfaceLanguage.SLOVAK)
+        waitForIdle()
+        onNodeWithText("Predvolený je jazyk systému: English\nBez písma na tomto počítači: japončina, kórejčina").assertExists()
+    }
+
+    @Test
+    fun `the settings say nothing of fonts when this computer has them all`() = runComposeUiTest {
+        openSettingsWithFonts { true }
+        onNodeWithText("Default follows the system: English").assertExists()
+        onNodeWithText("No font", substring = true).assertDoesNotExist()
+    }
+
     @Test
     fun `the settings choose the interface language, which the dialog speaks at once, and Default goes back`() = runComposeUiTest {
         val language = WindowLanguage(system = InterfaceLanguage.ENGLISH)

@@ -117,6 +117,7 @@ object Korean : Texts {
     override val interfaceLanguage = "인터페이스 언어"
     override val systemDefault = "기본값"
     override fun followsSystem(language: String) = "기본값은 시스템 언어: $language"
+    override fun noFontFor(languages: String) = "이 컴퓨터에 글꼴이 없는 언어: $languages"
     override val formOfAddress = "높임 표현"
     override val formOfAddressExample = "슬로바키아어 vy 또는 ty, 독일어 Sie 또는 du"
     override val modelsChoice = "모델에 맡김"
