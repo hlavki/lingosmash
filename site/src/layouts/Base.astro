@@ -29,7 +29,7 @@ const imageUrl = image ? new URL(image.src, Astro.site).toString() : undefined;
 const home = pathOf(code);
 const repo = 'https://github.com/hlavki/lingosmash';
 const coffee = 'https://buymeacoffee.com/hlavki';
-// for the root page's choice of language: the primary tags a browser may ask for, and where each language is
+// for the root page's choice of language: the tags a browser may ask for, and where each language is
 const wanted = Object.fromEntries(languages.flatMap((it) => [it.code, ...it.also].map((tag) => [tag, it.code])));
 const paths = Object.fromEntries(languages.map((it) => [it.code, pathOf(it.code)]));
 ---
@@ -76,7 +76,10 @@ const paths = Object.fromEntries(languages.map((it) => [it.code, pathOf(it.code)
         var target = paths[chosen] ? chosen : null;
         var asked = navigator.languages || [navigator.language || ''];
         for (var i = 0; !target && i < asked.length; i++) {
-          target = wanted[String(asked[i]).split('-')[0].toLowerCase()] || null;
+          // the longest part of the tag that is known: zh-Hant-TW is zh-hant, zh-CN is zh, de-AT is de
+          for (var tag = String(asked[i]).toLowerCase(); !target && tag; tag = tag.replace(/(^|-)[^-]*$/, '')) {
+            target = wanted[tag] || null;
+          }
         }
         if (target && target !== fallback) location.replace(paths[target] + location.hash);
       </script>

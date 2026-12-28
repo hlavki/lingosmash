@@ -30,8 +30,8 @@ The READMEs are the documentation, and they are kept true: the root `README.md` 
   `eu.hlavki.lingosmash.ee`, a source folder of the app's build. One line of the app names it. Never a private key
   here, in a secret or in a test (`docs/design/enterprise.md`).
 - `site/`: the website, Astro, on GitHub Pages. English is the source of its texts (`site/src/i18n/en.ts`), as
-  it is of the window's (`app/.../ui/i18n/English.kt`), which speaks these eight languages and three
-  more (Simplified Chinese, Japanese, Korean).
+  it is of the window's (`app/.../ui/i18n/English.kt`), which speaks the site's eleven
+  languages.
 - `branding/`: logo, colours and the guide for texts users read; the app and the website take their artwork
   from here.
 - `.github/workflows/`: one workflow per part, each running only when its files change (`app.yml`,
