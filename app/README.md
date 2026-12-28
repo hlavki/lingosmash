@@ -1131,7 +1131,8 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   Whether the window gets the focus when it comes up is the desktop's decision. Its native executable is experimental (see "Distribution"),
   and Linux only.
 - Translation quality was not assessed beyond the few texts above.
-- The window's texts in the ten languages besides English were not read by native speakers.
+- The window's texts in French, German, Slovak, Czech, Swedish, Danish and Norwegian were not read by native speakers.
+  Those in Simplified Chinese, Japanese and Korean were reviewed once, with the website's, in December 2026.
 - Traditional Chinese, for the window and the website. Chinese, Japanese and Korean were drawn in the window with one font
   (Noto Sans CJK on Linux); which font Windows and macOS take for them was not looked at.
 - The native command line does not work with a LingoSmash server: the call is given up (grpc-java or protobuf in the native
