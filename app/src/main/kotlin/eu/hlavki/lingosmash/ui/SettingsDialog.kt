@@ -59,6 +59,7 @@ import eu.hlavki.lingosmash.KnownModel
 import eu.hlavki.lingosmash.LicensedTo
 import eu.hlavki.lingosmash.ui.i18n.InterfaceLanguage
 import eu.hlavki.lingosmash.ui.i18n.LocalTexts
+import eu.hlavki.lingosmash.ui.i18n.Texts
 import eu.hlavki.lingosmash.ui.i18n.WindowLanguage
 
 /**
@@ -175,7 +176,7 @@ private fun GeneralPage(menu: WindowMenu, updates: UpdateNotice?, translator: Tr
     val texts = LocalTexts.current
     val settings = buildList<@Composable () -> Unit> {
         add {
-            Setting(texts.interfaceLanguage, texts.followsSystem(menu.language.system.ownName)) {
+            Setting(texts.interfaceLanguage, interfaceLanguageExplained(menu.language, texts)) {
                 InterfaceLanguagePicker(menu.language)
             }
         }
@@ -385,6 +386,15 @@ private fun ModelRow(menu: WindowMenu, option: ModelOption, current: KnownModel?
             TextButton(onClick = { menu.askRemove(option) }) { Text(texts.remove(texts.gigabytes(option.stored))) }
         }
     }
+}
+
+/** What Default follows and, on a line of its own, the languages the list lacks because no font here can draw them. */
+private fun interfaceLanguageExplained(language: WindowLanguage, texts: Texts): String {
+    val withoutFont = language.withoutFont.joinToString { texts.languageName(it.language) }
+    return listOfNotNull(
+        texts.followsSystem(language.system.ownName),
+        texts.noFontFor(withoutFont).takeIf { withoutFont.isNotEmpty() },
+    ).joinToString("\n")
 }
 
 /**

@@ -117,6 +117,7 @@ object ChineseSimplified : Texts {
     override val interfaceLanguage = "界面语言"
     override val systemDefault = "默认"
     override fun followsSystem(language: String) = "默认跟随系统：$language"
+    override fun noFontFor(languages: String) = "这台电脑没有以下语言的字体：$languages"
     override val formOfAddress = "称呼方式"
     override val formOfAddressExample = "如斯洛伐克语的 vy 或 ty、德语的 Sie 或 du"
     override val modelsChoice = "由模型决定"

@@ -121,6 +121,7 @@ object Slovak : Texts {
     override val interfaceLanguage = "Jazyk rozhrania"
     override val systemDefault = "Predvolený"
     override fun followsSystem(language: String) = "Predvolený je jazyk systému: $language"
+    override fun noFontFor(languages: String) = "Bez písma na tomto počítači: $languages"
     override val formOfAddress = "Oslovenie"
     override val formOfAddressExample = "Vykanie alebo tykanie, po nemecky Sie alebo du"
     override val modelsChoice = "Podľa modelu"

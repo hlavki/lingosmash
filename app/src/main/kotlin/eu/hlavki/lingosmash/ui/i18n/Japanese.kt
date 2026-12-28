@@ -118,6 +118,7 @@ object Japanese : Texts {
     override val interfaceLanguage = "表示言語"
     override val systemDefault = "デフォルト"
     override fun followsSystem(language: String) = "デフォルトはシステムの言語：$language"
+    override fun noFontFor(languages: String) = "このコンピューターにフォントがない言語：$languages"
     override val formOfAddress = "敬称と親称"
     override val formOfAddressExample = "スロバキア語のvyとty、ドイツ語のSieとdu"
     override val modelsChoice = "モデルに任せる"

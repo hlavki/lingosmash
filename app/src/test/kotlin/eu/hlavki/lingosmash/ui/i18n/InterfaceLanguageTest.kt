@@ -55,6 +55,23 @@ class InterfaceLanguageTest {
     }
 
     @Test
+    fun `the languages without a font are the ones left out, in the list's order, and none with every font`() {
+        val eastAsian = listOf(InterfaceLanguage.CHINESE_SIMPLIFIED, InterfaceLanguage.JAPANESE, InterfaceLanguage.KOREAN)
+        val language = WindowLanguage(system = InterfaceLanguage.ENGLISH, hasFont = { it !in eastAsian })
+        assertEquals(eastAsian, language.withoutFont)
+        assertEquals(emptyList(), WindowLanguage(system = InterfaceLanguage.ENGLISH).withoutFont)
+    }
+
+    @Test
+    fun `every language has its name in the window's language`() {
+        assertEquals(
+            listOf("English", "French", "German", "Slovak", "Czech", "Swedish", "Danish", "Norwegian", "Chinese", "Japanese", "Korean"),
+            InterfaceLanguage.entries.map { English.languageName(it.language) },
+        )
+        assertEquals("čínština", Slovak.languageName(InterfaceLanguage.CHINESE_SIMPLIFIED.language))
+    }
+
+    @Test
     fun `Default is the system's language, a choice counts at once and is told, and Default goes back`() {
         val told = mutableListOf<InterfaceLanguage?>()
         val language = WindowLanguage(system = InterfaceLanguage.CZECH, onChosen = { told += it })

@@ -3,6 +3,8 @@ package eu.hlavki.lingosmash.ui.i18n
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import eu.hlavki.lingosmash.Language
+import eu.hlavki.lingosmash.Languages
 import org.jetbrains.skia.FontMgr
 import org.jetbrains.skia.FontStyle
 import java.util.Locale
@@ -24,6 +26,12 @@ enum class InterfaceLanguage(val code: String, val ownName: String, val texts: T
     CHINESE_SIMPLIFIED("zh-Hans", "简体中文", ChineseSimplified),
     JAPANESE("ja", "日本語", Japanese),
     KOREAN("ko", "한국어", Korean);
+
+    /**
+     * The language as one to translate into, for its name in another language ([Texts.languageName]). Hy-MT3's
+     * table has every language the window speaks; its Chinese is the simplified one, and named just Chinese.
+     */
+    val language: Language get() = Languages.HYMT3.resolve(code)
 
     /**
      * Whether a font of this computer has the letters the language is written in. The window brings no font, and
@@ -79,6 +87,9 @@ class WindowLanguage(
 
     /** The languages the settings offer. Looked for once: a font installed meanwhile counts from the next start. */
     val offered: List<InterfaceLanguage> by lazy { InterfaceLanguage.entries.filter(hasFont) }
+
+    /** The languages left out of [offered], which the settings name: this computer has no font for them. */
+    val withoutFont: List<InterfaceLanguage> get() = InterfaceLanguage.entries - offered.toSet()
 
     /** The language chosen in the settings; null is Default, also for one chosen before whose font is gone. */
     var chosen by mutableStateOf(chosen?.takeIf(hasFont))

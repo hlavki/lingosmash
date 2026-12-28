@@ -550,8 +550,9 @@ them without a display.
   megabytes), and Skia draws a box for a letter that no font has, in a translation as well. Windows and macOS come
   with such fonts; on Linux they are a package, such as Noto Sans CJK. The window asks Skia for a few letters of each
   language (`InterfaceLanguage.hasFont`): one it finds no font for is not in the list, and a system in that language
-  gets English, because nobody could read the way back out of a window full of boxes. A font installed counts from
-  the next start.
+  gets English, because nobody could read the way back out of a window full of boxes. The settings name the languages
+  left out, in the language the window speaks ("No font on this computer for Japanese, Korean"). A font installed
+  counts from the next start.
 - **Fit note.** After a known model is loaded, the engine measures the computer once (half a second, on its
   own thread) and judges the model as `--check` does. When it is slow here, too slow or too big for the
   memory, the status line under the panes says so, with a link to the check; a model that runs well gets no
@@ -1028,9 +1029,9 @@ between. Only app releases are the repository's "latest" (pre-releases are not):
 
 ## Tests
 
-`./mvnw -pl app -am verify` (in the repository root) runs 719 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
+`./mvnw -pl app -am verify` (in the repository root) runs 723 tests: 134 in `../core` (languages, prompts, a glossary's terms in a text,
 paragraph splitting, formatting as tags, lines a model left out, UTF-8 decoding, the trimmed output, the llama-server client against a fake server),
-which need nothing, and 585 in 68 classes here, those of `../ee` among them. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
+which need nothing, and 589 in 68 classes here, those of `../ee` among them. Of those, most need nothing either (options, log filter, the glossary's file, documents made by the tests,
 struct layouts, the window's behaviour, menu and screens, its texts in its eleven languages, the command line and the window's glossary against core's fake llama-server,
 the command line and the window's engine against a fake LingoSmash server, the system check on made-up computers, the single-instance socket in a folder of its own, the brand's colours
 and icons); the classes that use the libraries mostly need a model as well, and the 63 of `GoldenTest` need
