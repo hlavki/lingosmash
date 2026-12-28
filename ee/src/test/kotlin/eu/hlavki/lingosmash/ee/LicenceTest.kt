@@ -78,10 +78,11 @@ class IssueLicenceTest {
     lateinit var dir: Path
 
     /** Runs the script; [variable] is the key in its environment, and a key the tests were started with never gets there. */
-    private fun script(vararg arguments: String, variable: String? = null): Pair<Int, String> {
+    private fun script(vararg arguments: String, variable: String? = null, programs: Path? = null): Pair<Int, String> {
         val builder = ProcessBuilder("bash", "../ee/issue-licence.sh", *arguments).redirectError(dir.resolve("err").toFile())
         builder.environment().remove(VARIABLE)
         if (variable != null) builder.environment()[VARIABLE] = variable
+        if (programs != null) builder.environment()["PATH"] = "$programs${java.io.File.pathSeparator}${System.getenv("PATH")}"
         val process = builder.start()
         val out = process.inputStream.readAllBytes().toString(Charsets.UTF_8).trim()
         return process.waitFor() to out
@@ -145,6 +146,29 @@ class IssueLicenceTest {
         assertEquals(LocalDate.of(2027, 12, 31), licensed.expires)
         val (_, byFile) = script("Example s.r.o.", "2027-12-31", "--key", "$key", variable = "no key")
         assertNotNull(Licence.check(byFile, listOf(public)))
+    }
+
+    @Test
+    fun `the programs it starts do not get the key in their environment`() {
+        requireOpenssl()
+        val key = dir.resolve("licences.pem")
+        val (_, public) = script("--new-key", "$key")
+        val convert = ProcessBuilder("bash", "-c", "openssl pkey -in \"\$1\" -outform DER | base64 -w0", "bash", "$key").start()
+        val variable = convert.inputStream.readAllBytes().toString(Charsets.UTF_8)
+        assertEquals(0, convert.waitFor())
+        // stand-ins for the programs the script starts, which say whether they were given the variable, then do their work
+        val programs = Files.createDirectory(dir.resolve("programs"))
+        val seen = dir.resolve("seen")
+        for (name in listOf("date", "mktemp", "openssl", "base64")) {
+            val real = ProcessBuilder("bash", "-c", "command -v $name").start().inputStream.readAllBytes().toString(Charsets.UTF_8).trim()
+            val standIn = programs.resolve(name)
+            Files.writeString(standIn, "#!/usr/bin/env bash\n[ -z \"\${$VARIABLE+set}\" ] || echo $name >> '$seen'\nexec '$real' \"\$@\"\n")
+            standIn.toFile().setExecutable(true)
+        }
+        val (signed, licence) = script("Example s.r.o.", "2027-12-31", variable = variable, programs = programs)
+        assertEquals(0, signed, Files.readString(dir.resolve("err")))
+        assertNotNull(Licence.check(licence, listOf(public)))
+        assertFalse(Files.exists(seen), "given the key: " + if (Files.exists(seen)) Files.readString(seen) else "")
     }
 
     @Test

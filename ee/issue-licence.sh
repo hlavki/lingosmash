@@ -24,6 +24,10 @@
 # Needs bash, openssl 3 and GNU date.
 set -euo pipefail
 
+# Only this shell holds the key from here on: a program it starts would otherwise get it in its environment.
+signing_key="${LINGOSMASH_LICENCE_PRIVATE_KEY:-}"
+unset LINGOSMASH_LICENCE_PRIVATE_KEY
+
 die() { echo "issue-licence: $*" >&2; exit 1; }
 usage="usage: issue-licence.sh ORGANISATION EXPIRES [--key FILE] | --new-key FILE"
 base64url() { base64 -w0 | tr '+/' '-_' | tr -d '='; }
@@ -50,7 +54,7 @@ if [ $# -eq 4 ]; then
     key="$4"
     [ -r "$key" ] || die "cannot read the key $key"
 else
-    [ -n "${LINGOSMASH_LICENCE_PRIVATE_KEY:-}" ] || die "no key to sign with: set LINGOSMASH_LICENCE_PRIVATE_KEY, or give --key FILE"
+    [ -n "$signing_key" ] || die "no key to sign with: set LINGOSMASH_LICENCE_PRIVATE_KEY, or give --key FILE"
 fi
 [ -n "${organisation//[[:space:]]/}" ] || die "the licence needs the name of an organisation"
 [[ "$organisation" != *[[:cntrl:]]* ]] || die "the organisation's name has a control character"
@@ -66,7 +70,7 @@ if [ $# -eq 4 ]; then
     openssl pkeyutl -sign -inkey "$key" -rawin -in "$work/payload" -out "$work/signature"
 else
     # printf is bash's own, so the key is on no command line
-    printf '%s' "$LINGOSMASH_LICENCE_PRIVATE_KEY" | base64 -d 2> /dev/null |
+    printf '%s' "$signing_key" | base64 -d 2> /dev/null |
         openssl pkeyutl -sign -inkey /dev/stdin -keyform DER -rawin -in "$work/payload" -out "$work/signature" 2> /dev/null ||
         die "cannot sign with LINGOSMASH_LICENCE_PRIVATE_KEY: it is no private key as PKCS#8 DER in base64"
 fi
