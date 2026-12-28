@@ -14,7 +14,7 @@ It holds what lets an organisation set how LingoSmash translates on its computer
 | `WindowsRegistry.kt`, `MacPreferences.kt`, `PolicyFile.kt` | The places: the registry, managed preferences, `/etc/lingosmash/policy.json` |
 | `PolicyCalls.kt` | The native functions the first two call, as FFM sees them |
 | `Licence.kt` | A licence: its form, its signature, its day; and the public keys that count |
-| `issue-licence.sh` | Makes the key pair, and signs licences |
+| `issue-licence.sh` | Signs licences, with a key from the environment or from a file; makes a key pair for a test |
 
 What a setting then forbids, and where, is the app's (`ManagedSettings` in `../app`), under the AGPL.
 
@@ -41,23 +41,30 @@ public keys in `Licence.kt`; it asks nobody else.
 
 ## Issuing one
 
-On the owner's computer, never in CI. Once, the key pair:
+On the owner's computer, never in CI. The key pair is made once, by the owner's ceremony, kept outside this repository.
+It stores the private key encrypted; the public one goes into `Licence.KEYS`. Then for each organisation:
 
 ```bash
-ee/issue-licence.sh --new-key ~/keys/lingosmash-licences.pem    # prints the public key
+sops exec-env KEYFILE.env 'ee/issue-licence.sh "Example s.r.o." 2027-12-31'    # prints the licence
 ```
 
-The line it prints goes into `Licence.KEYS`. The private key stays with the owner, with a copy offline; the script refuses to
-write it into the repository. Then for each organisation:
-
-```bash
-ee/issue-licence.sh "Example s.r.o." 2027-12-31 --key ~/keys/lingosmash-licences.pem    # prints the licence
-```
+`KEYFILE.env` is the encrypted file, and [sops](https://github.com/getsops/sops) gives what is in it to that one command, as
+`LINGOSMASH_LICENCE_PRIVATE_KEY`: the private key as PKCS#8 DER in base64, on one line. The script hands it to openssl on
+standard input, so it is never in a plain file or on a command line, and does not print it.
 
 The organisation starts its server with it: `LINGOSMASH_LICENCE=eyJpZCI6...`.
 
 A trial is a licence of thirty days. A licence that was issued cannot be taken back before its last day, except by
 taking its key out of `Licence.KEYS`, which ends every licence that key signed.
+
+For a test or a trial of the script, a key in a plain file does:
+
+```bash
+ee/issue-licence.sh --new-key /tmp/trial.pem                                # prints the public key
+ee/issue-licence.sh "Example s.r.o." 2027-12-31 --key /tmp/trial.pem        # prints a licence for that key
+```
+
+`--key` wins over the variable. `--new-key` refuses to write into the repository or over a key.
 
 ## Building
 

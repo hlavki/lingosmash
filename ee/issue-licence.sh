@@ -2,11 +2,19 @@
 # Issues a licence of LingoSmash Enterprise: the text for the organisation's LingoSmash server (LINGOSMASH_LICENCE), on
 # standard output.
 #
-#   issue-licence.sh --new-key FILE                       makes the key pair, once: the private key into FILE (mode
-#                                                         0600, as openssl makes it), the public one on standard output, to pin in
-#                                                         src/main/kotlin/.../Licence.kt (Licence.KEYS)
-#   issue-licence.sh ORGANISATION EXPIRES --key FILE      signs a licence for ORGANISATION, good through the day
-#                                                         EXPIRES (2027-12-31), with the private key in FILE
+#   issue-licence.sh ORGANISATION EXPIRES                 signs a licence for ORGANISATION, good through the day
+#                                                         EXPIRES (2027-12-31), with the private key in the environment
+#                                                         variable LINGOSMASH_LICENCE_PRIVATE_KEY
+#   issue-licence.sh ORGANISATION EXPIRES --key FILE      the same with the private key in FILE (PEM), whatever the
+#                                                         variable holds
+#   issue-licence.sh --new-key FILE                       makes a key pair for a test or a trial of these scripts: the
+#                                                         private key into FILE (mode 0600, as openssl makes it), the
+#                                                         public one on standard output, in the form of Licence.KEYS
+#
+# The variable holds the key as PKCS#8 DER in base64, on one line: openssl pkey -in FILE -outform DER | base64 -w0.
+# The owner's key is made by the owner's ceremony, kept outside this repository, which stores it encrypted and hands it
+# over in that variable. It goes to openssl on standard input: a file would leave it on the disk, and an argument would
+# show it to every process of the computer.
 #
 # A licence is BASE64URL(payload).BASE64URL(signature): the payload is JSON with an id, the organisation and the last
 # day, the signature Ed25519 over its bytes. A trial is a licence of thirty days.
@@ -17,7 +25,7 @@
 set -euo pipefail
 
 die() { echo "issue-licence: $*" >&2; exit 1; }
-usage="usage: issue-licence.sh --new-key FILE | ORGANISATION EXPIRES --key FILE"
+usage="usage: issue-licence.sh ORGANISATION EXPIRES [--key FILE] | --new-key FILE"
 base64url() { base64 -w0 | tr '+/' '-_' | tr -d '='; }
 public_key() { openssl pkey -in "$1" -pubout -outform DER | base64 -w0; }
 
@@ -31,15 +39,19 @@ if [ "${1:-}" = --new-key ]; then
     openssl genpkey -algorithm ed25519 -out "$key"
     public_key "$key"
     echo
-    echo "issue-licence: the private key is in $key; keep a copy offline. The line above goes into Licence.KEYS" >&2
+    echo "issue-licence: the private key is in $key, for a test or a trial; the line above is its public key" >&2
     exit
 fi
 
-[ $# -eq 4 ] && [ "$3" = --key ] || die "$usage"
+[ $# -eq 2 ] || { [ $# -eq 4 ] && [ "$3" = --key ]; } || die "$usage"
 organisation="$1"
 expires="$2"
-key="$4"
-[ -r "$key" ] || die "cannot read the key $key"
+if [ $# -eq 4 ]; then
+    key="$4"
+    [ -r "$key" ] || die "cannot read the key $key"
+else
+    [ -n "${LINGOSMASH_LICENCE_PRIVATE_KEY:-}" ] || die "no key to sign with: set LINGOSMASH_LICENCE_PRIVATE_KEY, or give --key FILE"
+fi
 [ -n "${organisation//[[:space:]]/}" ] || die "the licence needs the name of an organisation"
 [[ "$organisation" != *[[:cntrl:]]* ]] || die "the organisation's name has a control character"
 [[ "$expires" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && date -d "$expires" > /dev/null 2>&1 || die "\"$expires\" is no day such as 2027-12-31"
@@ -50,5 +62,12 @@ name="${name//\"/\\\"}"
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 printf '{"id":"%s","organisation":"%s","expires":"%s"}' "$(openssl rand -hex 8)" "$name" "$expires" > "$work/payload"
-openssl pkeyutl -sign -inkey "$key" -rawin -in "$work/payload" -out "$work/signature"
+if [ $# -eq 4 ]; then
+    openssl pkeyutl -sign -inkey "$key" -rawin -in "$work/payload" -out "$work/signature"
+else
+    # printf is bash's own, so the key is on no command line
+    printf '%s' "$LINGOSMASH_LICENCE_PRIVATE_KEY" | base64 -d 2> /dev/null |
+        openssl pkeyutl -sign -inkey /dev/stdin -keyform DER -rawin -in "$work/payload" -out "$work/signature" 2> /dev/null ||
+        die "cannot sign with LINGOSMASH_LICENCE_PRIVATE_KEY: it is no private key as PKCS#8 DER in base64"
+fi
 echo "$(base64url < "$work/payload").$(base64url < "$work/signature")"

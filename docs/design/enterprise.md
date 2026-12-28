@@ -68,6 +68,8 @@ BASE64URL(payload) "." BASE64URL(signature)
 - The signature is Ed25519 over the payload's bytes, checked as `Updates.verified` checks `update.json`, against
   public keys pinned in `ee/`. The key pair is another than the update's, and its private half is never in the
   repository, in a secret of it or in CI: licences are signed on the owner's computer, with `ee/issue-licence.sh`.
+  The pair is made by the owner's ceremony, kept outside this repository, which stores the private half encrypted and hands
+  it to the script in its environment.
 - **The server** takes it from its configuration, `lingosmash.licence` (`LINGOSMASH_LICENCE`), and gives it to whoever
   asks what the server is: a new field `licence` of `GetServerInfoResponse` in `proto/`. The server does not check it;
   it is a text anybody may read, worth something only with its signature. Its paid parts, when they come, check the
@@ -136,8 +138,10 @@ first), and settings that point at a server that never answers, to have updates 
   `LocalModels` means: the organisation's server unless a model is named. The licence is asked for all the same.
 - **The one line of the app** is `ManagedSettings.ofThisComputer()`, which both programs call; `OrganisationPolicyTest` counts it.
 - **The signature is checked with `Updates.verified`**, the one place of the app that does it.
-- **`ee/issue-licence.sh --new-key`** makes the pair and prints the public key. It refuses to write into the repository or over a
-  key. The tests run the script with a key of their own.
+- **`ee/issue-licence.sh`** signs with the key in `LINGOSMASH_LICENCE_PRIVATE_KEY`, which openssl gets on standard input, so that the
+  owner's key is never in a plain file. `--key FILE` signs with a key in a file, and `--new-key FILE` makes a pair and prints the
+  public key: both are for a test or a trial. `--new-key` refuses to write into the repository or over a key. The tests run the
+  script with a key of their own.
 - **A distribution carries `ee/LICENSE`** as `LICENSE-enterprise.txt`, and its `README.txt` says what it covers.
 - **CI** has no key. It proves that settings without a server stop the programs on the three systems, that a server without a
   licence or with a bad one does on Linux, where a LingoSmash server runs, and that they obey where the server does not answer. A good

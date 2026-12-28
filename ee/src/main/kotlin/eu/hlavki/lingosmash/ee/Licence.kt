@@ -15,8 +15,9 @@ import java.util.Base64
  */
 object Licence {
     /**
-     * The public keys (X.509, base64) a licence may be signed for; `issue-licence.sh --new-key` prints one. Another pair than
-     * the update's ([Updates.KEYS]), and its private half is only with the owner. None is pinned yet, so no licence is valid.
+     * The public keys (X.509, base64) a licence may be signed for. The owner's pair is made outside this repository, and its
+     * private half is only with the owner; what `issue-licence.sh --new-key` prints is for a test, and not pinned here. Another
+     * pair than the update's ([Updates.KEYS]). None is pinned yet, so no licence is valid.
      */
     val KEYS: List<String> = emptyList()
 
