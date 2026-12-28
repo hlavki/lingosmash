@@ -92,6 +92,10 @@ const cs: Texts = {
         title: 'Otevřené modely',
         text: 'Na výběr máte Hy-MT3 od společnosti Tencent (7B, pro méně výkonné počítače 1.8B) a TranslateGemma. Oba modely spouští llama.cpp. LingoSmash nejdřív prověří váš počítač a řekne, který model na něm poběží dobře.',
       },
+      {
+        title: 'Mluví vaším jazykem',
+        text: 'Okno je v jedenácti jazycích: angličtina, francouzština, němčina, slovenština, čeština, švédština, dánština, norština, zjednodušená čínština, japonština a korejština. Řídí se jazykem systému, nebo si jazyk vyberete v nastavení.',
+      },
     ],
   },
   themes: {
