@@ -229,6 +229,8 @@ nav a:hover { color: var(--ls-text); }
 .languages summary:focus-visible { outline: 2px solid var(--ls-focus); outline-offset: 3px; border-radius: 6px; }
 .languages ul {
   position: absolute; right: 0; top: calc(100% + 12px); z-index: 20; min-width: 170px;
+  /* the header stays in place: on a low screen, a phone on its side, the list scrolls in itself */
+  max-height: 70vh; overflow-y: auto;
   margin: 0; padding: 6px; list-style: none;
   background: var(--ls-surface); border: 1px solid var(--ls-border); border-radius: 10px;
   box-shadow: 0 12px 32px color-mix(in srgb, var(--ls-brand-ink) 14%, transparent);
