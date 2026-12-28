@@ -104,10 +104,10 @@ const sv: Texts = {
     title: 'Kör din egen server',
     lead: 'En maskin med GPU översätter åt alla datorer i ditt nätverk. Den kör <code>llama-server</code> från llama.cpp med modellen; apparna skickar sin text dit, och texten stannar i ditt nätverk.',
     callout:
-      '<strong>Tidigt skede.</strong> Serverdelen är ny och dess användargränssnitt är inte klart än: tills vidare ställs den in med kommandona nedan, och apparna hittar en server bara när de startas med <code>--server</code>.',
+      '<strong>Tidigt skede.</strong> Serverdelen är ny och har inget eget användargränssnitt än: den ställs in med kommandona nedan. Apparna pekas mot servern i fönstrets inställningar, eller med <code>--server</code> när de startas.',
     model: {
       title: 'Modellservern',
-      text: 'Kör LingoSmash en gång på den datorn. Programmet laddar ner modellen till <code>~/.local/share/lingosmash/models</code>. Kommandot <code>lingosmash --models</code> visar en lista över modellerna. Starta sedan llama.cpp:s egen container med den nedladdade modellen:',
+      text: 'Översätt något med LingoSmash en gång på den datorn. Den första översättningen laddar ner modellen till <code>~/.local/share/lingosmash/models</code>. Kommandot <code>lingosmash --models</code> visar en lista över modellerna. Starta sedan llama.cpp:s egen container med den nedladdade modellen:',
       note: '<code>-np 4</code>: fyra översättningar samtidigt. På en GPU: avbildningen <code>:server-vulkan</code> med <code>--device /dev/dri</code> (Intel, AMD) eller <code>:server-cuda</code> med <code>--gpus all</code> (NVIDIA), och <code>-ngl 99</code>. Med <code>--api-key</code> krävs en nyckel.',
     },
     apps: {
