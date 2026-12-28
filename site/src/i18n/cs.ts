@@ -197,6 +197,7 @@ const cs: Texts = {
       title: 'Co je zdarma a co se platí',
       free: 'Aplikace i server jsou svobodný software pod licencí GNU AGPL, pro firmu stejně jako pro kohokoli jiného: můžete si spustit server a ručně na něj nasměrovat každou aplikaci, bez poplatků.',
       paid: 'Nastavení všech počítačů najednou je LingoSmash Enterprise, placená část: předplatné pro vaši organizaci. Licence je jeden řádek textu na vašem serveru, počítače žádnou nepotřebují. Zdrojový kód je ve stejném repozitáři a může si ho přečíst každý.',
+      seller: 'Předplatné prodává MoresApp s.r.o.',
       note: 'Na vyzkoušení je licence na třicet dní.',
     },
     limits: {

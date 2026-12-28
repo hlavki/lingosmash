@@ -197,6 +197,7 @@ const fr: Texts = {
       title: 'Ce qui est gratuit, ce qui est payant',
       free: 'L’application et le serveur sont des logiciels libres sous licence GNU AGPL, pour une entreprise comme pour tout le monde : vous pouvez installer un serveur et y connecter chaque application à la main, sans rien payer.',
       paid: 'Le réglage de tous les ordinateurs à la fois, c’est LingoSmash Enterprise, la partie payante : un abonnement pour votre organisation. Sa licence est une simple ligne de texte sur votre serveur ; les ordinateurs n’en ont pas besoin. Son code source se trouve dans le même dépôt, et chacun peut le lire.',
+      seller: 'L’abonnement est vendu par MoresApp s.r.o.',
       note: 'L’essai est une licence de trente jours.',
     },
     limits: {

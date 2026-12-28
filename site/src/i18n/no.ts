@@ -197,6 +197,7 @@ const no: Texts = {
       title: 'Hva som er gratis, og hva som koster',
       free: 'Appen og serveren er fri programvare under GNU AGPL, for en bedrift som for alle andre: Du kan kjøre en server og koble hver app til den for hånd, uten at det koster noe.',
       paid: 'Å stille inn alle datamaskinene på én gang er LingoSmash Enterprise, den betalte delen: et abonnement for organisasjonen din. Lisensen er én linje tekst på serveren din, og datamaskinene trenger ingen. Kildekoden ligger i det samme kodelageret, åpen for alle å lese.',
+      seller: 'Abonnementet selges av MoresApp s.r.o.',
       note: 'Vil du prøve, får du en lisens på tretti dager.',
     },
     limits: {

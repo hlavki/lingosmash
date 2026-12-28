@@ -199,6 +199,7 @@ const en = {
       title: 'Free, and what is paid',
       free: 'The app and the server are free software under the GNU AGPL, for a company as for anyone: you can run a server and point every app at it by hand, at no cost.',
       paid: 'Setting it for all computers at once is LingoSmash Enterprise, the paid part: a subscription for your organisation. Its licence is one line of text on your server; the computers need none. The source of it is in the same repository, open to read.',
+      seller: 'MoresApp s.r.o. sells the subscription.',
       note: 'A trial is a licence for thirty days.',
     },
     limits: {
