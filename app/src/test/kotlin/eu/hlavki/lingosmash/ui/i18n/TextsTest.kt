@@ -128,7 +128,7 @@ class TextsTest {
         )
         assertEquals("1.3 秒，2 token/秒（达到 token 上限，译文被截断）", ChineseSimplified.timeAndSpeed("1.3 秒", "2 token/秒", complete = false))
         assertEquals("1.3 s, 2 tokens/s (cut short at the token limit)", English.timeAndSpeed("1.3 s", "2 tokens/s", complete = false))
-        assertEquals("在此运行流畅，约 17 token/秒", ChineseSimplified.runsWellHere(17.2))
+        assertEquals("在本机上运行流畅，约 17 token/秒", ChineseSimplified.runsWellHere(17.2))
     }
 
     @Test
