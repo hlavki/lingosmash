@@ -77,8 +77,12 @@ class IssueLicenceTest {
     @TempDir
     lateinit var dir: Path
 
-    private fun script(vararg arguments: String): Pair<Int, String> {
-        val process = ProcessBuilder("bash", "../ee/issue-licence.sh", *arguments).redirectError(dir.resolve("err").toFile()).start()
+    /** Runs the script; [variable] is the key in its environment, and a key the tests were started with never gets there. */
+    private fun script(vararg arguments: String, variable: String? = null): Pair<Int, String> {
+        val builder = ProcessBuilder("bash", "../ee/issue-licence.sh", *arguments).redirectError(dir.resolve("err").toFile())
+        builder.environment().remove(VARIABLE)
+        if (variable != null) builder.environment()[VARIABLE] = variable
+        val process = builder.start()
         val out = process.inputStream.readAllBytes().toString(Charsets.UTF_8).trim()
         return process.waitFor() to out
     }
@@ -123,5 +127,52 @@ class IssueLicenceTest {
         assertFalse(Files.exists(inside))
         for (wrong in listOf("2027-02-30", "31.12.2027", "")) assertEquals(1 to "", script("Example", wrong, "--key", "$key"), wrong)
         assertEquals(1 to "", script("", "2027-12-31", "--key", "$key"))
+    }
+
+    @Test
+    fun `a key in the environment signs as one in a file does, and the file wins`() {
+        requireOpenssl()
+        val key = dir.resolve("licences.pem")
+        val (_, public) = script("--new-key", "$key")
+        val convert = ProcessBuilder("bash", "-c", "openssl pkey -in \"\$1\" -outform DER | base64 -w0", "bash", "$key").start()
+        val variable = convert.inputStream.readAllBytes().toString(Charsets.UTF_8)
+        assertEquals(0, convert.waitFor())
+        assertEquals(64, variable.length)
+        val (signed, licence) = script("Example s.r.o.", "2027-12-31", variable = variable)
+        assertEquals(0, signed, Files.readString(dir.resolve("err")))
+        val licensed = assertNotNull(Licence.check(licence, listOf(public)))
+        assertEquals("Example s.r.o.", licensed.organisation)
+        assertEquals(LocalDate.of(2027, 12, 31), licensed.expires)
+        val (_, byFile) = script("Example s.r.o.", "2027-12-31", "--key", "$key", variable = "no key")
+        assertNotNull(Licence.check(byFile, listOf(public)))
+    }
+
+    @Test
+    fun `without a key it signs nothing, and names both ways to give one`() {
+        requireOpenssl()
+        for (none in listOf(null, "")) {
+            assertEquals(1 to "", script("Example s.r.o.", "2027-12-31", variable = none))
+            val error = Files.readString(dir.resolve("err"))
+            assertContains(error, VARIABLE)
+            assertContains(error, "--key FILE")
+        }
+    }
+
+    @Test
+    fun `a variable that is no key signs nothing, and is not printed`() {
+        requireOpenssl()
+        val noKey = Base64.getEncoder().encodeToString("these bytes are no private key".toByteArray())
+        for (wrong in listOf("this is no base64!", noKey)) {
+            val (ended, out) = script("Example s.r.o.", "2027-12-31", variable = wrong)
+            assertEquals(1, ended)
+            assertEquals("", out)
+            val error = Files.readString(dir.resolve("err"))
+            assertContains(error, "cannot sign with $VARIABLE")
+            assertFalse(wrong in error, error)
+        }
+    }
+
+    private companion object {
+        const val VARIABLE = "LINGOSMASH_LICENCE_PRIVATE_KEY"
     }
 }
