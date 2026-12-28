@@ -10,9 +10,9 @@ import org.jetbrains.skia.FontStyle
 import java.util.Locale
 
 /**
- * The languages the window speaks: the website's (`site/src/i18n/languages.ts`), in its order, then those only the
- * window has; each with the name it calls itself, as the setting lists them, and [code], what the window remembers
- * and, for the website's, its folder there. Chinese has its script in the code: "zh" alone would say neither.
+ * The languages the window speaks: the website's (`site/src/i18n/languages.ts`), in its order; each with the name it
+ * calls itself, as the setting lists them, and [code], what the window remembers. It is also the language's folder on
+ * the website, except for Chinese, which has its script in the code ("zh" alone would say neither) and `zh` as its folder.
  */
 enum class InterfaceLanguage(val code: String, val ownName: String, val texts: Texts) {
     ENGLISH("en", "English", English),
