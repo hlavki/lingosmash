@@ -32,6 +32,9 @@ What stays under the AGPL is the app's side: what a setting forbids, and where (
 writes a supplier of their own breaks no licence. That is accepted: it is a few hundred lines, and what is sold is the
 subscription (the settings now, the server's parts later, and support), not those lines.
 
+MoresApp s.r.o. sells the subscription, and `ee/LICENSE` names it. The copyright stays the
+owner's: whether it should move to the company is a question for the lawyer who reads the licence.
+
 ## Where it lives
 
 As simple as it can be: a folder of sources that the app's build takes in, and no machinery around it.
