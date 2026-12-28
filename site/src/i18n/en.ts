@@ -94,6 +94,10 @@ const en = {
         title: 'Open models',
         text: 'Tencent’s Hy-MT3 (7B, or 1.8B for smaller machines) or TranslateGemma, run by llama.cpp. LingoSmash checks your computer first and says which runs well.',
       },
+      {
+        title: 'Speaks your language',
+        text: 'The window comes in eleven languages: English, French, German, Slovak, Czech, Swedish, Danish, Norwegian, Simplified Chinese, Japanese and Korean. It follows your system’s language, or you choose one in the settings.',
+      },
     ],
   },
   themes: {

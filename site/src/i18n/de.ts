@@ -92,6 +92,10 @@ const de: Texts = {
         title: 'Offene Modelle',
         text: 'Du hast die Wahl zwischen Hy-MT3 von Tencent (7B oder 1.8B für schwächere Computer) und TranslateGemma. Beide Modelle laufen mit llama.cpp. LingoSmash prüft zuerst deinen Computer und sagt dir, welches Modell darauf gut läuft.',
       },
+      {
+        title: 'Spricht deine Sprache',
+        text: 'Das Fenster gibt es in elf Sprachen: Englisch, Französisch, Deutsch, Slowakisch, Tschechisch, Schwedisch, Dänisch, Norwegisch, vereinfachtes Chinesisch, Japanisch und Koreanisch. Es folgt der Sprache deines Systems, oder du wählst eine in den Einstellungen.',
+      },
     ],
   },
   themes: {
