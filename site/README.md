@@ -14,7 +14,7 @@ npm run build     # dist/
   `data-theme`, which the brand's colour tokens use.
 - `src/components/Home.astro`: the home page, in one language. `src/pages/index.astro` is English at the root,
   `src/pages/[lang]/index.astro` every other language at its own address: `/fr/`, `/de/`, `/sk/`, `/cs/`,
-  `/sv/`, `/da/`, `/no/` (Bokmål).
+  `/sv/`, `/da/`, `/no/` (Bokmål), `/zh/` (Simplified Chinese), `/ja/`, `/ko/`.
 - `src/components/Enterprise.astro`: the page for companies, in one language, at `/enterprise/`
   (`src/pages/enterprise.astro`) and `/fr/enterprise/` and so on (`src/pages/[lang]/enterprise.astro`). The footer and
   the home page's server section link to it: the header has no room for one more entry in French and German. What it
@@ -29,10 +29,13 @@ npm run build     # dist/
   (`app/.../ui/i18n/`); the screenshots, and the alt texts that describe them, show the English window. A new
   language: its file, a line in `languages.ts`, an import in `index.ts`, and in the window a file of
   `app/.../ui/i18n/` and an entry of `InterfaceLanguage`.
-- `src/styles/site.css`: the layout; colours only through the tokens of `branding/colors.css`.
+- `src/styles/site.css`: the layout; colours only through the tokens of `branding/colors.css`. The brand's font has
+  no Chinese, Japanese or Korean letters: the visitor's own fonts draw them, by the page's `lang`, and no font is
+  fetched for them (`astro.config.mjs` leaves out a subset that claims a few of them without having them).
 
 The root page sends a first visit on to the first language of the browser's list (`navigator.languages`) that
-the site has; a language chosen in the header's switcher is remembered (`localStorage`) and wins, English too. A
+the site has, Traditional Chinese (`zh-Hant`, `zh-TW`, `zh-HK`, `zh-MO`) counting as English, as in the window; a
+language chosen in the header's switcher is remembered (`localStorage`) and wins, English too. A
 language's own address is never redirected, nor is `/enterprise/`, so a shared link shows what was shared, and a
 crawler, which asks for English, stays on the root. `hreflang` links tell search engines which page is which
 language; they and the switcher lead to the same page in the other language (`pathOf` in `languages.ts`, the `page`

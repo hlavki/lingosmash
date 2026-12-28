@@ -7,9 +7,12 @@ import cs from './cs';
 import sv from './sv';
 import da from './da';
 import no from './no';
+import zh from './zh';
+import ja from './ja';
+import ko from './ko';
 import { defaultCode, languages, type Code } from './languages';
 
-const dictionaries: Record<Code, Texts> = { en, fr, de, sk, cs, sv, da, no };
+const dictionaries: Record<Code, Texts> = { en, fr, de, sk, cs, sv, da, no, zh, ja, ko };
 
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 const tags = (text: string) => [...text.matchAll(/<\/?([a-z]+)[^>]*>/g)].map((m) => m[0].startsWith('</') ? `/${m[1]}` : m[1]).sort();
