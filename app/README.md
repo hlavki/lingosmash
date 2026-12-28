@@ -525,9 +525,9 @@ them without a display.
   Linux in a folder only the user can open (`~/.java/.userPrefs`, mode 0700), on Windows in the user's registry,
   on macOS in the user's preferences. A key that must not be stored goes into `$LINGOSMASH_SERVER_KEY`, with
   `--server`. The command line does not read the window's settings.
-- **Languages.** The window, its dialogs, the popup and the tray's menu speak eleven languages: the
-  website's eight, English, French, German, Slovak, Czech, Swedish, Danish and Norwegian (Bokmål), and Simplified
-  Chinese, Japanese and Korean, which the website does not have. *Default*, the first entry of
+- **Languages.** The window, its dialogs, the popup and the tray's menu speak the website's eleven languages:
+  English, French, German, Slovak, Czech, Swedish, Danish, Norwegian (Bokmål), Simplified Chinese, Japanese and
+  Korean. *Default*, the first entry of
   *Interface language* in the settings, is the system's language (on Linux from `LC_ALL`, `LC_MESSAGES` or
   `LANG`), English where the window does not speak it; another choice counts at once, also in the dialog it is
   made in and in the tray's menu, and is remembered. Numbers take the language's decimal mark, and French its
@@ -1131,7 +1131,7 @@ non-blank translation that ends by itself passes, and the token ids stay strict.
   and Linux only.
 - Translation quality was not assessed beyond the few texts above.
 - The window's texts in the ten languages besides English were not read by native speakers.
-- Traditional Chinese for the window, and the website in Chinese, Japanese or Korean. Those three were drawn with one font
+- Traditional Chinese, for the window and the website. Chinese, Japanese and Korean were drawn in the window with one font
   (Noto Sans CJK on Linux); which font Windows and macOS take for them was not looked at.
 - The native command line does not work with a LingoSmash server: the call is given up (grpc-java or protobuf in the native
   image). The native window was not tried with one, nor with documents.
