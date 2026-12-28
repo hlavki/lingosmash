@@ -104,10 +104,10 @@ const da: Texts = {
     title: 'Kør din egen server',
     lead: 'Én computer med en GPU oversætter for alle computere på dit netværk. Den kører <code>llama-server</code> fra llama.cpp med modellen. Programmerne sender teksten til serveren, og teksten bliver på dit netværk.',
     callout:
-      '<strong>Stadig i støbeskeen.</strong> Serverdelen er ny, og brugerfladen er ikke klar endnu. Indtil videre konfigurerer du serverdelen med kommandoerne nedenfor. Programmerne finder kun en server, hvis du starter dem med <code>--server</code>.',
+      '<strong>Stadig i støbeskeen.</strong> Serverdelen er ny og har endnu ingen brugerflade selv. Du konfigurerer den med kommandoerne nedenfor. Programmerne peger du på serveren i vinduets indstillinger, eller med <code>--server</code>, når du starter dem.',
     model: {
       title: 'Modelserveren',
-      text: 'Kør LingoSmash én gang på den computer. Programmet henter modellen til <code>~/.local/share/lingosmash/models</code>. Kommandoen <code>lingosmash --models</code> viser listen over modeller. Start derefter containeren fra llama.cpp med den hentede model:',
+      text: 'Oversæt noget med LingoSmash én gang på den computer. Den første oversættelse henter modellen til <code>~/.local/share/lingosmash/models</code>. Kommandoen <code>lingosmash --models</code> viser listen over modeller. Start derefter containeren fra llama.cpp med den hentede model:',
       note: '<code>-np 4</code>: fire oversættelser ad gangen. På en GPU: imaget <code>:server-vulkan</code> med <code>--device /dev/dri</code> (Intel, AMD) eller <code>:server-cuda</code> med <code>--gpus all</code> (NVIDIA) og <code>-ngl 99</code>. Med <code>--api-key</code> kræver serveren en nøgle.',
     },
     apps: {

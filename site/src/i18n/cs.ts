@@ -104,10 +104,10 @@ const cs: Texts = {
     title: 'Provozujte vlastní server',
     lead: 'Jeden stroj s GPU překládá pro všechny počítače ve vaší síti. Běží na něm server <code>llama-server</code> z llama.cpp s modelem; aplikace mu posílají text a ten zůstává ve vaší síti.',
     callout:
-      '<strong>Teprve začínáme.</strong> Serverová část je nová a její uživatelské rozhraní ještě není hotové: zatím se nastavuje příkazy níže a aplikace server najdou, jen když je spustíte s <code>--server</code>.',
+      '<strong>Teprve začínáme.</strong> Serverová část je nová a vlastní uživatelské rozhraní ještě nemá: nastavuje se příkazy níže. Aplikace na server nasměrujete v nastavení okna nebo při spuštění pomocí <code>--server</code>.',
     model: {
       title: 'Server s modelem',
-      text: 'Na tom stroji jednou spusťte LingoSmash: stáhne model do <code>~/.local/share/lingosmash/models</code> (seznam vypíše <code>lingosmash --models</code>). Pak s ním spusťte kontejner přímo od llama.cpp:',
+      text: 'Na tom stroji jednou něco přeložte s LingoSmash: první překlad stáhne model do <code>~/.local/share/lingosmash/models</code> (seznam vypíše <code>lingosmash --models</code>). Pak s ním spusťte kontejner přímo od llama.cpp:',
       note: '<code>-np 4</code>: čtyři překlady najednou. Na GPU: obraz <code>:server-vulkan</code> s <code>--device /dev/dri</code> (Intel, AMD) nebo <code>:server-cuda</code> s <code>--gpus all</code> (NVIDIA) a k tomu <code>-ngl 99</code>. S <code>--api-key</code> server vyžaduje klíč.',
     },
     apps: {

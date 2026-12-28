@@ -104,10 +104,10 @@ const de: Texts = {
     title: 'Betreibe deinen eigenen Server',
     lead: 'Ein Rechner mit GPU übersetzt für alle Computer in deinem Netzwerk. Darauf läuft der <code>llama-server</code> von llama.cpp mit dem Modell; die Apps schicken ihm ihren Text, und der Text bleibt in deinem Netzwerk.',
     callout:
-      '<strong>Noch ganz am Anfang.</strong> Der Serverteil ist neu und seine Oberfläche noch nicht fertig: Vorerst richtest du ihn mit den Befehlen unten ein, und die Apps finden einen Server nur, wenn sie mit <code>--server</code> gestartet werden.',
+      '<strong>Noch ganz am Anfang.</strong> Der Serverteil ist neu und hat noch keine eigene Oberfläche: Du richtest ihn mit den Befehlen unten ein. Die Apps verbindest du in den Einstellungen des Fensters mit dem Server oder beim Start mit <code>--server</code>.',
     model: {
       title: 'Der Modellserver',
-      text: 'Starte LingoSmash einmal auf diesem Rechner. Das Programm lädt das Modell in den Ordner <code>~/.local/share/lingosmash/models</code> herunter. Mit <code>lingosmash --models</code> zeigst du die verfügbaren Modelle an. Starte dann den Container von llama.cpp mit dem heruntergeladenen Modell:',
+      text: 'Übersetze auf diesem Rechner einmal etwas mit LingoSmash. Die erste Übersetzung lädt das Modell in den Ordner <code>~/.local/share/lingosmash/models</code> herunter. Mit <code>lingosmash --models</code> zeigst du die verfügbaren Modelle an. Starte dann den Container von llama.cpp mit dem heruntergeladenen Modell:',
       note: '<code>-np 4</code>: vier Übersetzungen gleichzeitig. Auf einer GPU: das Image <code>:server-vulkan</code> mit <code>--device /dev/dri</code> (Intel, AMD) oder <code>:server-cuda</code> mit <code>--gpus all</code> (NVIDIA), dazu <code>-ngl 99</code>. Mit <code>--api-key</code> verlangt der Server einen Schlüssel.',
     },
     apps: {

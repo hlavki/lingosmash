@@ -106,10 +106,10 @@ const en = {
     title: 'Run your own server',
     lead: "One machine with a GPU translates for every computer in your network. It runs llama.cpp's <code>llama-server</code> with the model; the apps send it their text, and the text stays in your network.",
     callout:
-      '<strong>Early days.</strong> The server part is new, and its user interface is not ready yet: for now it is set up with the commands below, and the apps find a server only when they are started with <code>--server</code>.',
+      '<strong>Early days.</strong> The server part is new and has no user interface of its own yet: it is set up with the commands below. The apps are pointed at it in the window\'s settings, or with <code>--server</code> when they are started.',
     model: {
       title: 'The model server',
-      text: "Run LingoSmash once on that machine: it downloads the model into <code>~/.local/share/lingosmash/models</code> (<code>lingosmash --models</code> lists them). Then start llama.cpp's own container with it:",
+      text: "Translate something with LingoSmash once on that machine: the first translation downloads the model into <code>~/.local/share/lingosmash/models</code> (<code>lingosmash --models</code> lists them). Then start llama.cpp's own container with it:",
       note: '<code>-np 4</code>: four translations at the same time. On a GPU: the image <code>:server-vulkan</code> with <code>--device /dev/dri</code> (Intel, AMD) or <code>:server-cuda</code> with <code>--gpus all</code> (NVIDIA), and <code>-ngl 99</code>. Its <code>--api-key</code> asks for a key.',
     },
     apps: {
