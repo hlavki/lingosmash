@@ -197,6 +197,7 @@ const de: Texts = {
       title: 'Was kostenlos ist und was kostet',
       free: 'Die App und der Server sind freie Software unter der GNU AGPL, für Unternehmen wie für alle anderen: Du kannst einen Server betreiben und jede App von Hand mit ihm verbinden, ohne etwas zu bezahlen.',
       paid: 'Alle Computer auf einmal einzustellen, das ist LingoSmash Enterprise, der kostenpflichtige Teil: ein Abonnement für deine Organisation. Die Lizenz ist eine Zeile Text auf deinem Server, die Computer brauchen keine. Der Quellcode liegt offen lesbar im selben Repository.',
+      seller: 'Das Abonnement verkauft MoresApp s.r.o.',
       note: 'Zum Testen gibt es eine Lizenz für dreißig Tage.',
     },
     limits: {

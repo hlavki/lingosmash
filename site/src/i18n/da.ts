@@ -197,6 +197,7 @@ const da: Texts = {
       title: 'Hvad er gratis, og hvad koster penge',
       free: 'Programmet og serveren er fri software under GNU AGPL, for en virksomhed som for alle andre: du kan køre en server og selv forbinde hvert program til den, uden at det koster noget.',
       paid: 'At indstille alle computere på én gang er LingoSmash Enterprise, den betalte del: et abonnement til din organisation. Licensen er én linje tekst på din server, og computerne behøver ingen. Kildekoden ligger i det samme repository, så alle kan læse den.',
+      seller: 'Abonnementet sælges af MoresApp s.r.o.',
       note: 'Vil du prøve det, får du en licens på tredive dage.',
     },
     limits: {

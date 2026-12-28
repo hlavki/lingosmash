@@ -197,6 +197,7 @@ const zh: Texts = {
       title: '哪些免费，哪些付费',
       free: '应用和服务器都是遵循 GNU AGPL 的自由软件。企业和个人一样，都可以免费运行服务器，并手动将每台电脑上的应用连接到这台服务器。',
       paid: '要一次性配置所有电脑，需要订阅 LingoSmash Enterprise。订阅费用按组织收取。你只需在服务器上保存一行文本作为许可证，各台电脑无需单独的许可证。你可以在同一个代码仓库中查看 LingoSmash Enterprise 的源代码。',
+      seller: '订阅由 MoresApp s.r.o. 销售。',
       note: '试用许可证的有效期为 30 天。',
     },
     limits: {
