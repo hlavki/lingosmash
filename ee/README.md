@@ -37,7 +37,8 @@ public keys in `Licence.kt`; it asks nobody else.
 | some | with one that ran out | obeys them, and says when it ran out |
 | some | does not answer | obeys them, and says that the licence could not be checked; the window asks again |
 
-**No key is pinned yet**, so today no licence is valid, and a LingoSmash server that answers stops the program.
+One key is pinned, the pair `l01` of the owner's ceremony: a licence counts from the first release of the app that has it,
+0.9.0. An older app takes every licence for none.
 
 ## Issuing one
 

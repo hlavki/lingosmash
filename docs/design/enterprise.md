@@ -1,7 +1,7 @@
 # LingoSmash Enterprise: the paid part, its folder and its licence
 
-Status: built, with the licence on the organisation's server as the owner decided on 2026-12-27. Open, and his: no key
-is pinned, so no licence is valid yet; no lawyer has read `ee/LICENSE`; there is no `CONTRIBUTING.md`. The settings an organisation sets
+Status: built, with the licence on the organisation's server as the owner decided on 2026-12-27. The key that signs licences was
+pinned on 2026-12-29 (`l01`). Open, and his: no lawyer has read `ee/LICENSE`; there is no `CONTRIBUTING.md`. The settings an organisation sets
 (`managed-settings.md`, issue #35) were built first as a part of the app under the AGPL, in pull request #40, which the
 owner closed: they become the first thing this part holds.
 
