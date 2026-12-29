@@ -17,9 +17,9 @@ object Licence {
     /**
      * The public keys (X.509, base64) a licence may be signed for. The owner's pair is made outside this repository, and its
      * private half is only with the owner; what `issue-licence.sh --new-key` prints is for a test, and not pinned here. Another
-     * pair than the update's ([Updates.KEYS]). None is pinned yet, so no licence is valid.
+     * pair than the update's ([Updates.KEYS]). The first is the pair `l01` of the owner's ceremony, of 2026-12-29.
      */
-    val KEYS: List<String> = emptyList()
+    val KEYS: List<String> = listOf("MCowBQYDK2VwAyEATdohZqzprVlkqW+4ceTpiTw+kpbtCQOMA7jdD5FbTwk=")
 
     /** Whom [text] was issued to and until when, with a signature of one of [keys]; null when it is no licence. */
     fun check(text: String, keys: List<String> = KEYS): LicensedTo? = try {

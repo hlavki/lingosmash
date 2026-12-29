@@ -67,6 +67,15 @@ class LicenceTest {
     }
 
     @Test
+    fun `a key is pinned, and each pinned key is an Ed25519 public key`() {
+        assertTrue(Licence.KEYS.isNotEmpty())
+        for (key in Licence.KEYS) {
+            val spec = java.security.spec.X509EncodedKeySpec(Base64.getDecoder().decode(key))
+            assertEquals("EdDSA", java.security.KeyFactory.getInstance("Ed25519").generatePublic(spec).algorithm, key)
+        }
+    }
+
+    @Test
     fun `the pinned keys are none of the update's`() {
         assertEquals(emptySet(), Licence.KEYS.toSet() intersect Updates.KEYS.toSet())
     }
